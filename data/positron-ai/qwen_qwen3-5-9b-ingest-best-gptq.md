@@ -1,75 +1,92 @@
 # positron-ai/Qwen_Qwen3.5-9B-ingest-best-gptq
 
 ## Resumen
-Este repositorio contiene una cuantizacion GPTQ de 4 bits del modelo Qwen/Qwen3.5-9B, publicada por positron-ai. Se trata de un artefacto derivado, no de un modelo original: el trabajo de positron-ai consiste en comprimir los pesos del modelo base de Qwen para reducir el espacio en disco y la memoria necesaria en inferencia, manteniendo la precision de activaciones en formato completo. El modelo base pertenece a la familia Qwen3.5, con arquitectura transformer y capacidad multimodal image-text-to-text segun los tags del repositorio.
 
-El interes practico esta en el ahorro de memoria: el checkpoint en safetensors ocupa 19,4 GB y declara 9.653.104.368 parametros totales, lo que con cuantizacion de 4 bits y grupo de 64 permite desplegarlo en GPUs de consumo alto o en nodos de inferencia con menos VRAM que el modelo original en BF16. La licencia declarada es Apache 2.0, heredada del modelo base.
+`positron-ai/Qwen_Qwen3.5-9B-ingest-best-gptq` es una cuantizacion GPTQ de 4 bits del modelo base Qwen/Qwen3.5-9B, publicada por Positron AI. El artefacto esta orientado a la ruta de "ingest-serving" de Positron, que prioriza la fidelidad en tiempo de ejecucion y el despliegue sobre FPGA (runtime `tron`) por encima de la portabilidad general en GPU. El modelo base es un modelo de 9B de parametros de la familia Qwen3.5, con pipeline declarado `text-generation` y tambien etiquetado como `image-text-to-text`.
 
-La model card es deliberadamente escueta: no publica metricas de calidad (ni perplejidad, ni divergencia KL, ni exactitud), no especifica el hardware objetivo ni el runtime recomendado, y no detalla los idiomas soportados. Cualquier evaluacion de calidad debe hacerse contra el modelo original Qwen/Qwen3.5-9B antes de llevarlo a produccion.
+La relevancia de esta ficha es acotada: no se trata de una cuantizacion generica para GPU de consumo, sino de un build especifico para la infraestructura de serving de Positron. La model card advierte explicitamente de que, para inferencia general en GPU, conviene comparar con el modelo original y con otros formatos cuantizados antes de desplegar. No se publican metricas de calidad (KL-divergence, accuracy ni perplexity).
+
+El repositorio ocupa 25,7 GB y registra 162 descargas y 0 likes en el momento de la consulta. La licencia declarada es Apache 2.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3.5; tags: qwen3_5, image-text-to-text) |
-| Parametros totales | 9.653.104.368 |
+| Arquitectura | no disponible (modelo base Qwen/Qwen3.5-9B; familia Qwen3.5) |
+| Parametros totales | no disponible (el identificador indica 9B, dato no verificado) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GPTQ 4-bit, grupo de 64, simetrica, sin desc_act; activaciones sin cuantizar |
+| Tipos de cuantizacion | GPTQ 4-bit, group size 64, simetrica, `desc_act` false, `act_group_aware` true, damp 0,05 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (GPTQ), libreria transformers |
+| Formato de pesos | safetensors (libreria transformers) |
+| Precisión de activaciones | no cuantizada |
+| Runtime objetivo | tron (Positron AI) |
+| Hardware objetivo | FPGA |
+| Herramientas de cuantizacion | GPTQModel 7.12.2, transformers 5.12.1, torch 2.10.0, CUDA 12.8 |
+| Dataset de calibracion | calib-qwen-reasoning-multiturn-2048 (1.861 muestras, longitud 8.192, plantilla de chat aplicada) |
+| Fecha de publicacion | 2026-12-20 |
 
 ## Arquitectura y entrenamiento
-El artefacto es una cuantizacion, no un entrenamiento nuevo. El modelo base Qwen/Qwen3.5-9B es un transformer de aproximadamente 9,65 mil millones de parametros; los tags del repositorio incluyen qwen3_5 e image-text-to-text, lo que sugiere capacidades multimodales de entrada imagen-texto, aunque la model card no lo desarrolla. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base dentro de la informacion proporcionada.
 
-El proceso de cuantizacion esta documentado con cierto detalle: GPTQ de 4 bits con tamano de grupo 64, cuantizacion simetrica, desc_act desactivado y damp percent del 0,05. El conjunto de calibracion es un "Universal mixed-domain set" de 512 muestras con longitud de secuencia 8192. La cadena de herramientas es GPTQModel 7.3.4, transformers 5.11.0, torch 2.9.1 y CUDA 12.8. Las activaciones no estan cuantizadas, lo que simplifica la integracion en runtimes que solo soportan pesos cuantizados.
+No se dispone de informacion sobre la arquitectura interna del modelo base Qwen/Qwen3.5-9B en la documentacion proporcionada (tipo de transformer, atencion, datos de entrenamiento, numero de tokens, uso de RLHF o DPO). Lo unico documentado es el proceso de cuantizacion aplicado por Positron AI.
+
+La cuantizacion se realizo con GPTQModel 7.12.2 sobre el modelo base, en precision de pesos de 4 bits con activaciones sin cuantizar, group size de 64, cuantizacion simetrica y `desc_act` desactivado. Se activa `act_group_aware` y se emplea un dataset de calibracion especifico (`calib-qwen-reasoning-multiturn-2048`) con 1.861 muestras y secuencias de 8.192 tokens, renderizadas con la plantilla de chat del modelo. El damp percent es de 0,05. La model card no documenta innovaciones tecnicas adicionales del modelo base ni del proceso de cuantizacion.
 
 ## Capacidades
-- Generacion de texto conversacional y continuacion de texto, segun el pipeline declarado (text-generation).
-- Procesamiento image-text-to-text segun los tags del repositorio, aunque la model card no detalla el alcance multimodal.
-- Inferencia con pesos de 4 bits en GPUs compatibles con GPTQ.
-- No se documentan en la informacion disponible capacidades de tool calling, function calling, razonamiento multi-paso, modo thinking, audio ni un listado concreto de idiomas.
-- El modelo base Qwen3.5-9B puede tener capacidades adicionales, pero esta ficha no puede confirmarlas sin datos del autor.
+
+- Generacion de texto y conversacion multi-turno (pipeline `text-generation`, etiqueta `conversational`).
+- Capacidad multimodal de entrada: el repositorio esta etiquetado como `image-text-to-text`, lo que sugiere soporte de imagenes junto con texto, aunque la model card no detalla el alcance de esta capacidad.
+- Razonamiento: el dataset de calibracion se denomina `reasoning-multiturn`, lo que indica que el modelo base esta orientado a tareas de razonamiento, aunque no se documentan capacidades concretas.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Modo de pensamiento (etiquetas think): no disponible en la informacion proporcionada.
+- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` indica que el artefacto es compatible con endpoints de Hugging Face.
 
 ## Casos de uso
-- Despliegue en GPUs de consumo: el checkpoint de 4 bits reduce la huella de memoria frente al BF16, lo que permite servir el modelo en tarjetas con 24 GB de VRAM como la RTX 4090, siempre validando la calidad contra el original.
-- Servicio de chat multi-turno en entornos con presupuesto de VRAM ajustado: util para prototipos y entornos de staging donde no se justifica una A100.
-- Evaluacion comparativa de cuantizaciones: sirve como artefacto de referencia para medir la perdida de calidad de GPTQ 4-bit frente a otros formatos (AWQ, GGUF) sobre el mismo modelo base.
-- Pipelines de generacion de texto por lotes: la cuantizacion de pesos reduce el coste por token en tareas de resumen o clasificacion donde la latencia no es critica.
-- Inferencia multimodal de entrada imagen-texto en prototipos: si se confirma la capacidad image-text-to-text del modelo base, puede usarse para descripcion de imagenes o extraccion de informacion de documentos escaneados.
-- Integracion en stacks basados en transformers: al usar safetensors y la libreria transformers, encaja en servicios existentes que ya cargan modelos con AutoModelForCausalLM o equivalentes.
+
+- Despliegue en infraestructura FPGA de Positron: el caso de uso principal y documentado es servir el modelo a traves del runtime `tron` en hardware FPGA, donde este build prioriza la fidelidad de ejecucion y la capacidad de despliegue sobre la portabilidad en GPU.
+- Evaluacion comparativa de cuantizaciones: usar este artefacto como referencia frente al modelo original Qwen/Qwen3.5-9B y a otras cuantizaciones (GGUF, AWQ) para medir el impacto de GPTQ 4-bit en la calidad de salida.
+- Prototipado de pipelines de generacion de texto con transformers: al estar en formato safetensors y libreria transformers, puede cargarse en entornos Python para pruebas de generacion conversacional.
+- Investigacion sobre calibracion de cuantizacion: el dataset de calibracion documentado (1.861 muestras de razonamiento multi-turno con secuencias de 8.192 tokens) sirve como referencia reproducible para estudiar el efecto de la calibracion en modelos de 9B.
+- Integracion en endpoints compatibles: la etiqueta `endpoints_compatible` permite desplegarlo en infraestructura de endpoints de Hugging Face para pruebas de inferencia gestionada.
+- Escenarios de entrada multimodal: dado el etiquetado `image-text-to-text`, puede emplearse en pruebas exploratorias de tareas imagen-texto, siempre que el runtime destino soporte dicha modalidad.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no reporta metricas de rendimiento ni de calidad (ni divergencia KL, ni exactitud, ni perplejidad) y que la validacion se gestiona internamente en Positron AI.
+
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no reporta metricas de rendimiento ni de calidad (ni KL-divergence, ni accuracy, ni perplexity) y que la validacion se gestiona internamente en Positron AI.
 
 ## Requisitos de hardware
-- VRAM estimada: con pesos de 4 bits y 9,65 mil millones de parametros, los pesos ocupan aproximadamente 5 GB; sumando overhead de runtime, cache KV y activaciones, se debe planificar un margen adicional que depende de la longitud de contexto (no disponible).
-- GPU recomendadas: no especificadas por el autor. Por tamano, una RTX 4090 (24 GB) o una A100/H100 son opciones razonables; el autor no confirma hardware objetivo.
-- GPU de consumo: previsiblemente cabe en tarjetas de 24 GB, pero no hay confirmacion oficial.
-- Opciones de despliegue: el autor no indica runtime objetivo. GPTQ es compatible con varios backends de inferencia, pero la model card no confirma ninguno; conviene verificar compatibilidad con la version de transformers indicada (5.11.0).
-- Latencia y throughput: no disponibles.
+
+- VRAM estimada para inferencia: no disponible. El recuento de parametros no esta verificado y la model card no ofrece cifras de memoria; no debe inferirse a partir del tamano del repositorio (25,7 GB).
+- GPU recomendadas: no disponible para este build. La model card advierte de que el artefacto esta optimizado para FPGA con el runtime `tron`, no para GPU de proposito general.
+- Compatibilidad con GPU de consumo: no disponible; se recomienda comparar con el modelo original y otras cuantizaciones antes de desplegar en GPU.
+- Opciones de despliegue: runtime `tron` de Positron AI sobre FPGA (objetivo documentado). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| positron-ai/Qwen_Qwen3.5-9B-ingest-best-gptq | 9,65 B | no disponible | GPTQ 4-bit | Apache 2.0 | Sin metricas publicadas |
-| Qwen/Qwen3.5-9B (modelo base) | 9,65 B | no disponible | BF16 original | Apache 2.0 | Referencia de calidad para validar la cuantizacion |
-| Otras cuantizaciones del mismo base | 9,65 B | no disponible | AWQ, GGUF, etc. | Apache 2.0 | No disponibles en la informacion proporcionada |
+| positron-ai/Qwen_Qwen3.5-9B-ingest-best-gptq | no disponible (9B segun identificador, no verificado) | no disponible | GPTQ 4-bit | Apache 2.0 | Hugging Face, 162 descargas |
+| Qwen/Qwen3.5-9B (modelo base) | no disponible (9B segun identificador) | no disponible | Sin cuantizar | Apache 2.0 | Hugging Face |
+| Otras cuantizaciones de Qwen3.5-9B (GGUF, AWQ) | no disponible | no disponible | GGUF / AWQ | Apache 2.0 (heredada) | no disponible en la informacion proporcionada |
 
-No se dispone de datos de rendimiento para establecer una comparativa cuantitativa con alternativas de la misma categoria.
+La comparativa se limita al modelo base y a formatos de cuantizacion alternativos; no se dispone de datos de rendimiento ni de especificaciones detalladas de los mismos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-- La cuantizacion GPTQ de 4 bits introduce perdida de calidad respecto al modelo en BF16; el autor no publica metricas que permitan cuantificarla.
-- La model card no documenta sesgos conocidos, riesgo de alucinacion ni limitaciones de contexto o idioma.
-- No se especifican los idiomas soportados; no se puede asumir cobertura multilingue sin verificacion.
-- La licencia Apache 2.0 permite uso comercial, pero se mantienen las restricciones del modelo base Qwen/Qwen3.5-9B; conviene revisar la licencia original antes de desplegar.
-- El repositorio tiene 208 descargas y 0 likes en el momento de la consulta; es un artefacto con poca validacion externa.
-- El autor no confirma el runtime ni el hardware objetivo, por lo que la compatibilidad con backends concretos debe probarse.
-- No se dispone de informacion sobre la precision de activaciones en produccion ni sobre el comportamiento en contextos largos.
+
+- La model card no publica ninguna metrica de calidad; no hay evidencia documentada del impacto de la cuantizacion GPTQ 4-bit en la precision del modelo.
+- El artefacto esta optimizado para FPGA y el runtime `tron`; su comportamiento en GPU de proposito general no esta garantizado y el propio autor recomienda comparar antes de desplegar.
+- La cuantizacion es de 4 bits con activaciones sin cuantizar y `desc_act` desactivado, lo que puede afectar a la fidelidad en tareas sensibles a la precision numerica.
+- No se documentan sesgos conocidos, riesgo de alucinacion ni limitaciones de idioma del modelo base en la informacion proporcionada.
+- La licencia Apache 2.0 permite uso comercial, pero se mantienen las restricciones de uso del modelo base Qwen/Qwen3.5-9B, segun indica la seccion de procedencia.
+- El recuento de parametros no esta verificado; no deben extraerse conclusiones de tamano de pesos ni de VRAM a partir del identificador ni del tamano del repositorio.
+- No se documenta soporte de tool calling, agentes ni capacidades multilingues, por lo que no deben asumirse en produccion sin validacion previa.
 
 ## Enlaces
+
 - Repositorio Hugging Face: https://huggingface.co/positron-ai/Qwen_Qwen3.5-9B-ingest-best-gptq
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.5-9B/blob/main/LICENSE

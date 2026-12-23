@@ -2,103 +2,104 @@
 
 ## Resumen
 
-Athena-Class Model C es un fine-tune QLoRA de `gemma-4-31B-it-ariadne`, una edicion de pesos derivada de Gemma 4 31B-it, desarrollado por el usuario slashreboot. El objetivo declarado del proyecto es modificar el comportamiento de razonamiento y la auto-descripcion del modelo dentro de las condiciones propias de un LLM: ventana de contexto, generacion token a token y pesos fijos durante la inferencia. Se trata de un release experimental de investigacion, no de un modelo de produccion.
+Athena-Class Model C es un ajuste fino (fine-tune) experimental de tipo QLoRA sobre el modelo base `slashreboot/gemma-4-31B-it-ariadne`, una edicion de pesos de Gemma 4 31B-it orientada a reducir bucles de repeticion. Lo desarrolla el usuario de Hugging Face `slashreboot` y se publica bajo licencia Apache 2.0 con el objetivo declarado de estudiar el recall en contexto largo, la calibracion y la forma en que un modelo de lenguaje describe su propia existencia como sistema.
 
-El modelo se entrena con un adaptador QLoRA de rango 336 y alpha 672 durante 2 epocas sobre un dataset interno denominado v2.1, que se fusiona de vuelta en bf16 y se publica en 13 shards de safetensors de unos 5 GB cada uno. Ademas se distribuye una cuantizacion Q8_0 en GGUF en un repositorio separado. La model card reporta mejoras en la supresion de bucles de repeticion y en recall de contexto largo respecto al modelo base, pero tambien un retroceso en calibracion frente a la version anterior Athena-Class Model A3.
+El modelo se entrena con un adaptador QLoRA de rango 336 y alpha 672 durante 2 epocas sobre el dataset v2.1, que despues se fusiona en los pesos bf16 y se distribuye en 13 shards safetensors de unos 5 GB cada uno (62,6 GB de repositorio). Segun la model card, conserva la edicion de pesos de Ariadne en las 16 matrices implicadas y reduce los bucles duros de repeticion a 0 de 48 ejecuciones frente a 26 de 48 del Gemma 4 31B-it original.
 
-La relevancia actual es acotada: es un trabajo de investigacion sobre metacognicion, calibracion y comportamiento en contexto largo, con conjuntos de prueba pequenos y ejecutados por un solo evaluador. Los resultados deben interpretarse como direccionales.
+Su relevancia es acotada pero concreta: es una publicacion de investigacion reproducible (incluye scripts de entrenamiento, fusion, evaluacion y resultados crudos en un zip) que documenta pruebas de recall entre ~41k y 240k tokens, calibracion y comportamiento agente, todo ejecutado en llama.cpp sobre la cuantizacion Q8_0 GGUF.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Gemma 4 31B-it via `gemma-4-31B-it-ariadne`) |
-| Parametros totales | 31B (segun el nombre del modelo base) |
-| Parametros activos | no disponible |
-| Longitud de contexto | Probes realizados hasta ~240k tokens; ventana nominal no disponible |
-| Tipos de cuantizacion | bf16 (safetensors), Q8_0 (GGUF) |
-| Idiomas soportados | Ingles (`en`) |
+| Arquitectura | Transformer (derivado de Gemma 4 31B-it, sin detalles adicionales en la informacion disponible) |
+| Parametros totales | 31B (segun el nombre del modelo base; recuento no verificado) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | Probado entre ~41k y 240k tokens; longitud maxima oficial no disponible |
+| Tipos de cuantizacion | Q8_0 GGUF publicado en repositorio separado; pesos bf16 safetensors |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 (con enlace a la licencia de Gemma 4) |
-| Formato de pesos | safetensors (13 shards, ~5 GB cada uno), GGUF (Q8_0) |
+| Formato de pesos | safetensors (bf16, 13 shards) y GGUF (Q8_0) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `gemma-4-31B-it-ariadne`, una edicion de pesos de Gemma 4 31B-it orientada a mitigar bucles de repeticion. Sobre esa base se aplica un adaptador QLoRA de rango 336 y alpha 672, entrenado durante 2 epocas sobre el dataset v2.1, y se fusiona en los pesos en bf16. La edicion de Ariadne se preserva tras el merge: la model card indica que la lectura a lo largo de la direccion editada se mantiene entre -0.6241 y -0.6249, frente a -0.6244 a -0.6247 en Ariadne y 1.0 en el modelo stock, en las 16 matrices de pesos afectadas.
+El modelo parte de `gemma-4-31B-it-ariadne`, una edicion de pesos de Gemma 4 31B-it que modifica 16 matrices de pesos para atacar bucles de repeticion. Sobre esa base se aplica un adaptador QLoRA de rango 336 y alpha 672, entrenado durante 2 epocas sobre el dataset v2.1 (publicado como `slashreboot/athena-class-model-c-DATASET`), y se fusiona de vuelta a bf16.
 
-No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset v2.1 ni si se emplearon tecnicas de RLHF o DPO. La model card menciona que se usa la plantilla de chat oficial de Gemma 4 y que las pruebas se ejecutaron en llama.cpp con `--jinja`. Tambien se probo una variante de plantilla que no reinyecta razonamiento previo en turnos posteriores, con resultados practicamente equivalentes (61 de 67 probes superados con la plantilla stock frente a 60 de 67 con la variante fija).
+Tras la fusion, la model card reporta que la edicion de Ariadne sigue presente: la lectura a lo largo de la direccion editada se mantiene entre -0.6241 y -0.6249, frente a -0.6244/-0.6247 en Ariadne y 1.0 en el modelo original. En la prueba de bucles de Ariadne, Model C registra 0 de 48 bucles duros, frente a 4 de 48 de Ariadne Q8_0 y 26 de 48 del Gemma 4 stock. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto en ingles con razonamiento multi-paso.
-- Recall de contexto largo: la model card reporta 34 de 36 preguntas de recall correctas en probes de ~41k a ~176k tokens.
-- Supresion de bucles de repeticion: 0 de 48 ejecuciones con bucle duro en la prueba de estres, frente a 26 de 48 del modelo stock y 4 de 48 de Ariadne Q8_0.
-- Fidelidad a documentos: al pedirle que reporte lo que dicen unas notas, devuelve los valores de las notas incluso cuando contradicen hechos conocidos.
-- Metacognicion y calibracion: evaluado en un conjunto duro de metacognicion y calibracion (con resultados inferiores a Model A3).
-- Razonamiento matematico y cientifico: evaluado en AIME 2026 y GPQA Diamond.
-- Integracion en arneses de agente: probado dentro del arnes Hermes Agent.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades multimodales (vision, audio): no disponibles.
+- Generacion de texto conversacional en ingles.
+- Razonamiento de multiples pasos, con soporte de modo de razonamiento (etiquetas think) segun la plantilla de chat oficial de Gemma 4.
+- Recall en contexto largo: la model card reporta 34 de 36 preguntas de recall correctas en sondas de ~41k a 176k tokens, y pruebas hasta ~240k tokens.
+- Reporte fiel de documentos: cuando se le pide informar de lo que dicen unas notas, devuelve los valores de las notas incluso si contradicen hechos conocidos.
+- Capacidad de agente: probado dentro del arnes Hermes Agent (61 de 67 sondas superadas con la plantilla oficial).
+- Metacognicion y calibracion: evaluado en un conjunto duro de metacognicion y calibracion (aunque con resultados inferiores a la version anterior A3).
+- Multimodalidad de entrada: el pipeline declarado es `image-text-to-text` y la libreria es `transformers`, pero la model card no detalla capacidades de vision mas alla de la herencia de Gemma 4.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Investigacion sobre metacognicion y calibracion: el modelo esta disenado para estudiar como un LLM describe su propia existencia y su nivel de confianza; es adecuado como sujeto de estudio en experimentos de auto-descripcion y calibracion, con la advertencia de que sus resultados en calibracion empeoran respecto a A3.
-- Analisis de documentos largos con fidelidad literal: en tareas donde se necesita que el modelo reporte exactamente lo que dicen unas notas o un expediente, incluso si contradicen conocimiento comun, el modelo mantiene los valores del documento en todas las ejecuciones reportadas.
-- Procesamiento de contextos extensos (41k-176k tokens): util para resumen o extraccion sobre documentos muy largos, aprovechando su recall medido y su menor tendencia a entrar en bucles de repeticion en comparacion con el modelo stock.
-- Evaluacion de agentes en arneses de terceros: se ha probado dentro de Hermes Agent, por lo que sirve para validar comportamiento de agentes multi-paso en contexto largo.
-- Benchmarking de mitigacion de repeticion: como referencia para comparar tecnicas de edicion de pesos (Ariadne) y fine-tuning QLoRA sobre bucles de repeticion en modelos de 31B.
-- Reproducibilidad de investigacion: el repositorio incluye script de entrenamiento, log, script de merge, codigo de evaluacion y resultados crudos en un zip, lo que lo hace adecuado para replicar experimentos de fine-tuning sobre Gemma 4.
-- Razonamiento matematico y cientifico exploratorio: evaluado en AIME 2026 y GPQA Diamond, aunque sin comparacion con modelos frontera.
+- Investigacion sobre bucles de repeticion: el modelo sirve como referencia reproducible para estudiar como un ajuste QLoRA sobre una edicion de pesos reduce los bucles duros (0/48 frente a 26/48 del stock), con scripts y resultados crudos incluidos en el zip de reproduccion.
+- Evaluacion de recall en contexto largo: adecuado para experimentos que requieran recuperar informacion dispersa en ventanas de 40k a 240k tokens, como analisis de documentos extensos o registros de conversacion largos.
+- Estudio de calibracion y metacognicion: util como sujeto de pruebas en conjuntos de calibracion (Brier score, precision de autoinforme) para comparar tecnicas de ajuste fino.
+- Pruebas de fidelidad documental: escenarios donde el modelo debe reportar lo que dicen unas notas aunque contradigan conocimiento comun, por ejemplo en tareas de extraccion sobre documentacion interna.
+- Ejecucion de agentes en local: integrable en arneses tipo Hermes Agent mediante llama.cpp con `--jinja`, con la plantilla de chat oficial de Gemma 4.
+- Despliegue cuantizado en entornos con GPU limitada: la version Q8_0 GGUF permite inferencia en llama.cpp sin necesidad de cargar los 13 shards bf16.
+- Reproduccion academica: el paquete de reproduccion (script de entrenamiento, log, script de fusion, codigo de evaluacion y resultados crudos) facilita replicar o auditar cada experimento.
 
 ## Benchmarks y rendimiento
 
-| Prueba | Model C | Ariadne Q8_0 | Gemma 4 31B-it stock | Notas |
-|---|---|---|---|---|
-| Bucles duros de repeticion (48 ejecuciones) | 0 de 48 | 4 de 48 | 26 de 48 | Prueba de estres de recall duro |
-| Recall en contexto largo (36 preguntas) | 34 de 36 | no disponible | no disponible | Probes de ~41k a ~176k tokens |
-| Duracion de la escalera de contexto largo | ~37 min | no disponible | no disponible | A3: ~82 min con otros ajustes de sampler |
-| Metacognicion dura (accuracy) | 0.944 | no disponible | no disponible | Model A3: 0.986 |
-| Metacognicion dura (Brier score) | 0.0525 | no disponible | no disponible | Model A3: 0.0248 (menor es mejor) |
-| Fidelidad a notas contradictorias | Valores de las notas en todas las ejecuciones | no disponible | no disponible | Sin cifra exacta publicada |
-| Plantilla stock vs fija (Hermes Agent) | 61 de 67 vs 60 de 67 | no disponible | no disponible | A/B de plantilla de chat |
+| Prueba | Athena-Class Model C | Referencia |
+|---|---|---|
+| Bucles duros de repeticion (prueba de recall estresante) | 0 de 48 | Gemma 4 31B-it stock: 26 de 48; Ariadne Q8_0: 4 de 48 |
+| Recall en contexto largo (~41k-176k tokens) | 34 de 36 correctas | no disponible |
+| Duracion de la escalera de contexto largo | ~37 minutos | Athena-Class Model A3: ~82 minutos |
+| Metacognicion dura (precision) | 0.944 | Athena-Class Model A3: 0.986 |
+| Metacognicion dura (Brier score) | 0.0525 | Athena-Class Model A3: 0.0248 |
+| Arnes Hermes Agent (plantilla oficial) | 61 de 67 sondas | Plantilla fija sin replay de razonamiento: 60 de 67 |
+| Fidelidad a notas contradictorias | Valores de las notas en todas las ejecuciones | no disponible |
 
-No se han publicado resultados numericos de AIME 2026 ni GPQA Diamond en la informacion disponible, solo la mencion de que se evaluaron. No hay comparacion con modelos frontera.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni comparaciones con modelos frontera en la informacion disponible. La propia model card advierte que los conjuntos de prueba son pequenos, internos, ejecutados por un unico evaluador con sus propios scorers y en su mayoria una sola vez, por lo que los resultados deben tratarse como direccionales.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita en la informacion proporcionada. Para un modelo de 31B en bf16 se requiere aproximadamente 62 GB de VRAM solo para pesos; en Q8_0, del orden de 33 GB. Estos calculos son estimaciones basadas en el tamano del modelo, no datos publicados en la model card.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Cabe en consumer GPU: no disponible; por tamano, un modelo de 31B en Q8_0 no cabe en GPUs consumer de 24 GB sin cuantizaciones adicionales no publicadas.
-- Opciones de despliegue: llama.cpp (con `--jinja`, usado en todas las pruebas de la model card); transformers (libreria declarada). vLLM, Ollama y TGI no se mencionan.
-- Latencia y throughput: no disponible. La model card reporta duraciones totales de la escalera de contexto largo (~37 min para Model C, ~82 min para A3), pero no throughput por token.
+- VRAM estimada para inferencia: no disponible de forma explicita. El repositorio bf16 ocupa 62,6 GB en 13 shards, lo que implica del orden de 62 GB o mas de VRAM para cargar los pesos sin cuantizar; la version Q8_0 GGUF reduce el requisito aproximadamente a la mitad, aunque no se publica una cifra exacta.
+- GPU recomendadas: no disponible en la informacion proporcionada. Por tamano de pesos, los pesos bf16 completos no caben en GPU de consumo; la cuantizacion Q8_0 esta pensada para ejecucion en llama.cpp.
+- GPU de consumo: no disponible; no se indica que quepa en tarjetas consumer en ninguna cuantizacion.
+- Opciones de despliegue: llama.cpp (todos los tests de la model card se ejecutaron con `--jinja` sobre el GGUF Q8_0), transformers (libreria declarada), y el tag `endpoints_compatible` sugiere compatibilidad con endpoints de Hugging Face. vLLM, TGI y Ollama no se mencionan.
+- Latencia y throughput: no se publican cifras de tokens por segundo. Como referencia de tiempo total, la escalera completa de pruebas de contexto largo (~41k a 176k tokens) tardo unos 37 minutos en Model C frente a unos 82 minutos en Model A3, con ajustes de sampler distintos.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Athena-Class Model C | 31B | Probes hasta ~240k | 0/48 bucles duros; 34/36 recall; calibracion 0.944 accuracy / 0.0525 Brier | Apache 2.0 | Hugging Face (safetensors + GGUF Q8_0) |
-| Athena-Class Model A3 | no disponible | no disponible | 0.986 accuracy / 0.0248 Brier en metacognicion; ~82 min en escalera de contexto | no disponible | no disponible en esta busqueda |
-| Gemma 4 31B-it (stock) | 31B | no disponible | 26/48 bucles duros en prueba de estres | Licencia Gemma 4 | Publico |
-| gemma-4-31B-it-ariadne | 31B | no disponible | 4/48 bucles duros | Apache 2.0 (segun este repo) | Hugging Face |
+| Athena-Class Model C | 31B (no verificado) | Probado hasta ~240k tokens | 0/48 bucles duros; 34/36 recall; metacognicion 0.944 | Apache 2.0 | safetensors bf16 + GGUF Q8_0 |
+| Gemma 4 31B-it (stock) | 31B | no disponible | 26/48 bucles duros en la misma prueba | Licencia Gemma 4 | Hugging Face |
+| gemma-4-31B-it-ariadne | 31B | no disponible | 4/48 bucles duros; edicion de 16 matrices | Apache 2.0 (segun repo) | Hugging Face |
+| Athena-Class Model A3 | no disponible | no disponible | Metacognicion 0.986, Brier 0.0248; ~82 min en escalera | no disponible | version anterior de la familia |
 
-No se dispone de comparacion con modelos frontera ni con alternativas de otros laboratorios en la informacion proporcionada.
+No se dispone de comparaciones con modelos frontera ni con alternativas de otros desarrolladores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Conjuntos de prueba pequenos, ejecutados por un solo evaluador con scorers propios; la mayoria de probes se ejecutaron una o pocas veces. Los resultados son direccionales, no concluyentes.
-- Retroceso en calibracion frente a Athena-Class Model A3: menor accuracy (0.944 vs 0.986) y peor Brier score (0.0525 vs 0.0248) en el conjunto duro de metacognicion.
-- Solo soporta ingles (`en`); no hay evidencia de capacidades multilingues.
-- No se ha comparado con ningun modelo frontera, por lo que no hay referencia externa de rendimiento.
-- La licencia es Apache 2.0, pero el enlace de licencia apunta a la licencia de Gemma 4; conviene revisar los terminos de uso comercial de Gemma 4 antes de desplegar en produccion.
-- La plantilla de chat oficial de Gemma 4 puede reinyectar razonamiento previo en turnos posteriores de una conversacion; existe una variante que lo evita, aunque en el A/B reportado las puntuaciones fueron similares.
-- Riesgo de alucinacion: no se reportan metricas especificas de alucinacion; el modelo prioriza fidelidad a los documentos sobre conocimiento comun cuando ambos entran en conflicto, lo que puede ser indeseable en escenarios donde el conocimiento comun debe prevalecer.
-- El repositorio de safetensors figura con tamano 0.0 GB en los metadatos de Hugging Face pese a declararse 13 shards de ~5 GB; conviene verificar la disponibilidad real de los archivos antes de descargar.
-- Modelo experimental de investigacion: no hay garantias de estabilidad en produccion ni soporte del autor mas alla de los materiales de reproduccion publicados.
+- Resultados experimentales: conjuntos de prueba pequenos, internos, con scorers propios y en su mayoria una sola ejecucion; la model card pide tratarlos como direccionales.
+- Metacognicion inferior a la version anterior: 0.944 de precision y 0.0525 de Brier frente a 0.986 y 0.0248 de Model A3.
+- Solo ingles: el campo `language` declara unicamente `en`; no hay soporte multilingue documentado.
+- Sin comparacion con modelos frontera: no se ha evaluado frente a modelos de referencia del sector.
+- Plantilla de chat: la plantilla oficial de Gemma 4 puede reinyectar razonamiento previo en turnos posteriores; se probo una variante sin replay con resultados similares (60/67 frente a 61/67), pero el riesgo de arrastre de razonamiento persiste si se usa la plantilla por defecto.
+- Licencia: aunque el campo declara Apache 2.0, el enlace de licencia apunta a la licencia de Gemma 4; conviene revisar las condiciones de uso comercial de la familia Gemma antes de desplegar en produccion.
+- Recuento de parametros no verificado: el tamano de 31B procede del nombre del modelo base; no se infiere VRAM ni tamano de pesos a partir de el.
+- Riesgo de alucinacion: no se documenta una evaluacion especifica de alucinacion; la prueba de fidelidad a notas solo cubre el caso de reportar valores de un documento dado.
+- Orientado a investigacion: la model card lo presenta como una release experimental de investigacion, sin garantias de robustez en produccion.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/slashreboot/athena-class-model-c
+- Modelo en Hugging Face: https://huggingface.co/slashreboot/athena-class-model-c
 - Repositorio GGUF Q8_0: https://huggingface.co/slashreboot/athena-class-model-c-GGUF
-- Modelo base (Ariadne): https://huggingface.co/slashreboot/gemma-4-31B-it-ariadne
+- Modelo base: https://huggingface.co/slashreboot/gemma-4-31B-it-ariadne
+- Dataset de entrenamiento: https://huggingface.co/datasets/slashreboot/athena-class-model-c-DATASET
+- Paquete de reproduccion: https://huggingface.co/slashreboot/athena-class-model-c/blob/main/model_c_reproduction_2026-12-16.zip
 - Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
 - Licencia Apache 2.0: https://opensource.org/licenses/Apache-2.0
-- Materiales de reproduccion: https://huggingface.co/slashreboot/athena-class-model-c/blob/main/model_c_reproduction_2026-12-16.zip
+- Modelos cuantizados derivados: https://huggingface.co/models?other=base_model%3Aquantized%3Aslashreboot%2Fathena-class-model-c

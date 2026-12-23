@@ -2,98 +2,109 @@
 
 ## Resumen
 
-El modelo `tahamajs/qwen-2.5-0.5b-progressive-token-pruning-wikitext2` es un checkpoint derivado de Qwen2.5-0.5B en el que se han sustituido quirúrgicamente 18 de las 24 capas de atención del decodificador por el módulo de atención `progressive_token_pruning` (PTP v2) del registro `ATTENTION_REGISTRY` del proyecto NeuralOps. Lo desarrolla el usuario tahamajs como parte del "NeuralOps Qwen Attention Zoo", una iniciativa que experimenta con mecanismos de atención subcuadrática aplicados a modelos ya entrenados y recuperados mediante destilación de conocimiento.
+`qwen-2.5-0.5b-progressive-token-pruning-wikitext2` es un checkpoint experimental publicado por el usuario `tahamajs` dentro del proyecto NeuralOps (Attention Zoo). Se trata de una cirugia de atencion sobre el modelo base `Qwen/Qwen2.5-0.5B`: 18 de las 24 capas del decoder han sido sustituidas por el modulo `ProgressiveTokenPruning` (PTP v2), una atencion subcuadratica que reduce el conjunto de claves/valores antes de calcular la atencion, mientras que 6 capas (indices 3, 7, 11, 15, 19 y 23) conservan atencion cuadratica completa como anclas.
 
-El objetivo es doble: por un lado, demostrar que es viable reemplazar atención cuadrática estándar por atención con poda progresiva de tokens en un transformer causal sin colapsar el modelo; por otro, servir como artefacto de referencia para comparar mecanismos de atención alternativos sobre una base común (Qwen2.5-0.5B). La recuperación se realiza en dos etapas de destilación de conocimiento sobre WikiText-2, reduciendo la perplejidad de validación de 58,69 (tras la cirugía, sin entrenamiento) a 15,61.
+El checkpoint se ha recuperado mediante destilacion de conocimiento en dos etapas sobre WikiText-2 (`Salesforce/wikitext`, split de validacion), reduciendo la perplejidad causal de 58,69 (baseline post-cirugia) a 15,61. El modelo no se distribuye como pesos completos, sino como un artefacto de pesos de atencion (`attention_weights.safetensors`, 163,48 MB) que debe cargarse sobre el Qwen2.5-0.5B original aplicando previamente la cirugia con el adaptador `QwenAttentionAdapter`.
 
-Se trata de un modelo de 0,5 mil millones de parámetros con contexto nativo de Qwen2.5 (no se especifica en la información disponible el contexto conservado tras la cirugía), pesos publicados únicamente como artefacto de atención (`attention_weights.safetensors`, 163,48 MB), licencia MIT e idioma declarado inglés. No es un modelo listo para producción directa: requiere cargar la base Qwen2.5-0.5B, aplicar la cirugía con la API de NeuralOps y cargar los pesos de atención.
+Su relevancia es principalmente de investigacion: sirve como referencia reproducible para evaluar si una atencion subcuadratica con poda progresiva de tokens puede mantener calidad de lenguaje en un modelo pequeno, y como banco de pruebas para el ecosistema NeuralOps. No es un modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2) con atencion hibrida: 18/24 capas con `progressive_token_pruning` (PTP v2) y 6/24 capas con atencion cuadratica completa en indices [3, 7, 11, 15, 19, 23]; patron `hybrid_3_1` |
-| Parametros totales | 0,5 mil millones (heredados de Qwen2.5-0.5B; no se especifica recuento exacto en la informacion disponible) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no se especifica el contexto conservado; el entrenamiento uso `seq_len=512`) |
-| Tipos de cuantizacion | no disponible (solo se publican pesos FP16 en safetensors) |
-| Idiomas soportados | en (ingles) |
+| Arquitectura | Transformer decoder-only (Qwen2) con atencion hibrida 3:1: 18/24 capas con `ProgressiveTokenPruning` y 6/24 capas con atencion cuadratica completa en indices [3, 7, 11, 15, 19, 23] |
+| Parametros totales | No disponible de forma explicita en la model card; el modelo base `Qwen/Qwen2.5-0.5B` tiene aproximadamente 0,5 mil millones |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible de forma explicita; el entrenamiento de destilacion uso `seq_len=512`. El modelo base Qwen2.5-0.5B soporta hasta 32.768 tokens |
+| Tipos de cuantizacion | No disponible (el checkpoint se publica en FP16/safetensors; no se documentan variantes GGUF, AWQ ni GPTQ) |
+| Idiomas soportados | Ingles (`en` declarado en la model card) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (`attention_weights.safetensors`, 163,48 MB) + `config.json` + `tokenizer.json` |
+| Formato de pesos | `attention_weights.safetensors` (163,48 MB), `config.json` (2,2 KB), `tokenizer.json` (10,89 MB), `training_metrics.json` (375 B). No es un checkpoint completo: requiere cargar el Qwen2.5-0.5B base y aplicar la cirugia antes de cargar los pesos |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-0.5B: un transformer decoder-only con 24 capas, 14 cabezas de consulta, 2 cabezas KV (GQA), `head_dim=64` y `hidden_size=896`. Sobre esta base se aplica una "cirugia" que sustituye la atención de 18 capas por el módulo `ProgressiveTokenPruning` mediante `QwenAttentionAdapter`, que expande automáticamente las 2 cabezas KV a 7 cabezas por consulta (factor 7x) y respeta el contrato de `o_proj` único. Las 6 capas restantes (índices 3, 7, 11, 15, 19, 23) conservan atención cuadrática completa como anclas de estabilidad.
+El modelo parte de `Qwen/Qwen2.5-0.5B`, un transformer decoder-only con 24 capas, `hidden_size=896`, 14 cabezas de query, 2 cabezas KV (GQA 7:1) y `head_dim=64`. La cirugia reemplaza la atencion en 18 capas mediante `QwenAttentionAdapter`, que gestiona la expansion de cabezas KV (14:2) y aplica el contrato de `o_proj` unico. El modulo `ProgressiveTokenPruning` (PTP v2) puntua cada token con una red de puntuacion por capa, fuerza a conservar el primer token (BOS/CLS) y selecciona `k = ceil(L * keep_ratio)` tokens: en modo causal mantiene el primer token y los `k-1` ultimos, de forma que no hay fuga de futuro ni perdida de claves en el paso 0. Despues calcula la atencion sobre el conjunto reducido de claves/valores y devuelve la forma original `(B, L, D)`. Soporta atencion causal, bidireccional y cross-attention; no soporta GQA nativo ni RoPE nativo segun la tabla de capacidades del modulo.
 
-El mecanismo PTP v2 funciona en el forward de la siguiente forma: puntúa cada token con una red `score_network` por capa (o un scorer compartido opcional), fuerza la retención del primer token (BOS/CLS), selecciona `k = ceil(L · keep_ratio)` tokens —en modo causal, el primer token más los últimos `k-1` para no filtrar futuro—, calcula atención solo sobre ese subconjunto reducido de claves/valores y devuelve la forma original `(B, L, D)`. Si no hay poda efectiva y no hay caché, usa la ruta rápida SDPA. El módulo soporta modo causal, bidireccional y cross-attention, pero no soporta GQA nativo ni RoPE declarado (`supports_rope: N/A`).
-
-El entrenamiento consistió en dos etapas de destilación de conocimiento sobre WikiText-2 (`wikitext-2-raw-v1`), con `seq_len=512`, `grad_accum=4`, `topk=64` y 345 pasos totales en 180,1 s. La etapa 1 (alineación con backbone congelado, 104 pasos, 54,4 s) omite el `lm_head` y usa MSE/coseno sobre estados ocultos por capa con peso 0,25. La etapa 2 (destilación de representaciones multicapa, 241 pasos, 125,5 s) usa MSE/coseno con peso 0,50. El pico de VRAM fue de 15.063 MB en FP16 con autocast y parámetros maestros FP32.
+El entrenamiento consistio en destilacion de conocimiento en dos etapas sobre WikiText-2 (`wikitext-2-raw-v1`). La etapa 0 (baseline zero-shot tras la cirugia) arrojo una perplejidad causal de 58,69. La etapa 1 (alineamiento con backbone congelado) duro 104 pasos (54,4 s) con `lm_head` desactivado y perdida de MSE y coseno por capa (peso 0,25). La etapa 2 (destilacion de representaciones multicapa) duro 241 pasos (125,5 s) con MSE y coseno por capa (peso 0,50). En total, 345 pasos de optimizacion en 180,1 s con `seq_len=512`, `grad_accum=4` y `topk=64`. El pico de VRAM fue de 15.063 MB en FP16 con autocast y parametros maestros del estudiante en FP32.
 
 ## Capacidades
 
-- Generación de texto autoregresiva causal en inglés, heredada de Qwen2.5-0.5B.
-- Atención subcuadrática con poda progresiva de tokens: reduce el coste de atención manteniendo la forma de salida original.
-- Soporte de modo causal, bidireccional y cross-attention en el módulo PTP (según la tabla de capacidades del módulo).
-- Compatible con el ecosistema `transformers` mediante `AutoModelForCausalLM` más la función `apply_qwen_attention_surgery` de NeuralOps.
-- Carga directa a través de la API de NeuralOps Hub (`load_surgeried_model`).
-- No se declaran capacidades de tool calling, agentes, visión, audio ni modo "thinking" en la información disponible.
-- Capacidad multilingüe: no disponible (solo se declara inglés).
+- Generacion de texto autoregresiva en ingles (pipeline `text-generation`).
+- Razonamiento basico y generacion de codigo heredados del modelo base Qwen2.5-0.5B, aunque degradados por la cirugia y la destilacion limitada a WikiText-2.
+- Soporte de atencion causal, bidireccional y cross-attention a nivel de modulo, lo que permite reutilizar el bloque en configuraciones encoder-decoder.
+- Poda progresiva de tokens con `keep_ratio` configurable por capa, con modo causal seguro (sin fuga de futuro).
+- Compatibilidad con el ecosistema NeuralOps (`load_surgeried_model`) y con `transformers` mediante el flujo manual de cirugia + carga de pesos.
+- No se documenta soporte de tool calling, function calling, modo thinking, vision, audio ni agentes multi-paso.
 
 ## Casos de uso
 
-- Investigación sobre atención subcuadrática: sirve como artefacto reproducible para comparar PTP v2 frente a atención cuadrática estándar sobre una base común (Qwen2.5-0.5B) midiendo perplejidad en WikiText-2.
-- Experimentos de destilación de conocimiento: el par de etapas (alineación con backbone congelado y destilación de representaciones multicapa) documentado con telemetría permite replicar el pipeline sobre otros modelos pequeños.
-- Prototipado de modelos compactos con atención eficiente: útil para validar en local (0,5B, 163 MB de pesos de atención) si un esquema de poda de tokens preserva calidad antes de escalar a modelos mayores.
-- Benchmarking de mecanismos de atención: la estructura `hybrid_3_1` con anclas cuadráticas permite aislar el efecto de la poda por capas y medir su impacto en perplejidad.
-- Base para fine-tuning posterior: al estar bajo licencia MIT y ser un checkpoint de Qwen2.5-0.5B, puede servir como punto de partida para tareas de generación de texto en inglés con atención eficiente.
-- Educación y divulgación técnica: ejemplo didáctico de cirugía de atención, contratos de adaptador (`QwenAttentionAdapter`) y recuperación por KD con métricas detalladas (PPL pre/post, pasos, VRAM).
+- Investigacion en atencion subcuadratica: banco de pruebas reproducible para medir el impacto de PTP v2 frente a atencion cuadratica completa en un modelo de 0,5B, usando la perplejidad en WikiText-2 como metrica de referencia.
+- Comparativa de patrones de cirugia: el patron `hybrid_3_1` (18 capas podadas, 6 anclas cuadraticas) permite estudiar cuantas capas cuadraticas son necesarias para mantener calidad, variando el patron en experimentos controlados.
+- Validacion de tecnicas de destilacion: las dos etapas documentadas (alineamiento con backbone congelado y destilacion multicapa) sirven como receta para recuperar modelos tras cirugias agresivas de atencion.
+- Prototipado de inferencia con memoria reducida: la poda de tokens reduce el coste de atencion en secuencias largas, util para experimentos de eficiencia en GPUs consumer pequenas.
+- Educacion y divulgacion: ejemplo practico de como sustituir bloques de atencion en un modelo Hugging Face y cargar pesos parciales con `strict=False`.
+- Base para fine-tuning posterior: al estar bajo licencia MIT y mantener la arquitectura Qwen2, puede servir de punto de partida para experimentos de ajuste en tareas especificas en ingles.
+- Evaluacion de robustez de GQA tras expansion de cabezas KV: el adaptador expande 2 cabezas KV a 14, lo que permite medir el coste de esa expansion en calidad.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados, `verified: false`):
+Datos declarados por el autor en el `model-index` de la model card (no verificados):
 
-| Benchmark | Metrica | Valor | Notas |
-|---|---|---|---|
-| WikiText-2 (`wikitext-2-raw-v1`, validation) | Perplejidad | 15,61 | PPL final tras KD |
-| WikiText-2 (Stage 0, post-cirugia sin KD) | Perplejidad | 58,69 | Baseline zero-shot tras cirugia |
-| Delta de perplejidad | Δ | -43,08 | Recuperacion por destilacion |
+| Benchmark | Metrica | Valor |
+|---|---|---|
+| WikiText-2 (`wikitext-2-raw-v1`, validation) | Perplejidad | 15,61 |
+
+Telemetria de destilacion declarada por el autor:
+
+| Metrica / Etapa | Valor | Notas |
+|---|---|---|
+| Perplejidad causal pre-KD (etapa 0) | 58,69 | Baseline zero-shot tras la cirugia |
+| Perplejidad causal post-KD | 15,61 | Perplejidad final de validacion |
+| Delta de perplejidad | -43,08 | Recuperacion tras destilacion |
+| Etapa 1 (alineamiento con backbone congelado) | 104 pasos (54,4 s) | `lm_head` desactivado; MSE y coseno por capa (0,25) |
+| Etapa 2 (destilacion de representaciones multicapa) | 241 pasos (125,5 s) | MSE y coseno por capa (0,50) |
+| Pasos totales / tiempo | 345 pasos / 180,1 s | `seq_len=512`, `grad_accum=4`, `topk=64` |
+| Pico de VRAM | 15.063 MB | FP16 autocast con parametros maestros en FP32 |
 
 No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; por tamano (0,5B) y pesos FP16 (163,48 MB de atencion mas el backbone Qwen2.5-0.5B), la inferencia en FP16 deberia caber holgadamente en GPUs de consumo con 4-8 GB, aunque no se confirma en la informacion disponible.
-- VRAM de entrenamiento documentada: 15.063 MB de pico en la destilacion (FP16 autocast, maestros FP32, `seq_len=512`).
-- GPU recomendadas: no especificadas por el autor; para el pipeline de entrenamiento se uso una GPU con al menos ~15 GB (clase RTX 4090 / A10 / L4 en adelante).
-- Cabe en GPU de consumo: muy probablemente si, dado el tamano de 0,5B, pero no confirmado en la documentacion.
-- Opciones de despliegue: `transformers` + `neuralops` (via `load_surgeried_model` o `apply_qwen_attention_surgery`); no se mencionan vLLM, llama.cpp, Ollama ni TGI, y el modulo PTP es una atencion personalizada (`is_custom_attention: Yes`), lo que limita la compatibilidad con runtimes estandar.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el modelo base Qwen2.5-0.5B en FP16 ocupa aproximadamente 1 GB de pesos; con el checkpoint cirugio y overhead de atencion, se estima entre 1,5 y 2,5 GB en FP16 para secuencias cortas. No se documenta una cifra oficial de inferencia.
+- VRAM para entrenamiento/destilacion: 15.063 MB de pico en FP16 con autocast y parametros maestros en FP32, segun la model card.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para inferencia en FP16 (RTX 3050, RTX 4060, RTX 4090, A100, H100). Para reproducir la destilacion se necesita al menos una GPU de 16 GB (RTX 4090, A100 40GB, H100).
+- Cabe en GPU consumer: si, en GPUs consumer con 4 GB o mas de VRAM.
+- Opciones de despliegue: `transformers` con el flujo manual de cirugia (`apply_qwen_attention_surgery` + carga de `attention_weights.safetensors`), o la API `neuralops.hub.load_surgeried_model`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ya que el checkpoint no es un modelo completo y requiere el adaptador de atencion.
+- Latencia y throughput estimados: no disponibles. La model card solo reporta tiempos de entrenamiento (180,1 s para 345 pasos).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Atencion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Perplejidad WikiText-2 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (PTP v2, hybrid_3_1) | 0,5B | no disponible | Hibrida (18/24 PTP + 6/24 cuadratica) | MIT | Pesos de atencion en HF (requiere cirugia) |
-| Qwen/Qwen2.5-0.5B (base) | 0,5B | 32.768 tokens (contexto nativo de Qwen2.5, segun documentacion publica del modelo base) | Cuadratica estandar con GQA | Apache 2.0 | Pesos completos en HF |
-| Modelos 0,5B de la familia Qwen2.5 (p. ej. variantes instruct) | 0,5B | 32.768 tokens | Cuadratica estandar | Apache 2.0 | Pesos completos en HF |
+| `tahamajs/qwen-2.5-0.5b-progressive-token-pruning-wikitext2` | ~0,5B (base) | No disponible (entrenado a 512) | 15,61 (declarado) | MIT | Hugging Face, requiere cirugia |
+| `Qwen/Qwen2.5-0.5B` (base) | ~0,5B | 32.768 tokens | No disponible en la informacion | Apache 2.0 (segun el modelo base) | Hugging Face, checkpoint completo |
+| `Qwen/Qwen2.5-0.5B-Instruct` | ~0,5B | 32.768 tokens | No disponible en la informacion | Apache 2.0 (segun el modelo base) | Hugging Face, checkpoint completo |
 
-La comparativa directa con alternativas de atención subcuadratica (Mamba, RWKV, linear attention) no esta disponible en la informacion proporcionada.
+La comparativa con otras alternativas de atencion subcuadratica (por ejemplo, modelos con attention linear o SSM) no esta disponible en la informacion proporcionada. La diferencia clave frente al Qwen2.5-0.5B original es que este checkpoint no es autonomo: necesita el modelo base y el codigo de NeuralOps para funcionar.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: los pesos publicados son solo de atención (`attention_weights.safetensors`); requiere cargar `Qwen/Qwen2.5-0.5B`, aplicar la cirugía con NeuralOps y cargar los pesos con `strict=False`.
-- Dependencia de la librería `neuralops` y de la función `apply_qwen_attention_surgery`; no es un checkpoint estándar de `transformers` y no se garantiza su funcionamiento en runtimes genéricos (vLLM, llama.cpp, TGI).
-- El módulo PTP no soporta GQA nativo (`supports_gqa: No`) y declara `supports_rope: N/A`, lo que puede afectar a la extrapolación de contexto.
-- Entrenado y evaluado únicamente en WikiText-2 en inglés; no hay evidencia de calidad en otros dominios, tareas de instrucción ni idiomas distintos del inglés.
-- La perplejidad de 15,61 no es verificada (`verified: false`) y no se compara con la del Qwen2.5-0.5B base en la información disponible, por lo que no puede afirmarse que la cirugía preserve la calidad original.
-- Riesgo de alucinación y sesgos: no evaluados en la información disponible; al ser un modelo de 0,5B, la calidad de generación es limitada.
-- Licencia MIT permite uso comercial, pero la base Qwen2.5-0.5B se distribuye bajo Apache 2.0; conviene revisar ambas licencias en producción.
-- Fecha de creación del repositorio: 2026-11-10 (según metadatos de Hugging Face); 408 descargas y 0 likes en el momento de la consulta.
+- El checkpoint no es un modelo completo: solo contiene pesos de atencion (`attention_weights.safetensors`). Cargarlo sin aplicar antes la cirugia con `QwenAttentionAdapter` produce un modelo incorrecto.
+- La destilacion se ha realizado exclusivamente sobre WikiText-2, un corpus de articulos enciclopedicos en ingles; el rendimiento en otros dominios (codigo, matematicas, conversacion) no esta evaluado y probablemente sea pobre.
+- Solo se declara soporte de ingles; el comportamiento multilingue no esta documentado.
+- La perplejidad de 15,61 esta declarada por el autor y marcada como `verified: false` en el `model-index`; no ha sido verificada de forma independiente.
+- La perplejidad post-cirugia sin destilacion (58,69) indica que la cirugia degrada gravemente el modelo antes de la recuperacion, lo que sugiere fragilidad del modulo PTP v2 en configuraciones no destiladas.
+- El modulo no soporta GQA nativo ni RoPE nativo segun la tabla de capacidades, y el adaptador expande las cabezas KV de 2 a 14, lo que anula la ventaja de eficiencia de GQA en memoria de claves/valores.
+- La longitud de contexto efectiva no esta documentada; el entrenamiento se hizo a 512 tokens, por lo que el comportamiento mas alla de esa longitud es incierto.
+- Riesgo de alucinacion: alto, propio de un modelo de 0,5B con destilacion limitada a un corpus enciclopedico.
+- Licencia MIT: permite uso comercial, pero el modelo base Qwen2.5-0.5B tiene su propia licencia (Apache 2.0 segun la informacion del modelo base) que debe respetarse al redistribuir.
+- No se documentan sesgos conocidos; al estar entrenado solo en WikiText-2 en ingles, hereda los sesgos del corpus y del modelo base.
+- El proyecto NeuralOps es experimental y de un unico autor; no hay garantias de mantenimiento ni de estabilidad de la API.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tahamajs/qwen-2.5-0.5b-progressive-token-pruning-wikitext2
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B
 - Repositorio NeuralOps: https://github.com/tahamajs/NeuralOps
-- Licencia MIT del proyecto: https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
+- Licencia NeuralOps: https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
 - Dataset WikiText-2: https://huggingface.co/datasets/Salesforce/wikitext

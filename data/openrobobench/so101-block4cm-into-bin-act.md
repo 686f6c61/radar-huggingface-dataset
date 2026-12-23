@@ -2,85 +2,94 @@
 
 ## Resumen
 
-`so101-block4cm-into-bin-act` es una política robótica de imitación publicada por OpenRoboBench como baseline de referencia para la misión pública `so101_back_sim.block4cm_into_bin_v2` (M01) dentro de su banco de evaluación. No es un modelo de lenguaje: es un controlador visuomotor entrenado con el algoritmo ACT (Action Chunking with Transformers) de LeRobot, que a partir de imágenes de dos cámaras (frontal y de muñeca) y las 6 posiciones articulares del brazo SO-101 predice 6 objetivos articulares en bloques de hasta 100 acciones.
+`so101-block4cm-into-bin-act` es una política de robótica entrenada con el algoritmo ACT (Action Chunking Transformer) de LeRobot, publicada por OpenRoboBench como baseline oficial de la misión M01 (`so101_back_sim.block4cm_into_bin_v2`). El modelo controla un brazo robótico SO-ARM101 en simulación para la tarea de introducir un bloque de 4 cm en una caja, tomando como entrada imágenes de dos cámaras (frontal y de muñeca) y las 6 posiciones articulares actuales, y produciendo 6 objetivos articulares como salida.
 
-El modelo se entrenó con 50 demostraciones teleoperadas en simulación (11.329 fotogramas a 30 fps) durante 20.000 pasos con batch 16, optimizador AdamW y tasa de aprendizaje 1e-5. Su propósito explícito es servir de comprobación de infraestructura: verificar que el servidor de políticas, la conexión y el flujo de evaluación funcionan antes de sustituirlo por una política propia. Con 51,7 millones de parámetros y 0,2 GB de pesos, es un modelo pequeño y desplegable en hardware modesto.
+Con 51.668.614 parámetros y un backbone visual ResNet-18, el modelo no está pensado para ganar el leaderboard, sino para servir de referencia verificable: permite comprobar que el servidor de políticas, la conexión y el pipeline de evaluación funcionan antes de sustituirlo por un modelo propio. Su relevancia radica en que fija una puntuación reproducible (68 % de éxito, 136/200 episodios) bajo el mismo juez y los mismos seeds ocultos que la evaluación oficial de OpenRoboBench.
 
-Su relevancia radica en que estandariza el formato de entrega (LeRobot v0.7.0, safetensors, preprocesadores y postprocesadores versionados con hashes) y en que fija una línea base reproducible con licencia permisiva CC BY 4.0 para comparar políticas en tareas de manipulación pick-and-place.
+El repositorio ocupa 0,2 GB, se distribuye en formato safetensors con configuración de LeRobot v0.7.0 y se libera bajo licencia CC BY 4.0, lo que permite uso comercial con atribución.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ACT (Action Chunking with Transformers); backbone de visión ResNet-18 |
+| Arquitectura | ACT (Action Chunking Transformer) con backbone visual ResNet-18 |
 | Parametros totales | 51.668.614 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje; ventana de observación por chunk de 100 acciones) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors de precisión nativa; no se documenta cuantización) |
-| Idiomas soportados | no disponible (modelo robótico; sin capacidades lingüísticas) |
-| Licencia | CC BY 4.0 (crédito requerido: "OpenRoboBench baseline (so101_m01_act)") |
-| Formato de pesos | safetensors (model.safetensors) + config.json y pre/postprocesadores en JSON y safetensors |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (política de robótica; ventana de observación por paso, sin contexto textual) |
+| Tipos de cuantizacion | no disponible (pesos safetensors en precisión de entrenamiento; no se documentan variantes cuantizadas) |
+| Idiomas soportados | no disponible (modelo de robótica, sin capacidades lingüísticas) |
+| Licencia | CC BY 4.0 |
+| Formato de pesos | safetensors (`model.safetensors`) con preprocesador y postprocesador en safetensors/JSON |
 
 ## Arquitectura y entrenamiento
 
-ACT es una política de imitación basada en transformer que predice secuencias de acciones (chunks) en lugar de una acción aislada, lo que reduce el error acumulado de composición y suaviza la ejecución. En esta instancia la entrada visual se procesa con un ResNet-18 preentrenado en ImageNet (pesos originales de torchvision, BSD-3-Clause) que se ha entrenado dentro de `model.safetensors`; la model card indica que `pretrained_backbone_weights` está vacío y que no se descarga nada adicional al cargar. Las entradas son las imágenes de las cámaras frontal y de muñeca junto con las 6 posiciones articulares, y la salida son 6 objetivos articulares por paso, en chunks de 100 acciones.
+El modelo implementa ACT, un transformer de chunking de acciones que combina un backbone visual ResNet-18 (inicializado desde pesos ImageNet de torchvision, BSD-3-Clause) con un codificador-decodificador de acciones. La política predice chunks de 100 acciones; en ejecución local con LeRobot (`select_action`) aplica ensamblado temporal con coeficiente 0,05, promediando predicciones solapadas para suavizar el movimiento. Cuando se sirve mediante `predict_action_chunk` en un policy server, no se realiza ese promediado y se envían chunks completos.
 
-El entrenamiento se realizó sobre 50 demostraciones de la misión en simulación (11.329 fotogramas a 30 fps), con 20.000 pasos, batch de 16, AdamW y lr 1e-5. No se documenta en la información disponible el uso de RLHF, DPO ni refuerzo; es entrenamiento supervisado por imitación. Tampoco se detalla la composición exacta del dataset ni si hubo aumento de datos.
+El entrenamiento se realizó sobre 50 demostraciones de la misión registradas en simulación (11.329 fotogramas a 30 fps), durante 20.000 pasos con batch de 16, optimizador AdamW y tasa de aprendizaje de 1e-05. Las entradas son imágenes de cámara frontal y de muñeca junto con las 6 posiciones articulares; la salida son 6 objetivos articulares. No se documenta en la información disponible el uso de RLHF, DPO ni otras técnicas de ajuste por preferencias.
 
 ## Capacidades
 
-- Control visuomotor de manipulación pick-and-place en el brazo SO-101 dentro del simulador de OpenRoboBench.
-- Política de imitación con predicción por chunks de 100 acciones (action chunking).
-- Fusión de dos vistas de cámara (frontal y de muñeca) con el estado articular de 6 grados de libertad.
-- Salida de 6 objetivos articulares por paso, compatible con el servidor de políticas de LeRobot v0.7.0.
-- Carga mediante `lerobot-policy-server --model.repo_or_path=<carpeta>`.
-- No soporta tool calling, agentes, razonamiento multi-paso, visión general ni capacidades multilingües: no es un modelo de lenguaje.
+- Control robótico de manipulación: genera trayectorias de 6 articulaciones para el brazo SO-ARM101 en la tarea de introducir un bloque de 4 cm en una caja.
+- Política visuomotora: fusiona observaciones de dos cámaras (frontal y muñeca) con el estado articular actual.
+- Predicción por chunks: emite bloques de 100 acciones, con ensamblado temporal opcional en inferencia local.
+- Ejecución en simulación: diseñado y evaluado en el entorno simulado de OpenRoboBench (`so101_back_sim.block4cm_into_bin_v2`).
+- Integración con LeRobot: carga mediante LeRobot v0.7.0 y `lerobot-policy-server`.
+- Sin capacidades de texto, visión general, tool calling, agentes ni multilingüismo: es exclusivamente una política de control.
 
 ## Casos de uso
 
-- Verificación de infraestructura de evaluación: cargar el modelo con `lerobot-policy-server` y ejecutar la misión M01 para comprobar que el servidor, la conexión y el flujo de envío a OpenRoboBench funcionan antes de entrenar una política propia.
-- Línea base reproducible en experimentos de manipulación: usar sus resultados en la misión `so101_back_sim.block4cm_into_bin_v2` como referencia cuantitativa para medir la mejora de políticas propias con el mismo protocolo.
-- Desarrollo de pipelines de entrenamiento con LeRobot: el repositorio incluye preprocesadores y postprocesadores versionados con hashes, útiles para validar el formato de datos y la normalización de observaciones y acciones.
-- Pruebas de integración de simulación a robot: al estar entrenado en simulación sobre el SO-101, sirve para ensayar el bucle observación-acción y el formateo de comandos articulares antes de pasar a hardware real.
-- Docencia y formación en imitación robótica: es un ejemplo compacto (51,7 M de parámetros, 0,2 GB) de ACT con dataset, configuración y pesos completos, adecuado para explicar action chunking y entrenamiento por demostraciones.
-- Comparación de algoritmos de imitación: al ser un baseline público con licencia CC BY 4.0, permite sustituir ACT por otras políticas manteniendo el mismo dataset y la misma métrica de misión.
+- Validación de infraestructura de evaluación: usar el baseline para comprobar que el policy server, la conexión y el pipeline de práctica de OpenRoboBench funcionan correctamente antes de desplegar un modelo propio, ya que su puntuación de referencia (68 %) es conocida y reproducible.
+- Punto de partida para fine-tuning: partir de estos pesos ACT entrenados con 50 demostraciones para adaptar la política a variantes de la tarea (otro tamaño de bloque, otra posición de caja) con un coste de datos reducido.
+- Referencia en investigación comparativa: emplear el modelo como línea base en experimentos de manipulación sim-a-real o de aprendizaje por imitación, comparando métricas de éxito bajo el mismo juez y seeds.
+- Docencia y formación en robótica: demostrar el flujo completo de una política visuomotora LeRobot (entrada multimodal, chunking de acciones, ensamblado temporal) en un entorno simulado sin necesidad de hardware.
+- Benchmarking de servidores de inferencia: medir latencia y throughput de `predict_action_chunk` frente a `select_action` con ensamblado temporal, usando un modelo de tamaño conocido (51,7 M de parámetros).
+- Pruebas de reproducibilidad: verificar la integridad de los artefactos mediante los SHA-256 publicados de `config.json`, `model.safetensors` y los ficheros de pre/postprocesado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Metrica | Valor |
+|---|---|
+| Tasa de exito oficial (M01, seeds ocultos) | 68 % (136/200 episodios) |
+| Rango del 95 % | 61–74 % |
+| Configuracion evaluada | chunks de 100 acciones, como en el leaderboard |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible; no son aplicables a una política de robótica.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 51,7 M de parámetros y pesos en safetensors de 0,2 GB, la huella en memoria es del orden de cientos de megabytes, muy por debajo de cualquier GPU consumer.
-- GPU recomendadas: no se especifican; por tamaño, cualquier GPU con al menos unos pocos GB de VRAM es suficiente, incluida una GPU integrada o CPU para inferencia.
-- Cabe en GPU consumer: sí, con margen amplio; también es viable en CPU, aunque la latencia dependerá del backbone ResNet-18 y del bucle de control.
-- Opciones de despliegue: `lerobot-policy-server` de LeRobot v0.7.0 (comando documentado en la model card); no se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de política.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 51,7 M de parámetros y un repo de 0,2 GB, la huella en memoria es del orden de cientos de MB, apta para GPU consumer.
+- GPU recomendadas: no se especifican; cualquier GPU con soporte PyTorch es suficiente por el tamaño del modelo.
+- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU consumer moderna (el tamaño de pesos es inferior a 1 GB).
+- Opciones de despliegue: LeRobot v0.7.0 (`select_action` local o `lerobot-policy-server --model.repo_or_path=<carpeta>`); el kit de práctica incluye `run_public_seeds.py`.
 - Latencia y throughput estimados: no disponibles.
+- Entorno del kit: Linux o Mac con Apple Silicon, Python 3.12 vía `uv`.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la información proporcionada. Como referencia estructural, este modelo se sitúa en la categoría de políticas ACT de LeRobot para brazos SO-101, pero no se han facilitado parámetros, contexto ni resultados de otras políticas de la misma misión.
+No se dispone de datos de modelos comparables en la información proporcionada. Como referencia interna, el propio baseline se define frente a las políticas enviadas al leaderboard de la misión M01 de OpenRoboBench, pero no se incluyen cifras de esos competidores.
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento M01 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| so101-block4cm-into-bin-act | 51.668.614 | no disponible | no disponible | CC BY 4.0 | Hugging Face (openrobobench) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| so101-block4cm-into-bin-act | 51.668.614 | no disponible | 68 % (136/200) | CC BY 4.0 | Hugging Face |
+| Alternativas del leaderboard M01 | no disponible | no disponible | no disponible | no disponible | OpenRoboBench |
 
 ## Limitaciones y advertencias
 
-- Es un baseline de referencia y no está ajustado para ganar: la propia model card indica que su función es comprobar la infraestructura, no maximizar el rendimiento en la misión.
-- Entrenado únicamente en simulación con 50 demostraciones de una sola misión; no hay evidencia de transferencia a robot real ni de generalización a otras tareas u objetos.
-- No es un modelo de lenguaje: carece de comprensión de instrucciones en lenguaje natural, razonamiento y capacidades multilingües.
-- Riesgo de sobreajuste al dataset reducido (11.329 fotogramas): el comportamiento fuera de la distribución de las demostraciones no está caracterizado.
-- La licencia CC BY 4.0 exige atribución ("OpenRoboBench baseline (so101_m01_act)"); LeRobot (Apache-2.0) no está incluido en el repositorio y el backbone parte de pesos ResNet-18 de torchvision (BSD-3-Clause).
-- Dependencia de versión: la carga está documentada para LeRobot v0.7.0; versiones distintas pueden requerir ajustes en la configuración o en los preprocesadores.
-- No se documentan sesgos, tasas de alucinación ni límites de contexto aplicables, al no tratarse de un modelo generativo de texto.
+- Sesgos conocidos: no documentados; al entrenarse con 50 demostraciones de una única tarea en simulación, el comportamiento fuera de esa distribución no está caracterizado.
+- Riesgo de alucinación: no aplica en el sentido lingüístico, pero la política puede generar trayectorias inválidas ante observaciones fuera de distribución (iluminación, posiciones iniciales o variantes de objeto no vistas).
+- Limitaciones de contexto o idioma: no tiene capacidades de lenguaje; la ventana de observación es por paso y no se documenta un contexto extendido.
+- Generalización limitada: el modelo está especializado en la tarea `block4cm_into_bin` del entorno `so101_back_sim`; no se aportan evidencias de transferencia a robot real ni a otras misiones.
+- Diferencia de comportamiento según ruta de inferencia: `select_action` aplica ensamblado temporal (coeff 0,05) y suaviza el movimiento, mientras que `predict_action_chunk` en un policy server no promedia; los resultados pueden diferir entre ambas rutas.
+- Restricciones de licencia: CC BY 4.0 permite uso comercial con atribución obligatoria ("OpenRoboBench baseline (so101_m01_act)"); LeRobot (Apache-2.0) no está incluido en el repositorio y el backbone ResNet-18 original es BSD-3-Clause.
+- Caveat de producción: el autor indica explícitamente que el modelo no está optimizado para ganar y debe sustituirse por un modelo propio tras validar la infraestructura.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/openrobobench/so101-block4cm-into-bin-act
-- OpenRoboBench: https://openrobobench.org
-- Guía de OpenRoboBench: https://openrobobench.org/guide
-- Página de envío (para obtener `server.yaml`): https://openrobobench.org/submit
-- Dataset: openrobobench/so101-block4cm-into-bin (referenciado en los tags y en la model card)
+- Modelo en Hugging Face: https://huggingface.co/openrobobench/so101-block4cm-into-bin-act
+- Leaderboard y misión M01: https://openrobobench.org/board/7
+- Ejecución de un episodio M01 en local: https://openrobobench.org/data?practice=m01
+- Página de envío: https://openrobobench.org/submit
+- Guía paso a paso: https://openrobobench.org/guide
+- Kit de práctica (simulación): https://openrobobench.org/kits/so101_back_sim.block4cm_into_bin_v2.tar.gz
+- Sitio de OpenRoboBench: https://openrobobench.org
 - Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/

@@ -2,103 +2,106 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-FiskQ-GGUF es una release de cuantizaciones GGUF del modelo base `meta-models/Muse-Glimmer-1.5-30B`, publicada por el usuario 0xref bajo el metodo propio FiskQ (Fisher-Knapsack Quantization). El modelo base es un transformer causal denso de aproximadamente 29,6B parametros con un vocabulario de 202k tokens y un encoder de percepcion ViT-G/14 de unos 1,8B parametros, lo que lo habilita para tareas de imagen-texto-a-texto ademas de generacion de texto puro.
+Muse-Glimmer-1.5-30B-FiskQ-GGUF es un conjunto de cuantizaciones GGUF del modelo multimodal `meta-models/Muse-Glimmer-1.5-30B`, publicadas por el usuario 0xref bajo la metodologia FiskQ. El modelo base es un transformer multimodal de tipo image-text-to-text orientado a razonamiento, codigo agentico y conversacion, con 27.854.794.240 parametros totales (aproximadamente 30B en su nomenclatura comercial). Esta ficha describe la distribucion cuantizada, no el modelo original.
 
-El trabajo de 0xref se centra en reducir el modelo a formatos GGUF estandar (Q4_K, Q5_K, IQ4_XS, IQ3_S, IQ3_XXS) sin requerir forks de llama.cpp. La cuantizacion combina asignacion de sensibilidad KL-Fisher por tensor, descenso de coordenadas ponderado por Hessiano y una etapa de recuperacion end-to-end de escalas y normas contra el modelo BF16 original. La relevancia practica es que la variante Q4_K (15,70 GB) cabe integramente en una GPU de 16 GB de VRAM manteniendo, segun el autor, un rendimiento en razonamiento y STEM comparable o superior al BF16 de referencia en las pruebas ejecutadas.
+La relevancia de esta publicacion radica en que ofrece ocho niveles de cuantizacion (desde IQ2_XS de 10,99 GB hasta Q5_K_XL de 20,79 GB) junto con un codificador de vision BF16 sin perdida (`mmproj`), lo que permite ejecutar un modelo de ~30B con capacidad multimodal en GPUs de consumo de 12, 16 y 24 GB de VRAM mediante `llama.cpp`. El autor documenta curvas de calidad frente a tamano (KL divergence respecto a BF16 en cuatro dominios) y recomienda compilaciones concretas segun el presupuesto de VRAM disponible.
+
+La licencia declarada es Apache 2.0 y el repositorio ocupa 122,9 GB en total, aunque cada fichero individual es sustancialmente menor. La model card advierte de un problema de estabilidad en `llama.cpp` upstream durante las pruebas del autor, que le llevo a evaluar con el runtime Strata.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal denso (base) + encoder de vision ViT-G/14 |
-| Parametros totales | 27.854.794.240 (metadatos Hub); ~29,6B segun model card (incluye ~1,8B del encoder de vision) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 32768 tokens (configuracion recomendada en la model card; no se indica el maximo nativo) |
-| Tipos de cuantizacion | Q4_K, Q5_K_XL, Q5_K_M, IQ4_XS, IQ3_S, IQ3_XXS; encoder de vision en BF16 |
+| Arquitectura | Transformer multimodal (image-text-to-text); arquitectura interna no detallada en la informacion disponible |
+| Parametros totales | 27.854.794.240 (~27,85B; nomenclatura comercial 30B) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | Hasta 262.144 tokens segun los comandos de ejemplo de la model card (con KV cache q8_0); el modelo base declara 128K como maximo de tokens en las evaluaciones |
+| Tipos de cuantizacion | IQ2_XS, IQ2_S, IQ3_XXS, IQ3_S, IQ4_XS, Q4_K, Q5_K_M, Q5_K_XL (metodo FiskQ) |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); mmproj GGUF para vision |
+| Formato de pesos | GGUF (llama.cpp), mas `mmproj` BF16 para vision |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer causal denso de ~29,6B parametros con vocabulario de 202k tokens, acompanado de un encoder ViT-G/14 de ~1,8B parametros para entradas de imagen y video. La model card no detalla la composicion del dataset de entrenamiento, el numero de tokens vistos ni si se empleo RLHF o DPO; esos datos no estan disponibles en la informacion proporcionada.
+La informacion disponible no detalla la arquitectura interna del modelo base: no se especifica si emplea atencion completa, atencion lineal, capas hibridas o un esquema MoE, ni el numero de capas, cabezas o dimension de embeddings. Lo unico confirmado es que se trata de un modelo multimodal de tipo image-text-to-text con un codificador de vision separable, empaquetado como `mmproj` en BF16, y que el modelo base pertenece a la familia Muse-Glimmer 1.5 de meta-models.
 
-La innovacion de esta release es el pipeline de cuantizacion FiskQ, descrito por el autor como una extension del trabajo de ISTA-DASLab (GSQ+RCO). El proceso asigna los 417 tensores lineales y de embedding a formatos de bloque GGML estandar (Q8_0 a Q2_K) mediante sensibilidad KL-Fisher en modo reverso, aplica descenso de coordenadas ponderado por Hessiano en una primera etapa y ejecuta 40 pasos de recuperacion end-to-end de escalas y normas contra el profesor BF16 en una segunda etapa. En la asignacion concreta de Q4_K: 50 tensores en Q8_0, 119 en Q6_K, 45 en Q5_K, 44 en Q4_K, 124 en Q3_K y 35 en Q2_K. El resultado corre en llama.cpp estandar sin modificaciones.
+Tampoco se documentan en esta ficha los datos de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO). La model card si menciona capacidades de razonamiento configurable mediante etiquetas think y un parametro `--reasoning-effort` con valor `xhigh`, ademas de una funcion denominada DFlash-2 asociada a la decodificacion especulativa (`--draft-dflash2`), lo que sugiere soporte de decodificacion especulativa en el runtime. El trabajo tecnico propio de esta publicacion es la cuantizacion FiskQ, que produce GGUF 100% compatibles con `llama.cpp` stock sin forks personalizados.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo de esfuerzo configurable (`reasoning_effort`: low, medium, high, xhigh; por defecto xhigh).
-- Codigo agentico y tareas de programacion multi-paso (tags `agentic-coding` y `reasoning`).
-- Multimodalidad imagen-texto-a-texto mediante el encoder ViT-G/14 suministrado como `mmproj` en BF16; admite imagenes y video.
-- Razonamiento STEM: el autor reporta resultados en AIME 2026 y GPQA-Diamond.
-- Conversacional multi-turno (tag `conversational`).
-- Compatible con endpoints y con llama-server via `--jinja`.
-- Soporte de tool calling: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional multi-turno (pipeline `conversational`).
+- Razonamiento con modo de pensamiento configurable (etiquetas think) y niveles de esfuerzo (`--reasoning-effort xhigh`).
+- Codigo agentico (`agentic-coding`) y resolucion de problemas matematicos; la model card reporta 96,67% en AIME 2025 para la cuantizacion Q4_K.
+- Capacidad multimodal de entrada imagen-texto (image-text-to-text) mediante el `mmproj` BF16 opcional, con soporte de imagen y video segun la model card.
+- Contexto largo: los ejemplos de despliegue llegan a 65.536, 131.072 y 262.144 tokens con KV cache cuantizado q8_0.
+- Compatibilidad con endpoints (`endpoints_compatible`) y con el formato de plantilla `--jinja`.
+- Soporte de decodificacion especulativa DFlash-2 en el runtime Strata.
 
 ## Casos de uso
 
-- Asistente de codigo agentico en local: con 32K de contexto y modo `reasoning_effort=xhigh`, el modelo puede resolver tareas de programacion multi-paso en un flujo de trabajo tipo agente, ejecutandose en una GPU consumer de 16 GB sin offload a CPU.
-- Analisis de documentos e imagenes en estaciones de trabajo: la combinacion del modelo Q4_K con el `mmproj` BF16 permite procesar capturas, diagramas o fotogramas de video junto a texto en un unico servidor llama-server.
-- Razonamiento matematico y cientifico offline: los resultados reportados en AIME 2026 (96,67%) y GPQA-Diamond (86,08%) lo hacen adecuado para entornos sin acceso a APIs externas donde se necesite calidad de razonamiento alta.
-- Servidor de inferencia self-hosted con API compatible: llama-server con `--jinja` expone una API HTTP que puede sustituir a un endpoint remoto en aplicaciones internas.
-- Prototipado de pipelines multimodales en investigacion: el formato GGUF estandar y el `mmproj` separado facilitan experimentar con entradas de imagen/video sin infraestructura de GPU de datacenter.
-- Despliegue en equipos Apple Silicon: las variantes Q4_K y IQ4_XS caben en Mac con 24 GB o mas de memoria unificada, segun la tabla de hardware recomendado del autor.
-- Evaluacion comparativa de cuantizaciones: el repositorio publica metricas KL por dominio y `SHA256SUMS.txt`, util para validar fidelidad de cuantizacion en pipelines de QA de modelos.
+- Asistente de programacion agentico en local: con Q4_K (13,01 GB en GPU) cabe en una RTX 4080 o 5080 de 16 GB y permite ejecutar bucles de edicion de codigo con tool calling y razonamiento extendido sin depender de APIs externas.
+- Analisis de documentos e imagenes en puesto de trabajo: el `mmproj` BF16 de 3,85 GB habilita entrada de imagen y video; con Q5_K_M (15,94 GB en GPU) mas el codificador de vision se ajusta a 24 GB de VRAM, adecuado para extraccion de informacion de capturas, diagramas o PDF renderizado.
+- Razonamiento matematico y verificacion de soluciones: el modo de razonamiento `xhigh` y el 96,67% reportado en AIME 2025 con Q4_K lo hacen util para tutoria o generacion de problemas con verificacion paso a paso.
+- Procesamiento de contextos largos (hasta 262K tokens con IQ3_S en 16 GB): resumen y consulta sobre repositorios completos, expedientes o transcripciones extensas usando KV cache q8_0 para contener el consumo de memoria.
+- Despliegue en estaciones con GPU de 12 GB: IQ2_S (9,15 GB en GPU) o IQ2_XS (8,30 GB) permiten servir el modelo en RTX 3060, 3080 Ti o 4070 con contexto de 65K a 131K, util para prototipado y evaluacion interna.
+- Servidor de inferencia multiusuario en un solo nodo: `llama-server` con `--jinja` y muestreo oficial (T=1.0, top_p=0.95, top_k=64, min_p=0.0) expone una API compatible con clientes conversacionales; el autor reporta ~225-240 tok/s agregados en batching de 16 vias sobre un host de 6 nucleos con el sampler de Strata.
+- Evaluacion comparativa de cuantizaciones: la tabla de KL divergence por dominio permite elegir el punto de la curva tamano-calidad adecuado para un presupuesto de VRAM concreto antes de desplegar en produccion.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor de la cuantizacion (evaluados con llama.cpp b13494, sampling oficial temperature=1.0, top_p=0.95, top_k=64, reasoning_effort=xhigh):
+La model card publica una evaluacion de divergencia KL respecto al modelo en BF16 en cuatro dominios (FineWeb, WT2 OOD, Code+Math y contexto largo), realizada con el runtime Strata v0.2.38 (`strata-glimmer 0.1.90`), KV cache q8_0, razonamiento `xhigh` y 128K tokens maximos.
 
-| Modelo | Tamano | AIME 2026 | GPQA-Diamond | WT2 PPL (llama.cpp) |
-|---|---:|---:|---:|---:|
-| Meta Base BF16 (reportado oficial) | ~59,2 GB | 94,7% | 83,5% | — |
-| FiskQ Q4_K | 15,70 GB | 96,67% (29/30) | 86,08% (136/158, parcial) | 7,2099 ± 0,1170 |
+| Cuantizacion | Tamano fichero | En GPU | FineWeb KL | WT2 OOD KL | Code+Math KL | LongCtx KL | KL medio |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| FiskQ Q5_K_XL | 20,79 GB | 18,10 GB | 0,00510 | 0,00728 | 0,00887 | 0,00755 | 0,00720 |
+| FiskQ Q5_K_M | 18,63 GB | 15,94 GB | 0,01098 | 0,01536 | 0,01985 | 0,01732 | 0,01588 |
+| FiskQ Q4_K | 15,70 GB | 13,01 GB | 0,04272 | 0,05798 | 0,06818 | 0,06127 | 0,05754 |
+| FiskQ IQ3_S | 13,51 GB | 10,82 GB | 0,04019 | 0,06194 | 0,07818 | 0,06007 | 0,06010 |
+| FiskQ IQ3_XXS | 12,68 GB | 9,99 GB | 0,05378 | 0,08579 | 0,09815 | 0,08248 | 0,08005 |
+| FiskQ IQ2_S | 11,85 GB | 9,15 GB | 0,07873 | 0,12365 | 0,13452 | 0,11943 | 0,11408 |
+| FiskQ IQ2_XS | 10,99 GB | 8,30 GB | 0,12419 | 0,19367 | 0,18342 | 0,18363 | 0,17123 |
+| FiskQ IQ4_XS (legacy V11+) | 14,93 GB | 12,24 GB | 0,04402 | 0,06232 | 0,08308 | 0,06301 | 0,06311 |
 
-Divergencia KL de vocabulario completo (202k) frente al BF16, en cuatro dominios held-out:
-
-| Modelo | Tamano | FineWeb KL (Top-1) | WT2 OOD KL (Top-1) | Code+Math KL (Top-1) | LongCtx KL (Top-1) | Media 4 dominios |
-|---|---:|---:|---:|---:|---:|---:|
-| FiskQ Q4_K | 15,70 GB | 0,04272 (91,55%) | 0,05798 (89,94%) | 0,06818 (92,35%) | 0,06127 (90,06%) | 0,05754 |
-
-Nota: el GPQA-Diamond de Q4_K es parcial (136 de 158 preguntas completadas segun la model card); el autor indica que el resto se completara. Las cifras de BF16 provienen de resultados reportados por el modelo base, no de una evaluacion independiente de esta release.
+Datos adicionales reportados en la model card: Q4_K obtiene 96,67% en AIME 2025 (29 de 30 problemas resueltos) y IQ3_XXS alcanza 91,1% en Code+Math Top-1. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Q4_K (15,70 GB): cabe en 16 GB de VRAM; el autor reporta 15,57 GiB de VRAM en una RTX 5070 Ti con KV cache q8_0 a 32K y sin offload a CPU.
-- Q5_K_XL (~20,8 GB) y Q5_K_M (~18,6 GB): recomendados para 24 GB de VRAM (RTX 3090, 4090, 5090, Mac 32+ GB).
-- IQ4_XS (~14,9 GB): 16 GB de VRAM con margen extra de contexto.
-- IQ3_S (~12,6 GB): 16 GB de VRAM con contexto amplio o vision activada.
-- IQ3_XXS (~11,2 GB): presupuesto de 12-16 GB de VRAM.
-- Encoder de vision `mmproj` BF16: 3,85 GB adicionales si se usa multimodalidad.
-- Despliegue: llama.cpp (build b13494+ con soporte nativo `muse_glimmer`), llama-server; vLLM, Ollama y TGI no aparecen mencionados en la informacion disponible.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada en GPU: entre 8,30 GB (IQ2_XS) y 18,10 GB (Q5_K_XL). La model card precisa que `token_embd.weight` (2,69 GB en BF16) permanece en RAM del sistema con `llama.cpp`, por lo que la VRAM en GPU es 2,69 GB inferior al tamano del fichero.
+- Codificador de vision: `mmproj-Muse-Glimmer-1.5-30B-BF16.gguf` anade 3,85 GB de VRAM si se activa `--mmproj`.
+- GPUs recomendadas por la model card: RTX 3060, 3080 Ti y 4070 para 12 GB (IQ2_S, IQ2_XS); RTX 4080, 5070 Ti y 5080 para 16 GB (Q4_K, IQ3_S, IQ3_XXS); RTX 3090, 4090 o Mac de 32 GB para 24 GB (Q5_K_M, Q5_K_XL).
+- No se mencionan A100, H100 ni otros aceleradores de centro de datos en la informacion disponible.
+- Opciones de despliegue: `llama.cpp` (`llama-server`) y el runtime Strata v0.2.38. No se documentan vLLM, Ollama ni TGI para este repositorio.
+- Parametros de ejecucion de referencia: `-ngl 99 -fa on -ctk q8_0 -ctv q8_0 --jinja --reasoning on --reasoning-effort xhigh --temp 1.0 --top-p 0.95 --top-k 64 --min-p 0.0`, con `-c` de 65.536, 131.072 o 262.144 segun el presupuesto de memoria.
+- Throughput reportado: aproximadamente 225-240 tok/s agregados en batching de 16 vias con el sampler no greedy de 202k de vocabulario de Strata, limitado por CPU monohilo en un host de 6 nucleos.
+- Advertencia de estabilidad: el autor reporta cuelgues recurrentes de `llama.cpp` upstream en Muse-Glimmer-1.5 (con y sin `draft-dflash2`), con GPU al 100% y ~165 W y sin errores CUDA XID, en una RTX 3080 Ti con CUDA 13.2.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B BF16 (base) | ~29,6B denso | No disponible | AIME 2026 94,7%; GPQA-D 83,5% (reportado) | Apache 2.0 | Hugging Face |
-| FiskQ Q4_K (esta release) | ~29,6B denso (cuantizado) | 32K (config. recomendada) | AIME 2026 96,67%; GPQA-D 86,08% (parcial) | Apache 2.0 | Hugging Face (GGUF) |
-| Alternativas de terceros | No disponible | No disponible | No disponible | No disponible | No disponible |
+La informacion disponible solo permite comparar cuantizaciones dentro del mismo repositorio; no se aportan datos de modelos alternativos de tamano o tarea comparables.
 
-No se dispone de datos en la informacion proporcionada sobre modelos comparables de otros desarrolladores con los que contrastar parametros, contexto y rendimiento.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Muse-Glimmer-1.5-30B-FiskQ (este repo) | ~27,85B | hasta 262K con KV q8_0 (128K en evaluaciones) | Apache 2.0 | GGUF en Hugging Face, 8 cuantizaciones + mmproj BF16 |
+| Modelos comparables de la misma categoria | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Riesgo de alucinacion: no se documenta en la model card; como modelo de razonamiento con modo `xhigh`, la verbosidad y la probabilidad de afirmaciones no verificadas deben validarse en produccion.
-- Idiomas: el campo de idiomas del Hub figura como no disponible; no hay garantia documentada de cobertura multilingue.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base `meta-models/Muse-Glimmer-1.5-30B` por si anaden restricciones.
-- Las variantes Q5_K_XL, Q5_K_M, IQ4_XS, IQ3_S e IQ3_XXS figuran como "uploading live" en la model card; solo Q4_K y el `mmproj` BF16 estan verificados como disponibles.
-- El resultado de GPQA-Diamond de Q4_K es parcial (136/158); no debe citarse como resultado final.
-- Los benchmarks provienen del autor de la cuantizacion y comparan contra cifras reportadas del BF16, no contra una evaluacion independiente.
-- Requiere llama.cpp b13494+ con soporte nativo `muse_glimmer`; versiones anteriores no cargaran el modelo.
-- El rendimiento en modo multimodal depende de cargar el `mmproj` BF16 adicional (3,85 GB), lo que reduce el margen de VRAM disponible para contexto.
+- La model card no documenta sesgos conocidos del modelo base; al no haber informacion sobre composicion del dataset ni idiomas soportados, el comportamiento fuera del ingles es incierto.
+- Riesgo de alucinacion no cuantificado: no se publican evaluaciones de factualidad ni de tasas de alucinacion.
+- Las cuantizaciones de 2 bits (IQ2_XS, IQ2_S) presentan divergencias KL medias de 0,17 y 0,11 respectivamente, sustancialmente peores que Q5_K_XL (0,0072); no son adecuadas para tareas de razonamiento o codigo exigentes.
+- Problema de estabilidad reportado en `llama.cpp` upstream (cuelgues con GPU al 100% y ~165 W); las evaluaciones del autor se hicieron con Strata, no con `llama.cpp` stock.
+- El `token_embd.weight` de 2,69 GB permanece en RAM del sistema, por lo que el requisito real de memoria total (GPU + RAM) supera la cifra de VRAM en GPU.
+- El sampler no greedy de Strata con vocabulario de 202k es cuello de botella en CPU monohilo (~225-240 tok/s agregados en 16 vias sobre 6 nucleos), lo que limita el throughput en servidores pequenos.
+- El codificador de vision es opcional y anade 3,85 GB de VRAM; sin el no hay capacidad multimodal.
+- IQ4_XS es una compilacion legacy (V11+) que el propio autor desaconseja frente a IQ3_S o Q4_K.
+- La licencia Apache 2.0 del repositorio de cuantizacion no garantiza por si sola los terminos del modelo base; conviene verificar la licencia de `meta-models/Muse-Glimmer-1.5-30B` antes de uso comercial.
+- No se especifican los idiomas soportados ni el maximo de contexto nativo entrenado; el uso de 262K tokens depende de la configuracion de KV cache y no de una garantia del modelo.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/0xref/Muse-Glimmer-1.5-30B-FiskQ-GGUF
+- Repositorio de cuantizaciones: https://huggingface.co/0xref/Muse-Glimmer-1.5-30B-FiskQ-GGUF
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Codigo de cuantizacion FiskQ: https://github.com/daboisadasd/fiskq
-- Referencia GSQ+RCO (ISTA-DASLab): https://huggingface.co/ISTA-DASLab
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Codigo de FiskQ: https://github.com/daboisadasd/fiskq
+- Runtime Strata v0.2.38: https://github.com/Niko1221/Strata/releases/tag/v0.2.38
+- Referencia ISTA-DASLab: https://huggingface.co/ISTA-DASLab
+- Datos de KL: `kl_summary.json` en el repositorio de cuantizaciones

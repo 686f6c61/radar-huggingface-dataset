@@ -2,110 +2,100 @@
 
 ## Resumen
 
-SafeGuard IA es un modelo experimental de deteccion de objetos basado en YOLOv8n, desarrollado por Sergio Eduardo Pereira Fonseca Junior (usuario SergioJr06) en el contexto de un proyecto de Ingenieria Informatica. Su proposito es detectar equipos de proteccion individual (EPI) en entornos industriales, incluyendo tanto la presencia de elementos como casco, chaleco, guantes, gafas y proteccion auditiva, como la ausencia de los mismos.
+SafeGuard IA es un detector de objetos basado en YOLOv8n (la variante nano de Ultralytics) especializado en la deteccion de equipos de proteccion individual (EPI) en entornos industriales. Lo desarrolla Sergio Eduardo Pereira Fonseca Junior como proyecto de ingenieria informatica, posteriormente ampliado en un proyecto academico de integracion con backend en C#/ASP.NET Core, PostgreSQL y un panel Blazor. El checkpoint publicado es `best.pt`, entrenado con Ultralytics 8.4.30 sobre PyTorch.
 
-El modelo se ha entrenado mediante fine-tuning de `yolov8n.pt` con la libreria Ultralytics 8.4.30 sobre un conjunto de datos de Roboflow (EPI IA, version 1) que contiene 22.134 imagenes, de las cuales 20.175 corresponden al split de entrenamiento, 1.349 a validacion y 610 a test. La red es una CNN de deteccion en una sola etapa con 13 clases definidas en portugues, y la entrada configurada es de 640 x 640 pixeles.
+El modelo resuelve un problema concreto de seguridad laboral: detectar no solo la presencia de casco, botas, guantes, gafas, mascarilla, chaleco y protectores auditivos, sino tambien la ausencia explicita de cinco de esas categorias (sin casco, sin botas, sin guantes, sin gafas y sin protector auditivo). Esta doble formulacion (presencia y ausencia como clases separadas) es relevante porque permite construir alertas directas sin post-procesado complejo.
 
-Su relevancia es limitada y de caracter academico: el propio autor lo etiqueta como experimental, no ha publicado metricas sobre el split de test y las metricas de entrenamiento disponibles (mAP@0.50 del 63,66 %) indican un rendimiento moderado. Resulta util como referencia para prototipos de vision por computador en seguridad laboral, no para decisiones de seguridad en produccion.
+Su relevancia practica radica en que es un modelo ligero (YOLOv8n, 640x640) desplegable en hardware modesto, con 13 clases y una licencia AGPL-3.0 que condiciona su uso comercial. Los resultados publicados son metricas agregadas del entrenamiento (mAP@0.50 de 63,66%), no una evaluacion independiente sobre el split de test.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLOv8n (CNN de deteccion de objetos en una etapa) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de vision; entrada de imagen 640 x 640) |
+| Arquitectura | YOLOv8n (Ultralytics, familia YOLOv8) |
+| Parametros totales | no disponible (YOLOv8n estandar, no confirmado en la model card) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, entrada de imagen 640 x 640) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de vision; etiquetas en portugues) |
+| Idiomas soportados | no disponible (etiquetas de clase en portugues) |
 | Licencia | AGPL-3.0 |
 | Formato de pesos | PyTorch (`best.pt`, checkpoint Ultralytics) |
-
-Datos adicionales del checkpoint:
-
-| Parametro | Valor |
-|---|---|
+| Tarea | Object detection |
+| Framework | Ultralytics 8.4.30 / PyTorch |
 | Checkpoint base | `yolov8n.pt` |
-| Version de Ultralytics | 8.4.30 |
-| Clases | 13 |
+| Numero de clases | 13 |
 | Plataforma de entrenamiento | Kaggle |
-| Epocas configuradas | 100 |
-| Batch size configurado | 32 |
 | Fecha del checkpoint | 28 de marzo de 2026 |
 
 ## Arquitectura y entrenamiento
 
-SafeGuard IA emplea YOLOv8n, la variante "nano" de la familia YOLOv8 de Ultralytics. Se trata de una red neuronal convolucional de deteccion en una sola etapa que predice cajas delimitadoras y clases directamente sobre la imagen de entrada en una pasada, sin etapa de propuesta de regiones. La entrada configurada es de 640 x 640 pixeles. No se han publicado detalles sobre el numero de parametros ni sobre la composicion exacta de las capas.
+El modelo es un YOLOv8n, detector de una sola etapa de la familia YOLOv8 de Ultralytics, afinado desde el checkpoint `yolov8n.pt`. La entrada se redimensiona por estirado a 640 x 640. Se configuraron 100 epocas con batch size 32, aunque la model card indica que el numero exacto de epocas completadas no queda establecido por el checkpoint suministrado.
 
-El entrenamiento se realizo por fine-tuning del checkpoint `yolov8n.pt` sobre el dataset EPI IA (version 1) de Roboflow, con 22.134 imagenes en total (20.175 de entrenamiento, 1.349 de validacion y 610 de test), aunque el split de entrenamiento incluye versiones aumentadas de las imagenes originales. El preprocesamiento incluye correccion automatica de orientacion y redimensionado a 640 x 640; el aumento de datos aplica tres salidas por ejemplo de entrenamiento, brillo aleatorio entre -25 % y +25 %, desenfoque gaussiano de hasta 2,5 pixeles y ruido sal y pimienta en hasta el 1,49 % de los pixeles. Se configuraron 100 epocas con batch size 32, pero el numero exacto de epocas completadas no esta establecido por el checkpoint. No se documenta el uso de tecnicas como RLHF, DPO ni decodificacion especulativa, que no aplican a este tipo de modelo.
+El dataset procede de Roboflow Universe: el proyecto "EPI IA" version 1, con 22.134 imagenes versionadas (incluyendo aumentos) repartidas en 20.175 de entrenamiento, 1.349 de validacion y 610 de test. El inventario original antes de la aumentacion era de 8.684 imagenes procedentes de 13 proyectos de terceros y 35 imagenes subidas por el autor. La aumentacion genera tres salidas por ejemplo de entrenamiento con ajustes de brillo de -25% a +25%, desenfoque gaussiano de hasta 2,5 pixeles y ruido sal y pimienta en hasta el 1,49% de los pixeles.
+
+Un punto tecnico destacable es la auditoria de procedencia del dataset: 7.099 imagenes de proyectos que declaran CC BY 4.0, 650 de dominio publico, 900 de dos fuentes con licencia no verificada y 35 aportadas por el autor. La model card advierte explicitamente de que el dataset combinado no debe describirse como enteramente de dominio publico.
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes mediante cajas delimitadoras y etiquetas de clase.
-- Deteccion de presencia de cinco categorias de EPI: bota, capacete (casco), colete (chaleco), luvas (guantes), mascara, oculos (gafas de seguridad) y protetores auriculares (proteccion auditiva).
-- Deteccion explicita de ausencia de EPI en cinco categorias: sem bota, sem capacete, sem luvas, sem oculos y sem protetor auricular.
-- Deteccion de la clase persona (clase 6).
-- Inferencia en imagenes individuales mediante la API de Ultralytics (`YOLO("best.pt")`).
-- No dispone de soporte de tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues en el sentido de modelos de lenguaje.
-- No dispone de modo de razonamiento (thinking mode), vision multimodal generativa, audio ni generacion de texto.
+- Deteccion de objetos en imagenes industriales con 13 clases: bota, capacete (casco), colete (chaleco), luvas (guantes), mascara, oculos (gafas), pessoa (persona), protetores auriculares, y cinco clases de ausencia (sem bota, sem capacete, sem luvas, sem oculos, sem protetor auricular).
+- Deteccion explicita de ausencia de EPI para cinco categorias, lo que permite generar alertas de incumplimiento directamente desde la salida del modelo.
+- Deteccion de personas como clase auxiliar, util para asociar EPI a individuos.
+- Inferencia sobre imagenes de 640 x 640 con el pipeline estandar de Ultralytics.
+- No dispone de capacidades de generacion de texto, razonamiento, codigo, tool calling, agentes ni procesamiento de audio.
+- No se declara soporte multilingue; las etiquetas estan en portugues.
+- No se documentan modos especiales (thinking, vision multimodal, etc.).
 
 ## Casos de uso
 
-- Prototipos academicos de deteccion de EPI: el modelo se puede cargar con Ultralytics y ejecutar sobre imagenes de muestra para evaluar la viabilidad de la deteccion de casco, chaleco o guantes en un proyecto de fin de grado o trabajo de clase.
-- Integracion en un backend de demostracion: el proyecto asociado combina el motor de vision en Python con un backend C# / ASP.NET Core, PostgreSQL y un panel Blazor, por lo que el modelo puede servir como componente de inferencia en ese tipo de arquitectura.
-- Experimentos de comparacion de metodos: al estar basado en YOLOv8n, sirve como linea base para comparar con otros detectores o con versiones mayores de YOLOv8 en tareas de seguridad laboral.
-- Analisis offline de imagenes autorizadas: el autor propone su uso en experimentos offline con imagenes no identificables y autorizadas, lo que encaja en auditorias internas de imagen fija sin datos personales.
-- Generacion de conjuntos de prueba para validacion de pipelines: las 13 clases (incluidas las de ausencia) permiten construir pruebas de deteccion de incumplimientos de EPI en imagenes controladas.
-- Docencia y formacion en vision por computador: por su tamano reducido (YOLOv8n) y su formato `best.pt`, es adecuado para explicar fine-tuning, aumento de datos y metricas de deteccion (precision, recall, mAP) en un aula.
+- Monitorizacion de cumplimiento de EPI en planta: el modelo detecta en cada fotograma la presencia de casco, gafas y chaleco, y las clases "sem capacete" o "sem oculos" permiten disparar alertas sin logica adicional de post-procesado.
+- Control de acceso a zonas de riesgo: integrado en un pipeline de camaras, se puede usar para impedir o registrar el paso de personas sin botas o sin guantes antes de entrar en un area restringida.
+- Auditoria de seguridad retrospectiva: procesar grabaciones o archivos de imagen almacenados para generar informes de incumplimiento por turno o por zona, aprovechando la clase "pessoa" para contabilizar operarios.
+- Integracion en el backend SafeGuard IA Plus: el proyecto academico combina este motor de vision con ASP.NET Core, PostgreSQL y un panel Blazor, de modo que el modelo actua como servicio de inferencia que alimenta la base de datos de incidencias.
+- Prototipado en hardware modesto: al ser YOLOv8n y trabajar a 640 x 640, es adecuado para pruebas en portatiles o mini-PC con GPU consumer antes de escalar a un modelo mayor.
+- Deteccion de proteccion auditiva en entornos ruidosos: la clase "protetores auriculares" y su ausencia asociada permiten verificar el uso de proteccion auditiva en zonas con ruido.
+- Formacion y concienciacion: analizar imagenes de ejemplo para mostrar a los operarios que elementos de EPI faltan en cada caso, usando las clases de ausencia como etiquetas explicativas.
 
 ## Benchmarks y rendimiento
 
-Metricas agregadas de deteccion de cajas almacenadas en el checkpoint de entrenamiento:
+Metricas agregadas de deteccion de bounding boxes registradas en el checkpoint de entrenamiento:
 
 | Metrica | Valor |
 |---|---:|
-| Precision | 65,06 % |
-| Recall | 61,48 % |
-| mAP@0.50 | 63,66 % |
-| mAP@0.50:0.95 | 36,59 % |
+| Precision | 65,06% |
+| Recall | 61,48% |
+| mAP@0.50 | 63,66% |
+| mAP@0.50:0.95 | 36,59% |
 
-Estas cifras corresponden a la ejecucion de entrenamiento/validacion registrada en el checkpoint. No se han publicado resultados sobre el split de test de 610 imagenes ni evaluaciones independientes en campo. Tampoco se proporcionan metricas por clase, intervalos de confianza ni replicaciones independientes.
+La model card aclara que se trata de metricas de la ejecucion de entrenamiento/validacion, no de resultados de evaluacion sobre el split de test de 610 imagenes, para el que no se han publicado resultados. No se han publicado comparativas con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; al tratarse de YOLOv8n con entrada de 640 x 640, el modelo es de tamano reducido y cabe en GPU de consumo, aunque el autor no publica cifras.
-- GPU recomendadas: no disponible; por la arquitectura YOLOv8n es esperable que funcione en GPU consumer (por ejemplo, RTX 3060 o superiores) y en CPU para inferencia puntual, pero no hay datos publicados que lo confirmen.
-- Cabe en GPU consumer: si, previsiblemente, al ser la variante nano de YOLOv8; sin cifras oficiales de VRAM.
-- Opciones de despliegue: Ultralytics / PyTorch (formato `best.pt`); no se documentan exportaciones a ONNX, TensorRT, OpenVINO ni integracion con vLLM, llama.cpp, Ollama o TGI, que no aplican a un detector de objetos.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible en la documentacion. Por la arquitectura YOLOv8n y la entrada de 640 x 640, el modelo es de tamano reducido y cabe en GPUs consumer, aunque no se aportan cifras concretas.
+- GPU recomendadas: no especificadas por el autor. Cualquier GPU con soporte CUDA es suficiente para un modelo de la familia YOLOv8n.
+- Cabe en GPU consumer: si, al tratarse de la variante nano de YOLOv8; no se detallan modelos concretos.
+- Opciones de despliegue: Ultralytics (libreria declarada), PyTorch. No se documentan exportaciones a ONNX, TensorRT, OpenVINO ni formatos GGUF.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con otros modelos en la informacion disponible. Como referencia estructural, el propio checkpoint deriva de `yolov8n.pt` de Ultralytics, pero no se aportan datos comparativos de rendimiento frente a otras variantes de YOLOv8 ni frente a otros detectores de EPI.
-
-| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| SafeGuard IA (YOLOv8n fine-tuned) | no disponible | imagen 640 x 640 | mAP@0.50 63,66 % (validacion) | AGPL-3.0 | Hugging Face |
-| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se han publicado comparativas con otros modelos en la informacion disponible. Como referencia de categoria, el modelo pertenece a la familia YOLOv8 de Ultralytics, pero no se aportan datos de modelos alternativos de deteccion de EPI para comparar parametros, contexto, rendimiento o licencia.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental: el propio autor lo declara como experimental y destinado a experimentos educativos, prototipado y evaluacion de metodos, no a decisiones de seguridad en produccion.
-- Precision y recall moderados: 65,06 % y 61,48 % respectivamente, lo que implica falsos positivos y falsos negativos relevantes.
-- Sin evaluacion en test: no hay resultados publicados sobre el split de test de 610 imagenes ni evaluacion independiente en campo.
-- Sin metricas por clase: no se conoce el rendimiento desagregado de cada una de las 13 clases.
-- Clases de ausencia incompletas: el checkpoint detecta cinco tipos de ausencia de EPI, pero no incluye clases dedicadas de ausencia para mascara ni chaleco, aunque la aplicacion asociada soporte siete categorias de EPI. La deteccion de presencia no implica la ausencia del elemento.
-- Sensibilidad al entorno: el rendimiento puede variar con iluminacion, angulo de camara, oclusion, resolucion de imagen, diseno del equipo y diferencias entre el entorno de entrenamiento y el de evaluacion.
-- Representatividad del dataset no verificada: la licencia declarada del dataset compilado es dominio publico segun los metadatos de Roboflow, pero las licencias y atribuciones de los datasets originales no se han verificado.
-- Ambiguedad en el split de entrenamiento: las 20.175 imagenes de entrenamiento incluyen versiones aumentadas, por lo que no equivalen a 20.175 fotografias originales unicas.
-- Restricciones de licencia: AGPL-3.0, licencia copyleft que impone obligaciones de distribucion del codigo fuente en caso de uso en red; debe revisarse antes de cualquier uso comercial.
-- Privacidad: el autor recomienda usar datos autorizados y no publicar imagenes identificables ni registros laborales confidenciales sin autorizacion.
-- No debe usarse como unica medida de seguridad ni como sustituto de profesionales de seguridad formados.
-- Idiomas: las etiquetas estan en portugues, lo que puede requerir mapeo en aplicaciones en otros idiomas.
+- Las metricas publicadas (mAP@0.50 de 63,66%, mAP@0.50:0.95 de 36,59%) son de entrenamiento/validacion; no hay evaluacion sobre el split de test.
+- El numero exacto de epocas completadas no esta establecido por el checkpoint.
+- El dataset tiene procedencia mixta y no verificada: 900 imagenes de dos fuentes con licencia sin confirmar, y la model card advierte de que el conjunto no debe describirse como enteramente de dominio publico.
+- La licencia AGPL-3.0 impone obligaciones de copyleft: el uso en produccion o como servicio en red puede exigir la publicacion del codigo derivado. Es un caveat importante para uso comercial.
+- El modelo no contiene clases de ausencia dedicadas para mascarilla ni chaleco; la deteccion de presencia por si sola no establece la ausencia del elemento.
+- Las etiquetas de clase estan en portugues, lo que puede requerir mapeo en aplicaciones en otros idiomas.
+- El modelo se etiqueta como "experimental" y procede de un proyecto academico, sin evidencia de validacion en produccion.
+- No se documentan sesgos conocidos ni riesgos de alucinacion especificos (es un modelo discriminativo de deteccion, no generativo), pero la precision del 65,06% y el recall del 61,48% implican falsos positivos y falsos negativos relevantes en un contexto de seguridad.
+- No se especifican requisitos de hardware ni rendimiento en inferencia.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/SergioJr06/safeguard-ia-ppe-detector
 - Proyecto original SafeGuard IA: https://github.com/SergioJr06/SafeGuardIA
-- Proyecto academico de integracion (C# e IA): https://github.com/SergioJr06/Projeto_Integrador_C_Sharp_e_IA
+- Proyecto academico SafeGuard IA Plus: https://github.com/SergioJr06/SafeGuard_IA_Plus
 - Dataset EPI IA (Roboflow, version 1): https://universe.roboflow.com/srgios-workspace-shtzf/epi-ia/dataset/1
+- Atribucion del dataset: DATASET_ATTRIBUTION.md (referenciado en la model card del repositorio)

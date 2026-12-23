@@ -2,101 +2,92 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-WHT128-HLUT4 es una cuantizacion de 4 bits del modelo multimodal DeepSeek-V4.1-Flash-1214, publicada por el usuario kapitoshkina-ai sobre el checkpoint base de DeepSeek. El modelo original es un transformer MoE (mixture of experts) multimodal con vision encoder DeepSeek-ViT, atencion MLA/CSA2 y un modulo "Engram" de tablas de lookup, con una arquitectura logica declarada de 763B parametros y 15.744 expertos repartidos en 40 capas de backbone mas 3 etapas de draft especulativo (DSpark).
+DeepSeek-V4.1-Flash-1214-WHT128-HLUT4 es una cuantización de 4 bits del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214, publicada por el usuario kapitoshkina-ai bajo licencia MIT. El modelo base es un transformer de arquitectura MoE (mixture of experts) con una ventana de contexto declarada de 1.048.576 tokens y soporte para caché KV en BF16 sin pérdida. La cuantización emplea una técnica propietaria denominada WHT128-HLUT4 (transformada de Walsh-Hadamard de 128 puntos combinada con una tabla de búsqueda de 4 bits), empaquetada en un runtime C++17 a medida (`bespoke-dsv41-cpp17`) orientado a despliegues en instalaciones reguladas y aisladas de red.
 
-La aportacion de esta ficha es una cuantizacion W4A16 con transformada de Walsh-Hadamard de 128 puntos (WHT128) y tablas de lookup de 4 bits (HLUT4), calibrada con un metodo denominado RAREBAL-LDLQ (descomposicion de Cholesky amortiguada en FP64), que segun la model card reduce el error frente al esquema MXFP4+W4A8 por defecto del modelo base. El checkpoint mantiene en precision completa (BF16/FP32) la "spine" no experta, los routers, el LM head, el encoder de vision y las tablas Engram.
+La relevancia de esta ficha radica en que el repositorio se presenta como una infraestructura de metrología computacional para entornos on-premise con requisitos de cumplimiento normativo (ISO, IEC, FDA, NIST), con binarios compilados que no enlazan bibliotecas de red saliente y que se ejecutan exclusivamente sobre 127.0.0.1. No obstante, la model card indica explícitamente que esta URL de WHT128-HLUT4 está retirada y congelada como línea base histórica, y que ha sido sustituida por la Wave 12 con checkpoints nativos E8-RANS4 y E8-RANS3.
 
-Es relevante porque combina una ventana de contexto de 1M tokens con un pipeline de inferencia orientado a entornos regulados (bare-metal C++17, sin Python, inferencia determinista, firmas NIST FIPS 205, cumplimiento ISO/IEC y normativa californiana). El repo ocupa 503,1 GB y la licencia declarada es MIT, heredada del modelo base.
+El tamaño del repositorio es de 503,2 GB y el recuento de parámetros no está verificado; la model card advierte de no inferir el tamaño de los pesos ni la VRAM a partir de él. El pipeline declarado es text-generation y los idiomas soportados son inglés y chino.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal con atencion MLA + CSA2 (CED, 40 capas), vision encoder DeepSeek-ViT (0,485B), modulo Engram y 3 etapas de decodificacion especulativa DSpark |
-| Parametros totales | 763B (arquitectura logica declarada); recuento del hub: 792.461.135.340 / 779.402.431.980 (sin verificar) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 1M tokens (prefill de 1M declarado) |
-| Tipos de cuantizacion | W4A16 con WHT128-HLUT4 (4,125 bpw uniforme, acumulador FP32); spine, routers, LM head, ViT y Engram en BF16/FP32 sin perdida |
-| Idiomas soportados | en, zh |
-| Licencia | MIT |
-| Formato de pesos | safetensors (12 shards DMA-aligned de 8.192 B para Engram; repo de 503,1 GB) |
+| Arquitectura | Transformer MoE (mixture of experts) con atención de contexto largo; runtime C++17 propietario (`bespoke-dsv41-cpp17`) |
+| Parametros totales | No disponible (recuento sin verificar; no inferir del tamaño del repo) |
+| Parametros activos | No disponible |
+| Longitud de contexto | 1.048.576 tokens (1M) |
+| Tipos de cuantizacion | 4 bits, esquema WHT128-HLUT4 (transformada Walsh-Hadamard de 128 puntos + tabla de búsqueda de 4 bits); la model card menciona además variantes E8-RANS4 (~4,0 bpw) y E8-RANS3 (~3,0 bpw) en repositorios sucesores |
+| Idiomas soportados | Inglés (en) y chino (zh) |
+| Licencia | MIT (modelo base: MIT/Apache-2.0 según la model card) |
+| Formato de pesos | safetensors (shards base conservados para deduplicación Xet CAS) + overlay `stage_g1_dsv41_e8_rans4_overlay.safetensors` de 8.192 B |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de tipo mixture-of-experts con 40 capas de backbone organizadas como "CED" (20 capas MLA + 20 capas CSA2), 40 expertos compartidos, routers, LM head y un modulo Engram de tablas de lookup que en el checkpoint cuantizado ocupa 196,6B parametros (188,83 GiB en MXFP8 expandidos sin error a BF16/FP32). Sobre el backbone se anaden 3 etapas DSpark (model.mtp.0/1/2) para decodificacion especulativa multi-token, con 384 expertos adicionales. El componente multimodal es DeepSeek-ViT, con 0,485B parametros.
+El modelo base DeepSeek-V4.1-Flash-1214 es un transformer de arquitectura MoE con soporte de contexto de 1M tokens y caché KV en BF16 sin pérdida. La model card menciona que la cuantización preserva el 100 % de las "attention spines", routers y torres de visión en BF16/FP32, lo que sugiere que el modelo base incorpora componentes multimodales (visión) aunque el pipeline declarado sea text-generation. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
-La cuantizacion afecta al 100% de los expertos MoE (15.744/15.744) a 4,125 bits por peso con WHT128-HLUT4, usando una descomposicion de Cholesky amortiguada (RAREBAL-LDLQ) en FP64 y un acumulador FP32. La model card reporta una ventaja de +2,8802 dB de SQNR y un KLD 2,09x menor sobre un vocabulario de 129.280 tokens frente al esquema MXFP4+W4A8 por defecto. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base.
+La innovación técnica destacable de esta publicación es el esquema de cuantización WHT128-HLUT4, que combina una transformada de Walsh-Hadamard de 128 puntos con una tabla de búsqueda de 4 bits para comprimir los pesos a ~4 bits por peso. La model card describe además una infraestructura de verificación con binarios C++17 ELF64 compilados (27 binarios, Full RELRO + PIE + NX) que no enlazan `libcurl`, `libssl` ni `getaddrinfo`, y que se ejecutan sobre 127.0.0.1 con montajes de pesos en solo lectura. Se mencionan técnicas como codificación entrópica rANS, reticulado E8 de Gosset, intersección de subespacios de Dumitrescu, desigualdad de Koksma-Hlawka, tail-tilting de Radon-Nikodym, redes digitales GF(2) para QMC y repulsión de niveles de Montgomery-Dyson, aunque no se aportan detalles de implementación ni resultados medibles de estas técnicas.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y chino.
-- Procesamiento multimodal imagen-texto (pipeline image-text-to-text) mediante DeepSeek-ViT.
-- Razonamiento de contexto largo: ventana de 1M tokens con prefill de 1M y resultados declarados de 100% en pruebas HSI y 3/3 needles.
-- Decodificacion especulativa multi-token mediante las 3 etapas DSpark integradas.
-- Inferencia determinista y reproducible, con compilacion C++17 bare-metal, full RELRO, zero-egress y zero-PII segun la model card.
-- Soporte de tool calling / function calling y de agentes multi-paso: no disponible en la informacion proporcionada.
-- Modo de razonamiento extendido (etiquetas think): no disponible en la informacion proporcionada.
-- Capacidades de audio: no disponibles.
+- Generación de texto conversacional en inglés y chino.
+- Razonamiento de contexto largo gracias a la ventana de 1.048.576 tokens.
+- Soporte declarado de modo "thinking" (etiquetas think) en el modelo base, según los tags de la model card.
+- Capacidades multimodales parciales: la model card menciona "vision towers" preservadas en BF16/FP32, aunque el pipeline declarado es text-generation.
+- Ejecución en entornos aislados de red (air-gapped) con cero paquetes Python en tiempo de ejecución.
+- Verificación offline con `make iso-evidence` y cabeceras de gobernanza clínica opcionales (`--ca-statutory-headers`).
+- Soporte de firma post-cuántica NIST FIPS 205 (SLH-DSA-SHA2-256s) para el sello de release.
+- No se documenta soporte explícito de tool calling, function calling ni agentes multi-paso en la información disponible.
 
 ## Casos de uso
 
-- Analisis de documentos clinicos de gran extension: con 1M tokens de contexto, el modelo puede ingerir historiales completos o protocolos extensos y responder preguntas sobre ellos sin troceado, en entornos con requisitos de trazabilidad (IEC 62304, ISO 13485) que la model card declara cubrir.
-- Despliegue en infraestructura aislada (air-gapped): la libreria bespoke-dsv41-cpp17, la ausencia de Python y las garantias zero-egress permiten ejecutar el modelo en redes sin salida a internet, adecuado para defensa o sanidad.
-- Auditoria reproducible de inferencias: la inferencia determinista y las firmas NIST FIPS 205 SLH-DSA permiten verificar que una salida concreta proviene de un peso y una configuracion dados, util en validacion regulatoria.
-- Procesamiento multimodal de imagenes tecnicas: DeepSeek-ViT permite describir o extraer informacion de capturas, diagramas o documentos escaneados en pipelines documentales.
-- Generacion asistida en ingles y chino: para organizaciones con documentacion bilingue en esos dos idiomas, el modelo cubre ambos sin modelos separados.
-- Aceleracion de inferencia con decodificacion especulativa: las etapas DSpark integradas permiten reducir la latencia en generacion autoregresiva en servidores con GPU, relevante para aplicaciones interactivas.
-- Evaluacion comparativa de cuantizaciones: investigadores pueden usar este checkpoint frente al modelo base para medir el impacto de WHT128-HLUT4 en tareas de contexto largo y multilingues.
+- Despliegue en hospitales y laboratorios clínicos con requisitos de cumplimiento FDA/ISO: el modelo puede ejecutarse íntegramente en 127.0.0.1 sin egress de red, lo que permite procesar registros clínicos sensibles sin enviarlos a APIs de terceros. La model card cita 8/8 comprobaciones de polaridad de seguridad farmacológica según FDA BLA 125433 (21 CFR 201.57) sobre EmbeddingGemma-Biomed.
+- Análisis de documentos regulatorios de contexto largo: la ventana de 1M tokens permite ingerir expedientes completos de diseño (Design History File), historiales clínicos o normativas ISO/IEC sin truncamiento, algo relevante para auditorías y revisiones de cumplimiento.
+- Procesamiento de propiedad intelectual en bóvedas privadas: el aislamiento de red y la ausencia de bibliotecas de salida (0 `libcurl`, 0 `libssl`, 0 `getaddrinfo`) lo hacen adecuado para entornos donde no se permite exfiltración de datos.
+- Metrología computacional y validación cruzada entre plataformas: la model card declara reproducibilidad de mediciones entre cuatro familias de silicio independientes (ISO 5725-2), útil para calibración y verificación de pipelines analíticos.
+- Generación de código y asistencia técnica en entornos bare-metal C++17: el runtime propietario permite integrar el modelo en pipelines de compilación y verificación sin dependencias Python.
+- Investigación en cuantización de modelos MoE: el repositorio sirve como línea base histórica congelada para comparar esquemas WHT128-HLUT4 frente a E8-RANS4/E8-RANS3 en estudios de compresión.
+- Atención al cliente o asistentes conversacionales multilingües (en/zh) con contexto largo, siempre que el despliegue se realice sobre hardware propio compatible con el runtime.
 
 ## Benchmarks y rendimiento
 
-La model card reporta metricas de la propia cuantizacion, no benchmarks estandar de tareas:
-
-| Metrica | Valor reportado |
-|---|---|
-| Ventaja SQNR vs MXFP4+W4A8 | +2,8802 dB (43/43 etapas) |
-| KLD sobre vocabulario 129.280 | 0,000148 nats (2,09x menor que el esquema por defecto) |
-| Top-1 agreement | 100,00% |
-| HSI a 1M de contexto | 100,000% |
-| Needles | 3/3 |
-| DeepSeek-ViT | 266 tensores verificados, cos GPU vs FP32 = 0,99962383, repeat_cos = 1,00000000, 422,06 ms E2E |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni métricas comparativas con otros modelos. Las únicas cifras de validación mencionadas son las 8/8 comprobaciones de polaridad de seguridad farmacológica sobre EmbeddingGemma-Biomed y la reproducibilidad entre cuatro familias de silicio según ISO 5725-2, sin valores numéricos asociados.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma fiable. El repo pesa 503,1 GB en disco; el recuento de parametros del hub no esta verificado y la model card advierte de no inferir tamano de pesos ni VRAM a partir de el. Como referencia, 763B parametros a 4,125 bpw implicarian del orden de 390 GB solo en pesos cuantizados, mas la spine en BF16/FP32.
-- GPU recomendadas: la model card menciona soporte para NVIDIA Blackwell (sm120, sm121a) con CUDA, AMD ROCm gfx906, Tenstorrent Blackhole P150A por PCIe Gen4 y Google Cloud TPU v6e-8 con Pallas. No se especifican configuraciones minimas.
-- GPU de consumo: no hay confirmacion de que quepa en GPU consumer; por el tamano del repo es improbable en una sola tarjeta.
-- Opciones de despliegue: libreria propietaria bespoke-dsv41-cpp17 (C++17 bare-metal, sin Python); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles, salvo los 422,06 ms E2E reportados para la verificacion del encoder de vision.
+- VRAM estimada para inferencia: no disponible. El tamaño del repositorio es de 503,2 GB, pero la model card advierte explícitamente de no inferir el tamaño de los pesos ni la VRAM a partir del recuento de parámetros ni del tamaño del repo.
+- GPU recomendadas según la model card: 5x AMD Instinct MI50 con 3x Tenstorrent Blackhole P150A, Google Cloud TPU Trillium v6e, NVIDIA Blackwell SM120 o DGX Spark SM121a, con host AMD EPYC 7542.
+- Compatibilidad con GPU de consumo: no disponible. El runtime declara soporte para ROCm gfx906, Tenstorrent Blackhole P150A, TPU v6e, Blackwell SM120 y DGX Spark SM121a, pero no se mencionan RTX 4090 ni otras GPU de consumo.
+- Opciones de despliegue: runtime C++17 propietario `bespoke-dsv41-cpp17` con binarios ELF64 compilados; no se menciona soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-WHT128-HLUT4 | 763B (logicos, sin verificar) | 1M | MIT | Hugging Face, 78 descargas |
-| DeepSeek-V4.1-Flash-1214 (base) | no disponible | no disponible | MIT | Hugging Face (deepseek-ai) |
-| DeepSeek-V4.1-Flash-1214-RAREBAL-HLUT4 | no disponible | no disponible | MIT | Hugging Face (kapitoshkina-ai) |
-| DeepSeek-V4.1-Flash-1214-Applied-Ontology-HLUT4 | no disponible | no disponible | MIT | Hugging Face (kapitoshkina-ai) |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| DeepSeek-V4.1-Flash-1214-WHT128-HLUT4 (este) | No disponible | 1.048.576 | 4 bits WHT128-HLUT4 | MIT | Hugging Face, retirado y congelado |
+| DeepSeek-V4.1-Flash-1214-RAREBAL-E8-RANS4 | No disponible | 1.048.576 | ~4,0 bpw E8-RANS4 | MIT | Hugging Face, sucesor activo |
+| DeepSeek-V4.1-Flash-1214-RAREBAL-E8-RANS3 | No disponible | 1.048.576 | ~3,0 bpw E8-RANS3 | MIT | Hugging Face, sucesor activo |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 (base) | No disponible | 1.048.576 | BF16/FP32 | MIT/Apache-2.0 | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo con modelos de otras familias en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El recuento de parametros del hub no esta verificado; no deben inferirse requisitos de VRAM a partir de el.
-- Solo se declaran idiomas en y zh; el rendimiento en castellano no esta documentado.
-- La cuantizacion a 4,125 bpw introduce perdida frente al modelo base, aunque la model card reporta KLD de 0,000148 nats; no hay evaluacion independiente de esa cifra.
-- La libreria de inferencia es propietaria (bespoke-dsv41-cpp17) y exige C++17 bare-metal; no es compatible con los ecosistemas habituales (transformers, vLLM, llama.cpp).
-- El repo ocupa 503,1 GB, lo que implica requisitos de almacenamiento y ancho de banda considerables.
-- La model card incluye numerosas afirmaciones de cumplimiento normativo (22 estandares ISO/IEC, normativa californiana, ordenes ejecutivas federales) que no han sido verificadas de forma independiente.
-- Riesgo de alucinacion y sesgos conocidos: no documentados en la informacion disponible.
-- Restricciones de licencia: MIT permite uso comercial, pero las dependencias de la libreria propietaria y las afirmaciones regulatorias deben revisarse antes de produccion.
+- Repositorio retirado: la model card declara que WHT128-HLUT4 está retirado y congelado como línea base histórica (Wave 10/11) y sustituido por la Wave 12 con checkpoints E8-RANS4 y E8-RANS3. No debe usarse como modelo principal en producción.
+- Recuento de parámetros sin verificar: la model card advierte explícitamente de no inferir el tamaño de los pesos ni la VRAM a partir del recuento de parámetros.
+- Idiomas limitados: solo inglés y chino; no se declara soporte de castellano ni de otros idiomas.
+- Sin benchmarks publicados: no hay métricas de MMLU, HumanEval, GSM8K ni comparativas que permitan evaluar el rendimiento real frente a alternativas.
+- Runtime propietario: la librería `bespoke-dsv41-cpp17` no es estándar; el despliegue requiere compilar binarios C++17 y hardware específico (ROCm gfx906, Tenstorrent, TPU v6e, Blackwell), lo que limita la portabilidad.
+- Riesgo de alucinación: no se documenta ninguna evaluación de fiabilidad factual ni de tasas de alucinación.
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible.
+- Licencia MIT: permite uso comercial, pero el modelo base tiene licencia MIT/Apache-2.0 según la model card; conviene verificar los términos del modelo base antes de uso comercial.
+- Complejidad de la model card: la documentación mezcla afirmaciones de cumplimiento normativo (ISO, IEC, FDA, NIST, California AB 2013/SB 942) con detalles técnicos sin trazabilidad verificable; las afirmaciones de cumplimiento deben validarse de forma independiente en el sistema de calidad de la instalación desplegadora.
+- Dependencia de hardware específico: el runtime declara soporte para plataformas concretas (AMD MI50, Tenstorrent Blackhole P150A, TPU v6e, Blackwell SM120, DGX Spark SM121a, EPYC 7542); no se garantiza funcionamiento en otras configuraciones.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/kapitoshkina-ai/DeepSeek-V4.1-Flash-1214-WHT128-HLUT4
-- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Hub RAREBAL-HLUT4: https://huggingface.co/kapitoshkina-ai/DeepSeek-V4.1-Flash-1214-RAREBAL-HLUT4
-- Hub Applied-Ontology-HLUT4: https://huggingface.co/kapitoshkina-ai/DeepSeek-V4.1-Flash-1214-Applied-Ontology-HLUT4
-- Executive Order 14363 (Genesis Mission): https://www.whitehouse.gov/presidential-actions/2025/11/launching-the-genesis-mission/
+- Sucesor E8-RANS4: https://huggingface.co/kapitoshkina-ai/DeepSeek-V4.1-Flash-1214-RAREBAL-E8-RANS4
+- Sucesor E8-RANS3: https://huggingface.co/kapitoshkina-ai/DeepSeek-V4.1-Flash-1214-RAREBAL-E8-RANS3
+- Modelo base: deepseek-ai/DeepSeek-V4.1-Flash-1214 (referenciado en la model card; no se proporciona URL directa en la información disponible)
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información proporcionada.

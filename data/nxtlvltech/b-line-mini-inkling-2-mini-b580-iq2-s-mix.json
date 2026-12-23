@@ -1,0 +1,71 @@
+{
+  "schema": 2,
+  "id": "nxtlvltech/B-Line-Mini-Inkling-2-Mini-B580-IQ2-S-Mix",
+  "slug": "nxtlvltech-b-line-mini-inkling-2-mini-b580-iq2-s-mix",
+  "author": "nxtlvltech",
+  "url": "https://huggingface.co/nxtlvltech/B-Line-Mini-Inkling-2-Mini-B580-IQ2-S-Mix",
+  "created_at": "2026-12-23T01:55:09.000Z",
+  "updated_at": "2026-12-23T01:56:05.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "inkling2_loop",
+    "b-line",
+    "b-line-mini",
+    "inkling-2-mini",
+    "looped-transformer",
+    "intel-arc",
+    "intel-b70",
+    "intel-b60",
+    "intel-b50",
+    "intel-b580",
+    "quantized",
+    "sycl",
+    "xenithium",
+    "iq2_s",
+    "iq3_s",
+    "q8_0",
+    "safetensors",
+    "text-generation",
+    "conversational",
+    "en",
+    "base_model:thinkingmachines/Inkling-2-Mini",
+    "base_model:quantized:thinkingmachines/Inkling-2-Mini",
+    "license:apache-2.0",
+    "modelopt",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 11204594108,
+  "storage_human": "11.2 GB",
+  "context_length": null,
+  "base_model": "thinkingmachines/Inkling-2-Mini",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Outlook Log In | Microsoft 365",
+      "url": "https://www.microsoft.com/en-us/microsoft-365/outlook/log-in?msockid=3aca4ab409c061f607ef528c0805606d",
+      "snippet": "Sign in to Outlook with Microsoft 365 to access your email, calendar, and more. Download the app or log in online for enhanced …"
+    }
+  ]
+}

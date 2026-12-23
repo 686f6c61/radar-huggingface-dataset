@@ -2,89 +2,97 @@
 
 ## Resumen
 
-Qwen3-30B-A3B-Thinking-2507-NVFP4 es una cuantizacion en formato NVFP4 (W4A16, ModelOpt) del modelo Qwen/Qwen3-30B-A3B-Thinking-2507, publicada por Xylolabs. Se trata de un modelo de lenguaje de arquitectura MoE (Mixture of Experts) con 30.000 millones de parametros totales y aproximadamente 3.000 millones activos por token, especializado en razonamiento con modo de pensamiento extendido ("thinking mode"), que el autor distribuye cuantizado para reducir el peso en disco de 61,07 GB en BF16 a 18,09 GB repartidos en 4 shards safetensors.
+Xylolabs/Qwen3-30B-A3B-Thinking-2507-NVFP4 es una cuantizacion NVFP4 (formato `W4A16_NVFP4` de NVIDIA ModelOpt) del modelo Qwen/Qwen3-30B-A3B-Thinking-2507, un transformer de tipo Mixture-of-Experts (MoE) de Qwen con 30.000 millones de parametros totales y aproximadamente 3.000 millones activos por token. La cuantizacion reduce el repositorio de 61,07 GB en BF16 a 18,09 GB distribuidos en cuatro shards de safetensors, lo que permite servir el modelo en hardware con memoria limitada sin renunciar a la arquitectura MoE original.
 
-La cuantizacion convierte los 18.624 pesos lineales de atencion y expertos MoE a 4 bits en formato E2M1 con micro-escalas E4M3 (group_size=16), manteniendo en BF16 exacto los embeddings, la `lm_head`, las capas RMSNorm y las 48 puertas de enrutamiento MoE. El modelo esta pensado para servir con vLLM en GPUs NVIDIA Blackwell o Hopper/Ada mediante cuantizacion weight-only W4A16 NVFP4, y conserva la licencia Apache 2.0 del modelo base.
+El trabajo lo publica la cuenta Xylolabs y mantiene la licencia Apache 2.0 del modelo base. Los 18.624 pesos lineales de atencion y de expertos MoE se cuantizan a 4 bits E2M1 con micro-escalas E4M3 (`group_size=16`), mientras que los embeddings, `lm_head`, las capas RMSNorm y las 48 compuertas de enrutamiento MoE permanecen en BF16 exacto del modelo original. El modelo base pertenece a la familia "Thinking" de Qwen3, orientada a razonamiento con etiquetas think, y esta pensado para despliegue en vLLM con el parser de razonamiento `qwen3`.
 
-Su relevancia radica en que permite desplegar un modelo de razonamiento de 30B MoE con contexto largo en un huella de memoria mucho menor, con una degradacion medida muy baja frente al BF16 original (KL media de 0,0164 y 94,95% de acuerdo Top-1).
+Su relevancia actual es practica: ofrece una via para ejecutar un MoE de 30B en una unica GPU con memoria moderada (la model card cita una NVIDIA DGX Spark) manteniendo una divergencia KL media de 0,02391 frente al BF16 y un acuerdo top-1 del 94,15% sobre las ventanas evaluadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen3_moe), cuantizacion weight-only W4A16 NVFP4 (ModelOpt) |
-| Parametros totales | 30B (modelo base Qwen3-30B-A3B) |
-| Parametros activos | ~3B (A3B, MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | NVFP4 W4A16 (4-bit E2M1 con micro-escalas E4M3, group_size=16); pesos de atencion y expertos MoE cuantizados, embeddings/lm_head/RMSNorm/routers en BF16 |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer Mixture-of-Experts (qwen3_moe), 48 compuertas de enrutamiento MoE |
+| Parametros totales | 30B (segun el nombre del modelo base; no verificado en la informacion proporcionada) |
+| Parametros activos | 3B aproximados (segun el sufijo A3B del modelo base; no verificado) |
+| Longitud de contexto | 32.768 tokens (configurado con `--max-model-len 32768` en el ejemplo de vLLM) |
+| Tipos de cuantizacion | NVFP4 W4A16 (pesos 4 bits E2M1 con micro-escalas E4M3, `group_size=16`); embeddings, `lm_head`, RMSNorm y routers en BF16 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (4 shards, 18,09 GB) |
+| Formato de pesos | safetensors (4 shards, 18,09 GB), formato ModelOpt |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen3-30B-A3B-Thinking-2507, un transformer de tipo Mixture of Experts con 30B parametros totales y ~3B activos por token, disenado para tareas de razonamiento con modo thinking. Esta version concreta no reentrena el modelo: es una cuantizacion post-entrenamiento realizada con NVIDIA ModelOpt en formato NVFP4 W4A16. Los 18.624 pesos lineales de atencion y de expertos MoE se representan en 4 bits E2M1 con micro-escalas E4M3 y tamano de grupo 16, mientras que los componentes sensibles a la precision (embeddings, `lm_head`, RMSNorm y las 48 puertas de enrutamiento MoE) permanecen en BF16 exacto del modelo original.
+El modelo base es un transformer MoE de la familia Qwen3, con 48 compuertas de enrutamiento y pesos lineales de atencion y expertos. Esta variante no reentrena el modelo: aplica cuantizacion post-entrenamiento NVFP4 mediante ModelOpt, cuantizando los 18.624 pesos lineales de atencion y expertos MoE a 4 bits E2M1 con micro-escalas E4M3 de grupo 16, y dejando en BF16 exacto los embeddings, `lm_head`, las capas RMSNorm y las compuertas de enrutamiento. La model card indica que en la revision del 23 de diciembre de 2026 se reemplazaron los pesos para que las capas que vLLM fusiona compartan una unica escala, corrigiendo una perdida de precision notable de los ficheros anteriores.
 
-La evaluacion publicada por el autor se realizo en una GPU NVIDIA H200 SXM comparando contra el BF16 upstream (commit `144afc2f379b`). No se dispone de detalles sobre el dataset de entrenamiento del modelo base, el numero de tokens vistos ni si hubo RLHF/DPO, ya que la model card de esta cuantizacion no los incluye.
+No se dispone de informacion sobre el dataset de entrenamiento del modelo base, el numero de tokens, ni sobre si hubo RLHF o DPO. La variante "Thinking" del modelo base implica un modo de razonamiento con etiquetas think, gestionado en vLLM mediante `--reasoning-parser qwen3`.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso con modo de pensamiento extendido (etiquetas think gestionadas por `--reasoning-parser qwen3` en vLLM).
-- Razonamiento matematico y resolucion de problemas complejos, heredado del modelo base Thinking-2507.
-- Generacion y comprension de codigo (capacidad del modelo base Qwen3).
-- Soporte de conversaciones multi-turno (tag `conversational`).
-- Capacidades multilingues: no detalladas en la informacion disponible.
-- Compatible con endpoints (tag `endpoints_compatible`) y servible mediante vLLM con `--quantization modelopt_fp4`.
-- No se documentan capacidades de vision, audio ni tool calling en la informacion proporcionada para esta cuantizacion.
+- Generacion de texto conversacional en formato chat, con soporte de modo de razonamiento mediante etiquetas think.
+- Razonamiento multi-paso y cadenas de pensamiento propias de la variante Thinking de Qwen3.
+- Capacidad de codigo y matematicas heredada del modelo base Qwen3 (no se detallan resultados concretos en la informacion disponible).
+- Compatible con endpoints (`endpoints_compatible` en los tags) y con el pipeline `text-generation` de transformers.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades de vision o audio: no disponible; el pipeline declarado es solo de generacion de texto.
+- Idiomas: no disponible.
 
 ## Casos de uso
 
-- Razonamiento y resolucion de problemas en produccion: el modelo mantiene el modo thinking del base y puede usarse para tareas de analisis, matematicas y planificacion donde se requiere una cadena de razonamiento antes de la respuesta final, con una huella de 18,09 GB en lugar de 61 GB.
-- Asistente de codigo autoalojado: al ser un MoE con ~3B parametros activos, ofrece un coste de inferencia por token bajo y puede integrarse en entornos de desarrollo internos para generacion, explicacion y revision de codigo.
-- Despliegue en GPUs Hopper/Ada con memoria limitada: la cuantizacion W4A16 NVFP4 permite servir el modelo en configuraciones donde el BF16 no cabe, manteniendo un acuerdo Top-1 del 94,95% frente al original.
-- Servicio de chat multi-turno: el tag `conversational` y el parser de razonamiento de vLLM permiten exponerlo como endpoint de chat con separacion de la traza de pensamiento.
-- Evaluacion comparativa de cuantizaciones: el repositorio incluye `BENCHMARKS.md` y `accuracy-by-size.csv`, utiles para estudiar el compromiso precision/tamano en modelos MoE de razonamiento.
-- Pipelines de investigacion en IA: al conservar licencia Apache 2.0 y pesos en safetensors compatibles con transformers, puede integrarse en experimentos de evaluacion de modelos cuantizados sin restricciones de licencia comercial.
+- Despliegue de un MoE de 30B en una unica GPU con memoria moderada: la cuantizacion a 18,09 GB permite cargar el modelo en equipos como la NVIDIA DGX Spark citada en la model card, manteniendo el acuerdo top-1 del 94,15% con BF16.
+- Servicio de chat con razonamiento en produccion: mediante `vllm serve --quantization modelopt_fp4 --reasoning-parser qwen3` se obtiene un endpoint compatible con la API de OpenAI que separa el razonamiento (etiquetas think) de la respuesta final.
+- Asistente tecnico con contexto largo: la ventana configurada de 32.768 tokens permite conversaciones multi-turno y analisis de documentos extensos en una sola pasada.
+- Evaluacion comparativa de cuantizaciones: el repositorio incluye `BENCHMARKS.md` y `accuracy-by-size.csv`, utiles para decidir entre NVFP4 y otras precisiones segun el compromiso tamano/precision.
+- Prototipado de agentes y pipelines de generacion de texto en entornos con VRAM limitada, aprovechando que solo se activan aproximadamente 3B de parametros por token.
+- Inferencia en infraestructura NVIDIA con soporte de FP4: el formato ModelOpt NVFP4 esta pensado para GPUs NVIDIA recientes y el stack vLLM (probado con vLLM 0.35.0rc1.dev1031).
 
 ## Benchmarks y rendimiento
 
-Evaluacion del autor en NVIDIA H200 SXM frente al BF16 upstream (`Qwen/Qwen3-30B-A3B-Thinking-2507` @ `144afc2f379b`):
+La model card publica metricas de fidelidad frente al BF16 (divergencia KL y acuerdo top-1) sobre 80 ventanas de WikiText-2, 39 de chat y 40 ventanas reservadas de 512 tokens, usando las escalas que aplica vLLM:
 
-| Precision | Tamano | Wiki KL | Chat KL | Held KL | Mean KL | Mean Top-1 | Greedy Answers |
+| Cuantizacion | Tamano | WikiText-2 KL | Chat KL | Held-out KL | KL media | Top-1 | Respuestas |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| W4A16_NVFP4 | 18,09 GB | 0,0164 | 0,0142 | 0,0186 | 0,0164 | 94,95% | 32/33 (BF16: 32/33) |
+| Xylolabs NVFP4 (W4A16) | 18,09 GB | 0,02191 | 0,02526 | 0,02456 | 0,02391 | 94,15% | 1/7 (BF16 1/7) |
 
-No se han publicado en la informacion disponible resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) para esta cuantizacion.
+| Servido en vLLM | Redondeo | Perplejidad WikiText-2 | Perplejidad held-out |
+|---|---|---:|---:|
+| Xylolabs NVFP4, NVIDIA DGX Spark | solo pesos | 10,1 | 9,3 |
+| BF16, NVIDIA DGX Spark | - | 9,8 | 9,2 |
+
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repo pesa 18,09 GB en pesos; con overhead de activaciones y KV cache, el modelo requiere aproximadamente 20-24 GB de VRAM para contexto moderado (estimacion orientativa, no publicada por el autor).
-- GPU recomendadas: NVIDIA H200 SXM (usada en la evaluacion del autor), Blackwell y Hopper/Ada segun la model card para W4A16 NVFP4.
-- Cabe en GPUs consumer de gama alta con 24 GB (por ejemplo RTX 4090) en teoria por tamano de pesos, aunque el soporte de NVFP4 en consumer no esta confirmado en la informacion disponible.
-- Opciones de despliegue: vLLM con `--quantization modelopt_fp4 --reasoning-parser qwen3`. No se documentan otras opciones (llama.cpp, Ollama, TGI) para este formato.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el repositorio pesa 18,09 GB en safetensors, por lo que se necesita al menos esa cantidad mas el margen de cache KV para 32.768 tokens de contexto.
+- GPU recomendadas: NVIDIA DGX Spark (citada como plataforma de prueba en la model card); el formato NVFP4 requiere GPUs NVIDIA con soporte de FP4.
+- Cabe en GPU consumer: no disponible; no se especifican modelos consumer compatibles con NVFP4.
+- Opciones de despliegue: vLLM con `--quantization modelopt_fp4` (probado en vLLM 0.35.0rc1.dev1031). No se mencionan llama.cpp, Ollama, TGI ni otras alternativas para este formato.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato / tamano | Licencia | Notas |
 |---|---|---|---|---|---|
-| Xylolabs/Qwen3-30B-A3B-Thinking-2507-NVFP4 | 30B totales / ~3B activos | no disponible | NVFP4 W4A16, 18,09 GB | Apache 2.0 | Cuantizacion del Qwen3-30B-A3B-Thinking-2507, Mean Top-1 94,95% vs BF16 |
-| Qwen/Qwen3-30B-A3B-Thinking-2507 (BF16) | 30B totales / ~3B activos | no disponible | BF16, 61,07 GB | Apache 2.0 | Modelo base sin cuantizar; mayor huella de memoria |
-| Otras cuantizaciones del mismo base (no disponibles en la informacion) | 30B / ~3B | no disponible | no disponible | Apache 2.0 | No se dispone de datos comparativos |
+| Xylolabs/Qwen3-30B-A3B-Thinking-2507-NVFP4 | 30B MoE (3B activos) | 32.768 | NVFP4 W4A16, 18,09 GB | Apache 2.0 | KL media 0,02391; top-1 94,15% frente a BF16 |
+| Qwen/Qwen3-30B-A3B-Thinking-2507 (BF16) | 30B MoE (3B activos) | no disponible en esta ficha | BF16, 61,07 GB | Apache 2.0 | Referencia de precision; perplejidad 9,8 en WikiText-2 |
+| NVFP4/Qwen3-30B-A3B-Thinking-2507-FP4 | 30B MoE (3B activos) | no disponible | NVFP4, escalas separadas en 5.711 grupos | no disponible | La model card senala que sus puntuaciones reflejan la fusion de escalas de vLLM, no la calidad del redondeo |
 
 ## Limitaciones y advertencias
 
-- La cuantizacion introduce una divergencia medible frente al BF16 (Mean KL 0,0164; acuerdo Top-1 94,95%), por lo que puede haber diferencias en respuestas concretas respecto al modelo original.
-- El soporte de NVFP4 W4A16 depende de vLLM con `--quantization modelopt_fp4` y de GPUs Blackwell/Hopper/Ada; no hay evidencia de soporte en otros runtimes.
-- Los embeddings, `lm_head`, RMSNorm y routers se mantienen en BF16, por lo que el ahorro de memoria no es proporcional en todos los componentes.
-- No se documentan sesgos, idiomas soportados ni riesgos de alucinacion especificos en la informacion proporcionada; al ser un modelo de razonamiento con modo thinking, el riesgo de alucinacion persiste como en el base.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3-30B-A3B-Thinking-2507.
-- El recuento de parametros de la ficha de Hugging Face no esta verificado; no debe usarse para inferir VRAM.
+- La cuantizacion introduce una perdida de precision medible: perplejidad en WikiText-2 de 10,1 frente a 9,8 en BF16, y KL media de 0,02391.
+- El formato NVFP4/ModelOpt esta atado a vLLM y a GPUs NVIDIA compatibles con FP4; no hay soporte documentado en llama.cpp, Ollama u otros motores.
+- El ejemplo de despliegue usa una version de desarrollo de vLLM (0.35.0rc1.dev1031), lo que implica riesgo de cambios de API.
+- Los pesos se reemplazaron el 23 de diciembre de 2026 para corregir la fusion de escalas; versiones anteriores del repositorio daban resultados mucho menos precisos en vLLM.
+- No se dispone de informacion sobre idiomas soportados, sesgos conocidos ni tasas de alucinacion.
+- El recuento de parametros del repositorio no esta verificado y no debe usarse para inferir tamano de pesos o VRAM.
+- Aunque la licencia es Apache 2.0, el uso comercial debe revisarse tambien contra los terminos del modelo base Qwen3-30B-A3B-Thinking-2507.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/Qwen3-30B-A3B-Thinking-2507-NVFP4
 - Modelo base: https://huggingface.co/Qwen/Qwen3-30B-A3B-Thinking-2507
-- Repositorio de herramientas del autor: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Guia de ejecucion en Model Zoo: https://modelzoo.xylolabs.com/m/qwen3-30b-a3b-thinking-2507-nvfp4/
+- Repositorio vLLM: https://github.com/vllm-project/vllm
+- Repositorio de Xylolabs (assets y codigo): https://github.com/XylolabsInc/tensix-bfp-gptq
 - BENCHMARKS.md: https://huggingface.co/Xylolabs/Qwen3-30B-A3B-Thinking-2507-NVFP4/blob/main/BENCHMARKS.md
 - accuracy-by-size.csv: https://huggingface.co/Xylolabs/Qwen3-30B-A3B-Thinking-2507-NVFP4/blob/main/accuracy-by-size.csv

@@ -2,96 +2,127 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-HINT8-E4-N4 es un pack cuantizado del modelo mixture-of-experts DeepSeek-V4.1-Flash-1214 (publicado por DeepSeek), preparado por OpensourceWTF para el servidor de inferencia mlx-serve en Apple silicon. El pack reorganiza los pesos del modelo base en tres componentes: el trunk en MXFP8, los expertos enrutados en MXFP4 (sin cambios respecto a la release) y las dos tablas n-gram (Engram) de las capas 1 y 14 en un formato propio de 4 bits denominado HINT4XL, además de una copia int8 adicional del trunk para acelerar el prefill.
+DeepSeek-V4.1-Flash-1214-HINT8-E4-N4 es un pack cuantizado del modelo mixture-of-experts DeepSeek-V4.1-Flash-1214, publicado por OpensourceWTF el 15 de diciembre de 2026 y actualizado el 22 de diciembre del mismo ano. El pack esta disenado para ejecutarse en Apple Silicon mediante el servidor mlx-serve y el plugin ds41_hint8 (antes nvfp4_ds41), y ocupa 424 GB en disco, por lo que requiere un Mac con chip M5 Ultra y 512 GB de memoria unificada.
 
-El pack ocupa 424,03 GB en disco (394,9 GiB), de los cuales 113,67 GB corresponden a las tablas n-gram y 310,36 GB al resto. Está pensado para ejecutarse en un Mac con M5 Ultra y 512 GB de memoria unificada mediante el plugin `nvfp4_ds41` 0.3.0 de CommunityServe. La licencia declarada es MIT y el modelo base es deepseek-ai/DeepSeek-V4.1-Flash-1214.
+El pack ofrece dos rutas de ejecucion: Zero-MLX, que usa el runtime Quicksilver sobre Metal 4 y es la via mas rapida, y la ruta estandar de MLX con la libreria de Apple. Ambas son lossy (con perdida) respecto a los pesos originales. La relevancia de este lanzamiento radica en que demuestra inferencia de un MoE de gran escala en hardware de consumo profesional de Apple, con velocidades de prefill superiores a 8.000 tokens por segundo y decodificacion en torno a 100-140 tokens por segundo segun el escenario.
 
-Su relevancia radica en que demuestra una ruta de despliegue de un MoE de gran tamaño en hardware de consumo profesional (Apple silicon) con pérdida de precisión controlada: el autor reporta una KLD media de 0,011725 frente al modelo nativo, un 95,802 % de coincidencia en top-1 y una ratio de perplejidad de 1,00165.
+El modelo base es deepseek-ai/DeepSeek-V4.1-Flash-1214, una de las dos releases de DeepSeek-V4.1-Flash identificadas por fecha (1017 y 1214). El pack incorpora decodificacion especulativa mediante DSpark, el drafter integrado de DeepSeek, activado por defecto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-experts (MoE) con tablas n-gram (Engram) en capas 1 y 14; trunk transformer |
-| Parametros totales | no disponible (el recuento de parametros del repo no esta verificado) |
+| Arquitectura | Mixture-of-experts (MoE), segun la model card del pack |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | 32.768 tokens (contexto medido en el pico de memoria de 447,9 GB) |
-| Tipos de cuantizacion | MXFP8 (trunk), MXFP4 (expertos enrutados), HINT4XL 4 bits (tablas n-gram), HINT8-RF int8 (copia adicional del trunk), BF16 (LM head) |
+| Longitud de contexto | Hasta 1M tokens en las pruebas del pack (1.032.192 tokens en la fila de 1M); `--ctx-size 32768` como ejemplo de configuracion |
+| Tipos de cuantizacion | HINT8, int8, MXFP8, MXFP4 (etiquetas del repo); kernels int8 sobre aceleradores neuronales del GPU M5 |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (424,03 GB en disco; 394,9 GiB) |
+| Formato de pesos | safetensors |
+| Tamano del repositorio | 424,0 GB |
+| Modelo base | deepseek-ai/DeepSeek-V4.1-Flash-1214 |
+| Runtime | mlx-serve con plugin ds41_hint8 (Zero-MLX / Quicksilver o ruta MLX estandar) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un mixture-of-experts de DeepSeek. El pack mantiene los expertos enrutados en MXFP4 con los mismos bytes que la release y el trunk en MXFP8 (codigos FP8 E4M3 con una escala potencia de dos por cada 32 valores de fila, almacenadas en `model-mxfp8-scales.safetensors`). La release original usa una escala potencia de dos por cada tile de 32 × 32, de modo que cada fila del tile hereda la escala del tile; el pack conserva los mismos valores.
+La model card del pack no detalla la arquitectura interna del modelo base, solo indica que DeepSeek-V4.1-Flash-1214 es un modelo mixture-of-experts de DeepSeek. No se proporcionan datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO. Tampoco se documenta la arquitectura exacta del transformer subyacente.
 
-Las dos tablas n-gram (Engram) de las capas 1 y 14 se almacenan en HINT4XL, un formato de fila de 4 bits con 4,625 bits por valor (56,83 GB cada una frente a unos 101,4 GB en FP8 con sus escalas). Esta es la única modificación con pérdida del pack y el autor la acepta como excepción a su regla de cambios con pérdida. Además se añade `hint8/trunk.safetensors`, una copia int8 (HINT8-RF: códigos int8 con una escala f32 por fila, 2.569.011.200 bytes de códigos y 3.952.640 bytes de escalas) de 100 matrices de pesos de las capas 0 a 19, que el plugin usa solo en prefill para pasadas de 1.024 tokens o más sobre las unidades int8 de los aceleradores neuronales de la GPU. El LM head permanece en BF16. El pack incluye también `draft-vocab.txt`, el vocabulario del drafter integrado DSpark de DeepSeek, lo que sugiere soporte de decodificación especulativa.
-
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
+La innovacion tecnica destacable del pack es su esquema de cuantizacion: combina formatos int8, MXFP8 y MXFP4 con kernels int8 que aprovechan los aceleradores neuronales del GPU del M5. El pack incluye DSpark, el drafter integrado de DeepSeek para decodificacion especulativa, activado por defecto; en las pruebas del autor consigue unos 4,8 tokens de salida por ronda en un prompt y unos 2,8 en tres prompts de codigo. La distancia KLD frente a los pesos nativos (medida en Wikitext-2 reservado) es de 0,0191 en Zero-MLX y 0,0175 en la ruta MLX estandar, valores que indican una perdida de calidad moderada pero no despreciable.
 
 ## Capacidades
 
-- Generación de texto y razonamiento de tipo MoE de gran escala (capacidades heredadas del modelo base DeepSeek-V4.1-Flash-1214).
-- Prefill acelerado mediante copia int8 de las capas 0 a 19 en pasadas de 1.024 tokens o más.
-- Decodificación especulativa potencial gracias al vocabulario de drafter DSpark incluido (`draft-vocab.txt`).
-- Contexto de hasta 32.768 tokens en la configuración medida.
-- Soporte de tool calling, agentes, visión o audio: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible.
+- Generacion de texto y codigo: el pack reporta tasas de aprobacion de HumanEval del 98,8 % y MBPP del 97,9 % (pass@1, greedy, EvalPlus 0.3.1).
+- Contexto largo: soporta prompts de hasta 1M tokens con prefill de 6.217 tok/s y decodificacion de 136,8 tok/s en esa longitud.
+- Decodificacion especulativa integrada (DSpark) con ganancia de velocidad dependiente del texto.
+- Servicio concurrente: soporta hasta cuatro peticiones simultaneas con un total de 194,4 tok/s en greedy y 153,3 tok/s con los ajustes de muestreo de la model card (temperatura 1,0, top-p 0,95).
+- Soporte de tool calling, agentes, vision, audio o modo de razonamiento: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Inferencia local de un MoE grande en Apple silicon: el pack está diseñado para mlx-serve con el plugin `nvfp4_ds41` en un Mac con M5 Ultra y 512 GB de memoria unificada, lo que permite ejecutar un modelo que de otro modo requeriría hardware de centro de datos.
-- Procesamiento de prompts largos en local: el prefill con la copia int8 alcanza 6.366,9 tok/s en prompts de unos 17.600 tokens (greedy, media de 3), un 39,2 % por encima de la release de DeepSeek en layout nativo, adecuado para tareas de resumen o análisis de documentos extensos.
-- Evaluación de cuantización en investigación: el pack documenta KLD, coincidencia top-1 y ratio de perplejidad frente al modelo nativo, lo que lo convierte en una referencia reproducible para estudiar el impacto de cuantizar tablas n-gram a 4 bits.
-- Desarrollo de plugins de servidores LLM: sirve como caso de prueba para el sistema de plugins de mlx-serve (CommunityServe) y para el marcador `hint8_trunk` en `config.json`.
-- Despliegue con memoria contenida: con las tablas n-gram en memoria, el pico medido es de 447,9 GB a 32.768 tokens de contexto, lo que permite planificar configuraciones de memoria unificada en equipos de 512 GB.
-- Benchmarking de kernels int8: la comparación entre el nivel 5 (`NVFP4_DS41_PF_INT8`) y el nivel 4 del plugin permite evaluar cuantizadores y kernels alternativos sobre las mismas cinco matrices por capa.
+- Asistente de programacion local en estacion de trabajo Apple: el pack alcanza un 98,8 % en HumanEval y un 97,9 % en MBPP, por lo que es adecuado para autocompletado y generacion de funciones en un Mac con M5 Ultra sin depender de la nube.
+- Analisis de repositorios completos: con contexto de hasta 1M tokens y un prefill de 6.217 tok/s a esa longitud, permite cargar codebases extensas y responder preguntas sobre ellas en una sola pasada.
+- Servidor de inferencia para equipos pequenos: con cuatro peticiones concurrentes a 194,4 tok/s en greedy, puede atender a un equipo de desarrollo interno con un unico Mac Studio.
+- Revision de codigo automatizada en pipelines: las tasas de aprobacion en HumanEval+ (93,9 %) y MBPP+ (84,4 %) lo hacen util para generar y validar parches antes de integrarlos en CI/CD.
+- Prototipado de agentes con contexto largo: la ventana de 1M tokens y el soporte de concurrencia permiten mantener el estado de conversaciones o tareas multi-paso extensas.
+- Evaluacion comparativa de cuantizaciones: el pack publica KLD frente a los pesos nativos (0,0191 en Zero-MLX, 0,0175 en MLX), lo que lo convierte en una referencia practica para medir el impacto de HINT8 en un MoE grande.
+- Investigacion sobre decodificacion especulativa: la integracion de DSpark con metricas de tokens por ronda (4,8 y 2,8 segun el prompt) facilita experimentos reproducibles sobre aceleracion de decodificacion.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Contexto |
-|---|---|---|
-| KLD media (servido vs nativo) | 0,011725 | Medido en proceso con layout nativo, tablas n-gram FP8 y copia int8 creada al cargar |
-| Coincidencia top-1 | 95,802 % | Misma medición |
-| Ratio de perplejidad | 1,00165 | Misma medición |
-| Prefill | 6.366,9 tok/s | Prompts de ~17.600 tokens, greedy, media de 3; 39,2 % sobre la release en layout nativo |
-| Decode | no disponible | No comparado de forma equivalente según el autor |
-| Pico de memoria | 447,9 GB | Contexto de 32.768 tokens con tablas n-gram en memoria |
+Rendimiento del pack en Mac Studio con M5 Ultra y 512 GB de memoria:
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Medicion | Zero-MLX | Ruta MLX estandar |
+|---|---:|---:|
+| Prefill, prompts de ~17.600 tokens | 8.236,0 tok/s | 6.366,9 tok/s |
+| Decode, DSpark activado | 100,93 tok/s | 96,57 tok/s |
+| Decode, DSpark desactivado | 61,33 tok/s | No medido |
+| Tiempo hasta el primer token | 2,15 s | 2,77 s |
+| Memoria pico con `--ctx-size 32768` | 446,2 GB | 447,9 GB |
+| KLD medio frente a nativo (Wikitext-2) | 0,0191 | 0,0175 |
+
+Rendimiento por longitud de prompt (Zero-MLX, greedy, DSpark activado):
+
+| Tokens de prompt | Prefill (tok/s) | Decode (tok/s) | Primer token (s) | Memoria pico (GB) |
+|---|---:|---:|---:|---:|
+| 1K | 2.253 | 139,7 | 0,46 | 438,3 |
+| 2K | 4.336 | 141,3 | 0,48 | 438,8 |
+| 4K | 5.809 | 143,9 | 0,71 | 440,1 |
+| 8K | 7.232 | 138,9 | 1,14 | 441,9 |
+| 16K | 8.140 | 140,0 | 2,02 | 442,9 |
+| 32K | 8.400 | 139,8 | 3,91 | 443,9 |
+| 64K | 8.549 | 137,6 | 7,68 | 446,6 |
+| 128K | 8.387 | 140,8 | 15,64 | 453,1 |
+| 256K | 8.073 | 134,4 | 32,49 | 452,2 |
+| 512K | 7.342 | 137,1 | 71,45 | 455,2 |
+| 1M | 6.217 | 136,8 | 166,10 | 457,9 |
+
+Calidad en EvalPlus 0.3.1 (greedy, pass@1, Zero-MLX):
+
+| Benchmark | Resultado |
+|---|---:|
+| HumanEval | 162 de 164 (98,8 %) |
+| HumanEval+ | 154 de 164 (93,9 %) |
+| MBPP | 370 de 378 (97,9 %) |
+| MBPP+ | 319 de 378 (84,4 %) |
+
+El autor advierte de que estas pruebas no se ejecutaron sobre los pesos propios de DeepSeek, por lo que no aislatan el efecto de la cuantizacion. La comparativa de velocidad frente al pack de la release 1017 muestra un +54 % en decodificacion total con cuatro peticiones concurrentes y greedy; con una sola peticion, el cambio es de +2,9 % en greedy y -2,0 % con muestreo.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: 447,9 GB de pico medido a 32.768 tokens de contexto con las tablas n-gram en memoria; 424,03 GB en disco.
-- GPU recomendada: Apple M5 Ultra con 512 GB de memoria unificada (configuración objetivo del plugin `nvfp4_ds41`).
-- GPU de consumo: no cabe en GPUs consumer convencionales (RTX 4090, etc.) por el tamaño del pack.
-- Opciones de despliegue: mlx-serve con el plugin `nvfp4_ds41` 0.3.0 (CommunityServe/plugins, commit `5feb856a`); vLLM, llama.cpp, Ollama o TGI no están documentados para este pack.
-- Latencia y throughput: prefill de 6.366,9 tok/s en prompts de ~17.600 tokens; decode no disponible.
+- VRAM/memoria: requiere un Mac con M5 Ultra y 512 GB de memoria unificada. La memoria pico medida oscila entre 438,3 GB (prompt de 1K) y 457,9 GB (prompt de 1M).
+- GPU recomendadas: exclusivamente Apple M5 Ultra; los kernels int8 usan los aceleradores neuronales del GPU M5. El autor indica que no ha probado otros chips.
+- GPU de consumo (NVIDIA/AMD): no soportado segun la informacion disponible; el pack esta orientado a Apple Silicon.
+- Opciones de despliegue: mlx-serve con el plugin ds41_hint8, en modo Zero-MLX (runtime Quicksilver sobre Metal 4) o en la ruta MLX estandar.
+- Latencia y throughput: tiempo hasta el primer token de 0,46 s con 1K tokens de prompt y 166,10 s con 1M; decodificacion entre 134,4 y 143,9 tok/s en Zero-MLX con DSpark; 194,4 tok/s totales con cuatro peticiones concurrentes en greedy.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-HINT8-E4-N4 (este pack) | no disponible | 32.768 (medido) | KLD 0,011725; prefill 6.366,9 tok/s | MIT | Hugging Face, 116 descargas |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 (release nativa) | no disponible | no disponible | Referencia; el pack reporta +39,2 % en prefill | no disponible | Hugging Face |
-| Otras cuantizaciones del mismo modelo base | no disponible | no disponible | no disponible | no disponible | no disponible |
+| DeepSeek-V4.1-Flash-1214-HINT8-E4-N4 (este pack) | no disponible (MoE) | hasta 1M tokens | MIT | Hugging Face, 424 GB | Cuantizado HINT8 para Apple Silicon |
+| DeepSeek-V4.1-Flash-1017 (pack previo de OpensourceWTF) | no disponible (MoE) | hasta 1M tokens | no disponible | Hugging Face | Release anterior; origen NVIDIA NVFP4; decodificacion total con 4 streams y muestreo de 126,1 tok/s frente a 153,3 de este pack |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 (modelo base) | no disponible | no disponible | no disponible | Hugging Face | Pesos nativos de referencia; KLD del pack frente a ellos: 0,0191 (Zero-MLX) y 0,0175 (MLX) |
 
-No se dispone de datos de otros modelos comparables en la información proporcionada.
+No se dispone de datos de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Las tablas n-gram (Engram) se recuantizan de FP8 a HINT4XL con pérdida; el propio autor las acepta como excepción a su regla de cambios con pérdida.
-- El pack está orientado exclusivamente a mlx-serve en Apple silicon; no hay soporte documentado para otros runtimes.
-- El pico de memoria de 447,9 GB exige hardware de 512 GB de memoria unificada; no es viable en equipos con menos memoria.
-- La comparación de decode frente a la release nativa no se realizó de forma equivalente, por lo que el rendimiento de generación no está validado.
-- El recuento de parámetros del repositorio no está verificado y no debe inferirse el tamaño del modelo a partir de él.
-- No hay información sobre sesgos, riesgo de alucinación, idiomas soportados ni restricciones adicionales de la licencia MIT más allá de las estándar.
-- La licencia MIT se aplica al pack; deben verificarse las condiciones de la release de DeepSeek para el modelo base.
+- Ambas rutas de ejecucion (Zero-MLX y MLX estandar) son lossy respecto a los pesos nativos; la KLD medida es de 0,0191 y 0,0175 respectivamente, lo que implica degradacion de calidad frente al modelo original.
+- Requiere hardware muy especifico (Mac con M5 Ultra y 512 GB); no hay pruebas en otros chips, lo que limita la portabilidad.
+- La licencia MIT del pack no garantiza que el modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214 tenga la misma licencia; debe verificarse antes de uso comercial.
+- El pack no documenta sesgos conocidos, idiomas soportados ni riesgo de alucinacion; estos aspectos deben evaluarse empiricamente.
+- Las tasas de HumanEval y MBPP se midieron sobre el pack, no sobre los pesos nativos, por lo que no permiten cuantificar la perdida debida a la cuantizacion.
+- La velocidad de DSpark depende del texto generado y las dos rutas producen texto distinto, lo que complica comparaciones directas de rendimiento.
+- La memoria pico supera los 457 GB con prompts de 1M tokens, muy cerca del limite de 512 GB del sistema, dejando poco margen para otras cargas.
+- La model card no detalla la arquitectura interna del MoE, el numero de parametros ni el proceso de entrenamiento, lo que dificulta evaluar su idoneidad para tareas fuera de codigo.
 
 ## Enlaces
 
-- Pack en Hugging Face: https://huggingface.co/OpensourceWTF/DeepSeek-V4.1-Flash-1214-HINT8-E4-N4
+- Repositorio Hugging Face: https://huggingface.co/OpensourceWTF/DeepSeek-V4.1-Flash-1214-HINT8-E4-N4
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
 - mlx-serve: https://github.com/ddalcu/mlx-serve
-- Plugin en CommunityServe/plugins (commit): https://github.com/CommunityServe/plugins/commit/5feb856afb8f3e2d0ac46a4979f69a0cd8d7ff83
-- Pull request 129 del plugin: https://github.com/CommunityServe/plugins/pull/129
+- Plugin ds41_hint8: https://github.com/CommunityServe/plugins/tree/main/plugins/ds41_hint8
+- Changelog del plugin: https://github.com/CommunityServe/plugins/blob/main/plugins/ds41_hint8/CHANGELOG.md
+- Runtime Quicksilver: https://github.com/quicksilver-ai/quicksilver

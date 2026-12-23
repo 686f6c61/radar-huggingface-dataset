@@ -2,109 +2,106 @@
 
 ## Resumen
 
-Yejin-Korean-8B-v4-Instruct es un modelo de lenguaje de 7.241.740.288 parametros (~7,24 B) especializado en coreano, desarrollado por cooler8 (Yejin AI R&D) como version instruct y de razonamiento de su modelo base `cooler8/yejin-korean-8b-v4-base`. Se presenta como un modelo "soberano" de linaje 100 % from-scratch, entrenado sobre 212,17 mil millones de tokens y afinado mediante 42 fases autonomizadas de post-entrenamiento (85+ iteraciones) con SFT, RLVR y tecnicas de merging TIES.
+Yejin-Korean-8B-v4-Instruct es un modelo de lenguaje de 7.241.740.288 parámetros (aproximadamente 7,24B) desarrollado por cooler8 (Yejin AI R&D) y publicado en Hugging Face bajo licencia Apache 2.0. Se trata de un modelo instructivo y de razonamiento especializado en coreano, construido sobre la base cooler8/yejin-korean-8b-v4-base, que según el autor fue entrenada desde cero con 212,17B de tokens. El modelo emplea una arquitectura basada en Qwen3 (según los tags del repositorio) y soporta coreano e inglés.
 
-Su relevancia radica en que declara superar a Kanana-1.5-8B-Instruct-2505 en +10,17 puntos porcentuales sobre el mismo harness de evaluacion de 8 ejes (K-AI 7-Bench Strict: 44,26 % frente a 34,09 %), con mejoras especialmente marcadas en razonamiento multi-paso en coreano (Ko-MuSR: +42,53 pp) y sentido comun coreano (Com2-Ko: +13,40 pp). Incorpora un modo de razonamiento conciso en coreano nativo (etiquetas think) y se distribuye bajo licencia Apache-2.0, con versiones GGUF para despliegue local en GPU de consumo.
+El modelo destaca por incorporar un modo de razonamiento nativo en coreano denominado KoThink, con bloques de etiquetas think que generan cadenas de razonamiento antes de responder, y por haber sido ajustado mediante RLVR (reinforcement learning con recompensas verificables) y DR-GRPO, además de fusiones TIES. Su relevancia radica en ser una propuesta de "soberanía de IA" coreana: un modelo entrenado íntegramente desde cero (sin partir de un modelo occidental) y optimizado para tareas de evaluación específicamente coreanas como KMMLU-Pro, CLIcK, Ko-MuSR, Com2-Ko, KoBALT-700 e IFEval-Ko.
+
+El autor declara un 0,000% de contaminación en benchmarks (0 coincidencias de 13-gramas sobre 1.170.030 comprobaciones) y presenta resultados comparativos frente a Kanana-1.5-8B-Instruct-2505 en el mismo arnés de evaluación. El modelo está disponible en formato safetensors y también en GGUF (Q4_K_M y Q8_0) para despliegue local.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Qwen3 (tag `qwen3`), no MoE |
-| Parametros totales | 7.241.740.288 (~7,24 B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible (la evaluacion usa `max_model_len=4096`) |
-| Tipos de cuantizacion | BF16 (pesos originales); GGUF Q4_K_M y Q8_0 en repo separado |
-| Idiomas soportados | Coreano (ko), ingles (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (transformers); GGUF en `cooler8/yejin-korean-8b-v4-instruct-GGUF` |
+| Arquitectura | Transformer basada en Qwen3 (según tags del Hub) |
+| Parametros totales | 7.241.740.288 (aproximadamente 7,24B) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | 32.768 tokens (max_position_embeddings; rope_theta=500.000) |
+| Tipos de cuantizacion | GGUF Q4_K_M y Q8_0 disponibles en repositorio separado; BF16 para vLLM |
+| Idiomas soportados | Coreano (ko) e inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (repo principal); GGUF (repo cooler8/yejin-korean-8b-v4-instruct-GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura transformer densa de la familia Qwen3 (la model card incluye el tag `qwen3` y el modelo base es `cooler8/yejin-korean-8b-v4-base`). El preentrenamiento se realizo desde cero sobre 212,17 mil millones de tokens con `seed=20261030`, segun declara el autor. La fase de post-entrenamiento combino SFT con RLVR (reinforcement learning with verifiable rewards) usando DR-GRPO, y tecnicas de fusion de checkpoints mediante TIES merging. El checkpoint final liberado es `l85_svdrlvr_r2_k15_s50`, seleccionado como numero 1 de 730 checkpoints evaluados y numero 1 de 93 releases verificados en cuatro puertas.
+El modelo se basa en una arquitectura transformer de tipo Qwen3, según los tags del repositorio, con 7.241.740.288 parámetros. La model card indica que procede de una línea de entrenamiento "100% from-scratch" a partir del modelo base cooler8/yejin-korean-8b-v4-base, entrenado con 212,17B de tokens (seed=20261030). No se detalla en la información disponible la composición exacta del dataset de pretraining ni si hubo fases de RLHF o DPO convencionales.
 
-Una innovacion destacable es el modo KoThink: bloques de razonamiento en coreano nativo (etiquetas think) con mas del 97 % de caracteres en hangul, longitud mediana concisa y 0,0 % de truncamiento descontrolado. El autor declara ademas descontaminacion estricta con n-gramas de 13 palabras (stride 1): 0 coincidencias sobre 1.170.030 n-gramas de benchmark, es decir, 0,000 % de contaminacion.
+El post-entrenamiento se describe como un proceso de 56 fases autónomas (más de 112 bucles) que incluye SFT y RLVR (reinforcement learning con recompensas verificables) mediante DR-GRPO, así como fusiones de checkpoints con TIES (el identificador de release es l87b_asymTies_onL86a_dn38_gu15). El autor señala que todos los pools de prompts de pretraining, SFT y RLVR pasaron una descontaminación estricta de 13-gramas con stride 1, con 0 coincidencias sobre 1.170.030 comparaciones frente a benchmarks. También se menciona una actualización v4.1 con chat_template.jinja reforzada (soporte de listas de content-parts de OpenAI, rol developer y valores None), eos_token alineado a <|end|> y generation_config.json limpio sin conflicto de max_new_tokens.
+
+Como innovación destacable, el modelo incorpora KoThink, un modo de razonamiento conciso en coreano nativo (más del 97% en hangul, longitud mediana concisa y 0,0% de truncamiento descontrolado) que emite bloques de etiquetas think antes de la respuesta estructurada.
 
 ## Capacidades
 
-- Generacion de texto conversacional en coreano e ingles, con modo instruct y modo de razonamiento.
-- Razonamiento multi-paso en coreano (Ko-MuSR: 56,40 % de acierto), con bloques de pensamiento concisos en hangul.
-- Sentido comun y conocimiento del mundo en coreano (Com2-Ko: 76,80 %).
-- Conocimiento academico y profesional en coreano (KMMLU-Pro: 33,88 %).
-- Razonamiento STEM de dificultad alta (Hard-STEM-500: 35,80 %).
-- Seguimiento de instrucciones con restricciones de formato (IFEval-Ko Prompt Strict: 64,04 %, con 99,3 % de cumplimiento de formato en KoBALT-700).
-- Linguistica coreana (KoBALT-700 Strict: 18,14 %).
-- Capacidad de evaluacion practica como asistente coreano (auditoria Jelly12: 10/12, 83,3 %).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y multi-step reasoning: si, explicitamente mediante el modo KoThink y el entrenamiento con RLVR.
-- Capacidades de vision o audio: no disponibles.
+- Generación de texto conversacional en coreano e inglés, con plantilla de chat compatible con la API OpenAI de vLLM.
+- Razonamiento multi-paso en coreano mediante el modo KoThink (bloques de etiquetas think).
+- Razonamiento matemático y de tipo STEM: el autor reporta 35,40% en Hard-STEM-500.
+- Comprensión de sentido común coreano (Com2-Ko: 76,80%) y lingüística coreana (KoBALT-700 Strict: 17,86%).
+- Seguimiento de instrucciones en coreano (IFEval-Ko Prompt Strict: 64,33%; mean4 68,52%).
+- Conocimiento general y profesional en coreano (KMMLU-Pro: 34,27%; CLIcK: 57,59%).
+- Capacidad de razonamiento multi-paso evaluada en Ko-MuSR (56,80%).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y multi-step reasoning: el modo KoThink cubre razonamiento multi-paso, pero no se documenta soporte explícito de agentes o tool calling.
+- Capacidades multilingües limitadas a coreano e inglés según los metadatos.
+- Capacidades de visión, audio o multimodalidad: no disponibles.
+- Modo de pensamiento (thinking mode): sí, KoThink con etiquetas think nativas en coreano.
 
 ## Casos de uso
 
-- Asistente conversacional en coreano para atencion al cliente: el modelo gestiona dialogos multi-turno en coreano con un modo de razonamiento conciso que reduce la latencia percibida y evita respuestas truncadas (0,0 % de truncamiento declarado). Su rendimiento en Com2-Ko (76,80 %) lo hace adecuado para preguntas frecuentes y consultas de sentido comun.
-- Razonamiento multi-paso en tareas coreanas: con 56,40 % en Ko-MuSR, el modelo puede resolver problemas que requieren encadenar inferencias (por ejemplo, calculos con unidades, comparaciones o deducciones a partir de texto), un punto donde los modelos generalistas de 8B suelen fallar.
-- Generacion de codigo y contenido tecnico en coreano: aunque no se publican benchmarks de codigo, el modelo maneja terminologia STEM (Hard-STEM-500: 35,80 %) y puede usarse para documentacion tecnica, explicaciones de errores y generacion de fragmentos de codigo con comentarios en coreano.
-- Cumplimiento estricto de formatos de salida: con 64,04 % en IFEval-Ko y 99,3 % de cumplimiento de formato en KoBALT-700, es util en pipelines que exigen respuestas estructuradas (JSON, listas numeradas, plantillas) en coreano.
-- Despliegue local en estaciones de trabajo o portatiles con GPU de consumo: la version GGUF Q4_K_M cabe en 6-8 GB de VRAM y la Q8_0 en 12-16 GB, lo que permite ejecutar el modelo en una RTX 3060/4060 o superior con llama.cpp u Ollama, sin depender de la nube.
-- Procesamiento de documentos y resumenes en coreano: el modelo puede resumir, extraer informacion y responder preguntas sobre textos coreanos, aprovechando su ventana de contexto (al menos 4096 tokens en la evaluacion) y su conocimiento linguistico.
-- Evaluacion y anotacion linguistica en coreano: con 18,14 % en KoBALT-700 Strict, puede asistir en tareas de analisis gramatical o correccion, siempre con supervision humana dado el margen de mejora.
-- Prototipado de asistentes soberanos: al ser Apache-2.0 y de linaje from-scratch, encaja en proyectos que requieren control total sobre el modelo y ausencia de dependencias de terceros.
+- Asistente conversacional en coreano para atención al cliente: el modelo gestiona diálogos multi-turno con una ventana de 32.768 tokens y un modo KoThink que produce razonamiento conciso antes de responder, adecuado para consultas de soporte que requieren pasos intermedios de verificación.
+- Evaluación y generación de contenido lingüístico coreano: con 76,80% en Com2-Ko y 57,59% en CLIcK, puede emplearse en tareas de comprensión lectora, sentido común y clasificación semántica en coreano dentro de pipelines de anotación o control de calidad.
+- Razonamiento matemático y STEM en entornos educativos coreanos: el rendimiento de 35,40% en Hard-STEM-500 y 56,80% en Ko-MuSR lo hace utilizable como tutor o generador de explicaciones paso a paso en problemas de varios pasos, siempre con supervisión humana.
+- Despliegue local en estaciones de trabajo o portátiles con GPU de consumo: las versiones GGUF Q4_K_M (6-8 GB de VRAM) y Q8_0 (12-16 GB) permiten ejecutar el modelo en llama.cpp o ZeliDesk zLM sin infraestructura en la nube, útil para aplicaciones de privacidad de datos en coreano.
+- Servicio de inferencia compatible con la API OpenAI mediante vLLM: el chat_template reforzado y la configuración de generación limpia permiten integrar el modelo como backend en aplicaciones existentes que ya consumen la API de OpenAI, con contexto de hasta 32.768 tokens.
+- Seguimiento de instrucciones estructuradas en coreano: con 64,33% en IFEval-Ko Prompt Strict y 99,43% de cumplimiento estricto de formato en KoBALT-700, es adecuado para generar respuestas con formato controlado (JSON, listas, plantillas) en flujos de automatización documental.
+- Investigación en modelos soberanos y ajuste con RLVR: al ser un modelo entrenado desde cero con licencia Apache 2.0 y con el modelo base publicado, sirve como punto de partida para experimentos de post-entrenamiento, fusiones TIES o estudios de descontaminación de benchmarks en coreano.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados de forma independiente). Evaluacion con harness `eval8` de 8.209 items, `max_tokens=1792`, `max_model_len=4096`, decodificacion greedy (`temperature=0.0`) y vLLM en BF16.
+Los siguientes resultados han sido declarados por el autor del modelo (no verificados de forma independiente) y medidos en el mismo arnés local (eval8, 8.209 ítems, max_tokens=1792, max_model_len=4096, decodificación greedy con temperature=0.0, vLLM BF16), según la model card:
 
-| Benchmark (N items) | Yejin-Korean-8B-v4-Instruct | Kanana-1.5-8B-Instruct-2505 (mismo harness) | Delta |
-|---|---:|---:|---:|
-| K-AI 7-Bench Average (Strict, eval8) | 44,26 % | 34,09 % | +10,17 pp |
-| K-AI 7-Bench Mean4 | 44,90 % | 34,81 % | +10,09 pp |
-| Core 4-Bench Average (mean4) | 56,17 % | 42,96 % | +13,21 pp |
-| KMMLU-Pro (2.822) | 33,88 % | 32,67 % | +1,21 pp |
-| CLIcK (1.995) | 57,59 % | 61,90 % | -4,31 pp |
-| Ko-MuSR (750) | 56,40 % | 13,87 % | +42,53 pp |
-| Com2-Ko (500) | 76,80 % | 63,40 % | +13,40 pp |
-| KoBALT-700 Strict (700) | 18,14 % (formato 99,3 %) | 2,71 % (formato 13,4 %) | +15,43 pp |
-| IFEval-Ko Prompt Strict (342) | 64,04 % (mean4 68,49 %) | 61,11 % (mean4 66,11 %) | +2,93 pp |
-| Multi-Marker-600 (600) | 53,67 % | 45,33 % | +8,34 pp |
-| Hard-STEM-500 (500) | 35,80 % | 29,40 % | +6,40 pp |
-| ZeliDesk Practical Audit (Jelly12) | 10/12 (83,3 %) | 6/12 (50,0 %) | +4/12 |
+| Benchmark (N items) | Yejin-Korean-8B-v4-Instruct (v4.1) | Kanana-1.5-8B-Instruct-2505 (mismo arnés) | Delta |
+|---|---|---|---|
+| K-AI 7-Bench Average (kai7_strict) | 44,38% | 34,09% | +10,29 pp |
+| K-AI 7-Bench Mean4 (kai7_mean4) | 44,98% | 34,81% | +10,17 pp |
+| Core 4-Bench Average (mean4) | 56,36% | 42,96% | +13,40 pp |
+| KMMLU-Pro (2.822) | 34,27% | 32,67% | +1,60 pp |
+| CLIcK (1.995) | 57,59% | 61,90% | -4,31 pp |
+| Ko-MuSR (750) | 56,80% | 13,87% | +42,93 pp |
+| Com2-Ko (500) | 76,80% | 63,40% | +13,40 pp |
+| KoBALT-700 Strict (700) | 17,86% (fmt 99,43%) | 2,71% (fmt 13,4%) | +15,15 pp |
+| IFEval-Ko Prompt Strict | 64,33% (mean4 68,52%) | 61,11% (mean4 66,11%) | +3,22 pp |
+| Hard-STEM-500 | 35,40% | no disponible | no disponible |
+| ZeliDesk Local Practical Audit (Jelly12) | 10/12 (83,3%) | 6/12 (50,0%) | +33,3 pp |
 
-Nota: el autor indica que el checkpoint fue seleccionado como numero 1 de 730 checkpoints evaluados y numero 1 de 93 releases verificados en cuatro puertas dentro de su pipeline autonomo de post-entrenamiento.
+Nota: todos los valores de métricas son "accuracy" según el model-index del Hub y figuran con verified: false.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 6-8 GB en cuantizacion GGUF Q4_K_M; 12-16 GB en GGUF Q8_0; aproximadamente 14,5-16 GB en BF16 (tamano del repo: 14,5 GB).
-- GPU recomendadas: A100, H100 o L40S para inferencia en BF16 con vLLM; RTX 4090 para BF16 con margen; RTX 3090/4080 para Q8_0.
-- GPU de consumo: si cabe en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 y superiores en Q4_K_M; en Q8_0 requiere al menos 12-16 GB, por lo que encaja en RTX 4070 Ti/4080/4090.
-- Opciones de despliegue: vLLM (usado por el autor en la evaluacion, BF16), llama.cpp y Ollama mediante el repo GGUF `cooler8/yejin-korean-8b-v4-instruct-GGUF`, ZeliDesk zLM, y transformers con text-generation-inference (el tag `text-generation-inference` y `endpoints_compatible` estan presentes).
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: 6-8 GB en cuantización GGUF Q4_K_M; 12-16 GB en GGUF Q8_0; aproximadamente 14-16 GB en BF16 (según el peso de 7,24B parámetros).
+- GPU recomendadas: el autor indica que funciona en una única GPU de consumo; para BF16 con contexto completo de 32.768 tokens se recomienda al menos una GPU con 16 GB o superior (por ejemplo RTX 4090, A100 o H100 para mayor throughput).
+- Compatibilidad con GPU de consumo: sí, en Q4_K_M (6-8 GB) cabe en tarjetas como RTX 3060 12 GB, RTX 4060 Ti 16 GB o RTX 4070; en Q8_0 (12-16 GB) requiere RTX 4080/4090 o similar.
+- Opciones de despliegue: vLLM (BF16, con API compatible OpenAI y chat_template reforzado), llama.cpp y ZeliDesk zLM mediante los GGUF publicados en cooler8/yejin-korean-8b-v4-instruct-GGUF; también transformers y text-generation-inference según los tags del Hub.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | K-AI 7-Bench Strict | Disponibilidad |
-|---|---:|---|---|---:|---|
-| Yejin-Korean-8B-v4-Instruct | 7,24 B | No disponible (eval a 4096) | Apache-2.0 | 44,26 % | Hugging Face, GGUF |
-| Kanana-1.5-8B-Instruct-2505 | ~8 B | No disponible | No disponible en la informacion | 34,09 % (mismo harness) | Hugging Face |
-| Qwen3-8B (familia base) | ~8 B | No disponible | No disponible en la informacion | No disponible | Hugging Face |
+| Modelo | Parámetros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Yejin-Korean-8B-v4-Instruct | 7,24B | 32.768 tokens | K-AI 7-Bench Strict 44,38%; Ko-MuSR 56,80%; Com2-Ko 76,80% | Apache 2.0 | Hugging Face (safetensors y GGUF) |
+| Kanana-1.5-8B-Instruct-2505 | no disponible en la información | no disponible | K-AI 7-Bench Strict 34,09%; Ko-MuSR 13,87%; Com2-Ko 63,40% (mismo arnés) | no disponible en la información | referenciado en la model card |
+| Qwen3 (familia base de la arquitectura) | no disponible en la información | no disponible | no disponible | no disponible en la información | no disponible en la información |
 
-La comparativa directa solo es posible frente a Kanana-1.5-8B-Instruct-2505, unico modelo con resultados medidos en el mismo harness. Frente a el, Yejin gana en 9 de los 11 benchmarks publicados y pierde en CLIcK (-4,31 pp). No hay datos comparativos frente a Qwen3-8B ni frente a otros modelos coreanos como EXAONE, ya que el autor no los incluye en la model card.
+La única comparativa con datos concretos en la información proporcionada es frente a Kanana-1.5-8B-Instruct-2505, donde Yejin-Korean-8B-v4-Instruct supera en 9 de 10 benchmarks del arnés eval8 y solo pierde en CLIcK (-4,31 pp). No se dispone de datos de otros modelos comparables de 8B especializados en coreano en la información suministrada.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks son declarados por el autor y no han sido verificados de forma independiente (`verified: false` en el model-index); deben tomarse como orientativos.
-- Rendimiento bajo en linguistica coreana (KoBALT-700 Strict: 18,14 %) y en conocimiento academico coreano (KMMLU-Pro: 33,88 %), lo que limita su uso en tareas de alta precision linguistica o experta sin supervision humana.
-- Peor rendimiento que Kanana en CLIcK (-4,31 pp), por lo que no es la mejor opcion para tareas de comprension lectora coreana evaluadas con ese benchmark.
-- Cobertura linguistica limitada a coreano e ingles; no se declara soporte para otros idiomas.
-- No se documenta la longitud de contexto maxima real; la evaluacion se realizo con `max_model_len=4096`, por lo que no hay evidencia de rendimiento con contextos mas largos.
-- Riesgo de alucinacion no cuantificado en la informacion disponible; como todo modelo de 7B, es esperable en tareas de conocimiento factual.
-- No se documentan sesgos conocidos ni datos de composicion del dataset de entrenamiento mas alla del numero de tokens.
-- La licencia Apache-2.0 permite uso comercial, pero el modelo deriva de un base propio del mismo autor; conviene revisar la model card del base por si hubiera condiciones adicionales (no disponibles en la informacion proporcionada).
-- No hay informacion sobre soporte de tool calling, agentes con llamadas a herramientas ni capacidades multimodales; no asumir su disponibilidad.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validacion de la comunidad.
+- Sesgos conocidos: no se documentan sesgos específicos en la información proporcionada; al ser un modelo entrenado desde cero con foco en coreano, cabe esperar un sesgo hacia el dominio cultural coreano y un rendimiento inferior en otras lenguas.
+- Riesgo de alucinación: no se cuantifica en la información disponible; como todo LLM de 7B, puede generar contenido plausible pero incorrecto, especialmente en tareas de conocimiento (KMMLU-Pro 34,27% y KoBALT-700 17,86% indican margen amplio de error en conocimiento profesional y lingüística).
+- Limitaciones de contexto o idioma: contexto máximo de 32.768 tokens; idiomas soportados únicamente coreano e inglés según los metadatos. El rendimiento en inglés no se reporta con benchmarks propios.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución; no se indican restricciones adicionales en la información disponible.
+- Caveats para producción: los benchmarks son declarados por el autor y figuran como no verificados (verified: false) en el model-index; la comparación con Kanana se realizó con el arnés propio del autor, no con evaluaciones independientes. El modelo tiene 103 descargas y 0 likes en el Hub en el momento de la consulta, lo que indica una adopción muy limitada. El soporte de tool calling y agentes no está documentado. El rendimiento en CLIcK (57,59%) es inferior al de Kanana-1.5-8B-Instruct-2505 en el mismo arnés.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/cooler8/yejin-korean-8b-v4-instruct
-- Modelo base: https://huggingface.co/cooler8/yejin-korean-8b-v4-base
-- Version GGUF (Q4_K_M / Q8_0): https://huggingface.co/cooler8/yejin-korean-8b-v4-instruct-GGUF
-- Paper, blog o demo adicionales: no disponibles en la informacion proporcionada.
+- Hugging Face (modelo instruct): https://huggingface.co/cooler8/yejin-korean-8b-v4-instruct
+- Hugging Face (modelo base): https://huggingface.co/cooler8/yejin-korean-8b-v4-base
+- Hugging Face (GGUF Q4_K_M / Q8_0): https://huggingface.co/cooler8/yejin-korean-8b-v4-instruct-GGUF

@@ -2,106 +2,126 @@
 
 ## Resumen
 
-Huihui-CyberStrike-OffSec-35B-abliterated-Basalt es un empaquetado en formato Basalt del modelo huihui-ai/Huihui-CyberStrike-OffSec-35B-abliterated, una variante "abliterated" (sin rechazos) del modelo CyberStrike-OffSec-35B de oyildirim, orientada a tareas de ciberseguridad ofensiva. El autor del empaquetado es disillusioned, y su aportacion principal no es el modelo en si, sino la conversion del checkpoint BF16 a un formato optimizado para inferencia en una unica GPU NVIDIA Blackwell (RTX 5090) mediante el motor Basalt.
+Huihui-CyberStrike-OffSec-35B-abliterated-Basalt es un paquete de inferencia cuantizado en formato Basalt del modelo huihui-ai/Huihui-CyberStrike-OffSec-35B-abliterated, una variante "abliterated" (sin rechazos) del modelo base oyildirim/CyberStrike-OffSec-35B, orientado a seguridad ofensiva y pentesting. El paquete lo publica el usuario disillusioned y esta pensado para servir el modelo en una unica GPU NVIDIA Blackwell (RTX 5090, sm_120) con el motor Basalt.
 
-El modelo subyacente es un transformer de tipo mezcla de expertos (MoE) con arquitectura `qwen35moe`, derivado de Qwen3.6-35B-A3B, con 35B parametros totales y aproximadamente 3B activos por token. Incluye torre de vision, cabeza MTP (multi-token prediction) usada como drafter para decodificacion especulativa, y una ventana de contexto que en este empaquetado alcanza los 262.144 tokens.
+La arquitectura subyacente es `qwen35moe`, un transformer de mezcla de expertos (MoE) derivado de Qwen/Qwen3.6-35B-A3B, con 35B de parametros totales y aproximadamente 3B activos por token segun la nomenclatura A3B del modelo base. El paquete Basalt convierte el checkpoint BF16 a NVFP4 (4 bits, grupo de 16, escalas FP8) para los expertos enrutados y a Q8_0 para atencion, expertos compartidos, embeddings y cabeza de salida, e incluye la torre de vision y una cabeza MTP como drafter para decodificacion especulativa.
 
-La relevancia de este empaquetado es practica: demuestra que un MoE de 35B puede servirse con contexto de 256k y velocidades de decodificacion de 700-750 tok/s en una GPU de consumo (RTX 5090), combinando cuantizacion NVFP4 de los expertos, Q8_0 en atencion y embeddings, y decodificacion especulativa con la MTP nativa. La licencia declarada es Apache-2.0.
+Su relevancia es practica: demuestra que un MoE de 35B puede servirse a 262 144 tokens de contexto en una sola RTX 5090 con velocidades de decodificacion de 430-750 tok/s (v0.7.1) o 476-1 047 tok/s (v0.10.0), frente a los 181-187 tok/s de vLLM con NVFP4 y sin drafter en la misma GPU. Es, por tanto, un pack orientado a rendimiento y despliegue local, no un modelo nuevo entrenado desde cero.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (`qwen35moe`), con torre de vision y cabeza MTP |
-| Parametros totales | 35B (aproximado, segun nombre del modelo) |
-| Parametros activos | ~3B (A3B, segun nombre del modelo) |
-| Longitud de contexto | 262.144 tokens (config Basalt incluida) |
-| Tipos de cuantizacion | NVFP4 (4-bit float, grupo 16, escalas FP8) en expertos enrutados; Q8_0 en atencion, expertos compartidos, embeddings y cabeza de salida; KV cache int8 |
+| Arquitectura | Transformer MoE (`qwen35moe`, derivado de Qwen3.6-35B-A3B) |
+| Parametros totales | 35B (segun nombre del modelo) |
+| Parametros activos | ~3B (segun sufijo A3B del modelo base; no confirmado en la ficha) |
+| Longitud de contexto | 262 144 tokens (configurado en `basalt_config.json` con KV cache int8) |
+| Tipos de cuantizacion | NVFP4 (4-bit float, grupo 16, escalas FP8) para expertos enrutados; Q8_0 (8-bit) para atencion, expertos compartidos, embeddings y cabeza de salida; KV cache int8 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `.basalt` (un unico fichero con pesos, tokenizer, chat template, drafter y torre de vision); origen BF16 en safetensors |
+| Formato de pesos | `.basalt` (un unico fichero con pesos, tokenizer, chat template, drafter y torre de vision) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE derivado de Qwen3.6-35B-A3B, con expertos enrutados y expertos compartidos, atencion estandar y una cabeza MTP (multi-token prediction) que en este empaquetado se reutiliza como drafter para decodificacion especulativa. Incluye una torre de vision, por lo que admite entradas multimodales de imagen. La arquitectura interna se identifica como `qwen35moe` en el conversor de Basalt.
+El modelo base es un transformer de mezcla de expertos (`qwen35moe`) derivado de Qwen/Qwen3.6-35B-A3B, con 35B de parametros totales y aproximadamente 3B activos por token. El pack Basalt es una conversion del checkpoint BF16 original mediante el convertidor de Basalt: los expertos enrutados se almacenan en NVFP4 (4 bits, grupo de 16, escalas FP8) sin calibrar (valor por defecto del convertidor), mientras que atencion, expertos compartidos, embeddings y cabeza de salida se guardan en Q8_0. La torre de vision y la plantilla de chat se conservan tal cual del modelo fuente, y la cabeza MTP propia del modelo se usa como drafter para decodificacion especulativa.
 
-El proceso de "abliteration" aplicado por huihui-ai elimina los rechazos del modelo original mediante la tecnica de remove-refusals-with-transformers, descrita por el propio autor como una implementacion cruda y de prueba de concepto. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO. La conversion a Basalt sustituye `tokenizer.json` por el de Qwen3.6-35B-A3B (para recuperar el split de marcas combinantes `\p{M}`) y anade `preprocessor_config.json` tomado del mismo modelo, ya que faltaba en el repositorio fuente. Los expertos se cuantizan a NVFP4 sin calibracion (valor por defecto del conversor), lo que implica un redondeo distinto al de la version NVFP4 calibrada publicada por el mismo autor para vLLM.
+Dos ficheros se tomaron de Qwen/Qwen3.6-35B-A3B en lugar de los del modelo fuente: `tokenizer.json` (el del fuente habia perdido `\p{M}` en el split del pre-tokenizer, necesario para que los acentos y marcas combinantes hagan round-trip exacto) y `preprocessor_config.json` (ausente en el repo fuente, con configuracion de vision identica a la de Qwen3.6). El modelo base, a su vez, es una version "abliterated" de oyildirim/CyberStrike-OffSec-35B creada con la tecnica de abliteration de remove-refusals-with-transformers, un procedimiento de prueba de concepto para eliminar rechazos sin usar TransformerLens. No hay informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni uso de RLHF/DPO.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno con contexto muy largo (hasta 262.144 tokens).
-- Razonamiento y respuesta a prompts de ciberseguridad ofensiva sin rechazos (pentesting, reconocimiento, explotacion, analisis de vulnerabilidades), objetivo declarado del modelo.
-- Soporte de tool calling / function calling: el servidor Basalt expone la API de OpenAI (`/v1/chat/completions` con tool calls) y la API de mensajes de Anthropic.
-- Separacion de razonamiento (reasoning split) en la API, compatible con flujos de agente multi-paso.
-- Capacidades multimodales: incluye torre de vision, por lo que procesa imagenes ademas de texto.
-- Decodificacion especulativa nativa mediante la cabeza MTP, que acelera la generacion sin drafter externo.
-- Capacidades multilingues: no disponible (no se documentan idiomas soportados).
+- Generacion de texto con modo de razonamiento separado (el servidor Basalt expone reasoning split en la API OpenAI).
+- Soporte de tool calling / function calling a traves de `/v1/chat/completions` y de la API Anthropic Messages.
+- Capacidades de vision: el paquete incluye la torre de vision del modelo fuente.
+- Decodificacion especulativa con la cabeza MTP del propio modelo como drafter.
+- Contexto largo: 262 144 tokens configurados, con needle recall 4/4 a 64k y 240k tokens.
+- Orientacion a seguridad ofensiva y pentesting: el modelo base es CyberStrike-OffSec-35B, afinado para tareas de seguridad ofensiva.
+- Sin censura: variante abliterated que elimina los rechazos del modelo original.
+- Capacidades multilingues: no disponibles (no se especifican idiomas en la ficha).
 
 ## Casos de uso
 
-- Pentesting asistido: el modelo puede generar y razonar sobre comandos, scripts y tecnicas de explotacion sin los rechazos habituales de modelos alineados, lo que lo hace util en entornos de pruebas de penetracion autorizadas.
-- Analisis de vulnerabilidades: con 262k de contexto puede ingerir informes extensos, trazas o codigo fuente completo y correlacionar hallazgos en una sola pasada.
-- Automatizacion de agentes de seguridad: el soporte de tool calling y de la API de OpenAI/Anthropic permite integrarlo en pipelines de agentes que invocan escaneres, shells o APIs externas en varios pasos.
-- Red teaming de modelos: sirve como modelo de referencia sin censura para evaluar la eficacia de filtros de seguridad y clasificadores de contenido.
-- Generacion de codigo ofensivo y scripts de automatizacion: util para producir PoCs, scripts de reconocimiento o herramientas internas, con la ventaja de su velocidad de decodificacion en RTX 5090.
-- Procesamiento de documentacion tecnica multimodal: al incluir vision, puede analizar capturas de paneles, diagramas de red o interfaces para extraer informacion en flujos de auditoria.
-- Despliegue local de bajo coste: un unico RTX 5090 sirve el modelo completo con contexto de 256k, lo que permite montar un asistente de seguridad on-premise sin infraestructura de datacenter.
+- Pentesting asistido y analisis de vulnerabilidades: el modelo esta afinado para seguridad ofensiva (CyberStrike-OffSec) y sin rechazos (abliterated), por lo que puede generar y discutir tecnicas de explotacion, payloads y analisis de CVEs en entornos controlados de laboratorio.
+- Automatizacion de reconocimiento en red: con tool calling y la API OpenAI/Anthropic, puede orquestar llamadas a herramientas (nmap, nuclei, scripts propios) en pipelines de evaluacion de seguridad.
+- Generacion de codigo de exploits y PoCs en entornos de investigacion: el rendimiento de decodificacion en codigo (700-750 tok/s en v0.7.1, 1 047 tok/s en modo estructurado en v0.10.0) lo hace adecuado para bucles iterativos de generacion y correccion de codigo.
+- Analisis de documentos largos de seguridad (informes, logs, trazas): con 262 144 tokens de contexto y needle recall 4/4 a 240k, puede procesar informes extensos o volcados de logs en una sola pasada.
+- Despliegue local en estacion de trabajo con una RTX 5090: el pack Basalt esta disenado para servir el modelo en una unica GPU Blackwell con 262k de contexto, util para investigadores que no tienen acceso a clusters.
+- Evaluacion comparativa de cuantizaciones: el pack incluye benchmarks frente a vLLM con NVFP4, por lo que sirve como referencia para decidir entre motores de inferencia en produccion local.
+- Asistente de razonamiento con vision: al conservar la torre de vision, puede usarse en tareas que combinen texto e imagen, como analisis de capturas de pantalla o diagramas de red.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor solo reporta metricas de rendimiento de inferencia en RTX 5090 con Basalt v0.7.1 y KV int8:
+Basalt benchmark `community-1` (v0.10.0), RTX 5090, KV cache int8, medicion en frio en proceso nuevo:
 
-| Metrica | Basalt v0.7.1 (este pack, MTP) | vLLM 0.34.0 (NVFP4 calibrado, sin drafter) |
+| Test | tok/s | Draft accept | Draft len |
+|---|---:|---:|---:|
+| Prefill, 16 384 tokens | 25 854 | — | — |
+| Prefill, 65 536 tokens | 21 692 | — | — |
+| Decode — conversacion | 476 | 60.5% | 1.8 |
+| Decode — estructurado | 1 047 | 97.3% | 6.2 |
+| Decode — prosa | 483 | 56.6% | 2.0 |
+
+Decode combinado en frio: 834 tok/s. Hardware: RTX 5090 (600 W, PCIe 5.0 x16), Ryzen 9 9950X3D, 64 GB RAM, Basalt 0.10.0.
+
+Velocidades con Basalt v0.7.1 (RTX 5090, KV int8):
+
+| Metrica | Valor |
+|---|---|
+| Decode, codigo / chat, una peticion | 700-750 / 430-480 tok/s |
+| Decode con 9k / 74k / 148k / 245k de contexto | 438 / 324 / 141 / 178 tok/s |
+| Prefill a 9k / 74k / 245k | 25.7k / 20.4k / 11.1k tok/s |
+| Needle recall a 64k y 240k | 4/4, 4/4 |
+
+Comparativa Basalt v0.7.1 frente a vLLM 0.34.0 (NVFP4 calibrado, FP8 KV, sin drafter) en la misma RTX 5090:
+
+| Metrica | Basalt v0.7.1 | vLLM 0.34.0 |
 |---|---|---|
-| Contexto que cabe | 262.144 | 131.072 |
-| Decodificacion, codigo / chat | 700-750 / 430-480 tok/s | 181-186 / 181-187 tok/s |
-| Decodificacion con 9k / 74k en contexto | 438 / 324 tok/s | 180 / 158 tok/s |
-| Decodificacion a 148k / 245k de contexto | 141 / 178 tok/s | no disponible |
-| Prefill, 9k / 74k | 25.7k / 20.4k tok/s | 12.5k / 11.1k tok/s |
-| Prefill, 245k / 120k | 11.1k / no disponible tok/s | no disponible / 8.6k tok/s |
+| Contexto que cabe | 262 144 | 131 072 |
+| Decode, codigo / chat | 700-750 / 430-480 tok/s | 181-186 / 181-187 tok/s |
+| Decode con 9k / 74k de contexto | 438 / 324 tok/s | 180 / 158 tok/s |
+| Prefill, 9k / 74k de prompt | 25.7k / 20.4k tok/s | 12.5k / 11.1k tok/s |
+| Prefill, 120k de prompt | (245k: 11.1k tok/s) | 8.6k tok/s |
 | Needle recall | 4/4 a 64k y 240k | 4/4 a 120k |
-| Dos peticiones simultaneas | no disponible | 154-175 tok/s cada una, 207 total |
+| 2 peticiones simultaneas | — | 154-175 tok/s cada una, 207 total |
 
-Nota del autor: los expertos de Basalt estan sin calibrar mientras los de vLLM estaban calibrados, por lo que el redondeo no es equivalente entre ambas configuraciones.
+Nota del autor: los expertos de Basalt estan sin calibrar (valor por defecto del convertidor) mientras que el NVFP4 de vLLM tenia todos los expertos calibrados, por lo que no es el mismo redondeo.
 
 ## Requisitos de hardware
 
-- GPU: NVIDIA Blackwell con sm_120, probado en RTX 5090. El motor Basalt es especifico de esta arquitectura; no se documenta soporte para A100, H100 ni generaciones anteriores.
-- VRAM: el repositorio ocupa 22,6 GB; el modelo completo (pesos, tokenizer, drafter, torre de vision) va en un unico fichero `.basalt` y cabe en los 32 GB de una RTX 5090 con contexto de 262.144 tokens y KV int8.
-- Consumer GPU: si, en RTX 5090. No se indica compatibilidad con otras GPU de consumo.
-- Despliegue: motor Basalt v0.7.1 (licencia MIT), construido con su Dockerfile (probado con Podman; Docker equivalente) y el argumento `BASALT_MODELS=qwen35moe`. El servidor expone la API de OpenAI y la API de mensajes de Anthropic en el puerto 8080.
-- Alternativa: existe una version NVFP4 en formato compressed-tensors para vLLM 0.34.0 (disillusioned/Huihui-CyberStrike-Offsec-35B-abliterated-NVFP4), con contexto de 131.072 y menor throughput.
-- Latencia y throughput: ver tabla de benchmarks; decodificacion de 700-750 tok/s en codigo y prefill de hasta 25.7k tok/s a 9k de contexto.
+- VRAM estimada: el repo ocupa 22.6 GB en disco; con KV cache int8 y 262 144 tokens de contexto cabe en una RTX 5090 (32 GB). No se da una cifra exacta de VRAM en uso.
+- GPU recomendadas: NVIDIA Blackwell sm_120, en concreto RTX 5090 (unica GPU validada en los benchmarks). El motor Basalt es especifico para Blackwell; no hay soporte documentado para A100, H100 ni RTX 4090.
+- Cabe en GPU consumer: si, en RTX 5090. No se indica compatibilidad con otras GPU consumer.
+- Opciones de despliegue: Basalt (v0.7.1, MIT) mediante Docker/Podman, con servidor compatible con OpenAI API y Anthropic Messages API en el puerto 8080. El modelo base (safetensors) puede usarse con llama.cpp segun la model card original, que menciona la cabeza MTP para llama.cpp.
+- Latencia y throughput estimados: prefill 25.7k-25.9k tok/s a 9k-16k tokens; decode 430-750 tok/s (v0.7.1) y 476-1 047 tok/s (v0.10.0) segun tipo de tarea; a 245k de contexto, decode 178 tok/s y prefill 11.1k tok/s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento de inferencia | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (RTX 5090) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este pack (Basalt, RTX 5090) | 35B totales, ~3B activos | 262.144 | 700-750 tok/s decodificacion en codigo | Apache-2.0 | HF, motor Basalt |
-| disillusioned/Huihui-CyberStrike-Offsec-35B-abliterated-NVFP4 (vLLM) | 35B totales, ~3B activos | 131.072 | 181-186 tok/s decodificacion | Apache-2.0 | HF, vLLM 0.34.0 |
-| huihui-ai/Huihui-CyberStrike-OffSec-35B-abliterated (BF16) | 35B totales, ~3B activos | no disponible | no disponible | Apache-2.0 | HF, transformers/llama.cpp |
-| Qwen/Qwen3.6-35B-A3B (modelo base) | 35B totales, ~3B activos | no disponible | no disponible | no disponible | HF |
+| Huihui-CyberStrike-OffSec-35B-abliterated-Basalt | 35B MoE (~3B activos) | 262 144 | Decode 430-750 tok/s (v0.7.1); 476-1 047 tok/s (v0.10.0) | Apache-2.0 | Hugging Face, formato `.basalt` |
+| disillusioned/Huihui-CyberStrike-Offsec-35B-abliterated-NVFP4 (vLLM) | 35B MoE (~3B activos) | 131 072 | Decode 181-187 tok/s; prefill 12.5k tok/s a 9k | Apache-2.0 (heredada) | Hugging Face, compressed-tensors NVFP4 |
+| huihui-ai/Huihui-CyberStrike-OffSec-35B-abliterated (BF16) | 35B MoE (~3B activos) | no disponible | no disponible | Apache-2.0 | Hugging Face, safetensors |
+| Qwen/Qwen3.6-35B-A3B | 35B MoE (~3B activos) | no disponible | no disponible | no disponible | Hugging Face |
 
-No se dispone de datos de benchmarks de calidad que permitan comparar el rendimiento cognitivo frente a alternativas; la comparativa se limita a parametros, contexto, throughput y licencia.
+La comparativa principal es frente a la variante NVFP4 para vLLM del mismo modelo: Basalt ofrece el doble de contexto (262k frente a 131k), decodificacion 3-4x mas rapida y prefill ~2x mas rapido, a cambio de expertos sin calibrar y de estar atado a GPU Blackwell.
 
 ## Limitaciones y advertencias
 
-- Modelo "abliterated": los rechazos se han eliminado de forma deliberada, por lo que puede generar contenido ofensivo, peligroso o ilegal. Su uso en produccion requiere filtros y supervision adicionales.
-- El autor del abliteration lo describe como una prueba de concepto cruda; la calidad del modelo puede degradarse respecto al original en tareas generales.
-- Riesgo de alucinacion no cuantificado: no hay benchmarks de fidelidad ni de robustez publicados.
-- Los expertos NVFP4 estan sin calibrar, lo que puede introducir un error de cuantizacion mayor que la version calibrada para vLLM.
-- Idiomas soportados no documentados; el tokenizer se sustituye por el de Qwen3.6 para preservar marcas combinantes, pero no se garantiza un comportamiento multilingue verificado.
-- Dependencia de hardware muy especifica: el motor Basalt solo funciona en NVIDIA Blackwell (sm_120); no hay soporte documentado para otras GPU.
-- El modelo base declara Apache-2.0, pero la cadena de atribucion (CyberStrike-OffSec-35B, Qwen3.6-35B-A3B) debe revisarse antes de uso comercial.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta; no hay validacion comunitaria del empaquetado.
-- El uso de un modelo sin censura para ciberseguridad ofensiva puede tener implicaciones legales segun la jurisdiccion; se recomienda limitarlo a entornos autorizados.
+- Modelo "abliterated": se han eliminado los rechazos del modelo original, por lo que puede generar contenido danino o ilegal sin filtros. Uso bajo responsabilidad del operador.
+- Orientado a seguridad ofensiva: el modelo base esta afinado para pentesting y seguridad ofensiva; su uso en produccion requiere controles de acceso y registro.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad o tasas de alucinacion; el modelo es una variante abliterated de un fine-tune, sin datos de calibracion.
+- Expertos sin calibrar: el redondeo NVFP4 de los expertos enrutados es el valor por defecto del convertidor, no calibrado, lo que puede degradar la calidad frente a una cuantizacion calibrada.
+- Dependencia de hardware: el motor Basalt solo soporta NVIDIA Blackwell (sm_120, RTX 5090). No es desplegable en A100, H100 ni RTX 4090 con este formato.
+- Motor Basalt en version 0.7.1 para el paquete de serving (MIT), mientras que los benchmarks de v0.10.0 son de una version posterior; las cifras de rendimiento no son directamente comparables entre versiones.
+- Idiomas soportados no documentados; no hay garantia de comportamiento multilingue.
+- El repositorio fuente tenia el `tokenizer.json` sin `\p{M}` en el pre-tokenizer; el pack lo sustituye por el de Qwen3.6, pero cualquier uso del modelo base original con acentos puede presentar problemas de round-trip.
+- La licencia Apache-2.0 se hereda del modelo base; no hay restricciones adicionales documentadas, pero el uso de un modelo sin censura en produccion puede incumplir politicas de proveedores o normativa aplicable.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/disillusioned/Huihui-CyberStrike-OffSec-35B-abliterated-Basalt
+- Hugging Face: https://huggingface.co/disillusioned/Huihui-CyberStrike-OffSec-35B-abliterated-Basalt
 - Modelo base abliterated: https://huggingface.co/huihui-ai/Huihui-CyberStrike-OffSec-35B-abliterated
-- Modelo original sin abliteration: https://huggingface.co/oyildirim/CyberStrike-OffSec-35B
-- Version NVFP4 para vLLM: https://huggingface.co/disillusioned/Huihui-CyberStrike-Offsec-35B-abliterated-NVFP4
-- Modelo Qwen3.6-35B-A3B: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
-- Motor Basalt: https://github.com/jesdga95/basalt
+- Modelo original CyberStrike-OffSec-35B: https://huggingface.co/oyildirim/CyberStrike-OffSec-35B
+- Qwen3.6-35B-A3B: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
+- Variante NVFP4 para vLLM: https://huggingface.co/disillusioned/Huihui-CyberStrike-Offsec-35B-abliterated-NVFP4
+- Repositorio Basalt: https://github.com/jesdga95/basalt
 - Tecnica de abliteration: https://github.com/Sumandora/remove-refusals-with-transformers

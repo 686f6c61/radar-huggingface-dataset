@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "RomanLeshchuk/mamaylm-4b-math-pal-lora",
+  "slug": "romanleshchuk-mamaylm-4b-math-pal-lora",
+  "author": "RomanLeshchuk",
+  "url": "https://huggingface.co/RomanLeshchuk/mamaylm-4b-math-pal-lora",
+  "created_at": "2026-12-23T01:30:32.000Z",
+  "updated_at": "2026-12-23T01:30:42.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "uk"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "sft",
+    "pal",
+    "math",
+    "ukrainian",
+    "gemma3",
+    "uk",
+    "base_model:INSAIT-Institute/MamayLM-Gemma-3-4B-IT-v1.0",
+    "base_model:adapter:INSAIT-Institute/MamayLM-Gemma-3-4B-IT-v1.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 93059575,
+  "storage_human": "93 MB",
+  "context_length": null,
+  "base_model": "INSAIT-Institute/MamayLM-Gemma-3-4B-IT-v1.0",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

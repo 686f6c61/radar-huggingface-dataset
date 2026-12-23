@@ -2,58 +2,48 @@
 
 ## Resumen
 
-TouchWAM HandsOn es un checkpoint de investigación del modelo TouchWAM, desarrollado por PHANES-AI, especializado en manipulación diestra con retroalimentación táctil dentro del benchmark de simulación HandsOn. Se trata de un modelo de mundo-acción (world-action model) que combina un backbone de vídeo DiT `Wan2.2-TI2V-5B`, un Action DiT de 1024 dimensiones y una arquitectura de flujo táctil de 6 capas, todo unificado en un espacio de acción/propiocepción de 80 dimensiones.
+TouchWAM HandsOn es un checkpoint de un modelo de accion y mundo visual (`video_action`) desarrollado por PHANES-AI, afinado a partir del modelo base TouchWAM-Pretrain para la simulacion de manipulacion diestra HandsOn. No es un modelo de lenguaje generativo al uso, sino un world-action model orientado a robotica: predice trayectorias de accion de efector final a partir de observaciones visuales y senales tactiles, con un horizonte de 32 pasos en un espacio unificado de accion y propiocepcion de 80 dimensiones.
 
-El modelo parte del checkpoint fundacional TouchWAM-Pretrain y se ha ajustado fino sobre demostraciones de simulación de la fase 2 de HandsOn, con observaciones visuales en formato letterbox de 384x320 y trayectorias de acción expresadas como delta relativo del efector final respecto al inicio del chunk. Su interfaz de acción emplea un horizonte de 32 pasos y normalización por cuantiles por pasos.
+La arquitectura es un sistema dual que combina un DiT de video `Wan2.2-TI2V-5B`, un Action DiT de 1024 dimensiones y una arquitectura de flujo tactil de 6 capas, con un total de 12.461.175.348 parametros en los pesos. El checkpoint es autocontenido (25,1 GB en el repositorio) e incluye el DiT de video, el VAE, el codificador de texto UMT5-XXL, los bloques tactiles y los puentes entre componentes.
 
-Es relevante porque aborda la unificación de señales táctiles y visuales en un único modelo de mundo-acción para manipulación robótica, un área donde los modelos puramente visuales tienen dificultades con tareas de contacto fino. El checkpoint, de 12.461.175.348 parámetros y 25,1 GB de repositorio, se distribuye como un bundle autocontenido bajo licencia Apache 2.0, lo que facilita su reproducción en entornos de investigación.
+Su relevancia radica en que unifica modalidades visuales, tactiles y de accion en un unico espacio para manipulacion diestra, un problema donde la mayoria de los modelos previos tratan la vision, el tacto y la accion de forma separada. La licencia CC BY-NC 4.0 restringe el uso comercial sin permiso expreso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Dual-system regional TouchWAM: video DiT `Wan2.2-TI2V-5B` + Action DiT de 1024-d + arquitectura de flujo táctil de 6 capas en espacio unificado de acción/propiocepción de 80-d |
+| Arquitectura | TouchWAM dual-system regional: DiT de video Wan2.2-TI2V-5B + Action DiT de 1024-d + flujo tactil de 6 capas |
 | Parametros totales | 12.461.175.348 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
+| Longitud de contexto | no disponible (no aplica como contexto de texto; horizonte de accion de 32 pasos) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (`model.safetensors`, 23,26 GiB), bundle `touchwam-checkpoint-dir-v1` |
-| Horizonte de accion | 32 pasos |
-| Espacio de accion | Delta relativo del efector final (`eef_base_delta`), rotacion `base_left_mul`, marco `simulation_world`, 58-D crudo mapeado a 80-D unificado |
-| Resolucion de observacion | 384x320 (letterbox) |
-| Modelo base | PHANES-AI/TouchWAM-Pretrain |
+| Licencia | CC BY-NC 4.0 (uso comercial requiere permiso separado) |
+| Formato de pesos | safetensors (bundle `touchwam-checkpoint-dir-v1`, `model.safetensors` de 23,26 GiB) |
 
 ## Arquitectura y entrenamiento
 
-TouchWAM HandsOn es un sistema dual: por un lado, un backbone de vídeo DiT basado en `Wan2.2-TI2V-5B` con su VAE y codificador de texto UMT5-XXL; por otro, un Action DiT de 1024 dimensiones que genera trayectorias de acción. A esto se suma una arquitectura de flujo táctil de 6 capas que integra señales táctiles en el mismo espacio latente que las acciones y la propiocepción, unificadas en 80 dimensiones. El checkpoint incluye además un codificador táctil unificado preentrenado y congelado (`encoder_target.safetensors`) junto con estadísticas latentes.
+TouchWAM HandsOn es un sistema dual con tres componentes principales: un DiT de video basado en `Wan2.2-TI2V-5B`, un Action DiT de 1024 dimensiones y una arquitectura de flujo tactil de 6 capas, todo ello operando en un espacio unificado de accion y propiocepcion de 80 dimensiones. La interfaz de accion usa delta relativo de efector final respecto al inicio del chunk (`eef_base_delta`), rotacion `base_left_mul` y marco de pose `simulation_world`, con un horizonte de 32 pasos y normalizacion por cuantiles `raw_58_stepwise` mapeada a los 80 slots unificados.
 
-El ajuste fino se realizó sobre demostraciones de simulación de la fase 2 de HandsOn, con observaciones visuales redimensionadas a 384x320 mediante letterbox y acciones expresadas como delta relativo del efector final respecto al inicio del chunk. La normalización usa cuantiles por pasos (`raw_58_stepwise`) mapeados a los slots unificados de 80 dimensiones, con estadísticas empaquetadas en JSON sin pickle. El bundle es autocontenido: incluye el DiT de vídeo, VAE, codificador de texto UMT5, tokenizador y codificador táctil, por lo que no requiere descargas externas para inferencia. No se detalla en la información disponible el número de tokens de entrenamiento ni si hubo RLHF o DPO.
+El modelo se ha afinado a partir de TouchWAM-Pretrain sobre demostraciones de simulacion de la fase 2 de HandsOn, con observaciones visuales con letterbox de 384x320 y trayectorias de accion de tipo `eef_base_delta` en modalidad `video_action`. El repositorio incluye un codificador tactil preentrenado congelado (`encoder_target.safetensors`) y estadisticas latentes (`touchwam_latent_statistics_phase2_delta_frames_v1.safetensors`), ademas de un paquete de normalizacion JSON sin pickle y el tokenizador UMT5-XXL. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de acciones robóticas de manipulación diestra en un horizonte de 32 pasos.
-- Integración de percepción visual y táctil en un espacio unificado de acción/propiocepción de 80 dimensiones.
-- Modelado de mundo-acción: predicción conjunta de dinámica visual y acciones.
-- Procesamiento de observaciones visuales en 384x320 con formato letterbox.
-- Codificación de instrucciones mediante texto UMT5-XXL (tokenizador incluido).
-- Rotación del efector final mediante `base_left_mul` y marcos de pose `simulation_world`.
-- Normalización por cuantiles por pasos para el layout de 58-D crudo.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Modo thinking, visión general o audio: no disponible (la visión es específica del dominio robótico).
+- Prediccion de trayectorias de accion de efector final en un horizonte de 32 pasos para manipulacion diestra en simulacion.
+- Procesamiento conjunto de observaciones visuales (384x320 con letterbox) y senales tactiles mediante el flujo tactil de 6 capas.
+- Representacion unificada de accion y propiocepcion en 80 dimensiones a partir de un layout bruto de 58 dimensiones (`raw_58_stepwise`).
+- Integracion de un backbone de video generativo (`Wan2.2-TI2V-5B`) con un Action DiT de 1024 dimensiones para modelado de mundo y accion.
+- Codificador de texto UMT5-XXL incluido en el bundle, aunque no se documentan capacidades de generacion de texto ni de dialogo.
+- No se documentan tool calling, function calling, capacidades de agente multi-paso ni soporte multilingue.
 
 ## Casos de uso
 
-- Investigación en manipulación diestra simulada: el modelo sirve como referencia para evaluar políticas táctiles-visuales en el benchmark HandsOn, con horizonte de 32 pasos y acciones en delta relativo.
-- Ablación de señal táctil: al incluir un codificador táctil congelado y bloques de flujo táctil, permite aislar la contribución de la modalidad táctil frente a la puramente visual en tareas de contacto.
-- Generación de datos sintéticos de trayectorias: el componente de world-action model puede usarse para predecir dinámica visual y acciones, útil para aumentar datasets de manipulación en simulación.
-- Transferencia a entornos reales previa verificación: el checkpoint puede servir de inicialización para ajuste fino en robots reales, aunque requiere recalibración de cámara y layout de acciones.
-- Estudio de espacios de acción unificados: el mapeo de 58-D crudo a 80-D unificado con normalización por cuantiles es un caso de estudio para diseñar interfaces de acción comunes entre tareas.
-- Reproducción de resultados del paper: el bundle autocontenido y la normalización en JSON permiten reproducir la evaluación del benchmark sin dependencias externas.
-- Desarrollo de políticas con entrada de texto: el tokenizador UMT5-XXL incluido permite condicionar acciones mediante instrucciones en lenguaje natural, útil para experimentos de generalización por instrucción.
+- Evaluacion en el benchmark HandsOn: el checkpoint esta calibrado para el encuadre de camara de la simulacion HandsOn (`letterbox`, 384x320) y el layout de 58 dimensiones declarado en `normalization_sources.json`, por lo que su uso principal es la evaluacion comparativa de manipulacion diestra en ese entorno.
+- Investigacion en world-action models: sirve como referencia para estudiar la unificacion de vision, tacto y accion en un unico espacio de 80 dimensiones y comparar con arquitecturas separadas.
+- Desarrollo de politicas de manipulacion diestra: el horizonte de 32 pasos y la interfaz `eef_base_delta` permiten generar chunks de accion que pueden integrarse en bucles de control de robots simulados.
+- Experimentos de transferencia desde el modelo base: al derivar de TouchWAM-Pretrain, permite estudiar tecnicas de post-entrenamiento sobre demostraciones de simulacion en fase 2.
+- Investigacion sobre fusion tactil: el flujo tactil de 6 capas y el codificador tactil congelado permiten analizar como las senales tactiles influyen en la prediccion de acciones.
+- Reproduccion de resultados del paper: con el bundle autocontenido y el codigo de `PhanesAI/TouchWAM` se pueden reproducir las evaluaciones publicadas en arXiv:2612.09653.
 
 ## Benchmarks y rendimiento
 
@@ -61,40 +51,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el `model.safetensors` pesa 23,26 GiB en precisión nativa; se requiere al menos ~24 GB de VRAM para cargar los pesos en FP16/BF16, más memoria para activaciones y el VAE de vídeo.
-- GPU recomendadas: A100 40/80 GB, H100 80 GB, o GPUs consumer de 24 GB o más (RTX 3090, RTX 4090) para cargar el checkpoint completo; GPUs de 16 GB requerirían cuantización, no documentada.
-- Cabe en consumer GPU: sí, en RTX 3090/4090 (24 GB) siempre que se disponga de memoria suficiente para activaciones; en GPUs de 16 GB no está garantizado.
-- Opciones de despliegue: el cargador oficial `touchwam.serving.model_loader.load_from_checkpoint_dir` con `device="cuda"`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (el pipeline es `robotics`, no generación de texto).
+- VRAM estimada para inferencia: no disponible de forma explicita; el peso `model.safetensors` ocupa 23,26 GiB, por lo que se requiere al menos esa cantidad de memoria en precision de almacenamiento, mas el overhead de activaciones del DiT de video y del Action DiT.
+- GPU recomendadas: no disponibles en la informacion proporcionada; por el tamano del checkpoint (25,1 GB de repositorio) encaja en GPU de centro de datos con 40-80 GB (A100, H100), pero no se confirma en la documentacion.
+- Cabe en GPU de consumo: no disponible; el tamano de pesos supera la VRAM de las GPU de consumo habituales en precision completa.
+- Opciones de despliegue: carga mediante `touchwam.serving.model_loader.load_from_checkpoint_dir` con `device="cuda"`; descarga con `hf download PHANES-AI/TouchWAM-HandsOn --local-dir ./TouchWAM-HandsOn`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| TouchWAM HandsOn | 12,46 B | no disponible | Vídeo + táctil + acción | Apache 2.0 | Hugging Face (bundle autocontenido) |
-| TouchWAM-Pretrain | no disponible | no disponible | Vídeo + táctil + acción | no disponible | Hugging Face (modelo base) |
-| Alternativas de manipulación diestra táctil | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto / horizonte | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| TouchWAM HandsOn | 12.461.175.348 | horizonte de accion de 32 pasos | CC BY-NC 4.0 | Hugging Face (PHANES-AI) |
+| TouchWAM-Pretrain | no disponible | no disponible | CC BY-NC 4.0 | Hugging Face (modelo base) |
+| Wan2.2-TI2V-5B | 5B (componente de video) | no disponible | licencia upstream | Hugging Face (Wan-AI) |
+| UMT5-XXL | no disponible | no disponible | licencia upstream | Hugging Face (google) |
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada que permitan una comparación cuantitativa fiable.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada; la comparativa se limita a parametros, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Calibrado específicamente al encuadre de cámara de la simulación HandsOn (letterbox, 384x320); el rendimiento no está garantizado fuera de ese entorno sin ajuste fino.
-- El layout de acción/propiocepción de 58-D crudo está declarado en `normalization_sources.json`; desviarse de él invalida la normalización.
-- Uso previsto limitado a evaluación e investigación en el benchmark HandsOn; no se declara aptitud para producción ni para robots reales sin verificación de seguridad.
-- Riesgo de alucinación en la predicción de dinámica visual y acciones: no se documentan métricas de calibración ni de incertidumbre.
-- Sesgos conocidos: no disponibles.
-- Limitaciones de idioma: no disponibles; el condicionamiento textual usa UMT5-XXL, pero no se especifican idiomas evaluados.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor restringe el uso previsto a investigación y evaluación del benchmark.
-- El checkpoint depende del código del repositorio `PhanesAI/TouchWAM` para la carga; no es un formato estándar de transformers.
-- El `model_path: /path/to/Wan2.2-TI2V-5B` de `config.yaml` es un placeholder no usado cuando `video_backbone.components` está presente; modificarlo sin cuidado puede romper la carga.
+- Calibrado exclusivamente para el encuadre de camara de la simulacion HandsOn (`letterbox`, 384x320) y el layout de 58 dimensiones de accion y propiocepcion; el rendimiento no esta garantizado fuera de ese entorno sin reentrenamiento y verificacion de seguridad.
+- Licencia CC BY-NC 4.0: prohibido el uso comercial sin permiso separado de los titulares de derechos; los componentes de terceros (Wan2.2-TI2V-5B y UMT5-XXL) mantienen sus licencias originales.
+- El modelo esta orientado a investigacion y evaluacion en simulacion, no a despliegue en robots reales sin validacion adicional.
+- No se documentan sesgos conocidos, riesgo de alucinacion ni limitaciones de idioma porque el modelo no es de lenguaje generativo.
+- El checkpoint depende de codigo especifico (`touchwam.serving.model_loader`) y de un formato de bundle propio (`touchwam-checkpoint-dir-v1`), lo que limita su portabilidad a otros frameworks de inferencia.
+- El placeholder `model_path: /path/to/Wan2.2-TI2V-5B` en `config.yaml` no se usa cuando `video_backbone.components` esta presente; confundirlo puede provocar errores de carga.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/PHANES-AI/TouchWAM-HandsOn
-- Modelo base: https://huggingface.co/PHANES-AI/TouchWAM-Pretrain
-- Colección TouchWAM Models: https://huggingface.co/collections/PHANES-AI/touchwam-models-6b14d2541caa2fabe363554b
-- Colección TouchWAM Datasets: https://huggingface.co/collections/PHANES-AI/touchwam-datasets-6b14d259033bd05fdde3c6ca
-- Código: https://github.com/PhanesAI/TouchWAM
-- Página del proyecto: https://touchwam.phanes-ai.com/
+- Coleccion TouchWAM Models: https://huggingface.co/collections/PHANES-AI/touchwam-models-6b14d2541caa2fabe363554b
+- Coleccion TouchWAM Datasets: https://huggingface.co/collections/PHANES-AI/touchwam-datasets-6b14d259033bd05fdde3c6ca
+- Codigo: https://github.com/PhanesAI/TouchWAM
+- Project Page: https://touchwam.phanes-ai.com/
 - Paper: https://arxiv.org/abs/2612.09653
+- Modelo base: https://huggingface.co/PHANES-AI/TouchWAM-Pretrain
+- Componente upstream Wan2.2-TI2V-5B: https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B
+- Componente upstream UMT5-XXL: https://huggingface.co/google/umt5-xxl
+- Licencia: https://huggingface.co/PHANES-AI/TouchWAM-HandsOn/blob/main/LICENSE
+- Licencias de terceros: https://huggingface.co/PHANES-AI/TouchWAM-HandsOn/blob/main/THIRD_PARTY_LICENSE.txt

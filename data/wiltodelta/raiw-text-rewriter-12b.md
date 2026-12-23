@@ -2,101 +2,103 @@
 
 ## Resumen
 
-RAIW Text Rewriter 12B es un modelo de reescritura de prosa orientado a la "humanizacion" de texto generado por IA, desarrollado por wiltodelta sobre el modelo base google/gemma-4-12B-it. Su objetivo es transformar texto con cadencia de IA en prosa con ritmo humano natural en una sola pasada (1-shot), preservando hechos concretos, cifras, fechas y estructura Markdown. Forma parte del proyecto de codigo abierto remove-ai-watermarks.
+RAIW Text Rewriter 12B es un modelo de reescritura y transferencia de estilo factual desarrollado por wiltodelta, afinado a partir de `google/gemma-4-12B-it`. Su objetivo es reescribir texto generado por IA para que suene mas humano sin alterar hechos, cifras ni estructura de listas y Markdown, una tarea conocida como humanizacion de texto o eliminacion de marcas invisibles de IA. El checkpoint publicado es `gemma4-12b-v11-2-dpo`, con 11.959.730.224 parametros y pesos en safetensors de aproximadamente 23,8 GiB en bfloat16.
 
-El modelo se entrena en dos etapas: un SFT multilingue de 9 idiomas con perdida solo de completado sobre 1.182 pares (texto IA -> texto humano autentico pre-2022) y un DPO estructural filtrado por hechos y Markdown sobre 341 pares limpios. Con 11.959.730.224 parametros (~12B), licencia Apache-2.0 y pesos en bfloat16, se distribuye tambien en formatos GGUF (Q4_K_M, Q8_0) y MLX 4-bit para Apple Silicon.
-
-Es relevante ahora porque aborda un problema practico creciente: la deteccion automatica de texto IA (por ejemplo, GPTZero) y la necesidad de reescribir contenido manteniendo fidelidad factual. El autor reporta 99,1% de NLI bidireccional no-ingles y 100% de preservacion exacta de numeros y listas en modo API, aunque la tasa estricta de aprobacion en GPTZero 5.0b en vivo es del 50% (6/12).
+El modelo cubre nueve idiomas (ingles, ruso, aleman, frances, espanol, portugues, chino, japones y coreano) y se distribuye bajo licencia Apache-2.0, con variantes cuantizadas en GGUF y MLX para ejecucion local con Ollama, llama.cpp o Apple Silicon. Su relevancia actual radica en que aborda un problema creciente: detectores como GPTZero puntuan texto IA, y este modelo ofrece una alternativa de reescritura controlada con evaluacion reproducible y un CLI especifico (`remove-ai-watermarks`).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Gemma 4, tipo gemma4_unified) |
+| Arquitectura | Transformer (Gemma 4, `gemma4_unified`), multimodal image-text-to-text |
 | Parametros totales | 11.959.730.224 (~12B) |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible (max_length de entrenamiento: 2560) |
-| Tipos de cuantizacion | bfloat16 (original), GGUF Q4_K_M (6,9 GiB), GGUF Q8_0 (11,8 GiB), MLX 4-bit (6,27 GiB) |
-| Idiomas soportados | en, ru, de, fr, es, pt, zh, ja, ko (9 idiomas) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (entrenamiento con `max_length = 2560`) |
+| Tipos de cuantizacion | bf16 original, GGUF Q4_K_M, MLX 4-bit |
+| Idiomas soportados | en, ru, de, fr, es, pt, zh, ja, ko |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (transformers), GGUF (llama.cpp/Ollama), MLX |
+| Formato de pesos | safetensors, GGUF, MLX |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/gemma-4-12B-it en bfloat16 (~23,8 GiB de pesos) y se ajusta en dos fases con LoRA. La etapa 1 es un SFT de solo completado en 9 idiomas, con LoRA de rango 64 y alpha 128, learning rate 1e-4, max_length 2560 y 2 epocas, sobre 1.182 pares estrictamente filtrados (IA -> humano autentico pre-2022). El filtrado exige NLI bidireccional mDeBERTa-v3 >= 0,88, fidelidad numerica exacta, preservacion de diseno y eliminacion de copia superficial (trigram_jaccard <= 0,35 en ingles). Se reporta eval_loss 0,890 y eval_mean_token_accuracy 0,791.
+El modelo parte de `google/gemma-4-12B-it` en bfloat16 y se afina en dos etapas. La primera es un SFT completion-only de 2 epocas con LoRA en bf16 (`r=64`, `alpha=128`, `lr=1e-4`, `completion_only_loss=True`, `max_length=2560`) sobre 1.182 pares estrictamente filtrados de tipo IA a humano autentico pre-2022, repartidos en nueve idiomas. El filtrado exige NLI bidireccional con mDeBERTa-v3 (`>= 0.88`), fidelidad numerica exacta, preservacion de layout y eliminacion de copia superficial (`trigram_jaccard <= 0.35` en ingles). El resultado de evaluacion de esta etapa es `eval_loss = 0.890` y `eval_mean_token_accuracy = 0.791`.
 
-La etapa 2 es un DPO estructural filtrado por hechos y Markdown, con LoRA de rango 32 y alpha 64, beta 0,10, learning rate 6e-6 y 2 epocas, sobre 341 pares limpios (323 pares de contraste estructural profundo filtrados a 100% de fidelidad numerica exacta y preservacion de listas, mas 18 pares de modo API con hechos enmascarados). Alcanza 0,886 de precision de recompensa y +0,733 de margen de recompensa. La inferencia usa plantilla canonica de Gemma 4 con instruccion de sistema plegada en el turno de usuario, temperatura 1,0 y top_p 0,95 (o 0,7/0,9 en modo API con hechos enmascarados).
+La segunda etapa aplica DPO estructural filtrado por hechos y Markdown: 2 epocas con LoRA en bf16 (`r=32`, `alpha=64`, `beta=0.10`, `lr=6e-6`) sobre 341 pares limpios (323 pares de contraste estructural profundo y 18 pares de API con hechos enmascarados), alcanzando una precision de recompensa de 0.886 y un margen de recompensa de +0.733. La inferencia recomendada usa la plantilla canonica de Gemma 4 con la instruccion de sistema integrada en el turno de usuario, `temperature = 1.0` y `top_p = 0.95` en bfloat16 sobre CUDA o MPS, o `0.7 / 0.9` en modo API con hechos enmascarados.
 
 ## Capacidades
 
-- Reescritura de prosa generada por IA hacia estilo humano en una sola pasada (1-shot), sin reranking Best-of-K.
-- Transferencia de estilo factual: preserva hechos, numeros, fechas y estructura Markdown.
-- Multilingue en 9 idiomas: en, ru, de, fr, es, pt, zh, ja, ko.
-- Modo API con hechos enmascarados (fact-masked API mode) para preservacion exacta de datos.
-- Reescritura de documentos largos con guardas deterministas (RAIW v0.93.7+).
-- Orientado a eliminacion de marcas de agua de texto IA (ai-watermark-removal).
-- Soporte de despliegue en transformers, llama.cpp, Ollama y MLX.
-- No se documentan capacidades de tool calling, uso de agentes, vision, audio ni modo de razonamiento explicito en la informacion disponible.
+- Reescritura de texto generado por IA hacia estilo humano autentico con preservacion factual.
+- Transferencia de estilo factual: mantiene fechas, cifras, porcentajes y entidades sin alterarlos.
+- Preservacion de listas y de formato Markdown en modo API.
+- Soporte multilingue en nueve idiomas (en, ru, de, fr, es, pt, zh, ja, ko).
+- Eliminacion de marcas invisibles de IA (watermarks) en texto.
+- Capacidad multimodal image-text-to-text heredada del modelo base Gemma 4.
+- Integracion con tooling de reescritura: CLI `remove-ai-watermarks`, backend MLX y Ollama.
+- Modo API con enmascaramiento de hechos para preservar numeros y listas de forma exacta.
+- Generacion conversacional y text-generation estandar mediante transformers.
 
 ## Casos de uso
 
-- Limpieza de borradores editoriales: reescribir articulos o posts generados con asistencia de IA para que suenen naturales antes de publicar, manteniendo cifras y estructura Markdown intactas gracias al filtrado de fidelidad numerica exacta.
-- Normalizacion de contenido multilingue: procesar documentacion o marketing en los 9 idiomas soportados con una sola pasada, usando el NLI bidireccional reportado (99,1% en no-ingles) como garantia de preservacion de significado.
-- Pipelines de gestion de contenido: integrar el modelo en flujos de CI/CD editoriales mediante el CLI remove-ai-watermarks text invisible para reescribir lotes de ficheros Markdown antes de su despliegue.
-- Reescritura con preservacion de datos sensibles: en modo API con hechos enmascarados, reescribir informes donde numeros y listas deben permanecer literales (100% de preservacion exacta reportada en 18 documentos).
-- Despliegue local en estaciones de trabajo: usar las variantes GGUF Q4_K_M (6,9 GiB) o MLX 4-bit (6,27 GiB) para reescritura privada en portatiles con GPU consumer o Apple Silicon sin enviar datos a la nube.
-- Evaluacion y benchmarking de humanizadores: emplear el dataset wiltodelta/ai-text-humanizer-bench y el leaderboard asociado para comparar modelos de reescritura en tareas de humanizacion.
-- Redaccion academica y tecnica: reescribir secciones de informes manteniendo terminologia y referencias numericas, con la cautela de revisar manualmente el resultado.
+- Limpieza de borradores de blog y articulos: el modelo reescribe parrafos generados por IA en estilo humano manteniendo cifras y fechas exactas, util para redaccion editorial que necesita pasar revisiones de estilo y detectores.
+- Reescritura de documentacion tecnica: con el modo API y preservacion de listas Markdown, se pueden humanizar manuales e informes sin romper estructuras ni numeros de version.
+- Pipelines de publicacion en Markdown: el CLI `remove-ai-watermarks text invisible draft.md -o clean.md` permite integrar la reescritura en flujos de CI o scripts de publicacion.
+- Contenido multilingue: un mismo flujo sirve para articulos en espanol, frances, aleman, ruso, chino o japones sin cambiar de modelo, gracias a los nueve idiomas soportados.
+- Redaccion asistida en local para equipos con hardware modesto: la variante GGUF Q4_K_M ocupa 6,9 GiB y corre en Ollama o llama.cpp, adecuada para entornos con 8-10 GB de memoria.
+- Investigacion sobre deteccion y evasión de detectores: el benchmark `ai-text-humanizer-bench` y la suite v11 permiten reproducir evaluaciones comparativas frente a modelos previos como Qwen3.5-9B.
+- Prototipado en Apple Silicon: la variante MLX 4-bit (6,27 GiB) permite ejecutar el modelo en Mac con memoria unificada de 16-32 GB.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor (no verificados, segun el model-index):
+Resultados declarados por el autor (no verificados) sobre el dataset `RAIW 28-Text H2H + 18-Doc Multilingual API Suite (v11)`:
 
 | Metrica | Valor |
 |---|---|
-| Non-EN Bidirectional NLI (mDeBERTa-v3) | 99,1% |
-| API-Mode Exact Numeric & List Preservation (N=18) | 100% |
-| Live GPTZero 5.0b Human Rate (posts y blogs largos, N=12) | 50% |
+| Non-EN Bidirectional NLI (mDeBERTa-v3) | 99,1 |
+| API-Mode Exact Numeric & List Preservation (N=18) | 100,0 |
+| Live GPTZero 5.0b Human Rate (Real Long Posts & Blogs, N=12) | 50,0 |
 
-La model card reporta ademas, en su tabla comparativa 1-shot: 6/12 (50,0%) de tasa humana en GPTZero 5.0b en vivo, mean_cgp 0,490, 3/12 de aprobacion estricta (Human + NLI>=0,80 + num), ALL NLI (28) 0,819, Non-EN NLI 0,991 y EN12 num_exact 7/12. El resto de la tabla comparativa (modelos rivales y columna Desklib AI) no esta completo en la informacion disponible.
+Evaluacion 1-shot sin Best-of-K reranking. No se han publicado otros resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~24 GiB en bfloat16 (pesos de ~23,8 GiB); ~7 GiB con GGUF Q4_K_M (6,9 GiB); ~12 GiB con GGUF Q8_0 (11,8 GiB); ~6,3 GiB con MLX 4-bit en Apple Silicon.
-- GPU recomendadas: A100, H100 o GPU con >=24 GiB de VRAM para bfloat16; RTX 4090 (24 GiB) es suficiente para bfloat16 y sobrada para cuantizaciones GGUF.
-- Cabe en GPU consumer: si, en RTX 3090/4090 con bfloat16, y en GPUs de 8-12 GiB con GGUF Q4_K_M o Q8_0.
-- Opciones de despliegue: transformers (safetensors), llama.cpp, Ollama (ollama.com/wiltodelta/ai-text-humanizer), MLX (Apple Silicon), libreria remove-ai-watermarks y script infer.py via uv run.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: ~10 GB de memoria para 12B en 4 bits; ~32 GB de memoria unificada para 12B en bfloat16 en Mac.
+- Tamanos de fichero: GGUF Q4_K_M 6,9 GiB; MLX 4-bit 6,27 GiB; bf16 original ~23,8 GiB.
+- GPU recomendadas: no disponible de forma explicita; el modelo indica ejecucion en CUDA y MPS. Por tamano, encaja en GPUs con 24 GB o mas (RTX 4090, A100 40/80 GB, H100) en bf16, y en GPUs consumer de 8-12 GB con cuantizacion Q4.
+- Cabe en GPU consumer: si, en RTX 4090 con bf16 y en GPUs de 8-12 GB con GGUF Q4_K_M (el autor menciona maquinas de 8 GB para la variante 4B con borradores cortos).
+- Opciones de despliegue: Ollama (`ollama run wiltodelta/ai-text-humanizer`), llama.cpp (GGUF), MLX en Apple Silicon, transformers con safetensors y el CLI `remove-ai-watermarks`.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| RAIW Text Rewriter 12B (este) | ~12B | no disponible | Humanizacion factual 9 idiomas, base Gemma 4 | Apache-2.0 | HF, GGUF, MLX, Ollama |
-| wiltodelta/raiw-text-rewriter-9b | ~9B | no disponible | Humanizacion, base Qwen3.5 (legacy) | no disponible | HF |
-| wiltodelta/raiw-text-rewriter-4b | ~4B | no disponible | Humanizacion compacta | no disponible | HF |
-
-Los modelos comparables de la misma familia (9B legacy y 4B compacto) se citan en la model card como predecesores; no se dispone de sus especificaciones completas ni de resultados de benchmarks detallados en la informacion proporcionada. No se identifican otros modelos comparables externos con datos disponibles.
+| wiltodelta/raiw-text-rewriter-12b | ~12B | no disponible | 9 | Apache-2.0 | Base Gemma 4 12B, DPO estructural |
+| wiltodelta/raiw-text-rewriter-9b | ~9B | no disponible | no disponible | no disponible | Base Qwen3.5, checkpoint previo |
+| wiltodelta/raiw-text-rewriter-4b | ~4B | no disponible | no disponible | no disponible | Base Gemma 4 E4B, para 8 GB |
+| google/gemma-4-12B-it | ~12B | no disponible | no disponible | Apache-2.0 | Modelo base sin afinado de humanizacion |
 
 ## Limitaciones y advertencias
 
-- La tasa estricta de aprobacion en GPTZero 5.0b en vivo es baja: 3/12 (25%) cumpliendo Human + NLI>=0,80 + num exacto, y 6/12 (50%) de tasa humana simple. No garantiza evadir detectores de IA.
-- Los benchmarks son declarados por el autor y estan marcados como no verificados (verified: false).
-- Riesgo de alucinacion o deriva factual inherente a la reescritura generativa; el filtrado de fidelidad numerica reduce pero no elimina este riesgo.
-- La preservacion exacta de numeros y listas (100%) se reporta solo en modo API con hechos enmascarados y guardas deterministas, no en modo nativo.
-- Longitud de contexto no documentada; el entrenamiento uso max_length 2560, por lo que textos muy largos pueden requerir troceado.
-- El uso orientado a eliminar marcas de agua de texto IA puede entrar en conflicto con politicas de plataformas o requisitos de transparencia sobre contenido generado; revisar implicaciones legales y eticas antes de uso en produccion.
-- Licencia Apache-2.0 permite uso comercial, pero el modelo base google/gemma-4-12B-it tiene sus propios terminos que deben respetarse.
-- Sesgos conocidos: no documentados en la informacion disponible.
+- El modelo puede cometer errores: la propia model card advierte que cualquiera de los modelos puede equivocarse al reescribir.
+- Riesgo de cambio de significado: aunque los numeros coincidan, una reescritura puede alterar la relacion temporal o causal de los hechos; conviene revisar manualmente.
+- Tasa de humanizacion frente a GPTZero 5.0b del 50 % en posts largos y blogs (N=12): no garantiza pasar detectores en produccion.
+- Benchmarks declarados por el autor y marcados como no verificados (`verified: false`).
+- Longitud de contexto no especificada; el entrenamiento uso `max_length = 2560`, por lo que textos muy largos pueden requerir troceado.
+- Cobertura limitada a nueve idiomas; no se garantiza calidad fuera de ellos.
+- Uso etico y legal: la eliminacion de marcas de IA puede entrar en conflicto con politicas de plataformas o normativas de transparencia; la licencia Apache-2.0 permite uso comercial, pero la responsabilidad sobre el contenido reescrito recae en el usuario.
+- No se han publicado datos de sesgos conocidos en la informacion disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/wiltodelta/raiw-text-rewriter-12b
-- Repositorio remove-ai-watermarks: https://github.com/wiltodelta/remove-ai-watermarks
-- GGUF / Ollama: https://ollama.com/wiltodelta/ai-text-humanizer y https://huggingface.co/wiltodelta/ai-text-humanizer
-- Variante MLX 4-bit: https://huggingface.co/wiltodelta/raiw-text-rewriter-12b-mlx-4bit
-- Leaderboard interactivo: https://huggingface.co/spaces/wiltodelta/ai-text-humanizer-leaderboard
+- Demo: https://huggingface.co/spaces/wiltodelta/ai-text-humanizer
+- Leaderboard comparativo: https://huggingface.co/spaces/wiltodelta/ai-text-humanizer-leaderboard
 - Dataset de benchmark: https://huggingface.co/datasets/wiltodelta/ai-text-humanizer-bench
-- Modelo legacy 9B: https://huggingface.co/wiltodelta/raiw-text-rewriter-9b
-- Modelo compacto 4B: https://huggingface.co/wiltodelta/raiw-text-rewriter-4b
+- Repositorio CLI: https://github.com/wiltodelta/remove-ai-watermarks
+- Variante GGUF: https://huggingface.co/wiltodelta/ai-text-humanizer
+- Variante MLX 4-bit: https://huggingface.co/wiltodelta/raiw-text-rewriter-12b-mlx-4bit
+- Variante 4B GGUF: https://huggingface.co/wiltodelta/raiw-text-rewriter-4b-GGUF
+- Variante 4B MLX: https://huggingface.co/wiltodelta/raiw-text-rewriter-4b-mlx-4bit
+- Modelo previo Qwen3.5-9B: https://huggingface.co/wiltodelta/raiw-text-rewriter-9b
 - Modelo base: https://huggingface.co/google/gemma-4-12B-it
+- Ollama: https://ollama.com/wiltodelta/ai-text-humanizer

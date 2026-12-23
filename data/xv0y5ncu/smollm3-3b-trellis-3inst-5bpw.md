@@ -2,99 +2,95 @@
 
 ## Resumen
 
-SmolLM3-3B-trellis-3inst-5bpw es una versión cuantizada del modelo SmolLM3-3B de Hugging Face, publicada por el usuario xv0y5ncu. Se trata de un checkpoint de 5 bits por peso (bpw) generado con GLQ, una herramienta de cuantización que emplea un codebook trellis de estilo QTIP (TCQ) mediante cuantización vectorial residual apilada: una etapa primaria con K=4 y una etapa residual con K=1. El resultado ocupa 2,29 GB en disco frente a los aproximadamente 6 GB que requeriría el modelo en bf16, lo que facilita su despliegue en GPUs con poca memoria.
+SmolLM3-3B-trellis-3inst-5bpw es un checkpoint cuantizado de SmolLM3-3B, el modelo de lenguaje de 3.000 millones de parametros desarrollado por HuggingFaceTB, generado por el usuario xv0y5ncu mediante la herramienta GLQ (cnygaard/glq) con cuantizacion trellis (TCQ, del tipo QTIP) a 5 bits por peso. La cuantizacion emplea cuantizacion vectorial residual apilada: una etapa primaria con K=4 y una etapa residual con K=1, lo que reduce el peso en disco a 2,29 GB frente a los aproximadamente 6 GB en bf16.
 
-El modelo base, SmolLM3-3B, es un transformer híbrido de razonamiento con modos "thinking" y "no-think" diferenciados por más de un orden de magnitud en longitud de salida. Esta cuantización preserva esa capacidad: la model card documenta una generación completa de 562 tokens que razona correctamente el producto 17 × 23 = 391. La relevancia de este checkpoint reside en su formato: demuestra que la cuantización trellis de 5 bpw mantiene una perplejidad prácticamente idéntica a bf16 (9,1402 frente a 9,1220 en WikiText-2), lo que valida la viabilidad de formatos de compresión agresivos sin degradación medible en la distribución de referencia.
+El checkpoint es relevante para la comunidad de inferencia eficiente porque demuestra que la cuantizacion trellis a 5 bpw conserva practicamente la perplejidad del modelo original (9,1402 frente a 9,1220 en bf16 sobre WikiText-2), con una degradacion muy inferior a la de 4 bpw (9,2299). Ademas, sirve como caso practico de integracion de formatos de cuantizacion no estandar en vLLM y transformers mediante plugins, algo cada vez mas habitual en el despliegue de modelos abiertos en GPU de consumo.
 
-La ficha se basa exclusivamente en la información publicada por el autor. No se han publicado resultados de benchmarks downstream (MMLU, AIME, MMLU-Pro) sobre este checkpoint, por lo que las afirmaciones sobre calidad de razonamiento deben tratarse con cautela: la perplejidad demuestra que la decodificación es correcta, no que la calidad de razonamiento iguale a bf16.
+El modelo base SmolLM3-3B es un transformer hibrido de razonamiento con modo thinking y modo no-think, entrenado por HuggingFaceTB. Los metadatos del Hub declaran 1.143.544.832 parametros de pesos completos, aunque el modelo base se denomina comercialmente 3B; no se detalla en la informacion disponible la razon de esa discrepancia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido de razonamiento (base: SmolLM3-3B); cuantización trellis TCQ con VQ residual apilada |
-| Parametros totales | 1.143.544.832 (según safetensors del checkpoint cuantizado) |
+| Arquitectura | Transformer hibrido de razonamiento (modelo base SmolLM3-3B) con pesos cuantizados en formato trellis/TCQ |
+| Parametros totales | 1.143.544.832 (metadatos del Hub); el modelo base se denomina SmolLM3-3B |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la información proporcionada (el modelo base soporta hasta 32k según la model card) |
-| Tipos de cuantizacion | Trellis TCQ a 5 bits por peso (bpw), con etapa primaria K=4 y etapa residual K=1 |
+| Longitud de contexto | No disponible en la informacion proporcionada (la model card menciona presupuestos de 32k tokens para el modo thinking) |
+| Tipos de cuantizacion | Trellis (TCQ) a 5 bits por peso, cuantizacion vectorial residual apilada (K=4 primaria + K=1 residual), variante 3inst |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 (heredada del modelo base) |
-| Formato de pesos | safetensors (librería `trellis`, requiere `glq >= 0.8.0`) |
+| Formato de pesos | safetensors (libreria trellis, requiere glq >= 0.8.0) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint es una cuantización del modelo SmolLM3-3B, un transformer híbrido de razonamiento desarrollado por Hugging Face. La cuantización se realizó con GLQ (`glq-quantize --codebook trellis --bpw 5 --nsamples 128`) empleando el variante `3inst` del codebook trellis, de estilo QTIP (TCQ). El esquema es una cuantización vectorial residual apilada: una etapa primaria con K=4 y una etapa residual con K=1, que en conjunto alcanzan los 5 bpw. A 5 bpw la etapa residual es la tasa más estrecha que soporta el formato y su desempaquetado de bits abarca dos lanes en lugar de uno; ese camino está verificado con un test de espejo de bits en CPU contra el decodificador puro en PyTorch antes de ejecutarse en CUDA.
+La arquitectura subyacente es la de SmolLM3-3B de HuggingFaceTB, un transformer de razonamiento hibrido que alterna entre un modo thinking y un modo no-think. La model card de este checkpoint no detalla la arquitectura interna del modelo base (numero de capas, dimensiones, atencion, datos de entrenamiento o uso de RLHF/DPO), por lo que esos datos deben consultarse en la ficha del modelo original.
 
-No se dispone de información sobre los datos de entrenamiento del modelo base ni sobre si se aplicaron técnicas de RLHF o DPO en esta cuantización (no aplica: es una compresión post-entrenamiento). La innovación técnica destacable es el propio formato de compresión: la decodificación trellis tiene un coste por estado de trellis y no por bit, lo que implica que un checkpoint con VQ residual apilada decodifica dos etapas en lugar de una, con un coste aproximado de 1,9× el kernel de 4 bpw a batch 1 en aislamiento. El prefill se ve mucho menos afectado porque ejecuta la rama densa.
+La innovacion tecnica de este checkpoint reside en el esquema de cuantizacion. GLQ aplica un codebook trellis de estilo QTIP con cuantizacion vectorial residual apilada: una etapa primaria con K=4 y una etapa residual con K=1, seleccionada mediante la variable de entorno GLQ_TRELLIS_VARIANT=3inst en tiempo de cuantizacion. El checkpoint se genero con el comando `glq-quantize --codebook trellis --bpw 5 --nsamples 128`. A 5 bpw, la etapa residual usa K=1, la tasa mas estrecha que soporta el formato, cuyo desempaquetado de bits abarca dos lanes; ese camino se valida con un test de espejo de bits en CPU contra el decodificador en torch puro antes de pasar a CUDA. El checkpoint registra `variant: 3inst` en su configuracion, de modo que el decodificador se autoselecciona.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en modo híbrido: soporta modo "thinking" (generaciones de ~14–15k tokens con presupuesto de 32k) y modo "no-think" (~1,8k tokens), heredado del modelo base SmolLM3-3B.
-- Razonamiento aritmético verificado: la model card documenta una generación de 562 tokens que razona 17 × 23 y responde 391.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Tool calling / function calling: no disponible en la información proporcionada para este checkpoint (depende de las capacidades del modelo base).
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada para este checkpoint.
-- Capacidades especiales (visión, audio): no disponibles; el modelo base es exclusivamente de texto según la información proporcionada.
-- Compatibilidad de despliegue: integración con vLLM (plugin `glq` registrado vía `vllm.general_plugins`) y con transformers mediante `glq.hf_integration`.
+- Generacion de texto y razonamiento en dos modos: thinking (generaciones de aproximadamente 14.000-15.000 tokens con presupuesto de 32k) y no-think (aproximadamente 1.800 tokens).
+- Razonamiento matematico verificable: la model card documenta una generacion completa de 562 tokens que razona 17 x 23 y responde 391.
+- Capacidades del modelo base SmolLM3-3B (codigo, matematicas, multilingue, tool calling) no detalladas en la informacion de este checkpoint; deben consultarse en la ficha del modelo base.
+- Soporte de despliegue mediante plugin de vLLM y mediante transformers con `glq.hf_integration`.
+- No se documentan capacidades de vision, audio ni agentes en la informacion disponible.
 
 ## Casos de uso
 
-- Despliegue en GPUs de gama consumer con memoria limitada: el checkpoint ocupa 2,29 GB en disco, lo que permite servirlo en tarjetas con 8–12 GB de VRAM junto con la caché KV, algo inviable con el modelo en bf16 (~6 GB solo en pesos).
-- Servicio de razonamiento en producción con vLLM: la integración mediante `vllm serve ... --quantization glq` permite servir el modelo con el plugin GLQ sin flags adicionales, adecuado para endpoints de inferencia con requisitos de memoria ajustados.
-- Evaluación de formatos de cuantización: el checkpoint sirve como referencia para validar que la decodificación de dos etapas (K=4 + K=1) funciona correctamente, usando la perplejidad en WikiText-2 como test de integridad (9,1402 frente a ~9,23 si se decodificara solo la etapa primaria).
-- Prototipado de pipelines de razonamiento híbrido: útil para experimentar con la conmutación entre modo thinking y no-think, verificando el modo por longitud de generación (14–15k frente a 1,8k tokens) en lugar de por flags.
-- Investigación sobre compresión de modelos: permite estudiar el impacto de la cuantización trellis a 5 bpw en la calidad de un modelo de 3B, comparando la perplejidad entre los distintos niveles de la escalera (bf16, 6 bpw, 5 bpw, 4 bpw).
-- Inferencia en entornos con ancho de banda de memoria restringido: según la model card, la ventaja de velocidad de GLQ proviene de leer menos memoria de pesos, por lo que el beneficio es mayor en GPUs con poco ancho de banda y menor en tarjetas como la RTX PRO 6000 Blackwell de 96 GB.
+- Despliegue en GPU con poca memoria: el checkpoint ocupa 2,29 GB en disco, por lo que puede servirse en GPUs de consumo con 4-6 GB de VRAM libre, algo inviable con el modelo en bf16 (aproximadamente 6 GB de pesos).
+- Servicio de razonamiento con vLLM: el plugin de GLQ se registra via `vllm.general_plugins` y permite levantar el modelo con `vllm serve ... --quantization glq`, adecuado para APIs internas de generacion con modo thinking controlado por presupuesto de tokens.
+- Evaluacion de tecnicas de cuantizacion: el checkpoint incluye perplejidades comparadas de la escalera completa (bf16, 6, 5 y 4 bpw) sobre WikiText-2, lo que lo convierte en una referencia para validar decodificadores trellis y detectar el fallo silencioso de la etapa residual.
+- Prototipado en transformers: la integracion `glq.hf_integration` permite cargar el modelo con `AutoModelForCausalLM.from_pretrained` en bfloat16 sobre CUDA para experimentos de investigacion sin infraestructura de servido.
+- Inferencia en entornos con ancho de banda de memoria limitado: segun la model card, la ventaja de velocidad de GLQ proviene de leer menos memoria de pesos, por lo que el beneficio es mayor en GPUs con poco ancho de banda.
+- Generacion de razonamiento verificable en tareas aritmeticas: el modo thinking permite cadenas de razonamiento largas, util para tareas de matematicas basicas en las que se necesita trazabilidad del razonamiento.
 
 ## Benchmarks y rendimiento
 
-La model card únicamente publica perplejidad en WikiText-2 comparando los distintos niveles de cuantización sobre el mismo modelo base:
+Perplejidad sobre WikiText-2, segun la model card, comparando los escalones de cuantizacion del mismo modelo base:
 
-| Nivel | PPL (WikiText-2) |
+| Configuracion | PPL |
 |---|---|
 | bf16 | 9,1220 |
 | trellis 6 bpw | 9,1310 |
 | trellis 5 bpw (este checkpoint) | 9,1402 |
 | trellis 4 bpw | 9,2299 |
 
-Rendimiento de decodificación medido: ~122 tok/s a batch 1 en una RTX PRO 6000 Blackwell bajo vLLM 0.25.1. El autor advierte que esta cifra está acotada a esa tarjeta y que la ventaja de GLQ es mayor en GPUs con ancho de banda limitado.
+Rendimiento de decodificacion: aproximadamente 122 tokens por segundo con batch 1 en una RTX PRO 6000 Blackwell bajo vLLM 0.25.1. La model card advierte que este dato esta acotado a esa tarjeta y que la ventaja de GLQ es mayor en GPUs con menos ancho de banda.
 
-No se han publicado resultados de benchmarks downstream (AIME, MMLU-Pro, MMLU, HumanEval, GSM8K) en la información disponible. El autor indica explícitamente que la perplejidad establece que la decodificación es correcta, no que la calidad de razonamiento iguale a bf16.
+No se han publicado resultados de benchmarks downstream (AIME, MMLU-Pro ni otros) en la informacion disponible. La model card indica explicitamente que la perplejidad solo establece que la decodificacion es correcta, no que la calidad de razonamiento iguale a bf16.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~2,3 GB solo para los pesos en el checkpoint de 5 bpw; hay que añadir la caché KV, que con contexto de 32k puede ser considerable y no está cuantificada en la información disponible.
-- GPU recomendadas: RTX PRO 6000 Blackwell (96 GB) es la tarjeta en la que se midió el rendimiento (~122 tok/s a batch 1). No se especifican otras GPU en la model card.
-- Compatibilidad con GPU consumer: el tamaño de pesos (2,29 GB) sugiere que cabe en tarjetas consumer de 8 GB o más, aunque no se han publicado mediciones en esas tarjetas.
-- Opciones de despliegue: vLLM (requiere `glq[vllm]>=0.8.0` y `--quantization glq`) y transformers con `glq.hf_integration` y `dtype="bfloat16"`. No se mencionan llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput: ~122 tok/s en decodificación a batch 1 en RTX PRO 6000 Blackwell bajo vLLM 0.25.1. El coste de decodificar dos etapas es aproximadamente 1,9× el kernel de 4 bpw a batch 1 en aislamiento; el prefill se ve mucho menos afectado.
-- Requisito crítico de versión: `glq >= 0.8.0`; versiones anteriores decodifican solo la etapa primaria y producen calidad de 4 bpw de forma silenciosa, sin error.
+- VRAM estimada para inferencia: aproximadamente 2,3 GB de pesos (5 bpw) mas memoria para KV cache y activaciones; el modelo base en bf16 rondaria los 6 GB.
+- GPU recomendadas: la model card reporta mediciones en RTX PRO 6000 Blackwell (96 GB); por tamano de pesos, el checkpoint cabe en GPUs de consumo con 4-6 GB de VRAM libre, aunque no hay mediciones publicadas en esas tarjetas.
+- Cabe en GPU de consumo: si, segun el tamano en disco de 2,29 GB; no se documenta la VRAM exacta minima ni el rendimiento en tarjetas concretas.
+- Opciones de despliegue: vLLM (requiere glq >= 0.8.0 con `--quantization glq`) y transformers con `glq.hf_integration`; no se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: aproximadamente 122 tok/s a B=1 en RTX PRO 6000 Blackwell con vLLM 0.25.1. La model card senala que la decodificacion de dos etapas cuesta aproximadamente 1,9 veces el kernel de 4 bpw a batch 1, y que el prefill se ve mucho menos afectado porque usa la rama densa.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | PPL WikiText-2 | Licencia | Formato |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SmolLM3-3B-trellis-3inst-5bpw (este) | 1.143.544.832 (cuantizado) | No disponible (base: 32k) | 9,1402 | Apache 2.0 | safetensors (trellis/GLQ) |
-| SmolLM3-3B trellis 6 bpw | No disponible | No disponible | 9,1310 | Apache 2.0 | safetensors (trellis/GLQ) |
-| SmolLM3-3B trellis 4 bpw | No disponible | No disponible | 9,2299 | Apache 2.0 | safetensors (trellis/GLQ) |
-| SmolLM3-3B (bf16) | No disponible | 32k (según model card) | 9,1220 | Apache 2.0 | safetensors |
+| SmolLM3-3B bf16 (base) | 3B (denominacion comercial; 1.143.544.832 en metadatos de este checkpoint) | No disponible | PPL WikiText-2: 9,1220 | Apache 2.0 | HuggingFaceTB/SmolLM3-3B |
+| Este checkpoint (trellis 5 bpw) | Mismo modelo base | No disponible | PPL WikiText-2: 9,1402; ~122 tok/s en RTX PRO 6000 Blackwell | Apache 2.0 | Hub, requiere glq >= 0.8.0 |
+| Trellis 4 bpw (mismo modelo base) | Mismo modelo base | No disponible | PPL WikiText-2: 9,2299 | Apache 2.0 | No se proporciona enlace |
+| Trellis 6 bpw (mismo modelo base) | Mismo modelo base | No disponible | PPL WikiText-2: 9,1310 | Apache 2.0 | No se proporciona enlace |
 
-La comparativa se limita a los niveles de la misma escalera de cuantización publicados por el autor. No se dispone de datos de benchmarks ni de comparaciones con otros modelos de la misma categoría (por ejemplo, otros modelos de 3B cuantizados) en la información proporcionada.
+No se dispone de datos de otros modelos comparables de 3B en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Riesgo de decodificación silenciosa incorrecta: con versiones de `glq` anteriores a 0.8.0, el loader decodifica solo la etapa primaria y produce calidad de 4 bpw sin emitir ningún error. Es imprescindible verificar la versión instalada.
-- Sin benchmarks downstream: no hay resultados de AIME, MMLU-Pro ni otras evaluaciones de razonamiento; la perplejidad no garantiza que la calidad de razonamiento iguale a bf16.
-- Confusión de modos de razonamiento: los modos thinking y no-think difieren en más de 10× en longitud de salida. Una evaluación de razonamiento que se ejecute silenciosamente en modo no-think completará y parseará correctamente, pero puntuará como un modelo mucho peor. El modo debe verificarse por longitud de generación, no por flags ni por el prompt renderizado.
-- Presupuesto de tokens: un límite de 96 tokens devuelve únicamente un `<think>` de apertura; el modo thinking consume ~14–15k tokens con un presupuesto de 32k.
-- Idiomas soportados: no disponibles en la información proporcionada; no se puede garantizar cobertura multilingüe.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Riesgo de alucinación: no cuantificado en la información proporcionada.
-- Restricciones de licencia: Apache 2.0, permite uso comercial, pero se heredan las condiciones del modelo base SmolLM3-3B.
-- Advertencia de rendimiento: el coste de decodificación de dos etapas (~1,9× el kernel de 4 bpw a batch 1) es arquitectónico, no una optimización pendiente; el throughput medido (~122 tok/s) está acotado a una RTX PRO 6000 Blackwell y no debe extrapolarse a otras tarjetas.
+- Requiere glq >= 0.8.0: versiones anteriores decodifican solo la etapa primaria y producen calidad de 4 bpw de forma silenciosa, sin error.
+- No hay benchmarks downstream (AIME, MMLU-Pro ni otros); la perplejidad solo valida que la decodificacion es correcta, no la calidad de razonamiento.
+- Los dos modos de SmolLM3 difieren en mas de 10 veces la longitud de salida (aproximadamente 14.000-15.000 tokens en thinking frente a aproximadamente 1.800 en no-think); hay que verificar el modo por la longitud generada, no por un flag ni por el prompt renderizado. Un presupuesto de 96 tokens solo devuelve la etiqueta think de apertura.
+- La decodificacion de dos etapas cuesta aproximadamente 1,9 veces el kernel de 4 bpw a batch 1; el coste es arquitectonico (el coste de decodificacion trellis es por estado de trellis, no por bit).
+- El rendimiento medido (~122 tok/s) esta acotado a una RTX PRO 6000 Blackwell; no hay datos en otras GPUs.
+- Idiomas soportados no disponibles en la informacion proporcionada; deben consultarse en la ficha del modelo base.
+- Licencia Apache 2.0 heredada del modelo base; no se anaden restricciones adicionales en la informacion disponible.
+- Riesgo de alucinacion y sesgos del modelo base no documentados en esta ficha; deben consultarse en la ficha de SmolLM3-3B.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/xv0y5ncu/SmolLM3-3B-trellis-3inst-5bpw)
-- [Modelo base SmolLM3-3B](https://huggingface.co/HuggingFaceTB/SmolLM3-3B)
-- [GLQ en GitHub](https://github.com/cnygaard/glq)
+- Hugging Face: https://huggingface.co/xv0y5ncu/SmolLM3-3B-trellis-3inst-5bpw
+- Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM3-3B
+- Repositorio GLQ: https://github.com/cnygaard/glq

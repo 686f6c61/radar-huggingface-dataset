@@ -21,7 +21,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 28,
+  "downloads_30d": 46,
   "trending_score": 0,
   "parameters": 8190735360,
   "parameters_human": "8.19B",
@@ -38,8 +38,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Delta-Ops/Delta.Cloud.1.0",
+  "renamed_at": "2026-12-23T03:40:31.820Z",
   "benchmarks": [],
   "sources": []
 }

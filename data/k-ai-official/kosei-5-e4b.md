@@ -2,102 +2,95 @@
 
 ## Resumen
 
-Kosei 5 E4B es un ajuste fino (fine-tuning) multilingue desarrollado por K-Ai sobre el modelo base google/gemma-4-E4B-it. Se trata de la quinta iteracion de la familia Kosei, sucesora de Kosei 4 4B (que a su vez sucedio a K-Oss 9 Mini). El modelo esta orientado a asistencia conversacional en indonesio, ingles y japones, con entrenamiento adicional en matematicas, programacion, preguntas de opcion multiple y uso de herramientas (tool calling).
+Kosei 5 E4B es un modelo de lenguaje multimodal de tipo image-text-to-text desarrollado por K-Ai, obtenido mediante ajuste fino (fine-tuning) supervisado del modelo base google/gemma-4-E4B-it. Sucesor de Kosei 4 4B (que a su vez sucedio a K-Oss 9 Mini), esta orientado a conversacion multilingue en indonesio, ingles y japones, con entrenamiento adicional en matematicas, generacion de codigo, preguntas de opcion multiple y uso de herramientas (web_search, calculator, get_current_datetime).
 
-El ajuste se realizo con QLoRA sobre una unica GPU NVIDIA T4 y el adaptador se fusiono posteriormente con los pesos del modelo base. El modelo base Gemma 4 E4B tiene aproximadamente 4.500 millones de parametros efectivos (unos 8.000 millones incluyendo los embeddings), lo que lo situa en la categoria de modelos pequenos desplegables en hardware modesto.
-
-La relevancia de esta publicacion radica en su caracter de research preview: el autor advierte explicitamente que se trata de una version temprana (unas 600 iteraciones de optimizador, aproximadamente 4.800 ejemplos) y que debe considerarse un modelo de investigacion, no un asistente listo para produccion. La mezcla de entrenamiento esta publicada como dataset abierto, lo que facilita la reproducibilidad.
+El ajuste se realizo con QLoRA sobre una unica NVIDIA T4 y el adaptador se fusiono en los pesos base. El modelo hereda la arquitectura Gemma 4 E4B, con aproximadamente 4.500 millones de parametros efectivos (unos 8.000 millones incluyendo embeddings), y se distribuye en formato safetensors bajo licencia Apache 2.0. Su relevancia actual radica en ser una alternativa ligera, de codigo abierto y multilingue (cubre tres idiomas que suelen quedar relegados en los modelos generalistas) con soporte nativo de tool calling en el formato de Gemma 4.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (familia Gemma 4), fine-tuning con QLoRA |
-| Parametros totales | Aproximadamente 8.000 millones incluyendo embeddings (4.500 millones efectivos) |
+| Arquitectura | Transformer multimodal (image-text-to-text) derivada de Gemma 4 E4B; no se detalla la configuracion interna exacta |
+| Parametros totales | Aproximadamente 8.000 millones incluyendo embeddings; aproximadamente 4.500 millones efectivos |
 | Parametros activos | No disponible (no se indica que sea MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; el fine-tuning uso QLoRA) |
+| Tipos de cuantizacion | No disponible (el autor no publica variantes cuantizadas; el ajuste se hizo en QLoRA) |
 | Idiomas soportados | Indonesio (id), ingles (en), japones (ja) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (libreria transformers) |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/gemma-4-E4B-it, un modelo de la familia Gemma 4 con capacidad multimodal (la model card indica el pipeline image-text-to-text y la clase AutoModelForMultimodalLM). Sobre esta base se aplico un ajuste fino supervisado (SFT) mediante QLoRA en una sola NVIDIA T4, fusionando despues el adaptador en los pesos base. No se especifica si hubo etapas de RLHF o DPO adicionales; la informacion disponible solo describe entrenamiento supervisado sobre mezcla de datasets.
+El modelo parte de google/gemma-4-E4B-it, un modelo multimodal de Gemma 4 con capacidad image-text-to-text y aproximadamente 4.500 millones de parametros efectivos. El ajuste fino se realizo con QLoRA sobre una sola GPU NVIDIA T4 y el adaptador resultante se fusiono en los pesos base, de modo que el checkpoint distribuido contiene los pesos ya integrados. No se especifica la arquitectura interna exacta del backbone ni la longitud de contexto nativa.
 
-La mezcla de entrenamiento combina fuentes publicas y datos sinteticos generados por K-Ai. Segun la model card, el reparto de tokens por idioma es aproximadamente 50,2 % ingles, 24,2 % indonesio y 25,7 % japones. Las fuentes incluyen Aya (802 ejemplos), OpenCodeInstruct (637), TyDi QA con busqueda web (508), un dataset japones propio (481), Global-MMLU (448), TyDi QA (448), MATH (394), GSM8K (380), conversaciones de herramienta calculadora (203), auto-wiki-qa con busqueda (106), conversaciones de herramienta fecha/hora (105), MBPP (96), auto-wiki-qa (79), ARC (53) e identidad del modelo (45). Ademas se generaron conversaciones sinteticas para las herramientas web_search, calculator y get_current_datetime, con resultados calculados programaticamente.
-
-Una innovacion destacable es la incorporacion de ejemplos donde las herramientas se declaran pero no se usan, para ensenar al modelo a responder directamente cuando no necesita invocar una herramienta. Tambien se anadieron datos de opcion multiple con formatos variados y letras de respuesta balanceadas, y QA de Wikipedia japonesa filtrada para que la respuesta aparezca literalmente en el pasaje.
+El entrenamiento combino datos de diez fuentes publicas mas datos sinteticos de K-Ai: aya_dataset, tydiqa, gsm8k, hendrycks_math, mbpp, OpenCodeInstruct, ai2_arc, Global-MMLU, auto-wiki-qa y Kosei-5-SFT. La mezcla de ejemplos por fuente fue: aya 802, opencode 637, tydiqa_search 508, kaijp 481, globalmmlu 448, tydiqa 448, math 394, gsm8k 380, tool_calc 203, autowikiqa_search 106, tool_time 105, mbpp 96, autowikiqa 79, arc 53 e identity 45. La distribucion de tokens por idioma fue 50,2 % ingles, 25,7 % japones y 24,2 % indonesio. Se anadieron datos sinteticos de conversaciones con herramientas (web_search construido a partir de pasajes de Wikipedia, calculator y datetime con resultados calculados por programa) y ejemplos de identidad del modelo. No se menciona el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y respuesta a preguntas en indonesio, ingles y japones.
-- Seguimiento de instrucciones conversacionales multi-turno.
+- Generacion de texto y seguimiento de instrucciones en indonesio, ingles y japones.
 - Razonamiento matematico paso a paso (estilo GSM8K y MATH).
-- Programacion en Python (entrenado con MBPP y OpenCodeInstruct).
-- Respuesta a preguntas de opcion multiple (Global-MMLU, ARC).
+- Generacion de codigo en Python (datos de MBPP y OpenCodeInstruct).
+- Respuesta a preguntas de opcion multiple, con formatos de respuesta variados y letras balanceadas.
 - Tool calling en el formato nativo de Gemma 4 con tres herramientas: web_search(query), calculator(expression) y get_current_datetime(timezone).
-- Capacidad multimodal heredada del modelo base (pipeline image-text-to-text), aunque la model card no detalla el rendimiento en tareas de vision.
-- Aprendizaje de identidad del modelo (ejemplos de identidad Kosei/K-Ai).
+- Ejemplos de uso y no uso de herramientas, incluidos casos donde las herramientas se declaran pero no se invocan.
+- Capacidad multimodal image-text-to-text heredada del modelo base (procesador AutoProcessor y AutoModelForMultimodalLM).
+- Conversacion multiturno con plantilla de chat de Gemma 4.
 
 ## Casos de uso
 
-- Asistencia conversacional multilingue en el sudeste asiatico: el modelo puede gestionar dialogos en indonesio, ingles y japones, lo que lo hace adecuado para prototipos de atencion al cliente en mercados donde conviven estos tres idiomas.
-- Prototipado de agentes con busqueda web: gracias al soporte de web_search en formato nativo, puede integrarse en pipelines de investigacion donde el usuario formula preguntas que requieren consulta externa, siempre que el desarrollador proporcione el backend de busqueda.
-- Calculo asistido en conversaciones: la herramienta calculator permite resolver operaciones aritmeticas no triviales sin recurrir al razonamiento interno del modelo, reduciendo errores en tareas financieras o cientificas basicas.
-- Generacion de codigo Python en entornos educativos: el entrenamiento con MBPP y OpenCodeInstruct lo hace util para asistentes de aprendizaje de programacion, con la cautela de que es un modelo de investigacion.
-- Evaluacion academica de tecnicas de fine-tuning: al publicarse la mezcla de datos y el procedimiento (QLoRA en T4, fusion de adaptador), sirve como referencia reproducible para investigadores que estudian SFT de bajo coste.
-- Respuesta a preguntas de opcion multiple en benchmarks: su entrenamiento especifico con Global-MMLU y ARC lo hace adecuado para experimentos de evaluacion controlada en indonesio, japones e ingles.
-- QA sobre Wikipedia japonesa: el entrenamiento con auto-wiki-qa filtrado permite construir asistentes de consulta documental sobre corpus japoneses.
+- Atencion al cliente en indonesio y japones: el modelo puede gestionar conversaciones multiturno en los tres idiomas soportados, manteniendo el idioma del usuario gracias a la instruccion de sistema usada en entrenamiento ("Reply in the user's language").
+- Asistentes con busqueda web: integrando el backend de web_search, el modelo puede emitir llamadas del tipo `call:web_search{query:...}` para responder preguntas factuales, aunque el desarrollador debe ejecutar la herramienta y devolver el resultado.
+- Calculo aritmetico asistido: mediante calculator(expression) el modelo delega operaciones no triviales en un evaluador externo, reduciendo errores de calculo en tareas de contabilidad o finanzas basicas.
+- Consultas dependientes de fecha y hora: con get_current_datetime(timezone) y nombres IANA (por ejemplo Asia/Jakarta), el modelo puede responder preguntas temporales en contexto de usuario.
+- Generacion de codigo en pipelines de desarrollo: el entrenamiento con MBPP y OpenCodeInstruct permite generar funciones Python y resolver problemas de programacion en un entorno de asistencia al desarrollador.
+- Educacion y evaluacion tipo test: el entrenamiento con Global-MMLU y ARC y el balanceo de letras de respuesta lo hacen adecuado para responder preguntas de opcion multiple en contextos academicos.
+- Preguntas y respuestas sobre Wikipedia en japones: los datos de auto-wiki-qa (filtrados para que la respuesta aparezca literalmente en el pasaje) permiten tareas de QA extractivo sobre articulos enciclopedicos.
+- Prototipado en hardware modesto: al haberse ajustado en una T4 y tener unos 4.500 millones de parametros efectivos, sirve para despliegues de investigacion con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-La model card menciona que se reevaluo MMLU con 150 preguntas por idioma y un protocolo basado en logits, con intervalos de confianza, y remite a la seccion de evaluacion del repositorio. Sin embargo, los resultados numericos concretos no estan incluidos en la informacion proporcionada.
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona una reevaluacion de MMLU con 150 preguntas por idioma y un protocolo basado en logits con intervalos de confianza, cuyos resultados se remiten a la seccion de evaluacion del repositorio, pero no se incluyen las cifras en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia orientativa, un modelo de aproximadamente 8.000 millones de parametros en precision de 16 bits requiere del orden de 16 GB de VRAM solo para pesos, mas memoria para el contexto; en cuantizacion de 4 bits rondaria los 5-6 GB, pero estos calculos no estan confirmados por el autor.
-- GPU recomendadas: no disponible. El autor solo indica que el fine-tuning se realizo en una NVIDIA T4, lo que sugiere que la inferencia en cuantizacion baja es viable en GPUs consumer, aunque no se aportan datos de latencia.
-- Cabe en GPU consumer: no confirmado explicitamente; la T4 (16 GB) se uso para entrenamiento con QLoRA, no para inferencia en precision completa.
-- Opciones de despliegue: transformers (AutoProcessor y AutoModelForMultimodalLM), con soporte de device_map="auto" y torch_dtype="auto". No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible de forma explicita. Con unos 4.500 millones de parametros efectivos y unos 8.000 millones incluyendo embeddings, el checkpoint en safetensors ocupa aproximadamente 16 GB en el repositorio, lo que sugiere pesos en precision de 16 bits.
+- GPU recomendadas: no se indica una recomendacion concreta; el autor utilizo una NVIDIA T4 para el ajuste QLoRA.
+- Cabe en GPU de consumo: no disponible; no se publican variantes cuantizadas (GGUF, AWQ, GPTQ) que permitan estimar el ajuste en GPUs de consumo.
+- Opciones de despliegue: transformers con AutoProcessor y AutoModelForMultimodalLM (device_map="auto", torch_dtype="auto"); el repositorio esta marcado como endpoints_compatible. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kosei 5 E4B | ~8B totales (~4,5B efectivos) | No disponible | id, en, ja | Apache 2.0 | Hugging Face (K-Ai-Official) |
-| Gemma 4 E4B-it (base) | ~8B totales (~4,5B efectivos) | No disponible | Multilingue (segun Google) | Terminos de Gemma | Hugging Face (google) |
-| Kosei 4 4B (predecesor) | No disponible | No disponible | id, en, ja | No disponible | Hugging Face (K-Ai) |
+| Kosei 5 E4B | ~4,5B efectivos (~8B con embeddings) | No disponible | id, en, ja | Apache 2.0 | Hugging Face (transformers) |
+| Kosei 4 4B | No disponible | No disponible | No disponible | No disponible | Predecesor citado en la model card |
+| google/gemma-4-E4B-it | ~4,5B efectivos (~8B con embeddings) | No disponible | No disponible | No disponible en esta ficha | Modelo base en Hugging Face |
 
-La comparativa se limita al modelo base y al predecesor directo, ya que la informacion disponible no incluye otros modelos de la misma categoria con datos verificables. Kosei 5 E4B anade respecto a Kosei 4 datos de opcion multiple, herramientas calculator y get_current_datetime, y QA de Wikipedia japonesa.
+No se dispone de datos de benchmarks ni de contexto de los modelos comparados en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Version temprana: el autor la describe como research model, no como asistente de produccion. Solo se realizaron unas 600 iteraciones de optimizador sobre aproximadamente 4.800 ejemplos.
-- Riesgo de alucinacion: al ser un ajuste fino de un modelo pequeno con entrenamiento limitado, la probabilidad de respuestas incorrectas o inventadas es elevada, especialmente fuera de los dominios entrenados.
-- Tool calling poco fiable: los datos de herramientas son sinteticos y limpios, por lo que las salidas reales pueden ser mas ruidosas; el modelo puede invocar herramientas innecesariamente o omitir una que deberia usar.
-- Seguridad en la ejecucion de herramientas: el autor advierte de validar siempre los argumentos y de no pasar la expresion de calculator a eval de Python; se recomienda un evaluador basado en AST que solo permita numeros y operadores + - * / % **.
-- Cobertura linguistica limitada: solo indonesio, ingles y japones; no hay soporte declarado para castellano ni otras lenguas.
-- Sesgos: no se documentan sesgos especificos, pero el entrenamiento con datos de Wikipedia y datasets academicos puede heredar los sesgos de esas fuentes.
-- Restricciones de licencia: la licencia del modelo es Apache 2.0, pero el modelo base Gemma 4 puede tener terminos propios que conviene revisar antes de uso comercial. La model card tambien advierte de comprobar la visibilidad y licencias del dataset Kosei-5-SFT.
-- Contexto: no se especifica la longitud de contexto soportada, lo que dificulta planificar aplicaciones con ventanas largas.
-- Multimodalidad no evaluada: aunque el pipeline es image-text-to-text, no se aportan resultados de rendimiento en vision.
+- Sesgos conocidos: no se documentan sesgos especificos; el modelo hereda los del base Gemma 4 E4B y los de los datasets de entrenamiento.
+- Riesgo de alucinacion: presente como en cualquier modelo de lenguaje; la model card advierte que los datos de herramientas son sinteticos y limpios, por lo que la salida real de las herramientas puede ser mas ruidosa de lo visto en entrenamiento.
+- Uso de herramientas: el modelo puede llamar a una herramienta innecesariamente o saltarse una que deberia usar; el desarrollador debe validar siempre los argumentos antes de ejecutar y nunca pasar la expresion del calculator a eval de Python (usar un evaluador basado en AST que solo permita numeros y + - * / % **).
+- Idiomas: solo se garantiza cobertura en indonesio, ingles y japones; el resto de idiomas no esta soportado explicitamente.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero los datos de entrenamiento incluyen fuentes con licencias CC BY-SA (tydiqa, ai2_arc, auto-wiki-qa) y CC BY (mbpp, OpenCodeInstruct), cuyas atribuciones deben respetarse.
+- Datos sinteticos: Kai-JP-V1 y los datos de herramientas son sinteticos y, segun la model card, no fueron revisados por hablantes nativos.
+- Contexto: la longitud de contexto no esta documentada, lo que dificulta planificar despliegues con ventanas largas.
+- Cuantizacion: no hay variantes cuantizadas publicadas, lo que limita el despliegue en hardware de consumo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/K-Ai-Official/Kosei-5-E4B
-- Dataset de mezcla SFT: https://huggingface.co/datasets/K-Ai-Official/Kosei-5-SFT
-- Dataset referenciado en la model card: https://huggingface.co/datasets/Keanualfahd/Kosei-5-SFT
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
-- CohereLabs/aya_dataset: https://huggingface.co/datasets/CohereLabs/aya_dataset
-- google-research-datasets/tydiqa: https://huggingface.co/datasets/google-research-datasets/tydiqa
-- openai/gsm8k: https://huggingface.co/datasets/openai/gsm8k
-- EleutherAI/hendrycks_math: https://huggingface.co/datasets/EleutherAI/hendrycks_math
-- google-research-datasets/mbpp: https://huggingface.co/datasets/google-research-datasets/mbpp
-- nvidia/OpenCodeInstruct: https://huggingface.co/datasets/nvidia/OpenCodeInstruct
-- allenai/ai2_arc: https://huggingface.co/datasets/allenai/ai2_arc
-- CohereLabs/Global-MMLU: https://huggingface.co/datasets/CohereLabs/Global-MMLU
-- cl-nagoya/auto-wiki-qa: https://huggingface.co/datasets/cl-nagoya/auto-wiki-qa
+- Dataset Kosei-5-SFT: https://huggingface.co/datasets/K-Ai-Official/Kosei-5-SFT
+- Dataset aya: https://huggingface.co/datasets/CohereLabs/aya_dataset
+- Dataset tydiqa: https://huggingface.co/datasets/google-research-datasets/tydiqa
+- Dataset gsm8k: https://huggingface.co/datasets/openai/gsm8k
+- Dataset hendrycks_math: https://huggingface.co/datasets/EleutherAI/hendrycks_math
+- Dataset mbpp: https://huggingface.co/datasets/google-research-datasets/mbpp
+- Dataset OpenCodeInstruct: https://huggingface.co/datasets/nvidia/OpenCodeInstruct
+- Dataset ai2_arc: https://huggingface.co/datasets/allenai/ai2_arc
+- Dataset Global-MMLU: https://huggingface.co/datasets/CohereLabs/Global-MMLU
+- Dataset auto-wiki-qa: https://huggingface.co/datasets/cl-nagoya/auto-wiki-qa

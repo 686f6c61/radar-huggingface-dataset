@@ -2,92 +2,93 @@
 
 ## Resumen
 
-FullData-OPD-Agentic-Qwen2.5-Coder-1.5B es un modelo de 1.500 millones de parametros obtenido mediante destilacion on-policy (OPD) del modelo profesor Hammer2.1-1.5b sobre el modelo base Qwen2.5-Coder-1.5B-Instruct. Lo desarrolla el grupo Thinking-Space y esta especializado en function calling y flujos agenticos: el objetivo es trasladar a un modelo pequeno de codigo la capacidad de invocar herramientas y encadenar acciones que posee el profesor.
+FullData-OPD-Agentic-Qwen2.5-Coder-1.5B es un modelo de lenguaje de 1.500 millones de parametros especializado en function calling y flujos agenticos, desarrollado por Thinking-Space. Se obtiene mediante destilacion on-policy (On-Policy Distillation, OPD) a partir del profesor Hammer2.1-1.5b sobre el modelo base Qwen2.5-Coder-1.5B-Instruct, utilizando el conjunto de entrenamiento completo xLAM-function-calling-60k de Salesforce durante 300 pasos.
 
-La destilacion se realizo con el conjunto de datos completo xLAM-function-calling-60k (Salesforce), durante 300 pasos con 64 rollouts por paso y una tasa de aprendizaje de 1e-6, con longitudes maximas de 4.096 tokens de prompt y 2.048 de respuesta. El resultado es un modelo de 1,78 mil millones de parametros con licencia Apache 2.0 que mejora a su base en BFCL v3 (de 70,78 a 81,94) y supera incluso al profesor en esa misma metrica (78,95).
+El modelo resuelve el problema de dotar a un modelo pequeno de codigo (1.5B) de capacidades solidas de invocacion de herramientas y razonamiento multi-paso, un escenario tipico en agentes autonomos y pipelines de automatizacion. Su relevancia radica en que, con solo 1.5B de parametros, alcanza 81.94 en BFCL v3, superando tanto a su modelo base (70.78) como al profesor Hammer2.1-1.5b (78.95), lo que demuestra que la destilacion on-policy con datos completos puede mejorar al propio profesor en un modelo mas ligero.
 
-Es relevante porque demuestra que la destilacion on-policy permite que un modelo de 1,5B alcance rendimiento de function calling superior a su propio profesor, con un coste de inferencia muy bajo y despliegue viable en GPU de consumo. El modelo esta orientado exclusivamente al idioma ingles.
+La arquitectura subyacente es Qwen2 (transformer decoder-only), con licencia Apache 2.0 y pesos en formato safetensors. El modelo esta orientado a un unico idioma (ingles) y su caso de uso principal es la generacion de llamadas a funciones dentro de conversaciones y agentes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen2, decoder-only) |
-| Parametros totales | 1.777.088.000 (~1,78B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card; el entrenamiento uso 4.096 tokens de prompt y 2.048 de respuesta |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizaciones GGUF/AWQ no publicadas por el autor) |
+| Arquitectura | Transformer decoder-only (Qwen2) |
+| Parametros totales | 1.777.088.000 (1.5B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible (max prompt de entrenamiento: 4.096 tokens; max response: 2.048 tokens) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; cuantizaciones GGUF/AWQ no publicadas por el autor) |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-Coder-1.5B-Instruct, un transformer decoder-only de la familia Qwen2 con 1,78B de parametros, y se somete a destilacion on-policy usando Hammer2.1-1.5b como profesor. La destilacion on-policy (OPD) entrena al estudiante sobre secuencias generadas por el propio estudiante (rollouts), con la senal de supervision del profesor aplicada sobre los tokens muestreados, en lugar de sobre datos fijos off-policy. Se uso el conjunto completo xLAM-function-calling-60k exportado en el paso 300.
+El modelo parte de Qwen2.5-Coder-1.5B-Instruct, un transformer decoder-only de la familia Qwen2 con 1.777 millones de parametros. Sobre esa base se aplica destilacion on-policy (OPD, variante sampled-token) usando como profesor Hammer2.1-1.5b, un modelo especializado en agentes y function calling. El entrenamiento emplea el conjunto completo xLAM-function-calling-60k de Salesforce, exportado en el paso 300, con 300 pasos de optimizacion, 64 rollouts por paso, tasa de aprendizaje de 1e-6 con AdamW, y longitudes maximas de prompt de 4.096 tokens y de respuesta de 2.048 tokens.
 
-La configuracion de entrenamiento fue de 300 pasos, 64 rollouts por paso, optimizador AdamW con tasa de aprendizaje 1e-6, y longitudes maximas de 4.096 tokens de prompt y 2.048 de respuesta. El articulo asociado es "Rethinking On-Policy Distillation of Large Language Models II: One Training Example" (arXiv:2609.04172). No se dispone de informacion sobre el numero total de tokens de entrenamiento, la composicion detallada del dataset ni si se aplicaron tecnicas de RLHF o DPO adicionales.
+La innovacion tecnica destacable es el propio metodo OPD aplicado sobre datos completos: en lugar de destilar solo con ejemplos seleccionados, se utiliza el dataset completo de function calling y se alinea la distribucion de tokens muestreados del estudiante con la del profesor. El resultado es que el estudiante supera al profesor en BFCL v3 (81.94 frente a 78.95), lo que sugiere que la destilacion on-policy con datos completos puede corregir sesgos del profesor y mejorar la capacidad de invocacion de herramientas en modelos pequenos. El articulo asociado es "Rethinking On-Policy Distillation of Large Language Models II: One Training Example" (arXiv:2609.04172).
 
 ## Capacidades
 
-- Generacion de texto y codigo en ingles, heredada del base Qwen2.5-Coder-1.5B-Instruct.
-- Function calling y tool calling: capacidad principal del modelo, entrenada sobre xLAM-function-calling-60k.
-- Razonamiento agentico: soporte para invocar herramientas y encadenar pasos en flujos de agentes.
-- Formato conversacional con plantilla de chat (apply_chat_template) compatible con transformers.
-- Generacion con hasta 2.048 tokens de respuesta en la configuracion de entrenamiento.
-- Capacidad multilingue limitada al ingles segun la model card.
+- Generacion de texto en ingles con plantilla de chat (apply_chat_template).
+- Function calling y tool calling: el modelo esta especializado en emitir llamadas a funciones estructuradas a partir de descripciones de herramientas.
+- Flujos agenticos y razonamiento multi-paso: entrenado sobre datos de agentes, soporta cadenas de invocacion de herramientas.
+- Generacion de codigo: hereda las capacidades de Qwen2.5-Coder-1.5B-Instruct.
+- Conversacion multi-turno: soporta mensajes con roles user/assistant/tool.
+- Capacidades multilingues: limitadas al ingles segun la model card.
 - No se documentan capacidades de vision, audio ni modo de razonamiento explicito (etiquetas think).
 
 ## Casos de uso
 
-- Agentes de automatizacion de tareas: el modelo puede decidir que herramienta invocar y con que argumentos en respuesta a una peticion del usuario, gracias a su entrenamiento especifico en function calling sobre xLAM.
-- Asistentes de API y orquestacion de servicios: integrado en un bucle de agente que recibe el resultado de cada llamada y decide la siguiente accion, con la ventaja de un coste de inferencia bajo al ser un modelo de 1,5B.
-- Generacion de codigo asistida en produccion: el base Qwen2.5-Coder aporta capacidad de codigo y el ajuste OPD anade la capacidad de llamar a herramientas, util en pipelines que combinan generacion de codigo con ejecucion de funciones.
-- Chatbots de atencion al cliente con herramientas: el modelo puede gestionar conversaciones multi-turno e invocar funciones de consulta (estado de pedidos, clima, etc.) en un despliegue economico en GPU de consumo.
-- Evaluacion de pipelines de function calling: util como modelo de referencia ligero para comparar estrategias de tool calling o como estudiante en experimentos de destilacion.
-- Prototipado rapido de agentes en local: al caber en GPU de consumo y usar transformers, permite iterar sobre disenos de agentes sin infraestructura de servidor.
-- Investigacion en destilacion on-policy: el modelo sirve como caso reproducible del metodo OPD descrito en el articulo asociado.
+- Agentes de automatizacion de tareas: el modelo puede decidir que herramienta invocar a partir de una descripcion en lenguaje natural y encadenar llamadas en varios pasos, gracias a su entrenamiento especifico en function calling y su rendimiento de 81.94 en BFCL v3.
+- Asistentes de API en produccion: integrado en un backend que expone funciones (consultas a bases de datos, envio de correos, operaciones CRUD), el modelo traduce peticiones del usuario en llamadas JSON estructuradas con un coste computacional muy bajo (1.5B).
+- Chatbots de soporte con acceso a herramientas: puede gestionar conversaciones multi-turno donde el usuario solicita acciones (consultar pedidos, cambiar direcciones) y el modelo emite la llamada adecuada al sistema interno.
+- Pipelines de CI/CD con agentes de codigo: al heredar capacidades de Qwen2.5-Coder, puede generar parches y invocar herramientas de build o test dentro de un flujo automatizado.
+- Orquestacion de microservicios via lenguaje natural: un gateway que recibe peticiones en ingles y las enruta a microservicios mediante function calling, con latencia baja al ejecutarse en GPU consumer.
+- Educacion y prototipado de agentes: por su tamano reducido y licencia Apache 2.0, es adecuado para experimentar con tecnicas de destilacion on-policy y comparar estudiante frente a profesor en entornos de investigacion.
+- Extraccion estructurada de informacion: dado un esquema de funciones, el modelo puede convertir texto libre en argumentos JSON validos para su posterior procesamiento.
 
 ## Benchmarks y rendimiento
 
 | Benchmark | Student Base (Qwen2.5-Coder-1.5B-Instruct) | FullData-OPD-Agentic-Qwen2.5-Coder-1.5B | Teacher (Hammer2.1-1.5b) |
 |---|---:|---:|---:|
-| BFCL v3 | 70,78 | 81,94 | 78,95 |
+| BFCL v3 | 70.78 | 81.94 | 78.95 |
 
-No se han publicado otros resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en precision completa (fp32) alrededor de 7 GB; en bf16/fp16 alrededor de 3,5 GB; en cuantizacion de 8 bits aproximadamente 2 GB; en 4 bits aproximadamente 1,2 GB.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM en bf16 (RTX 3060, RTX 4060, RTX 4090); A100 y H100 sobredimensionadas para este tamano.
-- Cabe en GPU de consumo: si, en tarjetas con 4 GB o mas en bf16 y en tarjetas con 2 GB o mas en cuantizacion de 4 bits.
-- Opciones de despliegue: transformers (metodo documentado por el autor), vLLM, TGI (el tag text-generation-inference esta presente), llama.cpp y Ollama si se generan pesos GGUF (no publicados por el autor).
+- VRAM estimada para inferencia: aproximadamente 3.6 GB en fp16/bf16 (pesos de 1.777M parametros), unos 1.8-2 GB en cuantizacion de 8 bits y alrededor de 1-1.2 GB en cuantizacion de 4 bits.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para fp16; RTX 3060, RTX 4060, RTX 4090, A100, H100 son validas. En consumer GPU cabe holgadamente en RTX 3060 o superiores.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna con 4 GB o mas de VRAM.
+- Opciones de despliegue: transformers (metodo oficial documentado), text-generation-inference (tag text-generation-inference), endpoints compatibles, y previsiblemente llama.cpp/Ollama/vLLM si se generan cuantizaciones GGUF (no publicadas por el autor).
 - Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | BFCL v3 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| FullData-OPD-Agentic-Qwen2.5-Coder-1.5B | 1,78B | no disponible | 81,94 | Apache 2.0 | Hugging Face |
-| Qwen2.5-Coder-1.5B-Instruct (base) | 1,5B | no disponible | 70,78 | Apache 2.0 | Hugging Face |
-| Hammer2.1-1.5b (profesor) | 1,5B | no disponible | 78,95 | no disponible | Hugging Face |
+| FullData-OPD-Agentic-Qwen2.5-Coder-1.5B | 1.5B | No disponible | 81.94 | Apache 2.0 | Hugging Face |
+| Qwen2.5-Coder-1.5B-Instruct (base) | 1.5B | 32.768 tokens (estandar de la familia, no confirmado en la ficha) | 70.78 | Apache 2.0 | Hugging Face |
+| Hammer2.1-1.5b (profesor) | 1.5B | No disponible | 78.95 | No disponible | Hugging Face |
 
-El modelo destilado supera tanto a su base como al profesor en BFCL v3 con el mismo orden de parametros, lo que lo posiciona como una opcion ligera para tareas de function calling frente a los modelos de 1,5B de su familia. No se dispone de datos de comparacion con otros modelos de la misma categoria (por ejemplo, series Qwen2.5-1.5B o Llama-3.2-1B) en la informacion proporcionada.
+El modelo destilado supera al profesor Hammer2.1-1.5b en 2.99 puntos de BFCL v3 y al base Qwen2.5-Coder-1.5B-Instruct en 11.16 puntos, manteniendo el mismo tamano de 1.5B y una licencia permisiva Apache 2.0. No se dispone de datos de comparativas con otros modelos de la misma categoria (por ejemplo, otros modelos de 1.5B especializados en function calling) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la model card; al derivar de Qwen2.5-Coder y entrenarse solo en ingles, hereda los sesgos del base y del dataset xLAM.
-- Riesgo de alucinacion: como todo modelo de 1,5B, puede generar llamadas a funciones inexistentes o argumentos incorrectos; se recomienda validacion de esquemas en produccion.
-- Limitaciones de contexto o idioma: solo ingles; la longitud de contexto no esta documentada y el entrenamiento uso 4.096 tokens de prompt, por lo que contextos mayores no estan garantizados.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base y del dataset xLAM.
-- Caveats para produccion: es un modelo de investigacion con 4 descargas y 0 likes en el momento de la ficha; no hay garantias de soporte ni versionado estable. El ajuste esta orientado a function calling, por lo que su rendimiento en otras tareas puede degradarse respecto al base.
+- Sesgos conocidos: no se documentan sesgos especificos en la model card; al estar entrenado solo en ingles y sobre un dataset de function calling, puede presentar sesgos derivados de xLAM-function-calling-60k.
+- Riesgo de alucinacion: como todo modelo generativo, puede inventar nombres de funciones o argumentos no existentes; se recomienda validar las llamadas generadas contra el esquema de herramientas.
+- Limitaciones de contexto o idioma: solo soporta ingles; la longitud de contexto efectiva no esta documentada, aunque el entrenamiento uso prompts de hasta 4.096 tokens y respuestas de hasta 2.048.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; no hay restricciones adicionales documentadas.
+- Caveats para produccion: el modelo es un fine-tune experimental de investigacion (300 pasos, 138 descargas, 0 likes en el momento de la consulta), por lo que conviene evaluarlo en el dominio concreto antes de desplegarlo. No se han publicado cuantizaciones oficiales ni resultados de benchmarks fuera de BFCL v3. El identificador de arXiv (2609.04172) y la fecha de creacion (2026) corresponden a metadatos del repositorio y deben verificarse antes de citarlos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Thinking-Space/FullData-OPD-Agentic-Qwen2.5-Coder-1.5B
-- Articulo: https://arxiv.org/abs/2609.04172
-- Repositorio GitHub: https://github.com/Thinking-Space/One-Shot-OPD
-- Coleccion en Hugging Face: https://huggingface.co/collections/Thinking-Space/one-shot-opd
+- Hugging Face: https://huggingface.co/Thinking-Space/FullData-OPD-Agentic-Qwen2.5-Coder-1.5B
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct
-- Modelo profesor: https://huggingface.co/MadeAgents/Hammer2.1-1.5b
+- Profesor: https://huggingface.co/MadeAgents/Hammer2.1-1.5b
 - Dataset: https://huggingface.co/datasets/Salesforce/xlam-function-calling-60k
-- Publicacion en X: https://x.com/HBX_hbx/status/2095716853196747175
+- Paper: https://arxiv.org/abs/2609.04172
+- Paper en Hugging Face: https://huggingface.co/papers/2609.04172
+- Repositorio GitHub: https://github.com/Thinking-Space/One-Shot-OPD
+- Coleccion: https://huggingface.co/collections/Thinking-Space/one-shot-opd
+- Anuncio en X/Twitter: https://x.com/HBX_hbx/status/2095716853196747175

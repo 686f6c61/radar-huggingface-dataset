@@ -2,110 +2,100 @@
 
 ## Resumen
 
-K2-Horizon-4x0.9B-MoE-heretic-MLX-4bit es una cuantizacion a 4 bits en formato MLX del modelo K2-Horizon-4x0.9B-MoE-heretic, un transformer con arquitectura de mezcla de expertos (MoE) de aproximadamente 3.060 millones de parametros totales distribuidos en cuatro expertos de unos 0,9B cada uno. Lo publica el usuario Lucasgitguy-co y esta pensado para ejecutarse en hardware Apple Silicon mediante la libreria MLX, no en GPUs NVIDIA ni en entornos CUDA.
+K2-Horizon-4x0.9B-MoE-heretic-MLX-4bit es una cuantizacion en 4 bits en formato MLX del modelo K2-Horizon-4x0.9B-MoE-heretic, un modelo de lenguaje de arquitectura MoE (mixture of experts) con cuatro expertos y aproximadamente 0,9 mil millones de parametros por experto segun su denominacion. Lo publica el usuario Lucasgitguy-co en Hugging Face y esta pensado para ejecutarse en hardware Apple Silicon mediante la libreria MLX.
 
-El modelo base incorpora el sufijo "heretic", que en la practica de la comunidad open source suele asociarse a variantes con el alineamiento de seguridad relajado o ablacionado, aunque la model card no detalla el procedimiento concreto. La cuantizacion se ha generado con `mlx_lm.convert` y la herramienta lvw-calibrate, y el repositorio incluye un archivo de arquitectura propio (`k2_horizon_mlx.py`) porque mlx-lm no tiene soporte nativo para la arquitectura `k2_horizon`, lo que obliga a usar `--trust-remote-code`.
+La relevancia de esta version radica en que permite desplegar un modelo MoE en equipos de consumo con GPU integrada de Apple, reduciendo el peso del repositorio a 1,7 GB. La cuantizacion se ha realizado con `mlx_lm.convert` y el conjunto de herramientas lvw-calibrate, e incluye una evaluacion de divergencia KL frente al modelo BF16 original y mediciones de velocidad en un Apple M4 de 16 GB.
 
-Su relevancia es acotada pero concreta: permite probar un MoE pequeno en un Mac con 16 GB de memoria unificada a velocidades de decodificacion de unos 132 tokens por segundo, con una divergencia KL media de 0,1599 respecto al modelo en BF16. No es un modelo de proposito general para produccion en servidores, sino una pieza de experimentacion local en el ecosistema Apple.
+Es un modelo de generacion de texto conversacional con soporte declarado para ingles y chino, licencia Apache 2.0 y una implementacion de arquitectura personalizada (`k2_horizon_mlx.py`) que requiere `--trust-remote-code`, lo que condiciona su integracion en segun que entornos de ejecucion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (4 expertos), implementacion `k2_horizon` en MLX |
-| Parametros totales | 3.060.266.496 (aproximadamente 3,06B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit (MLX); existen variantes 8-bit MLX, GGUF Q4_K_M y OpenVINO int8/int4 del mismo modelo base |
-| Idiomas soportados | no disponible |
+| Arquitectura | MoE (mixture of experts) con 4 expertos, implementacion personalizada `k2_horizon_mlx.py` para MLX |
+| Parametros totales | No disponible de forma verificada (la denominacion indica 4x0,9B; el recuento de parametros del repo no esta verificado) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 4-bit (MLX); el modelo base dispone tambien de variantes MLX 8-bit, GGUF y OpenVINO int8/int4 |
+| Idiomas soportados | Ingles (en) y chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), con `k2_horizon_mlx.py` referenciado desde `config.json` |
+| Formato de pesos | MLX safetensors (libreria `mlx`) |
 | Tamano del repositorio | 1,7 GB |
-| Libreria | mlx |
 | Modelo base | Lucasgitguy-co/K2-Horizon-4x0.9B-MoE-heretic |
-| Descargas | 35 |
-| Fecha de creacion | 2026-12-06 |
+| Libreria | mlx |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer con capas de mezcla de expertos de cuatro vias, con aproximadamente 0,9B de parametros por experto y 3,06B en total. No se especifica en la informacion disponible cuantos parametros se activan por token, ni el numero de capas, dimensiones ocultas o mecanismo de enrutamiento. La implementacion para MLX se distribuye como codigo Python dentro del repositorio (`k2_horizon_mlx.py`), lo que implica que el modelo no es cargable por herramientas que no acepten codigo remoto.
+El modelo emplea una arquitectura de mezcla de expertos (MoE) con cuatro expertos, segun indica el nombre del repositorio. La implementacion para MLX se distribuye como un fichero Python externo (`k2_horizon_mlx.py`) referenciado desde `config.json` mediante el campo `model_file`, porque `mlx-lm` no incluye soporte nativo para la arquitectura `k2_horizon`. Por ese motivo es obligatorio pasar `--trust-remote-code` al cargar el modelo.
 
-Respecto al entrenamiento, la model card remite a la carpeta `training/` del repositorio para explicar como se entreno el modelo y como ajustarlo, pero no se incluyen en la informacion proporcionada el numero de tokens, la composicion del dataset ni si hubo fases de RLHF o DPO. El proceso de cuantizacion si esta documentado: se uso `mlx_lm.convert` con la herramienta lvw-calibrate, y se evaluo la perdida frente al modelo BF16 (commit `0e07c21`) sobre el conjunto `calibration/heldout.txt` con 32 fragmentos de 512 tokens, puntuando la segunda mitad de cada uno (8.160 tokens evaluados).
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base. La cuantizacion a 4 bits se realizo con `mlx_lm.convert` y la herramienta lvw-calibrate. El repositorio incluye directorios `calibration/` (conjunto de calibracion, conjunto held-out, resultados y comandos para los cuantizados GGUF dinamicos) y `training/` (explicacion del entrenamiento y guia de fine-tuning). El sufijo "heretic" del nombre sugiere una variante con ajustes de alineacion o rechazo reducido, pero no se documenta en la informacion disponible.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en el ecosistema MLX, con decodificacion greedy y muestreo estandar de mlx-lm.
-- Razonamiento basico y respuesta a preguntas simples: la prueba de humo documentada responde a "cual es la capital de Francia" aunque con una salida que refleja el formato de prompt interno del modelo.
-- Capacidad multilingue: no disponible en la informacion proporcionada.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes o razonamiento multi-paso: no disponible.
-- Vision, audio o modo thinking: no disponible.
-- Ejecucion en CPU y GPU de Apple Silicon a traves de MLX.
+- Generacion de texto conversacional en ingles y chino.
+- Razonamiento multi-turno basico (el smoke test muestra una respuesta parcial a una pregunta factual).
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta modo de razonamiento extendido (etiquetas think), vision ni audio.
+- Capacidad multilingue limitada a los idiomas declarados (en, zh).
 
 ## Casos de uso
 
-- Experimentacion local en Mac: el modelo cabe en un Mac con 16 GB de memoria unificada y decodifica a unos 132,8 tokens por segundo en un M4, lo que lo hace util para probar tecnicas de cuantizacion y arquitecturas MoE sin infraestructura de servidor.
-- Evaluacion de cuantizaciones: sirve como referencia practica para comparar el impacto de 4 bits frente a 8 bits (KLD 0,1599 frente a 0,0025) en un modelo MoE pequeno, replicando la metodologia de llama-perplexity.
-- Prototipado de pipelines MLX: util para validar integraciones con mlx-lm antes de pasar a modelos mayores, dado que el codigo de arquitectura es editable y esta incluido en el repo.
-- Investigacion sobre alineamiento y variantes "heretic": permite estudiar el comportamiento de un modelo con el alineamiento presumiblemente relajado en un entorno controlado y local.
-- Generacion de texto de baja latencia en dispositivos Apple: con 132,8 tok/s en un M4, es adecuado para tareas interactivas de texto corto donde no se requiere maxima calidad.
-- Pruebas de compatibilidad de herramientas: sirve para verificar que aplicaciones aceptan `--trust-remote-code` y cargan arquitecturas personalizadas; la propia model card advierte que LM Studio no lo hara y remite a la version GGUF.
-- Fine-tuning experimental: la carpeta `training/` del repositorio documenta como ajustar el modelo, lo que permite adaptarlo a dominios concretos en hardware Apple.
+- Prototipado local en Apple Silicon: ejecutar el modelo con `mlx_lm.generate` en un Mac con chip M-series permite experimentar con un MoE cuantizado a 4 bits sin GPU dedicada, con un throughput medido de 132,8 tokens por segundo en un M4 de 16 GB.
+- Asistentes conversacionales ligeros en aplicaciones de escritorio macOS: al integrarse mediante MLX, puede embeberse en apps nativas que aprovechen la GPU unificada, siempre que la aplicacion pase `--trust-remote-code` al cargador.
+- Evaluacion de tecnicas de cuantizacion: el repositorio incluye datos de divergencia KL frente al BF16 y comparativas con GGUF y OpenVINO, lo que lo convierte en un caso practico para estudiar el impacto de 4 bits en modelos MoE pequenos.
+- Generacion de texto en ingles y chino para tareas de resumen o completado en entornos con recursos limitados, aprovechando el reducido tamano del repositorio (1,7 GB).
+- Fine-tuning experimental: el directorio `training/` documenta como reentrenar el modelo, util para adaptarlo a dominios concretos partiendo de esta variante cuantizada o del modelo base.
+- Benchmarking de infraestructura de inferencia: sirve como carga de prueba para comparar MLX, llama.cpp (GGUF) y OpenVINO en el mismo texto held-out, con metricas de KLD y velocidad ya publicadas.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card, medidos el 2026-12-08 sobre el texto retenido de `calibration/heldout.txt` (8.160 tokens puntuados), con velocidad medida en un Apple M4 de 16 GB generando 128 tokens en modo greedy:
+Evaluacion de divergencia KL frente al modelo BF16 (commit `0e07c21`, ejecutado en PyTorch) sobre el texto held-out de `calibration/heldout.txt`: 32 fragmentos de 512 tokens, puntuando la segunda mitad de cada uno (8.160 tokens). Menor es mejor. "Same top token" indica la frecuencia con la que el token mas probable de la variante coincide con el del BF16. Velocidad medida con 128 tokens nuevos, decodificacion greedy, en Apple M4 con 16 GB (MLX en GPU, OpenVINO en CPU), el 2026-12-08.
 
-| Variante | KLD media | Percentil 99 | Mismo token top-1 | tok/s |
+| Variante | KLD media | Percentil 99 | Same top token | tok/s |
 |---|---:|---:|---:|---:|
 | MLX 8bit | 0,0025 | 0,015 | 97,4% | 79,4 |
 | MLX 4bit (este repo) | 0,1599 | 0,933 | 81,4% | 132,8 |
 | OpenVINO int8 (CPU) | 0,0059 | 0,029 | 95,4% | 4,4 |
 | OpenVINO int4 (CPU) | 0,1037 | 0,701 | 84,8% | 4,4 |
 
-Para comparar, la tabla GGUF del mismo modelo base medida con llama.cpp sobre el mismo texto reporta Q4_K_M con KLD 0,0989 en modo plano y 0,0214 en modo dinamico. La prueba de humo indica una coincidencia top-1 del 90,9% con el modelo en transformers fp32 sobre 22 posiciones.
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Como referencia, la tabla GGUF del mismo modelo base, medida sobre el mismo texto con llama.cpp: Q4_K_M obtiene una KLD de 0,0989 en modo plano y 0,0214 en modo dinamico. La concordancia top-1 con el modelo transformers en fp32 es de 0,909 en 22 posiciones (smoke test greedy).
 
 ## Requisitos de hardware
 
-- VRAM o memoria unificada: el repositorio ocupa 1,7 GB en disco; en ejecucion, un Mac con 16 GB de memoria unificada es suficiente segun la propia model card.
-- Hardware validado: Apple M4 con 16 GB, con MLX ejecutandose sobre la GPU del SoC.
-- GPU NVIDIA: no soportadas por esta version; MLX esta disenado para Apple Silicon. Para CUDA habria que usar la version GGUF con llama.cpp o la version OpenVINO en CPU.
-- Opciones de despliegue: mlx-lm con `--trust-remote-code` (obligatorio por la arquitectura personalizada). LM Studio no puede cargar este repositorio porque su motor MLX no pasa esa opcion; en su lugar debe usarse la version GGUF.
-- Throughput medido: 132,8 tok/s en un M4 de 16 GB (128 tokens, greedy). La variante 8-bit rinde 79,4 tok/s, y las variantes OpenVINO en CPU rinden 4,4 tok/s.
-- Latencia: no disponible de forma desagregada; el dato de throughput permite estimar tiempos de generacion para secuencias cortas.
+- VRAM/unified memory estimada: el repositorio ocupa 1,7 GB en disco; en Apple Silicon la memoria unificada necesaria para cargar los pesos en 4 bits es del orden de 2 GB, mas overhead de contexto y runtime (estimacion a partir del tamano del repo, no publicada por el autor).
+- GPU recomendadas: Apple Silicon (M-series); las mediciones se realizaron en un Apple M4 con 16 GB de memoria unificada.
+- Cabe en GPU de consumo: si, en equipos Apple con memoria unificada suficiente; no es un formato compatible con CUDA (MLX es exclusivo de Apple Silicon).
+- Opciones de despliegue: `mlx_lm.generate` con `--trust-remote-code`; LM Studio no puede cargar este repo porque su motor MLX no pasa ese flag, por lo que el autor recomienda la version GGUF para ese caso.
+- Latencia y throughput: 132,8 tokens por segundo en Apple M4 de 16 GB (128 tokens nuevos, greedy). Para comparar, la variante MLX 8-bit rinde 79,4 tok/s y las variantes OpenVINO en CPU, 4,4 tok/s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | KLD (4-bit) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (KLD vs BF16) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| K2-Horizon-4x0.9B-MoE-heretic MLX 4bit | 3,06B (MoE 4x0,9B) | no disponible | 0,1599 | Apache 2.0 | MLX, solo Apple Silicon |
-| K2-Horizon-4x0.9B-MoE-heretic MLX 8bit | 3,06B (MoE 4x0,9B) | no disponible | 0,0025 | Apache 2.0 | MLX, solo Apple Silicon |
-| K2-Horizon-4x0.9B-MoE-heretic GGUF Q4_K_M | 3,06B (MoE 4x0,9B) | no disponible | 0,0989 (0,0214 dinamico) | Apache 2.0 | llama.cpp, multiplataforma |
-| K2-Horizon-4x0.9B-MoE-heretic OpenVINO int4 | 3,06B (MoE 4x0,9B) | no disponible | 0,1037 | Apache 2.0 | CPU via OpenVINO |
+| K2-Horizon-4x0.9B-MoE-heretic MLX 4bit | 4x0,9B (MoE, no verificado) | No disponible | 0,1599 (media), 81,4% same top | Apache 2.0 | MLX, Apple Silicon |
+| K2-Horizon-4x0.9B-MoE-heretic MLX 8bit | 4x0,9B (MoE, no verificado) | No disponible | 0,0025 (media), 97,4% same top | Apache 2.0 | MLX, Apple Silicon |
+| K2-Horizon-4x0.9B-MoE-heretic GGUF Q4_K_M | 4x0,9B (MoE, no verificado) | No disponible | 0,0989 plano / 0,0214 dinamico | Apache 2.0 | llama.cpp |
+| K2-Horizon-4x0.9B-MoE-heretic OpenVINO int4 | 4x0,9B (MoE, no verificado) | No disponible | 0,1037 (media), 84,8% same top | Apache 2.0 | CPU via OpenVINO |
 
-No se dispone de datos de benchmarks estandar que permitan comparar con modelos de otros autores de tamano similar (por ejemplo, variantes MoE pequenas de la familia Qwen o Phi); esa comparacion no esta disponible en la informacion proporcionada.
+No se dispone de datos para comparar con modelos de otras familias de tamano similar; la comparativa se limita a las variantes de cuantizacion del mismo modelo base.
 
 ## Limitaciones y advertencias
 
-- Perdida de calidad notable frente al modelo BF16: KLD media de 0,1599 y percentil 99 de 0,933, con solo un 81,4% de coincidencia en el token top-1. La cuantizacion 4-bit de este repositorio degrada bastante mas que la 8-bit o que el GGUF dinamico.
-- El modelo base lleva el sufijo "heretic", lo que sugiere un alineamiento de seguridad relajado o ablacionado; no se detalla el procedimiento y debe asumirse un mayor riesgo de contenido inapropiado o de respuestas sin filtros.
-- Riesgo de alucinacion: la prueba de humo muestra una respuesta que repite el prompt interno en lugar de contestar directamente, lo que indica un comportamiento de chat poco pulido.
-- Requiere `--trust-remote-code` porque incluye codigo Python propio (`k2_horizon_mlx.py`); ejecutarlo implica confiar en el codigo del autor del repositorio.
-- Incompatible con LM Studio y con cualquier motor MLX que no acepte codigo remoto; en esos casos hay que usar la version GGUF.
-- Solo funciona en Apple Silicon; no hay soporte CUDA ni ROCm para esta variante.
-- Idiomas soportados no documentados; no hay garantia de calidad en castellano ni en otros idiomas distintos del ingles.
-- Longitud de contexto no documentada, lo que impide planificar casos de uso con ventanas largas.
-- Licencia Apache 2.0 permite uso comercial, pero la ausencia de documentacion sobre el entrenamiento y el origen de los datos impide verificar el cumplimiento de derechos de autor del corpus.
-- Modelo con muy poca traccion (35 descargas, 0 likes) y sin validacion externa; no se recomienda para produccion sin evaluacion propia.
+- La cuantizacion a 4 bits degrada notablemente la fidelidad respecto al BF16: KLD media de 0,1599 frente a 0,0025 en 8 bits, y solo un 81,4% de coincidencia en el token mas probable. El percentil 99 de KLD (0,933) indica colas de error considerables.
+- El smoke test muestra una respuesta incompleta y con fuga del razonamiento interno ("The user asks... We need to"), lo que sugiere problemas de formato conversacional o de plantilla de chat en esta variante.
+- Requiere `--trust-remote-code` por la implementacion personalizada de la arquitectura, lo que implica ejecutar codigo no auditado del repositorio.
+- No es compatible con LM Studio en su motor MLX; para ese entorno hay que usar la version GGUF.
+- Solo soporta ingles y chino segun la model card; el rendimiento en castellano no esta documentado.
+- No se documentan capacidades de tool calling, agentes ni contexto largo; la longitud de contexto es desconocida.
+- El sufijo "heretic" sugiere posibles ajustes de alineacion reducida, sin documentacion que lo confirme; conviene evaluar el comportamiento en dominios sensibles antes de usarlo en produccion.
+- El recuento de parametros no esta verificado y no debe inferirse el tamano real a partir del nombre del repositorio.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base y el codigo de arquitectura incluido deben revisarse por separado.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Lucasgitguy-co/K2-Horizon-4x0.9B-MoE-heretic-MLX-4bit
+- Hugging Face (este repo): https://huggingface.co/Lucasgitguy-co/K2-Horizon-4x0.9B-MoE-heretic-MLX-4bit
 - Modelo base: https://huggingface.co/Lucasgitguy-co/K2-Horizon-4x0.9B-MoE-heretic
 - Version GGUF: https://huggingface.co/Lucasgitguy-co/K2-Horizon-4x0.9B-MoE-heretic-GGUF
 - Herramienta de calibracion lvw-calibrate: https://github.com/Gitguy268/lvw-calibrate
-- Script de evaluacion lm_kld.py: https://github.com/Gitguy268/lvw-clone/tree/main/bench-sweep
-- Repositorio MLX: no disponible en la informacion proporcionada
-- Paper o blog del modelo: no disponible en la informacion proporcionada
+- Script de benchmark lm_kld.py: https://github.com/Gitguy268/lvw-clone/tree/main/bench-sweep

@@ -2,104 +2,106 @@
 
 ## Resumen
 
-Bienenelfe-Mini es un modelo de lenguaje de tipo mixture-of-experts (MoE) desarrollado por Aleph Alpha Research GmbH, la rama investigadora de Aleph Alpha GmbH. Con 11,9 mil millones de parametros totales y solo 645,8 millones activos por token, es el miembro mas pequeno de la familia Bienenelfe, disenado para investigadores que necesitan experimentar con arquitecturas MoE dispersas dentro de presupuestos de computo academicos.
+Bienenelfe-Mini es un modelo de lenguaje de tipo mixtura de expertos (MoE) desarrollado por Aleph Alpha Research GmbH, publicado en diciembre de 2026 y redistribuido en este repositorio como fork cuantizado en FP8 por nokkela-ai. Con 11,9B de parámetros totales y solo 0,65B activos por token, es el miembro más pequeño de la familia Bienenelfe, diseñado específicamente para investigación académica sobre modelos dispersos.
 
-El modelo comparte la arquitectura de Bienenelfe 1 a una anchura reducida (factor ~2,5) y fue preentrenado desde cero con 10 billones de tokens, seguido de 2 billones de tokens de mid-training y 100.000 millones de tokens de contexto largo. La fase de post-entrenamiento combina SFT con datos bilingues filtrados y RL sobre entornos de razonamiento, agentes e instrucciones, incluyendo destilacion on-policy desde Bienenelfe 1.1.
+Su relevancia radica en que pocos modelos MoE abiertos caben en presupuestos de cómputo académicos. Bienenelfe-Mini replica la arquitectura de Bienenelfe 1 reduciendo la anchura en un factor de ~2,5, lo que permite entrenar, afinar y sondear un MoE real. Soporta alemán e inglés, dispone de una ventana de contexto nativa de 262.144 tokens (ampliable a 1.048.576), modo de razonamiento y tool calling.
 
-Su relevancia radica en que pocos modelos MoE abiertos caben en presupuestos academicos. Bienenelfe-Mini permite entrenar, ajustar y sondear un modelo disperso realista, con soporte nativo de razonamiento, tool calling y una ventana de contexto de 262.144 tokens (ampliable a 1.048.576). El autor advierte explicitamente que no esta destinado a produccion ni a integracion en sistemas de IA.
+El autor advierte explícitamente de que no está pensado para producción ni para integración en sistemas de IA, sino como modelo proxy de investigación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (transformer con 50 capas MoE) |
+| Arquitectura | Mixture-of-Experts (transformer) |
 | Parametros totales | 11.924.513.024 (11,9B) |
 | Parametros activos | 645.767.424 (0,65B) por token |
-| Longitud de contexto | 262.144 tokens nativos; hasta 1.048.576; recomendado <=262.144 en tareas complejas |
-| Tipos de cuantizacion | FP8 (checkpoint principal), BF16 (ramas `rl-step2000-bf16`), GGUF (repositorio separado) |
-| Idiomas soportados | Aleman, ingles |
+| Longitud de contexto | 262.144 tokens nativos, hasta 1.048.576; se recomienda ≤262.144 en tareas complejas |
+| Tipos de cuantizacion | FP8 (checkpoint principal), BF16 (ramas `rl-step*-bf16` y `rl-opd-step*-bf16`), GGUF disponible en el repositorio original |
+| Idiomas soportados | Alemán, inglés |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (FP8 y BF16); GGUF disponible en repositorio aparte |
-| Expertos | 384 enrutados, 6 seleccionados por token, 1 compartido |
-| Atencion | 4:1 sliding-window a atencion completa |
-| Metodo de entrenamiento | Muon |
-| Fecha de publicacion | 12 de diciembre de 2026 |
-| Knowledge cutoff | 18 de junio de 2026 (EN y DE) |
+| Formato de pesos | safetensors (librería vllm) |
+| Capas MoE | 50 capas, 384 expertos enrutados, 6 seleccionados por token, 1 experto compartido |
+| Atención | 4:1 sliding-window a atención completa |
+| Modo razonamiento | Sí (etiquetas think) |
+| Tool calling | Sí |
+| Corte de conocimiento | 18 de junio de 2026 (EN y DE) |
+| Fecha de publicación | 12 de diciembre de 2026 |
 
 ## Arquitectura y entrenamiento
 
-Bienenelfe-Mini es un transformer MoE con 50 capas, 384 expertos enrutados (6 seleccionados por token) y 1 experto compartido. La atencion combina ventanas deslizantes con atencion completa en proporcion 4:1, lo que reduce el coste computacional en secuencias largas manteniendo capacidad de recuperacion global. El entrenamiento emplea el optimizador Muon y sigue la receta de Bienenelfe 1 a una anchura reducida en factor ~2,5, con ajuste de learning rate y batch size.
+El modelo es un transformer MoE con 50 capas, 384 expertos enrutados de los que se seleccionan 6 por token más 1 experto compartido, y una proporción 4:1 entre atención de ventana deslizante y atención completa. Se entrenó con el optimizador Muon. La arquitectura es idéntica a la de Bienenelfe 1 pero con una anchura reducida en un factor de ~2,5, con tasa de aprendizaje y tamaño de lote ajustados.
 
-El preentrenamiento consume 10 billones de tokens desde cero, seguido de 2 billones de mid-training y 100.000 millones de tokens de contexto largo. El post-entrenamiento usa un SFT con datos bilingues filtrados (open source y sinteticos) y RL sobre un conjunto amplio de entornos que cubren razonamiento, agentes y seguimiento de instrucciones. La receta de RL es una version actualizada de Bienenelfe 1.1 a menor escala: SFT mas corto, mitad de batch size y contexto en RL, y mas pasos de RL. El computo total declarado es de 5,05 x 10^22 FLOPs para todas las fases del modelo, y 1,85 x 10^23 FLOPs incluyendo la generacion de datos sinteticos. El checkpoint `main` corresponde al paso 2.000 de RL desde Bienenelfe-Mini SFT en FP8; existen ramas intermedias cada 500 pasos en BF16 y una rama con destilacion on-policy desde Bienenelfe 1.1 (`rl-opd-step2000-fp8`).
+El preentrenamiento se realizó desde cero con 10T tokens, seguido de 2T tokens de mid-training y 100B tokens de contexto largo. El postentrenamiento usó una mezcla SFT bilingüe filtrada que combina datasets de código abierto y datos sintéticos, y una fase de RL con entornos que cubren razonamiento, agentes e instrucciones. El cómputo total declarado es de 5,05×10²² FLOPs para todas las fases del modelo, y 1,85×10²³ FLOPs si se incluye la generación de datos sintéticos. El postentrenamiento de Mini emplea una versión actualizada de la receta de Bienenelfe 1.1 a menor escala: SFT más corto, mitad de tamaño de lote y de contexto en RL, y más pasos de RL.
 
 ## Capacidades
 
-- Generacion de texto conversacional en aleman e ingles.
-- Modo de razonamiento (reasoning mode) activable.
-- Tool calling / function calling.
-- Razonamiento multi-paso y flujos agenticos.
-- Generacion de codigo y asistencia tecnica.
-- Recuperacion aumentada (RAG) con contexto largo de hasta 262.144 tokens recomendados.
-- Capacidad multilingue limitada a aleman e ingles (no se declaran otros idiomas).
-- Checkpoints intermedios de RL para estudiar la evolucion del entrenamiento.
+- Generación de texto conversacional en alemán e inglés.
+- Modo de razonamiento explícito mediante etiquetas think.
+- Tool calling y function calling.
+- Razonamiento multi-paso y flujos de tipo agente.
+- Generación de código y asistencia técnica.
+- Razonamiento matemático y tareas de instrucciones complejas.
+- Recuperación aumentada (RAG) con ventanas de contexto muy largas.
+- Capacidad de extrapolación a contextos de hasta 1.048.576 tokens.
+- No se declaran capacidades de visión ni audio.
 
 ## Casos de uso
 
-- Investigacion academica sobre arquitecturas MoE: el modelo permite entrenar, ajustar y sondear un MoE realista con 0,65B de parametros activos, lo que cabe en presupuestos de laboratorio y facilita estudios de enrutamiento de expertos, dispersidad y eficiencia.
-- Experimentos de razonamiento multi-paso: con modo de razonamiento y tool calling, sirve como proxy pequeno para evaluar tecnicas de cadena de pensamiento y agentes antes de escalar a modelos mayores.
-- RAG bilingue aleman-ingles: la ventana de 262.144 tokens permite concatenar documentos extensos y evaluar estrategias de recuperacion sin truncar el contexto.
-- Analisis de dinamica de RL: las ramas `rl-step*-bf16` y `rl-opd-step*-bf16` permiten estudiar la evolucion del modelo cada 500 pasos y comparar con y sin destilacion on-policy.
-- Evaluacion de tool calling en entornos controlados: util como banco de pruebas para parsers, formatos de llamada a herramientas y agentes de un solo paso.
-- Fine-tuning de bajo coste: al tener solo 0,65B de parametros activos, el ajuste con LoRA o QLoRA es viable en una unica GPU A100 o H100, lo que facilita experimentos de adaptacion a dominios concretos.
-- Generacion de codigo en prototipos de investigacion: puede emplearse en pipelines internos de evaluacion de calidad de codigo, siempre fuera de produccion.
+- Investigación sobre modelos MoE: servir el modelo en FP8 con vLLM para estudiar dinámicas de enrutamiento de expertos, activaciones por capa o efectos de la cuantización, con un coste de cómputo asumible en un entorno académico.
+- Afinamiento y sondaje (probing): gracias a sus 0,65B parámetros activos, es viable hacer fine-tuning con LoRA o sondear representaciones internas en una sola GPU A100 o H100 sin necesidad de infraestructura de clúster.
+- Modelo proxy para experimentos de RL: permite iterar sobre recetas de RL, recompensas y entornos de agentes antes de escalar a Bienenelfe 1.1, reduciendo el coste de cada experimento.
+- Evaluación de tool calling y agentes: las ramas intermedias de RL (`rl-step<step>-bf16`, `rl-opd-step<step>-bf16`) permiten medir la evolución de capacidades agénticas cada 500 pasos.
+- RAG bilingüe alemán-inglés: su contexto nativo de 262.144 tokens permite alimentar documentos extensos completos sin troceado agresivo, útil para prototipos de búsqueda documental en entornos de habla alemana.
+- Reproducción de recetas de entrenamiento: al publicarse checkpoints base, SFT y RL por separado, permite estudiar cada etapa de forma aislada y comparar configuraciones.
+- Análisis de cuantización FP8 frente a BF16: el repositorio ofrece el mismo modelo en ambos formatos, lo que facilita medir la degradación de calidad introducida por FP8 en tareas de razonamiento y código.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
+La model card original indica explícitamente que el modelo "no hace afirmaciones de frontera" y no incluye tablas comparativas de MMLU, HumanEval, GSM8K ni similares.
+
 ## Requisitos de hardware
 
-- FP8: los pesos requieren ~12,2 GB y una GPU con soporte nativo de FP8 (H100, B200).
-- BF16: los pesos requieren ~23,8 GB y una A100.
-- En GPUs sin soporte FP8 (por ejemplo A100), usar la revision `rl-step2000-bf16`.
-- El modelo cabe en GPUs consumer de gama alta con cuantizacion GGUF (repositorio `Aleph-Alpha/Bienenelfe-Mini-GGUF`), aunque no se especifican requisitos exactos de VRAM para cada cuantizacion.
-- Despliegue: vLLM con el plugin `aleph-alpha-inference` (paquete `pip install 'aleph-alpha-inference>=3'` o imagen `ghcr.io/aleph-alpha/aleph-alpha-inference`). Se recomienda `--kv-cache-dtype fp8` y `--reasoning-parser bienenelfe`.
-- Soporte GGUF para llama.cpp/Ollama mediante el repositorio GGUF del autor.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM para FP8: ~12,2 GB de pesos, requiere una GPU con soporte nativo FP8 (H100, B200). El repositorio ocupa 12,2 GB.
+- VRAM para BF16: ~23,8 GB de pesos, cabe en una A100 de 40 GB o 80 GB. En GPUs sin FP8 (por ejemplo A100) se recomienda la rama `rl-step2000-bf16`.
+- GPUs recomendadas: H100 o B200 para FP8; A100 para BF16. Con cuantización GGUF (disponible en el repositorio original de Aleph Alpha) podría ejecutarse en GPUs de consumo, aunque no se especifican requisitos concretos para esos formatos.
+- Despliegue: el repositorio está etiquetado con la librería vllm y la model card indica que requiere el paquete `aleph-alpha-inference`. El modelo original ofrece además una versión GGUF, lo que habilita llama.cpp u Ollama.
+- Latencia y throughput: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks del modelo, por lo que la comparativa se limita a caracteristicas estructurales. Como alternativas MoE de tamano similar podrian considerarse modelos como Mixtral 8x7B (46,7B totales, 12,9B activos, contexto 32K, licencia Apache 2.0) o Qwen2-MoE (14,3B totales, 2,7B activos, contexto 32K, licencia Apache 2.0), aunque no se han proporcionado resultados comparativos en la informacion disponible. Bienenelfe-Mini destaca por su contexto nativo de 262.144 tokens y su enfoque explicito en investigacion, frente al uso generalista de esas alternativas.
-
-| Modelo | Parametros totales | Activos | Contexto | Licencia |
+| Modelo | Parámetros totales / activos | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Bienenelfe-Mini | 11,9B | 0,65B | 262.144 (hasta 1.048.576) | Apache 2.0 |
-| Mixtral 8x7B | 46,7B | 12,9B | 32.768 | Apache 2.0 |
-| Qwen2-MoE | 14,3B | 2,7B | 32.768 | Apache 2.0 |
+| Bienenelfe-Mini | 11,9B / 0,65B | 262.144 (hasta 1.048.576) | Apache 2.0 | Hugging Face, FP8 y BF16, GGUF en el original |
+| Bienenelfe 1.1 (Aleph Alpha) | No disponible | No disponible | No disponible | Hugging Face (modelo de referencia de la familia) |
+| Alternativas MoE de tamaño comparable | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- El autor declara explicitamente que el modelo no esta destinado a produccion, integracion en sistemas de IA ni despliegue de ningun tipo; su uso previsto es la investigacion.
-- Solo soporta aleman e ingles; no se declaran capacidades en otros idiomas.
-- Riesgo de alucinacion no cuantificado en la informacion disponible.
-- Sesgos conocidos no documentados en la informacion proporcionada.
-- La licencia Apache 2.0 permite uso comercial, pero la guia de uso responsable del autor (`RESPONSIBLE_USE.md`) debe consultarse antes de cualquier aplicacion.
-- Requiere el plugin `aleph-alpha-inference` para servirse con vLLM; no funciona con vLLM estandar sin ese paquete.
-- En GPUs sin soporte FP8 es necesario usar la revision BF16, con el doble de memoria de pesos (~23,8 GB).
-- El contexto recomendado para tareas complejas es <=262.144 tokens, aunque el modelo admita hasta 1.048.576.
-- Aleph Alpha es signatario del Codigo de Practica GPAI de la UE, lo que implica obligaciones de documentacion y transparencia.
+- Uso restringido: la model card declara explícitamente que el modelo no está destinado a integración en sistemas de IA, ni a uso en producción, ni a ningún tipo de despliegue. Es un modelo de investigación.
+- Cobertura lingüística limitada a alemán e inglés; no se garantiza calidad en otros idiomas.
+- Riesgo de alucinación propio de un modelo de 0,65B parámetros activos, especialmente en tareas de conocimiento factual.
+- Aunque soporta hasta 1.048.576 tokens, el propio autor recomienda no superar 262.144 en tareas complejas.
+- El checkpoint principal está en FP8; en GPUs sin soporte nativo FP8 hay que usar las ramas BF16, que duplican el uso de memoria (~23,8 GB).
+- Requiere el paquete propietario `aleph-alpha-inference` para servirse con vLLM, lo que añade una dependencia específica.
+- Es un fork redistribuido por nokkela-ai (70 descargas, 0 likes en el momento de la consulta); conviene verificar la integridad frente al repositorio original de Aleph Alpha.
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible.
+- Licencia Apache 2.0: permite uso comercial según los términos de la licencia, pero la propia model card desaconseja el uso en producción por motivos de calidad y responsabilidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/nokkela-ai/Bienenelfe-Mini
-- Bienenelfe-Mini Base: https://huggingface.co/Aleph-Alpha/Bienenelfe-Mini-Base
-- Bienenelfe-Mini SFT: https://huggingface.co/Aleph-Alpha/Bienenelfe-Mini-SFT
-- Bienenelfe-Mini GGUF: https://huggingface.co/Aleph-Alpha/Bienenelfe-Mini-GGUF
+- Repositorio del fork: https://huggingface.co/nokkela-ai/Bienenelfe-Mini
+- Modelo original: https://huggingface.co/Aleph-Alpha/Bienenelfe-Mini
+- Checkpoint base: https://huggingface.co/Aleph-Alpha/Bienenelfe-Mini-Base
+- Checkpoint SFT: https://huggingface.co/Aleph-Alpha/Bienenelfe-Mini-SFT
+- Versión GGUF: https://huggingface.co/Aleph-Alpha/Bienenelfe-Mini-GGUF
 - Bienenelfe 1: https://huggingface.co/Aleph-Alpha/Bienenelfe-1
 - Bienenelfe 1.1: https://huggingface.co/Aleph-Alpha/Bienenelfe-1.1
 - Blog post: https://aleph-alpha.com/en/blog/bienenelfe-mini/
-- Informe tecnico: https://aleph-alpha.com/downloads/bienenelfe_mini_-_tech_report.pdf
-- Repositorio de inferencia: https://github.com/Aleph-Alpha/aleph-alpha-inference
-- Guia de uso responsable: https://huggingface.co/Aleph-Alpha/Bienenelfe-Mini/blob/main/RESPONSIBLE_USE.md
-- Codigo de Practica GPAI de la UE: https://digital-strategy.ec.europa.eu/en/policies/contents-code-gpai
-- Papers referenciados en metadatos: arXiv:2512.11614 y arXiv:2601.17858
+- Informe técnico: https://aleph-alpha.com/downloads/bienenelfe_mini_-_tech_report.pdf
+- Guía de uso responsable: https://huggingface.co/Aleph-Alpha/Bienenelfe-Mini/blob/main/RESPONSIBLE_USE.md
+- Código de práctica GPAI de la UE: https://digital-strategy.ec.europa.eu/en/policies/contents-code-gpai
+- Referencias arXiv citadas en los tags: arXiv:2512.11614 y arXiv:2601.17858

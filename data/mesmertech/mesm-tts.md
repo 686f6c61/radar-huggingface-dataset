@@ -1,91 +1,99 @@
 # mesmertech/mesm-tts
 
 ## Resumen
-mesm-tts es un conjunto de diez voces de síntesis de voz (text-to-speech) en inglés, distribuidas como modelos ONNX ultraligeros pensados para ejecutarse en el navegador o en CPU sin GPU. Lo desarrolla mesmertech y se construye por destilación a partir de tres modelos base: Kokoro-82M (para la voz Heart), Phonon-31m-en (para las voces restantes tipo Phonon) y Paradee-8M-v1.1. El objetivo es llevar TTS de calidad aceptable a entornos con recursos mínimos: cada voz ocupa entre 2,3 y 6,9 MB, frente a los 325 MB de Kokoro-82M o los 55-103 MB de Phonon-31m-en.
 
-La propuesta técnica clave es un motor WebAssembly de 40 kB que sustituye a onnxruntime-web en el navegador, reduciendo el pico de memoria de 770-849 MB a 100-117 MB y permitiendo síntesis a 149x-201x tiempo real en un solo núcleo de CPU en navegador. En nativo, la voz Heart alcanza 234x-292x tiempo real y las voces Phonon 82x-106x. En un iPhone 13 Pro se mantiene en torno a 50x (Heart) y 33x (Phonon).
+mesm-tts es una coleccion de diez voces de sintesis de voz (text-to-speech) en ingles desarrollada por mesmertech, disenada para ejecutarse integramente en el navegador mediante WebAssembly y CPU, sin GPU ni servidor. El paquete deriva de destilaciones y cuantizaciones de modelos base como Kokoro-82M, Phonon-31M-en y Paradee-8M-v1.1, y se distribuye en formato ONNX y en un motor WASM propio denominado `pdn`.
 
-La relevancia actual reside en la posibilidad de ofrecer lectura por voz totalmente en el dispositivo, sin servidor ni fuga de texto, con latencia de primera muestra de 10-55 ms y licencia Apache 2.0. La calidad se mantiene cerca del profesor: Heart logra UTMOS 4.46 y WER 5,6% frente a 4.52 y 5,7% de Kokoro-82M.
+Su relevancia radica en el compromiso entre tamano, velocidad y calidad: las variantes Heart v3 ocupan entre 0,74 y 1,62 MB de aplicacion web en frio (incluyendo motor WASM y fonemizador), alcanzan entre 547x y 1.326x tiempo real en un solo hilo de CPU con SIMD relajado, y producen el primer audio en 1,3 a 3,0 ms. Las voces Phonon, de mayor tamano (5,3 a 6,5 MB), ofrecen calidad estadisticamente equivalente a su modelo profesor con UTMOS de 4,45-4,46 y WER de 5,5-5,6% en TEST-200.
+
+El modelo esta orientado a despliegues on-device y en navegador, con licencia Apache 2.0 y soporte exclusivo de ingles. No es un modelo de lenguaje generativo, sino un sistema TTS especializado en convertir texto en audio con baja latencia y huella minima.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelos destilados de Kokoro-82M, Phonon-31m-en y Paradee-8M-v1.1; empaquetados en ONNX) |
-| Parametros totales | No disponible (tamaño por voz: 2,3 a 6,9 MB en disco) |
+| Arquitectura | TTS neuronal destilado (base: Kokoro-82M, Phonon-31M-en, Paradee-8M-v1.1); motor de inferencia WebAssembly `pdn` |
+| Parametros totales | No disponible (el repo ocupa 0,1 GB; variantes desde 0,74 MB hasta 6,5 MB) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo TTS; no se especifica límite de texto de entrada) |
-| Tipos de cuantizacion | No disponible (pesos ya compactados por destilación; el repo distribuye ONNX) |
-| Idiomas soportados | Inglés (en) |
+| Longitud de contexto | No disponible (modelo TTS, no de contexto textual) |
+| Tipos de cuantizacion | ONNX cuantizado; pesos empaquetados en WASM con brotli-11; variantes v2, v3, v4 y pdn |
+| Idiomas soportados | Ingles (en); voces US y UK |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX, con motor WebAssembly de 40 kB para navegador |
+| Formato de pesos | ONNX, pdn (WebAssembly), MP3 de muestras |
 
 ## Arquitectura y entrenamiento
-No se detalla la arquitectura interna en la información disponible. El modelo se presenta como un conjunto de voces destiladas: Heart deriva de Kokoro-82M y las voces Phonon de gradium/phonon-31m-en, con Paradee-8M-v1.1 también listado como modelo base. La destilación reduce el tamaño de 325 MB (Kokoro-82M) a 2,3-6,9 MB por voz y de 55-103 MB (Phonon-31m-en) a un rango similar, manteniendo métricas de calidad próximas al profesor (Heart: UTMOS 4.46, WER 5,6% frente a 4.52 y 5,7% de Kokoro; las voces Phonon quedan estadísticamente empatadas en WER con su profesor).
 
-La innovación destacable es el motor WebAssembly propio de 40 kB que ejecuta los modelos ONNX en el navegador sin onnxruntime, con un pico de memoria de 100-117 MB para el proceso completo (frente a 770-849 MB con onnxruntime-web) y primera muestra de audio en 10-55 ms. No se especifican en la información proporcionada el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF/DPO.
+mesm-tts agrupa varias generaciones de voces destiladas a partir de modelos TTS preentrenados: Kokoro-82M (hexgrad), Phonon-31M-en (gradium) y Paradee-8M-v1.1 (sahilmahendrakar). Las voces Heart (v2, v3, v4 y v2g+) son destilaciones propias de mesmertech con reduccion progresiva de tamano: v2 ocupa 2,3-3,4 MB en ONNX/pdn, v3 baja a menos de 1 MB y v4 alcanza 0,74 MB. Las nueve voces Phonon conservan el modelo base de 31M con cuantizacion ONNX de 5,3-6,5 MB.
+
+La innovacion tecnica principal es el motor `pdn`, un runtime WebAssembly minimo (56,5 kB) que sustituye a onnxruntime en el navegador y ejecuta inferencia sobre un solo hilo de CPU con SIMD128 o SIMD relajado. Incluye un fonemizador estadounidense sin perdidas de 250 kB con manejo integrado de OOV (palabras fuera de vocabulario), eliminando la dependencia de eSpeak NG. El entrenamiento incluye destilacion desde los modelos profesores y cuantizacion agresiva; no se detallan en la informacion disponible el numero de tokens, la composicion del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
-- Síntesis de voz en inglés con diez voces: Heart, Wren, Everly, Hadley (femeninas US), Bryony y Maeve (femeninas UK), Miles y Trevor (masculinas US), Edwin y Hugh (masculinas UK).
-- Ejecución en el dispositivo: nativo en CPU y en navegador mediante WebAssembly, sin GPU ni servidor.
-- Baja latencia: primera muestra de audio en 10-55 ms en navegador; streaming adecuado para lectura en tiempo real.
-- Rendimiento en un solo núcleo de CPU: 234x-292x tiempo real en nativo (Heart) y 149x-201x en navegador.
-- Huella de memoria reducida: 100-117 MB de pico (Heart) y motor de 40 kB.
-- Calidad cercana al profesor en métricas objetivas (UTMOS y WER).
-- No se documentan en la información disponible capacidades de tool calling, agentes, visión, audio de entrada ni modo de razonamiento; es un modelo exclusivamente TTS.
+
+- Sintesis de voz en ingles con diez voces diferenciadas: Heart (US femenina, cuatro generaciones), Wren (US femenina), Everly (US femenina, suave), Hadley (US femenina, calmada), Bryony (UK femenina, calida), Maeve (UK femenina, brillante), Miles (US masculina, resonante), Trevor (US masculina), Edwin (UK masculina) y Hugh (UK masculina).
+- Ejecucion on-device en navegador via WebAssembly, sin GPU ni servidor.
+- Inferencia en CPU con SIMD128 y SIMD relajado; streaming de primer audio en 1,3-3,0 ms.
+- Fonemizacion integrada con manejo de OOV sin eSpeak NG.
+- Ejecucion nativa mediante ONNX o el motor `pdn`.
+- No soporta tool calling, agentes, vision, audio de entrada ni razonamiento multi-paso (es un modelo TTS puro).
+- Capacidad multilingue limitada a ingles (variantes US y UK).
 
 ## Casos de uso
-- Lectura de artículos y documentos en el navegador: el modelo puede convertir texto a voz localmente con latencia de 10-55 ms y sin enviar el contenido a un servidor, lo que encaja en extensiones o lectores web que priorizan privacidad.
-- Accesibilidad en aplicaciones web: integración de narración para usuarios con discapacidad visual o dificultades de lectura, con un motor de 40 kB y pico de memoria de 100-117 MB que no compromete el rendimiento de la pestaña.
-- Asistentes de voz embebidos en dispositivos de bajo consumo: al ejecutarse en un solo núcleo de CPU a 82x-292x tiempo real, es viable en routers, Raspberry Pi o electrónica de consumo sin GPU.
-- Audiolibros y podcasting automatizado: las diez voces permiten narrar capítulos largos con velocidad muy superior al tiempo real, generando audio por lotes en CPU sin coste de GPU.
-- Aplicaciones móviles offline: en un iPhone 13 Pro rinde a unas 50x tiempo real (Heart) y 33x (Phonon), suficiente para lectura de notificaciones, menús o contenido dinámico sin conexión.
-- Prototipado y demos en navegador: el motor WebAssembly y los pesos de 2,3-6,9 MB permiten incluir TTS en una página estática sin backend, ideal para demos interactivas y pruebas de concepto.
-- Privacidad en sectores regulados: al no salir el texto del dispositivo, encaja en entornos sanitarios, legales o financieros donde el contenido no puede enviarse a servicios en la nube.
+
+- Lectura por voz en navegador: integrar el motor WASM en una pagina web para leer articulos, correos o documentos sin enviar texto a un servidor, aprovechando que el texto nunca sale del dispositivo y que el primer audio llega en milisegundos.
+- Asistentes de accesibilidad: convertir contenido dinamico en audio para usuarios con discapacidad visual en aplicaciones web, con huella de 0,74-1,62 MB que no penaliza el tiempo de carga.
+- Aplicaciones educativas offline: narracion de lecciones o capitulos en PWA instalables, donde las voces Phonon (5,3-6,5 MB) ofrecen calidad cercana al profesor con UTMOS 4,45-4,46.
+- Kioscos y terminales sin GPU: despliegue nativo con ONNX o `pdn` en dispositivos de bajo consumo (incluido iPhone 13 Pro a ~50x tiempo real con Heart v2) para avisos y menus hablados.
+- Prototipado rapido de interfaces de voz: generar muestras con las diez voces desde la herramienta web mesmer.tools para evaluar timbre y naturalidad antes de integrar.
+- Sistemas de lectura de notificaciones en tiempo real: la latencia de 1,3-3,0 ms al primer audio permite anunciar eventos o alertas sin percepcion de retardo.
+- Demos y pruebas en CI: paquetes de menos de 2 MB que caben en artefactos de build y permiten tests de audio automatizados en entornos sin GPU.
 
 ## Benchmarks y rendimiento
 
-| Metrica | mesm-tts Heart | Kokoro-82M | mesm-tts Phonon | Phonon-31m-en |
-|---|---|---|---|---|
-| UTMOS | 4,46 | 4,52 | No disponible | No disponible |
-| WER | 5,6% | 5,7% | Empatado estadísticamente con su profesor | Referencia |
-| Tamaño por voz | 2,3-6,9 MB | 325 MB | 2,3-6,9 MB | 55-103 MB |
-| Velocidad nativa (1 núcleo CPU) | 234x-292x tiempo real | ~1,3x-1,6x (implícito) | 82x-106x | ~2,7x-3,5x (implícito) |
-| Velocidad navegador (1 núcleo CPU) | 149x-201x | No disponible | 55x-80x | No disponible |
-| Primera muestra de audio (navegador) | 10-55 ms | No disponible | 10-55 ms | No disponible |
-| Memoria pico (navegador) | 100-117 MB | No disponible | No disponible | No disponible |
-| iPhone 13 Pro | ~50x tiempo real | No disponible | ~33x tiempo real | No disponible |
+| Metrica | Heart v2 | Heart v3 / v4 | Voces Phonon |
+|---|---|---|---|
+| Tamano ONNX/pdn | 2,3-3,4 MB | 0,74-1,62 MB (app web en frio) | 5,3-6,5 MB ONNX (5,8-6,9 MB pdn) |
+| Velocidad nativa | 234x-292x tiempo real | No disponible | 82x-106x tiempo real |
+| Velocidad en navegador | 149x-201x tiempo real | 547x-1.326x (SIMD relajado); 326x-865x (SIMD128) | 55x-80x tiempo real |
+| Primer audio (streaming) | No disponible | 1,3-3,0 ms | No disponible |
+| Heap WASM | No disponible | 4,7-10,7 MB | No disponible |
+| UTMOS | 4,45-4,46 | No disponible | No disponible |
+| WER (TEST-200) | 5,5-5,6% | No disponible | Estadisticamente empatado con el profesor en WER con tope |
+| iPhone 13 Pro | ~50x tiempo real | No disponible | ~33x tiempo real |
 
 ## Requisitos de hardware
-- VRAM: no aplica; el modelo está diseñado para CPU y no requiere GPU.
-- GPU recomendadas: no necesarias. Cualquier CPU moderna sirve; el rendimiento escala con un solo núcleo.
-- Consumer GPU: irrelevante para el diseño del modelo; no se documenta soporte CUDA.
-- Despliegue: ONNX en nativo, motor WebAssembly propio de 40 kB para navegador. No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplican a TTS de este tipo).
-- Memoria: 100-117 MB de pico en navegador (Heart); el motor ocupa 40 kB.
-- Latencia y throughput: 10-55 ms hasta la primera muestra en navegador; 149x-201x tiempo real en navegador y 234x-292x en nativo (Heart) con un solo núcleo; ~50x en iPhone 13 Pro.
+
+- VRAM: no requiere GPU; la inferencia es exclusivamente en CPU.
+- GPU recomendadas: ninguna; el diseno es CPU-first (navegador o nativo).
+- Cabe en cualquier CPU moderna de consumo; en iPhone 13 Pro rinde ~50x tiempo real (Heart v2) y ~33x (Phonon).
+- Memoria: heap WASM de 4,7 a 10,7 MB en Heart v3; el resto de variantes no especifica heap.
+- Opciones de despliegue: navegador via WebAssembly (`pdn`), ONNX Runtime en nativo, y la herramienta web mesmer.tools.
+- Latencia y throughput: primer audio en 1,3-3,0 ms; 547x-1.326x tiempo real en un hilo de CPU con SIMD relajado (Heart v3); 82x-106x nativo y 55x-80x en navegador para Phonon.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros / tamaño | Idioma | Velocidad | Calidad | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| mesm-tts (Heart) | 2,3-6,9 MB por voz | Inglés | 234x-292x RT nativo; 149x-201x navegador | UTMOS 4,46; WER 5,6% | Apache 2.0 | Hugging Face, ONNX + WASM |
-| Kokoro-82M | 82M (325 MB) | Inglés (y otros según variante) | ~150x-180x más lento que mesm-tts Heart | UTMOS 4,52; WER 5,7% | Apache 2.0 | Hugging Face |
-| Phonon-31m-en | 31M (55-103 MB) | Inglés | ~30x más lento que las voces Phonon de mesm-tts | Referencia de las voces Phonon | No disponible en la información | Hugging Face |
-| Paradee-8M-v1.1 | 8M | No disponible | No disponible | No disponible | No disponible | Hugging Face |
+| Modelo | Parametros / tamano | Contexto / idioma | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| mesm-tts | 0,74-6,5 MB segun variante | Ingles (US/UK) | Hasta 1.326x tiempo real en navegador; UTMOS 4,45-4,46 (Heart v2) | Apache 2.0 | Hugging Face, WASM, ONNX |
+| Kokoro-82M | 82M | Ingles y otros | Modelo base de referencia; no ejecuta en WASM puro | Apache 2.0 | Hugging Face |
+| Phonon-31M-en | 31M | Ingles | Profesor de las voces Phonon; calidad equivalente segun WER | No disponible | Hugging Face (gradium) |
+| Paradee-8M-v1.1 | 8M | Ingles | Modelo base pequeno; sin datos de velocidad en navegador | No disponible | Hugging Face |
 
 ## Limitaciones y advertencias
-- Solo soporta inglés; no se documentan otros idiomas.
-- No se especifican sesgos conocidos, pero al ser un modelo destilado de voces inglesas puede heredar sesgos prosódicos o de pronunciación de sus profesores.
-- Riesgo de alucinación no aplica en el sentido de texto generado, pero sí puede haber errores de pronunciación, omisiones o artefactos en palabras poco frecuentes o nombres propios.
-- No se documenta límite de longitud de texto de entrada; para pasajes largos conviene trocear y gestionar la prosodia entre fragmentos.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las licencias de los modelos base (Kokoro-82M, Phonon-31m-en, Paradee-8M-v1.1) por si imponen condiciones adicionales.
-- El motor WebAssembly es propio y específico del proyecto; la integración en producción requiere adoptar ese runtime en lugar de onnxruntime-web.
-- No hay datos publicados sobre robustez ante ruido, emociones o estilos; las voces se describen con etiquetas cualitativas (suave, cálida, brillante) sin métricas de control emocional.
-- El repo es pequeño (0,1 GB) y el modelo tiene pocas descargas (211) y ningún like en el momento de la consulta; la comunidad y el soporte son limitados.
+
+- Solo soporta ingles; no hay voces en castellano ni otros idiomas.
+- Al ser un modelo TTS destilado y cuantizado, la naturalidad y prosodia pueden degradarse frente a modelos de mayor tamano en textos complejos o con puntuacion atipica.
+- Las voces Heart v3/v4 priorizan tamano y velocidad sobre calidad; los datos de UTMOS y WER solo estan publicados para Heart v2.
+- El fonemizador integrado es estadounidense; las voces UK pueden presentar discrepancias de pronunciacion en palabras poco frecuentes.
+- Riesgo de errores de pronunciacion en OOV, siglas, nombres propios y numeros; el manejo de OOV esta integrado pero no garantiza correccion.
+- No se han publicado datos de sesgos, robustez frente a texto adversarial ni evaluaciones subjetivas (MOS) por voz.
+- La licencia Apache 2.0 permite uso comercial, pero las condiciones de los modelos base (Kokoro, Phonon, Paradee) deben verificarse por separado si se redistribuyen derivados.
+- El motor `pdn` es propio de mesmertech; la portabilidad fuera de navegadores y ONNX Runtime depende de su soporte.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/mesmertech/mesm-tts
-- Demo TTS Generator: https://mesmer.tools/free-tools/tts-generator
+- Generador TTS en navegador: https://mesmer.tools/free-tools/tts-generator
 - Modelo base Kokoro-82M: https://huggingface.co/hexgrad/Kokoro-82M
-- Modelo base Phonon-31m-en: https://huggingface.co/gradium/phonon-31m-en
+- Modelo base Phonon-31M-en: https://huggingface.co/gradium/phonon-31m-en
 - Modelo base Paradee-8M-v1.1: https://huggingface.co/sahilmahendrakar/Paradee-8M-v1.1
+- Muestras de audio: https://huggingface.co/mesmertech/mesm-tts/resolve/main/samples/heart.mp3 (y resto de voces en la misma carpeta `samples/`)

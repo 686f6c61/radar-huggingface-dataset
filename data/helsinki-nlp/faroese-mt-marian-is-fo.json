@@ -1,0 +1,66 @@
+{
+  "schema": 2,
+  "id": "Helsinki-NLP/faroese-mt-marian-is-fo",
+  "slug": "helsinki-nlp-faroese-mt-marian-is-fo",
+  "author": "Helsinki-NLP",
+  "url": "https://huggingface.co/Helsinki-NLP/faroese-mt-marian-is-fo",
+  "created_at": "2026-12-22T21:50:36.000Z",
+  "updated_at": "2026-12-22T21:50:42.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "translation",
+  "library": "transformers",
+  "languages": [
+    "is",
+    "fo"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "marian",
+    "text2text-generation",
+    "translation",
+    "faroese",
+    "is",
+    "fo",
+    "license:cc-by-4.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 48767297,
+  "parameters_human": "48.8M",
+  "storage_bytes": 388259398,
+  "storage_human": "388 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Translation is-fo",
+      "dataset": "FLORES+ devtest",
+      "metric": "BLEU",
+      "value": 17.84
+    },
+    {
+      "task": "Translation is-fo",
+      "dataset": "FLORES+ devtest",
+      "metric": "chrF++",
+      "value": 43.05
+    }
+  ],
+  "sources": []
+}

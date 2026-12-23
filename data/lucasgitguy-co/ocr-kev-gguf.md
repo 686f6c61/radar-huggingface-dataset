@@ -2,82 +2,87 @@
 
 ## Resumen
 
-OCR-KEV-GGUF es la distribucion en contenedores GGUF del modelo OCR-KEV, un modelo de clasificacion de documentos orientado a tareas de OCR y clasificacion (tag `document-classification`) desarrollado por el usuario Lucasgitguy-co. Con 10.822.656 parametros totales (aproximadamente 10,8 millones), se trata de un modelo de tamano muy reducido, disenado para ejecutarse en entornos con recursos limitados y para tareas especificas de procesamiento documental.
+OCR-KEV-GGUF es la distribucion en formato GGUF de OCR-KEV, un modelo de clasificacion de documentos desarrollado por Lucasgitguy-co. Su proposito es clasificar documentos escaneados o con OCR dentro de categorias de documentos (document classification), una tarea tipica en pipelines de gestion documental. El modelo se ha entrenado sobre el dataset `nielsr/rvl_cdip_10_examples_per_class` y se publica bajo licencia Apache 2.0.
 
-La particularidad principal de esta publicacion es que los ficheros GGUF no son pesos cuantizados en el sentido habitual, sino contenedores sin perdida (lossless) de los tensores originales del checkpoint OCR-KEV. El autor conserva nombres, formas y dtypes originales de cada tensor y verifica su integridad mediante SHA-256 registrado en `parameters.json`. La arquitectura es personalizada, por lo que llama.cpp, Ollama y mlx-lm no pueden cargar estos ficheros directamente: es necesario usar el script `tensor_export.py` incluido junto con el codigo del proyecto.
+Se trata de un modelo de arquitectura personalizada (custom), no basada en una arquitectura estandar de transformer reconocible por los runtimes habituales. Por ello, los ficheros GGUF publicados no son ejecutables directamente con llama.cpp, Ollama ni mlx-lm; el autor proporciona un script `tensor_export.py` para cargar los pesos como arrays de MLX o como `state_dict` de PyTorch y ejecutarlos con el codigo del proyecto.
 
-El modelo es relevante para desarrolladores que necesiten un componente ligero de clasificacion documental dentro de un pipeline OCR, con licencia Apache 2.0 y pesos identicos al checkpoint original (verificados el 2026-12-08 sobre 376 tensores en 2 ficheros). No obstante, la informacion publica disponible es escasa en cuanto a idiomas, datos de entrenamiento y resultados de benchmarks en esta misma ficha.
+La relevancia de esta ficha es acotada: el modelo tiene un uso muy especifico (clasificacion documental) y un ecosistema de ejecucion limitado, pero su licencia permisiva y su publicacion en varios formatos (original, GGUF y MLX) lo hacen evaluable para tareas de clasificacion documental en entornos controlados. El repositorio tiene un tamano de 0.0 GB y 308 descargas en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Personalizada (custom); no compatible con llama.cpp, Ollama ni mlx-lm |
-| Parametros totales | 10.822.656 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Contenedores GGUF sin perdida (lossless); no se documentan niveles de cuantizacion con perdida |
-| Idiomas soportados | No disponible |
+| Arquitectura | Personalizada (custom); no compatible con runtimes GGUF estandar |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (el autor indica que los GGUF son contenedores sin perdida de los tensores originales) |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (contenedor lossless), con exportacion a MLX y PyTorch via `tensor_export.py` |
+| Formato de pesos | GGUF, MLX y checkpoint original (adapter_model) |
 
 ## Arquitectura y entrenamiento
 
-La model card indica que la arquitectura es personalizada y que los tensores se conservan con sus nombres, formas y dtypes originales. El repositorio contiene 376 tensores distribuidos en 2 ficheros, y el autor verifico que son identicos, valor por valor, al checkpoint original de OCR-KEV en el commit `ed09625`. Esto implica que cualquier resultado de evaluacion publicado en la ficha del modelo base aplica sin cambios a esta copia GGUF.
+La model card no describe la arquitectura interna del modelo, salvo que se trata de una arquitectura personalizada que no puede cargarse con llama.cpp, Ollama ni mlx-lm. El autor indica que los ficheros GGUF son contenedores sin perdida de los tensores entrenados, conservando nombres, formas y dtypes originales, y que cada tensor incluye su SHA-256 en `parameters.json`, verificado tras la escritura. Se verifico el 8 de diciembre de 2026 que los 376 tensores del repositorio (2 ficheros) son identicos valor a valor al checkpoint original de OCR-KEV en el commit `ed09625`.
 
-No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o ajuste supervisado. La model card remite a los directorios `training/` y `calibration/README.md` del repositorio para obtener informacion sobre el entrenamiento, el ajuste fino y la calibracion aplicable a este repositorio, asi como a la herramienta `lvw-calibrate`. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal.
+El entrenamiento se realizo sobre el dataset `nielsr/rvl_cdip_10_examples_per_class`, orientado a clasificacion de documentos (RVLC-DIP). No se dispone de informacion sobre numero de tokens, composicion del dataset, uso de RLHF/DPO ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. El autor remite a `training/` y a `calibration/README.md` del repositorio para detalles de entrenamiento, ajuste fino y calibracion.
 
 ## Capacidades
 
-- Clasificacion de documentos (tag `document-classification`), presumiblemente en el contexto de pipelines OCR.
-- Procesamiento OCR dentro de un flujo documental, segun los tags del repositorio.
-- Carga de pesos mediante `tensor_export.py`, con salida en arrays MLX (`load_weights`) o en state dict de PyTorch (`torch_state`) para la red original.
-- Verificacion de integridad de tensores mediante SHA-256 registrado en `parameters.json`.
-- Soporte de tool calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Clasificacion de documentos (document classification) a partir de contenido OCR.
+- Clasificacion de texto (pipeline `text-classification`).
+- Trabajo en ingles unicamente (`language: en`).
+- Carga de pesos mediante `tensor_export.py` como arrays MLX o `state_dict` de PyTorch.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, generacion de texto libre, vision, audio ni modo de pensamiento.
 
 ## Casos de uso
 
-- Clasificacion de documentos en pipelines OCR: el modelo puede integrarse como etapa de clasificacion tras la extraccion de texto, aprovechando su tamano reducido (10,8 M de parametros) para ejecutarse en CPU o GPU de baja capacidad.
-- Preprocesado documental en entornos con recursos limitados: al ser un modelo de ~10,8 M de parametros, es viable desplegarlo en dispositivos edge o contenedores con poca memoria.
-- Verificacion de integridad en produccion: el esquema de SHA-256 por tensor permite auditar que los pesos cargados coinciden con el checkpoint publicado antes de desplegar en un pipeline critico.
-- Investigacion y experimentacion: los scripts de exportacion a MLX y PyTorch facilitan probar el modelo en distintos frameworks sin depender de llama.cpp u Ollama.
-- Ajuste fino sobre dominios especificos: la model card remite a `training/` para el proceso de fine-tuning, lo que permite adaptar el clasificador a un corpus documental propio.
-- Integracion en flujos de clasificacion documental con requisitos de licencia permisiva: la licencia Apache 2.0 permite uso comercial y modificacion sin restricciones copyleft.
+- Clasificacion de documentos en un pipeline de digitalizacion: el modelo recibe texto extraido por OCR de facturas, formularios o correspondencia y asigna una categoria documental, lo que permite enrutar documentos a departamentos o sistemas de archivo.
+- Enrutamiento de correo y correspondencia entrante: integrado en un sistema de gestion documental, clasifica el texto OCR de cartas y formularios para dirigirlos al flujo de tramitacion adecuado.
+- Etiquetado masivo de archivos historicos: procesa lotes de documentos escaneados para asignar categorias antes de la indexacion en un repositorio o base de datos documental.
+- Preprocesado para modelos de extraccion de informacion: la salida de clasificacion se usa como filtro previo para decidir que extractores especificos (facturas, contratos, formularios) se aplican a cada documento.
+- Validacion de calidad de OCR: al clasificar el texto extraido, permite detectar documentos cuyo OCR ha degradado el contenido hasta un punto en que la categoria asignada resulta incoherente.
+- Prototipado de investigacion en clasificacion documental: sirve como linea base reproducible (pesos verificados por SHA-256) para comparar con otros clasificadores sobre el dataset RVLC-DIP.
+- Despliegue en entornos con MLX: en equipos Apple Silicon, la variante MLX y la carga via `tensor_export.py` permiten ejecutar el modelo sin depender de llama.cpp.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que, al ser los pesos identicos al checkpoint original, los resultados de la ficha de OCR-KEV aplican sin cambios a esta copia, pero no se incluyen cifras concretas en la informacion proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que los resultados de la tarjeta de OCR-KEV aplican sin cambios a esta copia GGUF porque los pesos son identicos, pero no se incluyen cifras concretas (precision, recall, F1, accuracy) en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja por el tamano del modelo (10,8 M de parametros); no se dispone de cifras oficiales.
-- GPU recomendadas: no disponible; por tamano, cualquier GPU consumer moderna seria suficiente, aunque no se documenta soporte oficial.
-- Cabe en GPU consumer: previsiblemente si, dado el reducido numero de parametros, aunque no se confirma en la documentacion.
-- Opciones de despliegue: no compatible con llama.cpp, Ollama ni mlx-lm de forma directa; requiere `tensor_export.py` y el codigo del proyecto (repositorio `github.com/Gitguy268/ocr-kev`).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible. El recuento de parametros no esta verificado y no debe inferirse tamano de pesos ni VRAM a partir de el.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no determinable con los datos disponibles.
+- Opciones de despliegue: no es ejecutable con llama.cpp, Ollama ni mlx-lm. La carga se realiza con `tensor_export.py` (`load_weights` para arrays MLX, `torch_state` para `state_dict` de PyTorch) y el codigo del proyecto en `github.com/Gitguy268/ocr-kev`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (clasificacion documental con arquitectura personalizada y ~10,8 M de parametros).
+No se dispone de datos de rendimiento ni de especificaciones de modelos comparables en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable.
+
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| OCR-KEV-GGUF | no disponible | no disponible | Apache 2.0 | Hugging Face (GGUF, MLX, original) |
+| Alternativas de clasificacion documental | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Los ficheros GGUF no son ejecutables directamente en llama.cpp, Ollama ni mlx-lm; requieren el codigo del proyecto y `tensor_export.py`.
-- No se documentan sesgos conocidos, pero al no publicarse la composicion del dataset de entrenamiento no es posible evaluarlos.
-- Riesgo de alucinacion: no disponible; al ser un modelo de clasificacion, el riesgo se manifiesta como errores de etiquetado mas que como texto generado.
-- Limitaciones de contexto e idioma: no documentadas.
-- Licencia Apache 2.0: permisiva para uso comercial, pero conviene revisar los ficheros de licencia del repositorio y del modelo base.
-- El repositorio tiene un tamano de 0.0 GB y solo 97 descargas y 1 like en el momento de la consulta, lo que sugiere una validacion comunitaria muy limitada.
-- La fecha de creacion indicada (2026-12-06) es posterior a la fecha actual en muchos entornos; conviene verificar la vigencia de los enlaces y del commit referenciado.
+- Arquitectura personalizada: los GGUF no son contenedores estandar ejecutables por llama.cpp, Ollama ni mlx-lm; requieren el codigo del proyecto y `tensor_export.py`.
+- Idioma: solo ingles (`en`); no se documenta soporte multilingue.
+- Sesgos conocidos: no disponibles.
+- Riesgo de alucinacion: no aplica de forma directa al ser un clasificador, pero no se documenta la calibracion de confianza de las predicciones.
+- Licencia: Apache 2.0, permisiva para uso comercial, con las obligaciones habituales de atribucion y aviso de licencia.
+- Caveat de produccion: el recuento de parametros no esta verificado y el tamano del repositorio es de 0.0 GB; no debe asumirse un perfil de recursos concreto sin medirlo en el entorno objetivo.
+- El modelo depende de la calidad del texto OCR de entrada; no se documenta comportamiento ante OCR degradado.
+- No se documentan capacidades de generacion, razonamiento, tool calling ni agentes; su uso debe limitarse a clasificacion.
 
 ## Enlaces
 
-- Hugging Face (GGUF): https://huggingface.co/Lucasgitguy-co/OCR-KEV-GGUF
-- Modelo base: https://huggingface.co/Lucasgitguy-co/OCR-KEV
-- Version MLX: https://huggingface.co/Lucasgitguy-co/OCR-KEV-MLX
+- Repositorio GGUF: https://huggingface.co/Lucasgitguy-co/OCR-KEV-GGUF
+- Modelo original: https://huggingface.co/Lucasgitguy-co/OCR-KEV
+- Variante MLX: https://huggingface.co/Lucasgitguy-co/OCR-KEV-MLX
 - Codigo, scripts de entrenamiento y evaluacion: https://github.com/Gitguy268/ocr-kev
-- Script de verificacion (verify_container.py / verify_pair.py): https://github.com/Gitguy268/lvw-clone/tree/main/bench-sweep
+- Scripts de verificacion de contenedores: https://github.com/Gitguy268/lvw-clone/tree/main/bench-sweep
 - Herramienta de calibracion: https://github.com/Gitguy268/lvw-calibrate
+- Dataset: https://huggingface.co/datasets/nielsr/rvl_cdip_10_examples_per_class

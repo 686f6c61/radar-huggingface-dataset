@@ -2,49 +2,51 @@
 
 ## Resumen
 
-`gector-bert-sv` es un modelo de corrección gramatical del sueco desarrollado por Proofbird, el equipo detrás de la aplicación de escritura del mismo nombre. Se trata de un etiquetador de secuencias de estilo GECToR construido sobre el encoder KB-BERT (`KBLab/bert-base-swedish-cased`, de la Biblioteca Nacional de Suecia) y exportado a ONNX en fp32 para ejecutarse en CPU. Su propósito es detectar y corregir errores gramaticales locales en texto sueco sin reescribir ni parafrasear el contenido original.
+`gector-bert-sv` es un modelo de corrección gramatical del sueco (GEC, *grammatical error correction*) desarrollado por Proofbird, basado en la arquitectura GECToR y construido sobre el encoder `KBLab/bert-base-swedish-cased` (KB-BERT, de la Biblioteca Nacional de Suecia). En lugar de reescribir el texto, el modelo funciona como un etiquetador de secuencias (*token classification*) que predice una etiqueta de edición por token (mantener, borrar, sustituir, añadir, cambiar mayúsculas, cambiar terminaciones verbales, restaurar diacríticos) y aplica las ediciones de forma iterativa hasta cinco pasadas. Se exporta a ONNX en fp32 para ejecutarse en CPU, sin GPU ni clave de API.
 
-A diferencia de los modelos generativos, este sistema no produce texto nuevo: para cada token predice una etiqueta de edición (mantener, borrar, reemplazar, añadir, cambiar mayúsculas, ajustar terminación o restaurar diacríticos) entre un conjunto de 393 etiquetas, y aplica las ediciones de forma iterativa hasta cinco pasadas. Esto lo hace determinista, ligero y apto para inferencia en dispositivo, que es exactamente el caso de uso para el que fue diseñado: el asistente Proofbird lo descarga y ejecuta localmente en la máquina del usuario.
-
-La versión actual es la 2.1.2 (ejecución `2026-12-01-1017`), publicada bajo licencia Apache 2.0. El autor ha anunciado un reentrenamiento para cubrir confusiones de palabras funcionales (`den/det`, `och/att`, `var/vart`, entre otras) que la versión actual no detecta bien, lo que conviene tener en cuenta si se integra en producción.
+El modelo está pensado para corrección gramatical en dispositivo (*on-device*): es el motor de gramática de Proofbird, un asistente de escritura, y se publica para que cualquiera pueda inspeccionar qué se ejecuta en su máquina. La versión actual es la 2.2.0 (run `2026-12-20-1720`), con licencia Apache 2.0, soporte exclusivo de sueco y un tamaño de repositorio de 1,5 GB. Su relevancia radica en que ofrece corrección gramatical local, privada y de bajo coste computacional para un idioma con menos recursos que el inglés, cubriendo errores específicos del sueco (género `en`/`ett`, concordancia adjetival, formas verbales, `de`/`dem`, compuestos, diacríticos).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (KB-BERT base) con cabeza de etiquetado GECToR de 393 etiquetas de edición y cabeza de detección de errores |
-| Parametros totales | no disponible (el modelo base es un BERT base; el recuento exacto no se indica en la información proporcionada) |
+| Arquitectura | Transformer encoder (BERT) con cabeza de etiquetado GECToR; 268 etiquetas de edicion y cabeza de deteccion de errores |
+| Parametros totales | no disponible (modelo base: BERT-base sueco, ~110 M estimados, no confirmado en la informacion) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no se especifica en la model card) |
-| Tipos de cuantizacion | no disponible (los pesos publicados son ONNX en fp32) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | fp32 (exportacion ONNX); no se documentan otras |
 | Idiomas soportados | sueco (sv) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | ONNX (fp32) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue el paradigma GECToR: un encoder BERT base en su variante sueca con casing (KB-BERT) sobre el que se montan dos cabezas, una de etiquetado de ediciones con 393 etiquetas y otra de detección de errores. En inferencia, el texto se tokeniza, se predicen las etiquetas, se aplican las ediciones y se vuelve a etiquetar la frase resultante hasta cinco iteraciones. El modelo solo propone ediciones locales, nunca reformulaciones.
+El modelo sigue el paradigma GECToR (referencia arXiv:2007.01658): un encoder BERT-base en sueco cased (`KBLab/bert-base-swedish-cased`, CC0-1.0) sobre el que se montan dos cabezas, una de etiquetado con 268 etiquetas de edición y otra de detección de errores. El modelo no parafrasea ni reescribe: predice ediciones locales por token y las aplica de forma iterativa, reetiquetando la frase hasta cinco veces. Las ediciones incluyen mantener, borrar, sustituir por una palabra, añadir una palabra, cambiar mayúsculas/minúsculas, cambiar la terminación de una palabra o la forma de un verbo, y restaurar diacríticos.
 
-El entrenamiento es exclusivamente sintético: 3 036 306 frases procedentes de tres fuentes (1,5 millones de Wikipedia en sueco excluyendo artículos stub generados automáticamente, 1,5 millones de los procedimientos del Parlamento Europeo vía Europarl v8/OPUS anteriores a junio de 2011, y 36 306 frases de Tatoeba). Las frases se corrompieron con reglas de error escritas a mano, en su mayoría un error por frase, dejando aproximadamente un 10 % sin corromper para que el modelo aprenda a no tocar texto correcto. Las listas léxicas empleadas por las reglas (género de 13 278 sustantivos, 3 539 adjetivos con sus formas, 17 661 compuestos, palabras con å, ä y ö) se contaron sobre las tres fuentes y se revisaron manualmente; los nombres propios nunca se editan. No se menciona uso de RLHF ni DPO.
+El entrenamiento es exclusivamente sintético, con 3 036 306 frases procedentes de tres fuentes: 1 500 000 frases de Wikipedia en sueco (`wikimedia/wikipedia`, versión `20231101.sv`, excluyendo artículos stub generados automáticamente), 1 500 000 frases de los procedimientos del Parlamento Europeo (la descripción de la model card se corta en este punto) y una tercera fuente no detallada en la información disponible. No se documenta el uso de RLHF ni DPO. Las formas verbales se tratan como una edición por verbo en toda su tabla de conjugación, lo que evita que el modelo se limite a los verbos más frecuentes del corpus.
 
 ## Capacidades
 
-- Corrección de errores gramaticales locales en sueco: concordancia de género (`en`/`ett`), forma del adjetivo tras artículo determinado o indefinido, concordancia del adjetivo predicativo en género y número, uso de `de`/`dem`, presente frente a infinitivo, compuestos escritos separados, diacríticos ausentes (å, ä, ö), palabras duplicadas y mayúscula inicial.
-- Detección de errores con sugerencias posicionales: devuelve `start`, `length`, `original` y `replacement` sobre el texto del usuario, lo que permite subrayar y ofrecer la corrección en una interfaz.
-- Procesamiento de frases sin punto final: trata una frase sin punto igual que con él.
-- Ejecución en dispositivo: ONNX Runtime en CPU, sin GPU ni clave de API.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión ni audio.
-- Capacidad multilingüe limitada al sueco.
+- Corrección gramatical del sueco mediante ediciones locales por token, sin parafraseo.
+- Concordancia de género y número: `en`/`ett` (también a través de adjetivo), `den`/`det`, `denna`/`detta`, `någon`/`något`, `ingen`/`inget`, `vilken`/`vilket`, `annan`/`annat`, `min`/`mitt`.
+- Formas adjetivales tras `en`/`ett`, tras palabra definida y antes de sustantivo, y tras `är`, `var`, `blir`; adverbios en `-t` tras verbo.
+- Formas nominales: definido tras adjetivo definido, forma desnuda tras `denna`, plural tras numeral.
+- Formas verbales: presente tras sujeto, infinitivo tras `att` o verbo auxiliar, supino tras `har`, infinitivo tras modal.
+- Distinción `de`/`dem`, `att`/`och` ante infinitivo, `än` tras comparativo, `enda`/`ända`, `många`/`mycket`, `fler`/`mer`.
+- Corrección ortográfica: compuestos separados, diacríticos ausentes (`å`, `ä`, `ö`), mayúsculas de meses, días, idiomas, nacionalidades y países, palabras duplicadas y mayúscula inicial de frase.
+- Funciona sobre texto sin punto final.
+- Salida con sugerencias posicionadas: cada sugerencia incluye `start`, `length`, `original` y `replacement` sobre el texto del usuario.
+- No dispone de tool calling, function calling, modo agente ni capacidades multimodales; es un etiquetador de secuencias para una tarea concreta.
 
 ## Casos de uso
 
-- Asistente de escritura integrado en el navegador o en el sistema operativo: el modelo se ejecuta en CPU vía ONNX Runtime y devuelve sugerencias con posición de carácter, lo que permite subrayar el error en el propio editor del usuario sin enviar texto a un servidor.
-- Revisión de correos y documentos corporativos en sueco: corrige concordancias de género y número y compuestos separados en textos administrativos, un registro próximo al de Europarl usado en el entrenamiento.
-- Preprocesado de corpus suecos para NLP: normalizar errores ortográficos y gramaticales antes de indexar o entrenar otros modelos, aprovechando que el modelo no parafrasea y preserva el contenido original.
-- Herramienta de corrección para estudiantes de sueco como segunda lengua: las sugerencias posicionales permiten mostrar el error concreto y explicar la regla (por ejemplo, `ett stor hus` → `stort`).
-- Corrección en entornos sin conectividad o con requisitos de privacidad: al ejecutarse en local y publicarse los pesos, es auditable y no requiere conexión externa.
-- Integración en pipelines de publicación de contenido: revisión automática de artículos y notas de prensa en sueco antes de publicar, con intervención humana sobre las sugerencias devueltas.
-- Filtro de calidad en procesos de anotación: marcar frases con errores gramaticales evidentes para revisión manual en proyectos de etiquetado.
+- Asistentes de escritura integrados en el navegador o en el sistema operativo: el modelo corre en CPU vía ONNX Runtime y devuelve sugerencias con posiciones de carácter, lo que permite subrayar el error y ofrecer la corrección sin enviar el texto a un servidor.
+- Corrección de textos académicos o administrativos en sueco: cubre los errores más frecuentes de aprendices y hablantes nativos (género, concordancia, formas verbales) mediante ediciones locales que respetan el estilo del autor.
+- Procesamiento por lotes de corpus suecos: al ser un modelo pequeño y ejecutable en CPU, puede aplicarse a grandes volúmenes de texto (por ejemplo, artículos de Wikipedia o actas parlamentarias) para limpieza ortográfica y gramatical previa a otras tareas de NLP.
+- Herramientas de aprendizaje de sueco como segunda lengua: las sugerencias posicionadas con `original` y `replacement` permiten generar explicaciones y ejercicios centrados en los errores concretos del estudiante.
+- Integración en editores de código o documentación técnica: corrección de comentarios y documentación en sueco sin depender de servicios en la nube, con latencia baja al ejecutarse en CPU.
+- Filtrado de calidad en pipelines de datos: detección de errores gramaticales (cabeza de detección de errores) para marcar o descartar texto ruidoso antes de entrenar otros modelos.
+- Uso en entornos con requisitos de privacidad: al ejecutarse en dispositivo, el texto no sale de la máquina, lo que encaja con sectores con restricciones de confidencialidad.
 
 ## Benchmarks y rendimiento
 
@@ -52,41 +54,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo está pensado para CPU y se distribuye en ONNX fp32.
-- GPU: no requiere GPU. Puede ejecutarse en cualquier CPU moderna; el tamaño del repositorio es de 1,0 GB, lo que da una idea del espacio en disco necesario.
-- GPU de consumo: irrelevante para el caso de uso previsto; no se documentan requisitos de VRAM.
-- Despliegue: ONNX Runtime (librería declarada), con dependencias `onnxruntime`, `tokenizers` y `huggingface_hub`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: 0 GB (ejecución en CPU con ONNX Runtime); el repositorio ocupa 1,5 GB.
+- GPU recomendadas: no necesaria; el modelo está exportado a ONNX fp32 para CPU.
+- Cabe en GPU de consumo: no aplica, el despliegue previsto es en CPU.
+- Opciones de despliegue: ONNX Runtime (vía `quickstart.py` del repositorio); no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idioma | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|---|---|
-| proofbird/gector-bert-sv | GECToR sobre BERT, ONNX | Sueco | no disponible | no disponible | Apache 2.0 | Corrección local en dispositivo, sin generación |
-| Modelos GECToR originales (grammarly) | GECToR sobre BERT/RoBERTa | Inglés | ~110M–355M | 512 tokens (BERT base) | MIT (repo) | Referencia del paradigma; no cubre sueco |
-| Modelos generativos multilingües (p. ej. familia Llama, Mistral) | LLM decoder-only | Multilingüe | 7B+ | 8K+ | variables | Pueden corregir sueco, pero requieren GPU y pueden parafrasear |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `proofbird/gector-bert-sv` | no disponible (~BERT-base) | no disponible | Corrección gramatical del sueco (GECToR, ONNX CPU) | Apache 2.0 | Hugging Face |
+| `KBLab/bert-base-swedish-cased` | ~110 M (estimado, no confirmado) | no disponible | Encoder base sueco (no es un corrector) | CC0-1.0 | Hugging Face |
+| GECToR original (inglés) | ~BERT-base | no disponible | Corrección gramatical del inglés | no disponible en la información | arXiv:2007.01658 |
 
-La comparación con modelos generativos es cualitativa: no se dispone de datos de benchmarks de este modelo que permitan una comparación numérica. La ventaja diferencial de `gector-bert-sv` es la ejecución en CPU sin generación libre, lo que reduce el riesgo de reescritura no deseada.
+No se dispone de datos de rendimiento comparativo ni de otros correctores gramaticales del sueco en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Confusiones de palabras funcionales no cubiertas: el autor advierte que la versión 2.1.2 falla en `den/det`, `denna/detta`, `någon/något`, `annan/annat`, `ingen/inget`, `vilken/vilket`, `all/allt`, `och/att` y `var/vart`, además de manejar peor de lo deseable la duplicación de palabra al inicio de frase (`Det det`).
-- Entrenamiento solo sintético: los errores se generaron con reglas escritas a mano, por lo que la distribución de errores reales puede diferir; el propio autor ha planificado un reentrenamiento.
-- Solo sueco: no corrige otros idiomas ni mezclas de idiomas.
-- Solo ediciones locales: no reformula, no reordena ni detecta errores de estilo o de estructura discursiva.
-- Nombres propios: por diseño, nunca se editan, lo que puede dejar pasar errores en nombres.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones de los datos de entrenamiento subyacentes (Wikipedia, Europarl, Tatoeba) si se redistribuye el modelo.
-- Riesgo de falsos positivos: aunque se incluye un 10 % de frases limpias en el entrenamiento, el modelo puede sugerir ediciones incorrectas en texto ya correcto, especialmente en registros alejados de Wikipedia, Europarl y Tatoeba.
-- Contexto: no se especifica la longitud máxima de secuencia; frases muy largas podrían truncarse.
+- Solo soporta sueco (`sv`); no hay capacidades multilingües.
+- El modelo solo propone ediciones locales: no parafrasea ni reescribe frases completas, por lo que errores de estructura o estilo quedan fuera de su alcance.
+- Riesgo de alucinación bajo en el sentido generativo (no genera texto libre), pero puede aplicar ediciones incorrectas en contextos ambiguos; la model card indica que respeta construcciones válidas como `Det det handlar om är pengar`, `Var bor du?` o `Vi har varit där`.
+- El entrenamiento es exclusivamente sintético, lo que puede introducir sesgos respecto a la distribución real de errores de los usuarios.
+- La descripción del entrenamiento en la model card está incompleta en la información disponible (la tercera fuente de datos no se detalla).
+- Licencia Apache 2.0: permite uso comercial con atribución y avisos correspondientes; el modelo base KB-BERT es CC0-1.0.
+- La versión recomendada para producción es la etiquetada `v2.2.0`; conviene fijar `revision="v2.2.0"` para evitar cambios de versión.
+- No se documentan requisitos de contexto máximo ni comportamiento con entradas muy largas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/proofbird/gector-bert-sv
-- Versión fijada v2.1.2: https://huggingface.co/proofbird/gector-bert-sv/tree/v2.1.2
+- Hugging Face: https://huggingface.co/proofbird/gector-bert-sv
+- Versión etiquetada: https://huggingface.co/proofbird/gector-bert-sv/tree/v2.2.0
+- Modelo base: https://huggingface.co/KBLab/bert-base-swedish-cased
+- Dataset: https://huggingface.co/datasets/wikimedia/wikipedia
+- Paper GECToR: https://arxiv.org/abs/2007.01658
 - Aplicación Proofbird: https://proofbird.app
-- Modelo base KB-BERT: https://huggingface.co/KBLab/bert-base-swedish-cased
-- Dataset Wikipedia en sueco: https://huggingface.co/datasets/wikimedia/wikipedia
-- Tatoeba: https://tatoeba.org
-- Paper GECToR (arXiv:2007.01658): https://arxiv.org/abs/2007.01658
-- Cuaderno de inicio rápido (Colab): https://colab.research.google.com/#fileId=https%3A//huggingface.co/proofbird/gector-bert-sv/blob/main/quickstart.ipynb
-- Script de inicio rápido: https://huggingface.co/proofbird/gector-bert-sv/blob/main/quickstart.py
+- Quickstart en Colab: https://colab.research.google.com/#fileId=https%3A//huggingface.co/proofbird/gector-bert-sv/blob/main/quickstart.ipynb
+- Script quickstart: https://huggingface.co/proofbird/gector-bert-sv/blob/main/quickstart.py

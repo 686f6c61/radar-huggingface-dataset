@@ -5,7 +5,7 @@
   "author": "Comfy-Org",
   "url": "https://huggingface.co/Comfy-Org/MiniMax-H3",
   "created_at": "2026-07-30T22:36:12.000Z",
-  "updated_at": "2026-11-15T09:54:16.000Z",
+  "updated_at": "2026-12-22T12:33:20.000Z",
   "license": "minimax-h3-community-license-agreement",
   "license_family": "non-commercial",
   "pipeline_tag": null,
@@ -19,13 +19,13 @@
     "license:other",
     "region:us"
   ],
-  "likes": 2863,
+  "likes": 2865,
   "downloads_30d": 36910975,
   "trending_score": 38,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 545097874035,
-  "storage_human": "545.1 GB",
+  "storage_bytes": 545788467027,
+  "storage_human": "545.8 GB",
   "context_length": null,
   "base_model": "MiniMaxAI/MiniMax-H3",
   "formats": [],
@@ -42,7 +42,7 @@
     {
       "title": "GitHub - Comfy-Org/ComfyUI: The most powerful and modular …",
       "url": "https://github.com/Comfy-Org/ComfyUI",
-      "snippet": "Install the ComfyUI dependencies. If you have another Stable Diffusion UI you might be able to reuse the dependencies. Launch …"
+      "snippet": "Use --offline to disable the optional paid Comfy API nodes and force all built-in functionality to stay offline, or --disable-partner-nodes …Read more"
     }
   ]
 }

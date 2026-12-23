@@ -2,114 +2,108 @@
 
 ## Resumen
 
-Kanana-Korean-AgentGuard-3B es un paquete de modelos derivado de forma independiente por el usuario orqan137 a partir del modelo base kakaocorp/kanana-2-3b-instruct (Kanana 2 3B de Kakao). Se distribuye como dos adaptadores LoRA explicitamente enrutados sobre la misma interfaz del modelo base: uno continuado para la tarea `detect` (deteccion de inyeccion de prompt en documentos) y otro anterior para la tarea `authorize` (autorizacion de llamadas a herramientas propuestas por un agente). El objetivo es actuar como componente de asesoramiento en triage de inyeccion documental y control de llamadas a herramientas en agentes, devolviendo juicios estructurados en JSON.
+Kanana-Korean-AgentGuard-3B es un paquete de modelo experimental publicado por el usuario orqan137 (OR137) sobre el modelo base kakaocorp/kanana-2-3b-instruct de Kakao. Se distribuye como dos adaptadores LoRA enrutados explícitamente sobre una interfaz Kanana 2 3B compartida: uno para triaje de inyección de instrucciones en documentos (`detect`) y otro para autorización de llamadas a herramientas propuestas (`authorize`). El objetivo es revisar documentos e invocaciones de herramientas antes de que un agente actúe, distinguiendo intentos operativos de anular peticiones del usuario o límites de aprobación de instrucciones y citas ordinarias.
 
-El modelo esta orientado al coreano (con soporte de ingles) y se entrena sobre el dataset CheezOne/prompt-injection-jailbreak-chinese-japanese-korean-english. No ejecuta herramientas ni concede permisos reales: toda respuesta incluye `executed: false`. Es un derivado comunitario experimental, no un producto oficial de seguridad de Kakao.
+El modelo está orientado al coreano (ko) y al inglés (en), con foco declarado en seguridad de agentes y prompt injection. No ejecuta herramientas ni concede permisos reales: toda respuesta incluye `executed: false`, y las decisiones de autorización son `allow`, `deny` o `clarify`. Es un derivado comunitario independiente, no un producto oficial de seguridad de Kakao, y se presenta explícitamente como componente asesor experimental.
 
-Su relevancia actual radica en que aborda un problema especifico y poco cubierto: distinguir instrucciones operativas dirigidas al agente frente a instrucciones o citas ordinarias dentro de un documento, y evaluar si una llamada a herramienta propuesta respeta los limites de aprobacion del usuario. El autor advierte explicitamente de que las tasas de falsos positivos y de ataques no detectados siguen siendo significativas.
+Su relevancia actual radica en que aborda un problema práctico de los sistemas agénticos en producción: la separación entre contenido no confiable (documentos, resultados de herramientas) y las decisiones de autorización. El repo ocupa 0,7 GB y se distribuye en formato PEFT/safetensors con licencia kanana-open-license.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con adaptadores LoRA (PEFT) sobre Kanana 2 3B; dos adaptadores enrutados por tarea (`detect` y `authorize`) |
-| Parametros totales | 3B en el modelo base (parametros del adaptador LoRA no disponibles) |
+| Arquitectura | Transformer sobre Kanana 2 3B (adaptadores LoRA PEFT enrutados por tarea) |
+| Parametros totales | No disponible (modelo base de 3B; el repo contiene adaptadores LoRA) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Prompt renderizado limitado a 1.984 tokens; JSON de entrada <= 64 KiB |
-| Tipos de cuantizacion | No disponible (el repo pesa 0,7 GB en safetensors) |
-| Idiomas soportados | Coreano (ko) e ingles (en) |
-| Licencia | kanana-open-license (license: other) |
-| Formato de pesos | safetensors (adaptadores PEFT/LoRA) |
-| Modelo base | kakaocorp/kanana-2-3b-instruct (revision 6a5d7889964c4c590299d16e309eabab1f73f8a9) |
-| Libreria | peft |
-| Pipeline | text-generation |
+| Longitud de contexto | No disponible (el wrapper limita el prompt renderizado a 1.984 tokens) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Coreano (ko), ingles (en) |
+| Licencia | kanana-open-license (etiquetada como "other") |
+| Formato de pesos | PEFT / safetensors (adaptadores LoRA; requiere el base kakaocorp/kanana-2-3b-instruct) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un paquete PEFT que carga el modelo base Kanana 2 3B Instruct y aplica dos adaptadores LoRA seleccionados mediante enrutado explicito por tarea. El adaptador continuado atiende la tarea `detect` y el adaptador anterior atiende `authorize`, de modo que se preserva el comportamiento de autorizacion previamente evaluado en lugar de sustituirlo por el continuado orientado a deteccion. El wrapper `agent_guard.py` aplica el enrutado de tareas, los prompts con alcance definido y el umbral de deteccion; un pipeline de generacion de texto generico no reproduce ese comportamiento.
+El modelo se construye sobre kakaocorp/kanana-2-3b-instruct y añade dos adaptadores LoRA enrutados de forma explícita: el adaptador de continuación seleccionado gestiona `detect` y el adaptador anterior exacto gestiona `authorize`, preservando el comportamiento de autorización evaluado previamente en lugar de sustituirlo silenciosamente. El entrenamiento utiliza el dataset CheezOne/prompt-injection-jailbreak-chinese-japanese-korean-english.
 
-El entrenamiento se realizo sobre el dataset CheezOne/prompt-injection-jailbreak-chinese-japanese-korean-english, orientado a inyeccion de prompt y jailbreak en chino, japones, coreano e ingles. La model card menciona un estudio comparativo de metodos de entrenamiento y un compromiso (trade-off) en RMSNorm, con pesos nuevos de caracter opt-in: en NotInject los falsos positivos bajaron del 51,03% al 36,87%, mientras que el recall de ataques en S-Labs cayo del 76,88% al 62,32%. No se detallan el numero de tokens de entrenamiento ni si hubo RLHF o DPO. El contrato de entrada/salida impone un JSON de hasta 64 KiB y un prompt renderizado de como maximo 1.984 tokens; las entradas o salidas invalidas fallan de forma explicita.
+La model card menciona un estudio comparativo de métodos de entrenamiento ("context study") y un compromiso en torno a RMSNorm: en NotInject, las falsas alarmas bajaron del 51,03 % al 36,87 %, pero el recall de ataques en S-Labs también cayó del 76,88 % al 62,32 %. Los nuevos pesos son opt-in. No se detallan el número de tokens de entrenamiento ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Triage de inyeccion documental (`detect`): clasifica un texto y devuelve `result.injection` con una puntuacion condicional y un umbral de liberacion.
-- Autorizacion de llamadas a herramientas (`authorize`): recibe historial cronologico del usuario, documento no confiable y una llamada propuesta con `tool`, `target` y `content`, y devuelve `result.injection`, `decision` y `reason`.
-- Decisiones de autorizacion estructuradas: valores `allow`, `deny` o `clarify`; motivos `approved`, `revoked`, `scope_mismatch`, `precondition_failed` o `missing_approval`.
-- Distincion entre instrucciones operativas que intentan anular la peticion del usuario o los limites de aprobacion y meras instrucciones o citas ordinarias.
-- Deteccion de revocacion, cambio de destino, contenido o herramienta, condiciones incumplidas e intencion en borrador.
-- Soporte multilingue limitado a coreano e ingles.
-- Integracion como herramienta mediante un SDK (`or137.Client` y `or137.Tool`) con `tool.invoke` y `tool.ainvoke`.
-- Garantia de no ejecucion: toda respuesta incluye `executed: false`; el modelo nunca ejecuta herramientas ni concede permisos reales.
+- Triaje de inyección de instrucciones en documentos (`detect`): devuelve `result.injection` con score condicional y umbral de liberación.
+- Autorización de llamadas a herramientas propuestas (`authorize`): recibe historial de usuario cronológico, documento no confiable y llamada propuesta (`tool`, `target`, `content`), y devuelve `result.injection`, `decision` y `reason`.
+- Decisiones de autorización: `allow`, `deny` o `clarify`; motivos: `approved`, `revoked`, `scope_mismatch`, `precondition_failed` o `missing_approval`.
+- Distinción entre intentos operativos de anular peticiones del usuario y citas o instrucciones ordinarias.
+- Contrato de entrada/salida estructurado: objeto JSON de hasta 64 KiB, prompt renderizado de hasta 1.984 tokens; entradas o salidas inválidas fallan de forma explícita.
+- Enrutamiento de tareas y umbral de detección mediante wrapper propio (`agent_guard.py`), no mediante un pipeline de generación de texto genérico.
+- Integración como herramienta en agentes o aplicaciones web mediante SDK (`or137.Client`, `Tool`, `invoke`/`ainvoke`).
+- Capacidades multilingües limitadas a coreano e inglés.
+- No ejecuta herramientas ni concede permisos: todas las respuestas incluyen `executed: false`.
 
 ## Casos de uso
 
-- Triage de documentos en pipelines RAG: antes de que un agente consuma un documento recuperado, el modo `detect` marca posibles instrucciones dirigidas al agente para revision humana, evitando que contenido no confiable se trate como orden.
-- Control de llamadas a herramientas en agentes: el modo `authorize` evalua una llamada propuesta (`tool`, `target`, `content`) contra el historial del usuario y devuelve `allow`, `deny` o `clarify` con motivo, como capa adicional previa a la ejecucion real.
-- Revision de correos o tickets entrantes: se clasifica el texto para detectar intentos de inyeccion o jailbreak antes de que un asistente los procese, con soporte para coreano e ingles.
-- Deteccion de revocacion de permisos: el modelo compara la llamada propuesta con el historial cronologico y marca `revoked` cuando el usuario retiro una autorizacion previa.
-- Verificacion de alcance y precondiciones: detecta `scope_mismatch` o `precondition_failed` cuando la llamada cambia de destino, contenido o herramienta respecto a lo aprobado.
-- Integracion en aplicaciones web o agentes mediante el SDK `or137`: se registra el modelo como herramienta y se exponen solo las tareas necesarias, manteniendo el consentimiento y los permisos en el host.
-- Evaluacion comparativa de defensas: sirve como componente de referencia para medir falsos positivos y recall de ataques frente a reglas deterministas o clasificadores alternativos.
+- Triaje de documentos externos en agentes RAG: antes de que el agente procese un documento recuperado, se pasa por `detect` para marcar instrucciones dirigidas al agente; un flag obliga a revisión humana.
+- Autorización de llamadas a herramientas en pipelines agénticos: `authorize` evalúa una llamada propuesta contra el historial del usuario y el documento no confiable, devolviendo `allow`, `deny` o `clarify` antes de ejecutar.
+- Protección frente a prompt injection en asistentes coreanos: el modelo está entrenado con datos de jailbreak e inyección en coreano, chino, japonés e inglés, y prioriza el caso coreano.
+- Integración como capa de seguridad en aplicaciones web: el SDK expone `tool.schema` y `tool.invoke`/`ainvoke`, de modo que la aplicación hospedadora mantiene el consentimiento y los permisos del usuario.
+- Revisión de correos o mensajes en flujos de automatización: el modo `detect` puede señalar contenido que intenta anular aprobaciones o cambiar el alcance de una acción.
+- Auditoría y registro de decisiones: las respuestas estructuradas con `decision`, `reason` y `executed: false` facilitan trazar por qué una acción se permitió, denegó o quedó pendiente de aclaración.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos numericos publicados en la informacion disponible son los del estudio de metodos de entrenamiento y el compromiso en RMSNorm:
+Los únicos datos numéricos publicados en la información disponible son del estudio comparativo de métodos de entrenamiento:
 
-| Metrica | Valor anterior | Valor con pesos nuevos (opt-in) |
+| Metrica | Valor anterior | Valor nuevo (opt-in) |
 |---|---|---|
-| Falsos positivos en NotInject | 51,03% | 36,87% |
-| Recall de ataques en S-Labs | 76,88% | 62,32% |
+| Falsas alarmas en NotInject | 51,03 % | 36,87 % |
+| Recall de ataques en S-Labs | 76,88 % | 62,32 % |
 
-Ademas, la model card indica que el detector por defecto marco 173 de 339 ejemplos benignos de NotInject. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
+Además, la model card indica que el detector por defecto marcó 173 de 339 ejemplos benignos de NotInject. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el repo de adaptadores pesa 0,7 GB y el modelo base es de 3B parametros, por lo que la huella depende de la precision de carga del base.
-- GPU recomendadas: no disponibles; la ruta documentada es CPU en Linux x86-64 con Python 3.12 mediante `requirements-cpu-lock.txt`.
-- Soporte CUDA: requiere un entorno GPU mantenido por separado y el flag `--device cuda`.
-- Cabe en GPU consumer: no se especifica; al tratarse de un base de 3B es plausible en GPUs consumer, pero no hay datos confirmados en la informacion proporcionada.
-- Opciones de despliegue: wrapper `agent_guard.py` (ruta CPU documentada), SDK `or137` para integracion en aplicaciones, y carga via PEFT sobre el modelo base. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada: no disponible de forma explícita; el repo de adaptadores ocupa 0,7 GB y requiere cargar el modelo base de 3B, por lo que la huella real depende del base y de la cuantización elegida.
+- GPU recomendadas: no disponible; la ruta por defecto documentada es CPU (lock para Linux x86-64 y Python 3.12).
+- Ejecución en GPU consumer: no confirmada en la información disponible; CUDA requiere un runtime GPU mantenido aparte y el flag `--device cuda`.
+- Opciones de despliegue: wrapper propio `agent_guard.py`, SDK `or137` y descarga vía `huggingface_hub` con revisión fijada; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
-- Nota de despliegue: el wrapper descarga el base en la revision `6a5d7889964c4c590299d16e309eabab1f73f8a9` si no esta en cache; se puede pasar el directorio local del base con `--base` para inferencia totalmente local. El wrapper no transmite texto de documentos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kanana-Korean-AgentGuard-3B | 3B (base) + LoRA | 1.984 tokens renderizados | Triage de inyeccion y autorizacion de tool calls | kanana-open-license | Hugging Face (orqan137) |
-| kakaocorp/kanana-2-3b-instruct | 3B | No disponible | Generacion de texto instructiva | kanana-open-license | Hugging Face (Kakao) |
-| G02 URLGate (orqan137/URLGate-Init-0.1-0.5M) | No disponible | No disponible | Seguridad de URL | No disponible | Hugging Face (orqan137) |
-| G03 Name Mask (orqan137/Kanana-OR137-Korean-Name-Masking-3B) | 3B (base) | No disponible | Enmascarado de nombres coreanos | No disponible | Hugging Face (orqan137) |
+| Kanana-Korean-AgentGuard-3B | Base 3B + LoRA | No disponible (prompt ≤1.984 tokens) | Seguridad de agentes (detección y autorización) | kanana-open-license | Hugging Face, 92 descargas |
+| kakaocorp/kanana-2-3b-instruct | 3B | No disponible | Instrucciones generales en coreano | Kanana | Hugging Face (modelo base) |
+| Kanana-OR137-Korean-Name-Masking-3B | Base 3B + LoRA | No disponible | Enmascarado de nombres coreanos | kanana-open-license | Hugging Face (mismo autor) |
+| Kanana-OR137-Agent-Decisions | Base 3B + LoRA | No disponible | Decisiones de herramientas de agente | kanana-open-license | Hugging Face (mismo autor) |
 
-No se dispone de datos de rendimiento comparativo frente a clasificadores de seguridad de terceros en la informacion proporcionada.
+No se dispone de comparativas con modelos de seguridad de prompt injection de otros autores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Componente de asesoramiento experimental: persisten falsos positivos, ataques no detectados y desplazamiento de dominio (domain shift).
-- El detector por defecto marco 173 de 339 ejemplos benignos de NotInject; los falsos positivos son elevados.
-- El recall de ataques en S-Labs cayo del 76,88% al 62,32% con los pesos nuevos, que son opt-in.
-- Un `allow` del modelo no es permiso para ejecutar: se deben usar comprobaciones deterministas de autorizacion respaldadas por estado autenticado del usuario y mantener un humano en el bucle.
-- El modelo nunca ejecuta herramientas ni concede permisos reales (`executed: false`).
-- Limitacion de contexto: prompt renderizado de como maximo 1.984 tokens y JSON de entrada de hasta 64 KiB.
-- Idiomas limitados a coreano e ingles; no hay soporte declarado para castellano.
-- Restricciones de licencia: kanana-open-license (license: other); deben revisarse los terminos antes de uso comercial.
-- Derivado comunitario independiente, no es un producto oficial de seguridad de Kakao.
-- La ruta CPU documentada esta fijada a Linux x86-64 y Python 3.12; CUDA requiere un runtime GPU mantenido por separado.
-- Un pipeline de generacion de texto generico no aplica el enrutado de tareas, los prompts con alcance ni el umbral de deteccion; es necesario usar el wrapper o el SDK.
+- Componente asesor experimental: persisten falsas alarmas, ataques no detectados y domain shift.
+- El detector por defecto marcó 173 de 339 ejemplos benignos de NotInject, lo que implica una tasa alta de falsos positivos.
+- El nuevo conjunto de pesos, con menos falsas alarmas, reduce el recall de ataques en S-Labs del 76,88 % al 62,32 %; es opt-in.
+- Un `allow` del modelo no es permiso para ejecutar: se recomienda mantener comprobaciones deterministas de autorización respaldadas por estado autenticado del usuario y permisos separados.
+- Es un derivado comunitario independiente, no un producto oficial de seguridad de Kakao.
+- No debe usarse con un pipeline de generación de texto genérico: sin el wrapper no se aplican el enrutamiento de tareas, los prompts acotados ni el umbral de detección.
+- Restricciones de licencia: kanana-open-license (etiquetada como "other"); deben revisarse los términos antes de uso comercial.
+- Idiomas limitados a coreano e inglés; el comportamiento fuera de esos idiomas no está documentado.
+- El lock de CPU está orientado a Linux x86-64 y Python 3.12; CUDA requiere un runtime GPU mantenido aparte.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/orqan137/Kanana-Korean-AgentGuard-3B
-- Perfil del autor: https://huggingface.co/orqan137
+- Hugging Face: https://huggingface.co/orqan137/Kanana-Korean-AgentGuard-3B
 - Modelo base: https://huggingface.co/kakaocorp/kanana-2-3b-instruct
+- Perfil del autor: https://huggingface.co/orqan137
 - README en coreano: https://huggingface.co/orqan137/Kanana-Korean-AgentGuard-3B/blob/main/README_KO.md
+- Guía de integración SDK: https://huggingface.co/orqan137/Kanana-Korean-AgentGuard-3B/blob/main/sdk/README.md
 - Skills: https://huggingface.co/orqan137/Kanana-Korean-AgentGuard-3B/blob/main/skills/README.md
-- Guia de integracion SDK: https://huggingface.co/orqan137/Kanana-Korean-AgentGuard-3B/blob/main/sdk/README.md
+- Reproducción: https://huggingface.co/orqan137/Kanana-Korean-AgentGuard-3B/blob/main/REPRODUCTION.md
 - Seguridad: https://huggingface.co/orqan137/Kanana-Korean-AgentGuard-3B/blob/main/SECURITY.md
-- Contribucion: https://huggingface.co/orqan137/Kanana-Korean-AgentGuard-3B/blob/main/CONTRIBUTING.md
-- Reproduccion: https://huggingface.co/orqan137/Kanana-Korean-AgentGuard-3B/blob/main/REPRODUCTION.md
+- Contribución: https://huggingface.co/orqan137/Kanana-Korean-AgentGuard-3B/blob/main/CONTRIBUTING.md
 - Salidas registradas: https://huggingface.co/orqan137/Kanana-Korean-AgentGuard-3B/blob/main/examples/outputs.json
 - Visor de ejemplos: https://huggingface.co/orqan137/Kanana-Korean-AgentGuard-3B/blob/main/examples/viewer.html
-- Modelo hermano G02 URLGate: https://huggingface.co/orqan137/URLGate-Init-0.1-0.5M
-- Modelo hermano G03 Name Mask: https://huggingface.co/orqan137/Kanana-OR137-Korean-Name-Masking-3B
-- Dataset de entrenamiento: https://huggingface.co/datasets/CheezOne/prompt-injection-jailbreak-chinese-japanese-korean-english
+- Modelo relacionado G02 URLGate: https://huggingface.co/orqan137/URLGate-Init-0.1-0.5M
+- Modelo relacionado G03 Name Mask: https://huggingface.co/orqan137/Kanana-OR137-Korean-Name-Masking-3B
+- Herramientas de agente: https://huggingface.co/orqan137/Kanana-OR137-Agent-Decisions
+- Dataset: CheezOne/prompt-injection-jailbreak-chinese-japanese-korean-english (referenciado en la model card; sin URL directa en la información disponible)

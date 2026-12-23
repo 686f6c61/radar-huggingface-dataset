@@ -2,86 +2,89 @@
 
 ## Resumen
 
-Carangas-0.8B-MLX-8bit es una version cuantizada a 8 bits en formato MLX del modelo base Carangas-0.8B, desarrollado por Carangueijo-Labs. Se trata de un modelo de lenguaje de aproximadamente 0,8 mil millones de parametros orientado al portugues de Brasil (pt-br) y al ingles, con licencia Apache-2.0. La ficha corresponde a la variante optimizada para inferencia en Apple Silicon (M1, M2, M3 y M4) mediante la libreria `mlx` y `mlx-lm`.
+Carangas-0.8B-MLX-8bit es la version cuantizada a 8 bits en formato MLX del modelo base Carangueijo-Labs/Carangas-0.8B, desarrollado por Carangueijo-Labs. Se trata de un modelo denso de aproximadamente 0,75B de parametros orientado a portugues de Brasil (pt-br) e ingles, y esta optimizado especificamente para ejecucion en Apple Silicon (M1/M2/M3/M4) mediante la libreria mlx-lm.
 
-El modelo se apoya en la arquitectura `qwen3_5` segun las etiquetas del repositorio y se distribuye en pesos safetensors cuantizados a 8 bits. Su relevancia practica radica en que permite ejecutar un modelo de ~0,8B en equipos Mac con memoria unificada, algo util para prototipado local, aplicaciones en portugues de Brasil y despliegues con requisitos de privacidad o sin GPU dedicada.
+El modelo parte de la arquitectura qwen3_5 (segun las etiquetas del repositorio) y hereda el entrenamiento del modelo base Carangas-0.8B. La version MLX-8bit busca ofrecer una fidelidad equivalente al BF16 con un consumo de memoria reducido: segun la model card, alcanza unos 141 tokens por segundo y aproximadamente 0,92 GB de RAM en un M3 Pro. El repositorio ocupa 0,8 GB.
 
-El repositorio ocupa 0,8 GB, lo que es coherente con una cuantizacion de 8 bits de un modelo de ~0,8B de parametros. No se dispone de informacion publicada sobre el pipeline, los datos de entrenamiento, los benchmarks ni el contexto maximo en la informacion proporcionada.
+Su relevancia radica en que permite ejecutar localmente en portatiles y equipos Mac un modelo afinado para portugues brasileño con requisitos de memoria muy bajos, lo que facilita prototipado y despliegue en entornos sin GPU dedicada. La licencia Apache-2.0 permite uso comercial sin restricciones significativas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `qwen3_5` (segun tags del repositorio; detalles no disponibles) |
-| Parametros totales | ~0,8B (indicado en el nombre del modelo; recuento sin verificar) |
-| Parametros activos | no disponible |
+| Arquitectura | qwen3_5 (transformer denso, segun etiquetas del repo) |
+| Parametros totales | 0,75B (0.8B nominal) |
+| Parametros activos | no disponible (modelo denso) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8 bits (MLX) |
-| Idiomas soportados | pt (portugues de Brasil), en |
+| Tipos de cuantizacion | 8-bit MLX (version cuantizada del base; el base dispone de Q4 segun la model card) |
+| Idiomas soportados | pt (pt-br), en |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (MLX) |
-| Libreria | mlx |
-| Modelo base | Carangueijo-Labs/Carangas-0.8B |
-| Tamano del repositorio | 0,8 GB |
+| Formato de pesos | safetensors (formato MLX) |
 
 ## Arquitectura y entrenamiento
 
-La informacion proporcionada indica que el modelo deriva de la arquitectura `qwen3_5`, segun las etiquetas del repositorio. No se dispone de detalles sobre el numero de capas, dimensiones de atencion, mecanismos de atencion, uso de Mixture of Experts ni otras innovaciones arquitectonicas concretas. Tampoco se especifica si el modelo emplea atencion lineal, decodificacion especulativa u otras tecnicas.
+El modelo es una version cuantizada a 8 bits en MLX del modelo base Carangueijo-Labs/Carangas-0.8B, que segun las etiquetas del repositorio emplea la arquitectura qwen3_5 en configuracion densa de 0,75B de parametros. La cuantizacion MLX-8bit esta disenada para Apple Silicon y, segun la model card, mantiene una fidelidad equivalente al BF16.
 
-Respecto al entrenamiento, no se han publicado en la informacion disponible datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF, DPO u otras tecnicas de alineacion. La model card menciona la existencia de un modo "thinking" configurable mediante `enable_thinking` en la plantilla de chat, lo que sugiere que el modelo base incorpora algun mecanismo de razonamiento interno, aunque no se detalla su funcionamiento. Esta variante concreta es unicamente una cuantizacion a 8 bits del modelo base para ejecucion en Apple Silicon mediante MLX.
+No se han publicado en la informacion disponible datos concretos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. La model card menciona que el modelo soporta un modo "thinking" desactivable mediante el parametro `enable_thinking` en la configuracion de plantilla de chat, lo que sugiere que el entrenamiento incluyo un modo de razonamiento con etiquetas think.
 
 ## Capacidades
 
-- Generacion de texto en portugues de Brasil y en ingles, segun los idiomas declarados en el repositorio.
-- Modo de razonamiento configurable mediante el parametro `enable_thinking` de la plantilla de chat, con la posibilidad de desactivarlo (segun la model card, los benchmarks se realizaron sin este modo).
-- Ejecucion local en Apple Silicon (M1, M2, M3, M4) mediante `mlx-lm`.
-- No se dispone de informacion sobre soporte de tool calling, function calling, capacidades de agente, vision, audio u otras modalidades.
-- No se dispone de informacion sobre capacidades de generacion de codigo o matematicas mas alla de las implicitas en un modelo de lenguaje de su categoria.
+- Generacion de texto en portugues de Brasil e ingles.
+- Razonamiento con modo "thinking" opcional, desactivable mediante `enable_thinking=false` en la plantilla de chat.
+- Generacion de codigo (evaluado con HumanEval pass@1 en la familia de modelos).
+- Capacidades multilingues limitadas a pt y en.
+- Ejecucion local en Apple Silicon mediante mlx-lm.
+- No se dispone de informacion sobre soporte de tool calling, function calling, agentes, vision o audio.
 
 ## Casos de uso
 
-- Prototipado local en Mac: el modelo puede ejecutarse con `mlx-lm` directamente en un Mac con Apple Silicon, lo que permite experimentar con un modelo en portugues de Brasil sin necesidad de GPU dedicada ni de conexion a servicios en la nube.
-- Aplicaciones de chat en portugues de Brasil: dado que el modelo declara soporte para `pt-br`, puede emplearse en asistentes conversacionales orientados a usuarios brasileiros, con la ventaja de un tamano reducido (~0,8B) que facilita el despliegue en equipos personales.
-- Procesamiento de texto en entornos con privacidad: al ejecutarse localmente en Apple Silicon, el modelo es adecuado para tareas de generacion o resumen de texto donde los datos no deben salir del dispositivo.
-- Generacion de texto en ingles: el modelo declara soporte para ingles, por lo que puede utilizarse en tareas basicas de generacion y completado en este idioma, aunque su enfoque principal parece ser el portugues de Brasil.
-- Educacion y experimentacion: su tamano reducido y su licencia Apache-2.0 lo hacen adecuado para fines formativos, pruebas de concepto y experimentos academicos sobre modelos pequenos cuantizados.
-- Integracion en pipelines de MLX: puede integrarse en scripts que usen la libreria `mlx` o `mlx-lm` para tareas de inferencia por lotes en entornos macOS, aprovechando la cuantizacion a 8 bits para reducir el uso de memoria.
+- Prototipado local en Mac: ejecutar el modelo con `mlx_lm.chat` o `mlx_lm.generate` para experimentar con generacion de texto en portugues sin necesidad de GPU dedicada, aprovechando el bajo consumo de memoria (~0,92 GB en M3 Pro).
+- Aplicaciones de escritorio para usuarios brasileños: integrar el modelo en apps nativas de macOS para tareas de redaccion, resumen o asistencia textual en pt-br, con latencia baja (~141 tok/s en M3 Pro).
+- Generacion de codigo asistida en entornos sin conexion: el modelo base obtiene 37,20% en HumanEval pass@1, adecuado para autocompletado o sugerencias basicas en editores locales.
+- Educacion y experimentacion: servir como modelo de referencia pequeno para estudiar tecnicas de cuantizacion MLX y comparar fidelidad frente a BF16.
+- Clasificacion y etiquetado de texto en portugues: usar el modelo para tareas de procesamiento de lenguaje natural en pt-br con requisitos de hardware minimos.
+- Evaluacion de modelos: reproducir los benchmarks de la familia (ENEM, BLUEX, MMLU-Pro, HumanEval) en modo instruct con decodificacion greedy para validar el rendimiento en un entorno local.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los siguientes resultados corresponden al modelo base Carangas-0.8B (no a la version MLX-8bit) segun la model card, evaluados en modo instruct con `enable_thinking=False` y decodificacion greedy en HumanEval:
+
+| Modelo | Parametros | ENEM Full (1.431) | BLUEX Full (809) | MMLU-Pro (500) | HumanEval pass@1 (164) | Avg |
+|---|---|---:|---:|---:|---:|---:|
+| Carangas-0.8B | 0,75B dense | 52,30% | 45,07% | 25,00% | 37,20% (61/164) | 39,89% |
+| Qwen3.5-0.8B | 0,75B dense | 40,71% | 36,33% | 26,60% | 32,93% (54/164) | 34,14% |
+| Tucano3-0.5B-Instruct | 0,5B dense | 52,34% | 40,91% | 15,80% | 14,02% (23/164) | 30,77% |
+
+No se han publicado resultados de benchmarks especificos para la version MLX-8bit en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: el repositorio ocupa 0,8 GB; en la practica, la inferencia en MLX requiere ademas memoria para el contexto y las estructuras de ejecucion, por lo que se recomienda al menos 2-4 GB de memoria unificada disponible, aunque no se proporcionan cifras oficiales.
-- GPU recomendadas: Apple Silicon (M1, M2, M3, M4), segun la model card. No se indica soporte para GPUs NVIDIA ni AMD en esta variante.
-- Cabe en equipos consumer: si, en Macs con Apple Silicon; el tamano del repositorio (0,8 GB) sugiere que puede ejecutarse en configuraciones con 8 GB de memoria unificada o superiores, aunque no se confirma oficialmente.
-- Opciones de despliegue: `mlx-lm` (chat y generate), con comandos documentados en la model card mediante `uvx --from mlx-lm`. No se mencionan vLLM, llama.cpp, Ollama ni TGI para esta variante.
-- Latencia y throughput: no disponibles.
+- VRAM/RAM estimada: aproximadamente 0,92 GB de RAM en un Apple M3 Pro segun la model card; el repositorio ocupa 0,8 GB.
+- GPU recomendadas: Apple Silicon M1/M2/M3/M4 (optimizado para MLX). No hay datos sobre GPUs NVIDIA.
+- Cabe en equipos consumer: si, en Mac con chip Apple Silicon.
+- Opciones de despliegue: mlx-lm (`mlx_lm.chat`, `mlx_lm.generate`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: aproximadamente 141 tokens por segundo en M3 Pro segun la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Carangas-0.8B-MLX-8bit | ~0,8B | no disponible | no disponible | Apache-2.0 | Hugging Face (MLX, 8 bits) |
-| Carangas-0.8B (base) | ~0,8B | no disponible | no disponible | Apache-2.0 | Hugging Face |
-| Qwen3 0.6B | ~0,6B | no disponible en esta ficha | no disponible en esta ficha | Apache-2.0 (segun familia Qwen3) | Hugging Face |
-| Gemma 3 1B | ~1B | no disponible en esta ficha | no disponible en esta ficha | Gemma Terms | Hugging Face |
+| Modelo | Parametros | Contexto | ENEM | BLUEX | MMLU-Pro | HumanEval | Licencia |
+|---|---|---|---|---|---|---|---|
+| Carangas-0.8B (base) | 0,75B dense | no disponible | 52,30% | 45,07% | 25,00% | 37,20% | Apache-2.0 |
+| Qwen3.5-0.8B | 0,75B dense | no disponible | 40,71% | 36,33% | 26,60% | 32,93% | no disponible |
+| Tucano3-0.5B-Instruct | 0,5B dense | no disponible | 52,34% | 40,91% | 15,80% | 14,02% | no disponible |
 
-Nota: los datos de los modelos comparables no se han verificado en la informacion proporcionada y se incluyen solo como referencia de categoria; no se dispone de resultados de benchmarks para realizar una comparacion cuantitativa.
+La version MLX-8bit conserva las caracteristicas del base Carangas-0.8B pero con cuantizacion optimizada para Apple Silicon. Frente a Qwen3.5-0.8B, Carangas-0.8B mejora notablemente en ENEM, BLUEX y HumanEval, con un MMLU-Pro ligeramente inferior. Frente a Tucano3-0.5B-Instruct, Carangas-0.8B obtiene mejor rendimiento en BLUEX, MMLU-Pro y HumanEval, con ENEM practicamente identico.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se dispone de informacion sobre sesgos del modelo en la documentacion proporcionada.
-- Riesgo de alucinacion: como todo modelo de lenguaje de ~0,8B, es previsible un riesgo elevado de alucinacion, aunque no se documenta explicitamente.
-- Limitaciones de contexto o idioma: el contexto maximo no esta disponible; el modelo declara soporte para portugues de Brasil e ingles, pero no se especifica el nivel de competencia en cada idioma.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, modificacion y redistribucion con las obligaciones habituales de atribucion y aviso de licencia.
-- Caveats para produccion: esta variante esta optimizada exclusivamente para Apple Silicon mediante MLX; no es adecuada para despliegues en GPUs NVIDIA, servidores Linux con CUDA ni entornos que requieran vLLM o TGI. El recuento de parametros no esta verificado y no debe inferirse el tamano de pesos ni la VRAM a partir de el. No hay benchmarks publicados que permitan evaluar su calidad frente a alternativas.
-- La model card indica que los benchmarks del modelo base se realizaron sin modo "thinking"; no se dispone de resultados de esta variante cuantizada.
+- Sesgos conocidos: no disponible en la informacion proporcionada.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; el tamano reducido (0,75B) implica mayor probabilidad de errores factuales en tareas complejas.
+- Limitaciones de contexto o idioma: solo se declara soporte para pt y en; no se especifica la longitud de contexto.
+- Restricciones de licencia: Apache-2.0 permite uso comercial sin restricciones relevantes.
+- Caveats para produccion: el modelo esta optimizado exclusivamente para Apple Silicon via MLX; no hay informacion sobre despliegue en otros entornos. Los benchmarks publicados corresponden al modelo base, no a la version MLX-8bit. El alcance del recuento de parametros no esta verificado y no debe inferirse tamano de pesos ni VRAM a partir de el.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Carangueijo-Labs/Carangas-0.8B-MLX-8bit
+- Modelo en Hugging Face: https://huggingface.co/Carangueijo-Labs/Carangas-0.8B-MLX-8bit
 - Modelo base: https://huggingface.co/Carangueijo-Labs/Carangas-0.8B
-- Libreria MLX: https://github.com/ml-explore/mlx
-- Libreria mlx-lm: https://github.com/ml-explore/mlx-lm
+- Documentacion de la familia: https://github.com/Carangueijo-Labs/carangas-docs

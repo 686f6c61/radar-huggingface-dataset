@@ -2,104 +2,95 @@
 
 ## Resumen
 
-Olmo-3-7B-Instruct-heretic es una variante "descensurada" (decensored/abliterated) del modelo allenai/Olmo-3-7B-Instruct-DPO, publicada por el usuario yadavkapil7155 en Hugging Face. Se ha generado mediante la herramienta Heretic v1.2.0, que aplica una técnica de abliteración (eliminación de la dirección de rechazo en los pesos) para reducir la tasa de negativas del modelo original sin reentrenarlo. El resultado es un modelo de 7.298.011.136 parámetros con arquitectura transformer autorregresiva, licencia Apache 2.0 y pesos en formato safetensors.
+Olmo-3-7B-Instruct-heretic es una variante "abliterated" (sin censura, también etiquetada como uncensored, decensored y abliterated) del modelo allenai/Olmo-3-7B-Instruct-DPO, publicada por el usuario yadavkapil7155 en Hugging Face. El modelo base pertenece a la familia Olmo 3 de Allen Institute for AI (Ai2), una serie de modelos de lenguaje abiertos de 7B y 32B parámetros en variantes Instruct y Think, entrenados sobre los datasets Dolma 3 (preentrenamiento) y Dolci (postentrenamiento), con código, checkpoints y detalles de entrenamiento liberados.
 
-El modelo base pertenece a la familia Olmo 3 de Allen Institute for AI (Ai2), preentrenada sobre el dataset Dolma 3 y postentrenada sobre los datasets Dolci, con etapas de SFT, DPO y RLVR. Esta variante concreta parte del checkpoint DPO y le aplica abliteración selectiva por capa sobre proyecciones de atención (`attn.o_proj`) y de MLP (`mlp.down_proj`). El interés práctico radica en que reduce las negativas del 98/100 al 39/100 con una divergencia KL de 0.1749 respecto al original, lo que permite evaluar el equilibrio entre utilidad y comportamiento de rechazo.
+La modificación heretic aplica una técnica de abliteration que elimina direcciones de activación asociadas al rechazo, reduciendo las negativas del modelo original de 98/100 a 39/100 según la propia model card, con una divergencia KL de 0,1749 respecto al modelo original. El resultado es un modelo de 7.298.011.136 parámetros, de tipo transformer autorregresivo, orientado a generación de texto conversacional en inglés.
 
-Es relevante para desarrolladores e investigadores que necesitan modelos abiertos sin filtros de negativa para investigación sobre alineación, evaluación de seguridad o aplicaciones donde los rechazos del modelo base resultan limitantes. No obstante, al ser una modificación comunitaria no oficial, no cuenta con garantías de calidad ni soporte por parte de Ai2.
+Es relevante para desarrolladores e investigadores que necesitan un modelo abierto de 7B con licencia Apache 2.0 y comportamiento menos restrictivo para experimentación, evaluación de sesgos o aplicaciones donde las negativas del modelo base resultan un obstáculo, siempre asumiendo las implicaciones éticas y de seguridad de un modelo sin alineamiento de rechazo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer autorregresivo (familia Olmo 3) |
+| Arquitectura | Transformer autorregresivo (estilo Olmo 3) |
 | Parametros totales | 7.298.011.136 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos nativos safetensors; la model card del base menciona carga en 8 bits con bitsandbytes) |
+| Tipos de cuantizacion | no disponible (la model card menciona carga en 8 bits con bitsandbytes para el modelo base) |
 | Idiomas soportados | inglés (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
-| Modelo base | allenai/Olmo-3-7B-Instruct-DPO |
-| Dataset de postentrenamiento | allenai/Dolci-Instruct-RL-7B |
-| Herramienta de abliteracion | Heretic v1.2.0 |
-| Libreria | transformers (>= 4.57.0 para el modelo base) |
-| Tamano del repositorio | 14.6 GB |
-| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Olmo 3 7B Instruct: un transformer autorregresivo de tipo decoder-only con 7.298 millones de parámetros. El preentrenamiento se realizó sobre Dolma 3 y el postentrenamiento sobre los datasets Dolci, con un pipeline que incluye SFT, DPO y RLVR (aprendizaje por refuerzo con recompensa verificable). Esta variante parte específicamente del checkpoint DPO (`allenai/Olmo-3-7B-Instruct-DPO`), no del modelo final con RLVR.
+El modelo es un transformer autorregresivo de 7B parámetros derivado de allenai/Olmo-3-7B-Instruct-DPO. La familia Olmo 3 de Ai2 se preentrena sobre el dataset Dolma 3 y se postentrena sobre los datasets Dolci; el pipeline de postentrenamiento incluye SFT, DPO y una etapa final de RLVR (reinforcement learning with verifiable rewards). El dataset citado en las etiquetas del modelo es allenai/Dolci-Instruct-RL-7B.
 
-Sobre ese checkpoint se aplica abliteración con Heretic v1.2.0, una técnica que identifica y elimina la dirección de activación asociada al rechazo en los pesos. Los parámetros reportados incluyen `direction_index` por capa, pesos máximos y mínimos para `attn.o_proj` (max_weight 1.44 en posición 19.21; min_weight 1.23 a distancia 17.15) y para `mlp.down_proj` (max_weight 0.88 en posición 24.85; min_weight 0.77 a distancia 18.57). No se especifica el número de tokens de entrenamiento ni la composición detallada del dataset en la información disponible.
+Sobre ese modelo base, el autor aplicó abliteration con dirección por capa (direction_index: per layer) y pesos específicos para las proyecciones attn.o_proj (max_weight 1.44, min_weight 1.23) y mlp.down_proj (max_weight 0.88, min_weight 0.77), con posiciones y distancias definidas en la model card. Esta intervención modifica los pesos para suprimir la dirección de rechazo, manteniendo una divergencia KL de 0,1749 frente al original. No se dispone de información sobre el número de tokens de entrenamiento ni de la composición detallada del dataset en la información proporcionada.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, con plantilla de chat basada en etiquetas `im_start`/`im_end` y mensaje de sistema por defecto orientado a function calling.
-- Soporte de function calling / tool calling, según el mensaje de sistema por defecto del modelo base ("You are a helpful function-calling AI assistant").
-- Razonamiento multi-turno y conversaciones con historial, al ser un modelo Instruct.
-- Capacidad de reducir negativas (39/100 frente a 98/100 del original), lo que amplía el rango de respuestas generadas.
-- Capacidades multilingües limitadas al inglés según los metadatos del modelo.
-- No se documentan capacidades de visión, audio ni modo de razonamiento extendido (thinking) en esta variante.
+- Generación de texto conversacional en inglés con plantilla de chat estilo ChatML (`<|im_start|>` / `<|im_end|>`).
+- Razonamiento y respuesta a preguntas generales, heredados del modelo Instruct base.
+- Soporte de function calling / tool calling: la plantilla de chat incluye un bloque `<functions></functions>` y un mensaje de sistema orientado a asistente de function calling.
+- Comportamiento menos restrictivo (abliterated): reduce las negativas del modelo original de 98/100 a 39/100.
+- Capacidades multilingües: limitadas al inglés según los metadatos.
+- No se dispone de información sobre modo thinking, visión, audio u otras capacidades especiales en la información proporcionada.
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: el modelo permite estudiar cómo la abliteración afecta a la tasa de negativas y a la calidad de las respuestas, comparando directamente con el checkpoint DPO original mediante la divergencia KL reportada (0.1749).
-- Evaluación de robustez de filtros: útil para probar sistemas de moderación de contenido, ya que genera respuestas que el modelo base rechazaría en el 59 % de los casos adicionales.
-- Generación de datos sintéticos para investigación: al reducir negativas, puede producir respuestas sobre temas que el modelo original evitaba, útil para construir datasets de evaluación de seguridad.
-- Asistentes conversacionales en entornos controlados: para aplicaciones internas donde los rechazos del modelo base interrumpen flujos legítimos de conversación multi-turno.
-- Integración en pipelines de function calling: el formato de chat y el mensaje de sistema orientado a herramientas permiten usarlo como agente conversacional en prototipos.
-- Experimentación con cuantización: al ser un modelo de 7B en safetensors, puede cargarse en 8 bits con bitsandbytes (según la documentación del base) para pruebas en hardware limitado.
-- Benchmarking comparativo de técnicas de abliteración: sirve como referencia reproducible frente a otras variantes descensuradas del mismo modelo base.
+- Investigación sobre alineamiento y seguridad: el modelo permite estudiar cómo la abliteration afecta a las tasas de rechazo (39/100 frente a 98/100) y a la calidad de las respuestas (KL 0,1749), comparando directamente con el modelo original.
+- Evaluación de sesgos y robustez: útil para probar cómo un modelo sin dirección de rechazo responde a prompts sensibles y medir la degradación de calidad en tareas estándar.
+- Generación de texto creativo sin fricción: para aplicaciones de escritura donde las negativas del modelo base interrumpen el flujo, como narrativa o guiones, asumiendo la supervisión humana necesaria.
+- Asistentes conversacionales experimentales: con la plantilla de chat ChatML y el soporte de function calling, puede integrarse en prototipos de asistentes con herramientas, siempre con filtros de seguridad externos.
+- Fine-tuning posterior: al ser Apache 2.0 y safetensors, sirve como punto de partida para ajustes específicos en dominios donde el comportamiento del modelo base resulta demasiado restrictivo.
+- Benchmarking de técnicas de abliteration: el modelo publica sus parámetros de abliteration, lo que facilita reproducir y comparar el método con otras variantes heretic.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona dos métricas comparativas frente al modelo original:
-
-| Metrica | Este modelo | Modelo original (allenai/Olmo-3-7B-Instruct) |
+| Métrica | Este modelo | Modelo original (allenai/Olmo-3-7B-Instruct) |
 |---|---|---|
-| Divergencia KL | 0.1749 | 0 (por definición) |
-| Negativas (Refusals) | 39/100 | 98/100 |
+| KL divergence | 0,1749 | 0 (por definición) |
+| Refusals | 39/100 | 98/100 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16/bf16: aproximadamente 14-15 GB para los pesos de 7.298 millones de parámetros, más overhead de activaciones y KV cache.
-- VRAM estimada en cuantización de 8 bits: aproximadamente 7-8 GB; en 4 bits, aproximadamente 4-5 GB (estimaciones basadas en el tamaño de parámetros, no confirmadas en la model card).
-- GPU recomendadas: A100, H100 o L40S para inferencia en precisión completa; RTX 4090 (24 GB) permite fp16 sin problemas.
-- Cabe en GPU de consumo: sí, en RTX 4090 (fp16), RTX 3090 (24 GB) y, con cuantización, en GPUs de 8-12 GB como RTX 4070 o RTX 3060 de 12 GB.
-- Opciones de despliegue: transformers (>= 4.57.0), vLLM, TGI, llama.cpp y Ollama (previa conversión a GGUF, no incluida en el repositorio).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: aproximadamente 14-15 GB en FP16/BF16 (7.298 millones de parámetros); alrededor de 7-8 GB en cuantización de 8 bits; aproximadamente 4-5 GB en cuantización de 4 bits (estimaciones según el tamaño de parámetros, no publicadas por el autor).
+- GPU recomendadas: A100, H100 o L40S para inferencia en precisión completa; RTX 4090 (24 GB) permite FP16 sin problemas.
+- Cabe en GPU de consumo: sí, en RTX 4090 en FP16; en GPUs de 8-12 GB sería necesario cuantizar (8 bits o 4 bits).
+- Opciones de despliegue: transformers (versión 4.57.0 o superior según la model card del base), bitsandbytes para carga en 8 bits; no se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI en la información disponible.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Rechazos | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Olmo-3-7B-Instruct-heretic (este) | 7.298 M | no disponible | Apache 2.0 | Hugging Face (comunidad) | Variante abliterated, 39/100 negativas |
-| allenai/Olmo-3-7B-Instruct | 7.298 M | no disponible | Apache 2.0 | Hugging Face (oficial) | Modelo original con RLVR, 98/100 negativas |
-| allenai/Olmo-3-7B-Instruct-DPO | 7.298 M | no disponible | Apache 2.0 | Hugging Face (oficial) | Checkpoint DPO base de esta variante |
-| allenai/Olmo-3-7B-Think | 7.298 M | no disponible | Apache 2.0 | Hugging Face (oficial) | Variante con razonamiento extendido (thinking) |
+| Olmo-3-7B-Instruct-heretic (este) | 7,298B | no disponible | 39/100 | Apache 2.0 | Hugging Face |
+| allenai/Olmo-3-7B-Instruct | 7B | no disponible | 98/100 | Apache 2.0 | Hugging Face |
+| allenai/Olmo-3-7B-Instruct-DPO (base directo) | 7B | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| allenai/Olmo-3-7B-Think | 7B | no disponible | no disponible | Apache 2.0 | Hugging Face |
 
-Los modelos comparables de otros desarrolladores no están documentados en la información proporcionada, por lo que no se incluyen.
+La comparativa se limita a la familia Olmo 3 porque no se dispone de datos de rendimiento de otros modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La abliteración elimina la dirección de rechazo, lo que puede aumentar la generación de contenido sensible, ofensivo o inapropiado; no debe desplegarse en producción orientada al público sin moderación adicional.
-- La divergencia KL de 0.1749 respecto al original indica cambios en la distribución de salida que pueden degradar la calidad en tareas que requerían las salvaguardas eliminadas.
-- El modelo solo soporta inglés según los metadatos; no se garantiza un rendimiento correcto en otros idiomas.
-- La longitud de contexto no está documentada en la información disponible.
-- Es una modificación comunitaria no oficial de Ai2, sin garantías de calidad, soporte ni validación por parte del desarrollador original.
-- La licencia Apache 2.0 permite uso comercial, pero el comportamiento descensurado puede incumplir políticas de uso aceptable de plataformas o normativas locales.
-- Riesgo de alucinación no cuantificado en la información disponible; el modelo base es un 7B, con las limitaciones típicas de ese tamaño.
-- No se han publicado benchmarks estándar que permitan verificar el impacto de la abliteración en razonamiento, código o matemáticas.
+- La abliteration elimina la dirección de rechazo, lo que incrementa el riesgo de generar contenido dañino, sesgado o inapropiado sin las salvaguardas del modelo original.
+- La divergencia KL de 0,1749 indica una degradación medible respecto al modelo base; puede afectar a la calidad en tareas de razonamiento y precisión.
+- Riesgo de alucinación: inherente a los modelos de 7B; no hay datos específicos de evaluación en la información disponible.
+- Idiomas: solo inglés; no se garantiza un rendimiento correcto en castellano u otros idiomas.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base de Ai2 se rige por sus Responsible Use Guidelines; el uso comercial de una variante abliterated debe evaluarse con cautela.
+- Longitud de contexto no documentada en esta ficha; conviene verificar la del modelo base antes de usarlo en producción.
+- El modelo tiene 176 descargas y 0 likes en el momento de la consulta; es una publicación de terceros sin validación oficial de Ai2.
+- Para producción se recomienda añadir filtros de seguridad externos y evaluar el comportamiento en los casos de uso previstos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/yadavkapil7155/Olmo-3-7B-Instruct-heretic
-- Modelo base (DPO): https://huggingface.co/allenai/Olmo-3-7B-Instruct-DPO
-- Modelo original (Instruct): https://huggingface.co/allenai/Olmo-3-7B-Instruct
-- Herramienta Heretic: https://github.com/p-e-w/heretic
-- Dataset Dolci Instruct RL: https://huggingface.co/datasets/allenai/Dolci-Instruct-RL-7B
-- Articulo arXiv referenciado: https://arxiv.org/abs/2512.13961
-- Modelo base de preentrenamiento: https://huggingface.co/allenai/Olmo-3-1025-7B
+- Hugging Face: https://huggingface.co/yadavkapil7155/Olmo-3-7B-Instruct-heretic
+- Modelo base directo: https://huggingface.co/allenai/Olmo-3-7B-Instruct-DPO
+- Modelo original: https://huggingface.co/allenai/Olmo-3-7B-Instruct
+- Olmo-3-7B (preentrenamiento): https://huggingface.co/allenai/Olmo-3-1025-7B
+- Olmo-3-7B-Think: https://huggingface.co/allenai/Olmo-3-7B-Think
+- Dataset Dolci-Instruct-RL-7B: https://huggingface.co/datasets/allenai/Dolci-Instruct-RL-7B
+- Guías de uso responsable de Ai2: https://allenai.org/responsible-use
+- arXiv referenciado en las etiquetas: arxiv:2512.13961 (no verificado en la información disponible)

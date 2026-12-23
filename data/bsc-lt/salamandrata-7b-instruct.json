@@ -117,11 +117,10 @@
     "license:gpl-3.0",
     "text-generation-inference",
     "endpoints_compatible",
-    "deploy:azure",
     "region:eu"
   ],
   "likes": 30,
-  "downloads_30d": 1857,
+  "downloads_30d": 1902,
   "trending_score": 0,
   "parameters": 7768117248,
   "parameters_human": "7.77B",

@@ -2,110 +2,111 @@
 
 ## Resumen
 
-RightNow-Duplex-v0-MLX es una implementación nativa en MLX del modelo `RightNowAI/duplex-v0`, un sistema de audio a audio diseñado para gestionar el turno de palabra (turn-taking) en conversaciones habladas: detecta interrupciones del usuario y emite señales de retroalimentación (backchannel) en tiempo real. El autor de esta conversión es vanch007, que la publica bajo licencia Apache-2.0 y la orienta exclusivamente a Apple Silicon, eliminando cualquier dependencia de PyTorch, torchaudio, scipy o CUDA.
+RightNow-Duplex-v0-MLX es un port nativo a MLX de `RightNowAI/duplex-v0`, un componente de control de turnos y deteccion de interrupciones full-duplex para agentes de voz. El modelo combina un codificador de audio causal en streaming (38,78 M de parametros) con un controlador de interrupciones y backchannels (88,99 M de parametros), sumando unos 127,77 M de parametros y 489,69 MiB de pesos. Su proposito es decidir, en tiempo real y con latencia de 80 ms, cuando el agente debe escuchar, interrumpir o emitir senales de acompanamiento durante una conversacion hablada.
 
-El modelo no genera respuestas de voz por sí mismo: se compone de dos módulos, un codificador de audio causal en streaming (38,78 M de parámetros, 147,93 MiB) y un controlador de full-duplex (88,99 M de parámetros, 339,49 MiB), con un total de 489,69 MiB. Su función es decidir, frame a frame, si el asistente debe escuchar, responder, interrumpir o emitir un backchannel, lo que lo convierte en una pieza de infraestructura para agentes de voz más que en un modelo generativo completo.
+La relevancia de esta release es de ingenieria: elimina por completo las dependencias de PyTorch, torchaudio, scipy y CUDA, ejecutandose de forma nativa sobre GPU Metal de Apple Silicon. Incluye una correccion de precision de RoPE en `float64` que evita la deriva de `1,15e-02` a `pos=50000` del `mx.fast.rope` estandar, y un servidor WebSocket de tiempo real en el puerto 8791. No es un modelo de generacion de voz completo: solo aporta el encoder de audio y el controlador de turnos, y requiere un backbone de sintesis aparte.
 
-La relevancia de esta versión concreta es de ingeniería: corrige el desajuste numérico de RoPE en sesiones largas precalculando los ángulos en `float64`, evita el fallo del backend MPS de PyTorch y consigue un rendimiento en streaming de 80 ms por frame con un factor de tiempo real (RTF) de 0,087x sobre un Apple M3 Max, unas 2,9 veces más rápido que la versión PyTorch en CPU.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador de audio causal en streaming + controlador full-duplex (transformer con RoPE) |
-| Parámetros totales | 127,77 M (38.775.056 del codificador + 88.992.772 del controlador) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (streaming continuo; RoPE validado hasta pos=50000, ~33 minutos a 25 Hz) |
-| Tipos de cuantización | No disponible (pesos preservados sin pérdida en precisión original) |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors gestionados por MLX (repo de 0,5 GB) |
+| Arquitectura | Encoder de audio causal en streaming + controlador full-duplex (transformer con RoPE) |
+| Parametros totales | 127.767.828 (38.775.056 encoder + 88.992.772 controller) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (streaming por tramas de 80 ms; ventana `w` configurable, probada hasta 375 tramas) |
+| Tipos de cuantizacion | no disponible (pesos en precision nativa MLX; sin variantes GGUF ni cuantizadas publicadas) |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | MLX nativo (tensores MLX; repo de 0,5 GB; `encoder.json` y `controller.json` de referencia) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura se divide en dos componentes acoplados. El codificador de audio es causal y procesa el flujo de entrada en ventanas solapadas con un paso de 80 ms, generando representaciones frame a frame sin acceso al futuro (condición necesaria para streaming de baja latencia). El controlador full-duplex consume esas representaciones y produce logits sobre un conjunto reducido de clases de comportamiento conversacional (turno propio, solapamiento, backchannel, etc.), tal como reflejan los tests de paridad con 4 clases en solapamiento real.
+El modelo se compone de dos modulos encadenados. El primero es un encoder de audio causal en streaming de 38.775.056 parametros (147,93 MiB) que procesa audio a 16 kHz en tramas de 80 ms (25 Hz). El segundo es un controlador full-duplex de 88.992.772 parametros (339,49 MiB) que consume las representaciones del encoder y produce logits sobre clases de comportamiento conversacional (escucha, interrupcion, backchannel). La model card menciona un test con "4 classes" en el stream de overlap real, aunque no detalla la lista completa de clases.
 
-La conversión a MLX es numéricamente fiel: los 152 tensores del codificador y los 152 del controlador se preservan sin pérdida y se verifican contra `encoder.json` y `controller.json`. La innovación técnica destacable es el `RotaryCache` en `float64`: `mx.fast.rope` usa ángulos en `float32` y deriva 1,15e-02 en pos=50000, mientras que esta implementación precalcula los ángulos en `np.float64` y los pasa al kernel compilado de Metal SDPA, igualando a PyTorch `float64` con un error inferior a 1e-06 en pos=50000. No se dispone de información sobre el dataset de entrenamiento, el número de tokens ni el uso de RLHF o DPO en la información proporcionada.
+No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens, la composicion de datos ni si se aplico RLHF o DPO. La innovacion tecnica destacable de este port es la precision numerica: el `RotaryCache` precalcula angulos en `np.float64` y los pasa a `mx.fast.scaled_dot_product_attention` compilado en Metal, logrando una diferencia maxima absoluta inferior a `1e-06` frente al RoPE en `float64` de PyTorch a `pos=50000` (unos 33 minutos a 25 Hz). Ademas, corrige el crash de `duplex/streaming.py:_rope` en Apple MPS (`TypeError: Cannot convert a MPS Tensor to float64 dtype`). La paridad verificada con los checkpoints originales es exacta: 100 % de acuerdo de argmax en los cinco streams de prueba (46, 46, 129, 129 y 400 tramas).
 
 ## Capacidades
 
-- Detección de turno de palabra en tiempo real sobre audio de 16 kHz, con procesamiento en frames de 80 ms.
-- Detección de interrupciones (barge-in) del usuario durante la respuesta del asistente.
-- Emisión de backchannels (señales de escucha activa) en conversaciones solapadas.
-- Codificación de audio causal en streaming, apta para pipelines de baja latencia.
-- Servidor WebSocket en el puerto 8791 con backend de respuesta intercambiable (`MockEchoBackend`, `OMLXHTTPBackend`, `StepAudioBackend`).
-- Ejecución nativa en GPU Metal sin dependencias de PyTorch, torchaudio, scipy ni CUDA.
-- Compatibilidad numérica con la implementación PyTorch de referencia (concordancia de argmax del 100% en los flujos de prueba).
-- No incluye generación de voz: requiere un modelo de respuesta companion separado (Step-Audio-R1.1 o Step-Audio-2-mini).
+- Deteccion de turnos de palabra (turn-taking) en tiempo real con tramas de 80 ms.
+- Deteccion de interrupciones (barge-in) del usuario sobre la voz del agente.
+- Generacion de backchannels (senales de acompanamiento como "ajá", "mmm") en conversacion.
+- Procesamiento de audio causal en streaming, apto para pipelines de voz en vivo.
+- Controlador full-duplex con logits y probabilidades por clase, con argmax determinista.
+- Integracion con backends de sintesis mediante adaptadores: `MockEchoBackend`, `OMLXHTTPBackend` y `StepAudioBackend`.
+- Servidor WebSocket en tiempo real en el puerto 8791.
+- No incluye generacion de texto, razonamiento, codigo, vision, tool calling ni capacidades multilingues (solo ingles).
 
 ## Casos de uso
 
-- Agentes de voz en tiempo real: el controlador decide cuándo el asistente debe callar o responder, integrándose con un backend TTS/LLM mediante el servidor WebSocket del puerto 8791 para construir un agente conversacional completo de baja latencia.
-- Atención al cliente telefónica: la detección de interrupciones permite que el usuario corte al bot sin esperar a que termine la frase, mejorando la naturalidad en llamadas multi-turno.
-- Asistentes locales en Mac: al ejecutarse íntegramente en MLX sobre Apple Silicon, permite desplegar un detector de turno en un MacBook o Mac Studio sin GPU dedicada ni CUDA, con un consumo de memoria de unos 580 MiB.
-- Investigación en interacción conversacional: el modelo sirve como componente etiquetador de solapamientos y backchannels para anotar corpus de diálogo o evaluar sistemas de voz.
-- Reuniones y transcripción con diarización de turnos: el controlador puede marcar en un flujo de audio continuo los momentos de cambio de hablante y solapamiento para segmentar la transcripción.
-- Pruebas de integración de pipelines de voz: el `MockEchoBackend` permite validar la lógica de turn-taking y el servidor WebSocket en CI sin depender de un modelo de síntesis pesado.
-- Sistemas de accesibilidad: detección de pausas e interrupciones para interfaces de voz que deben reaccionar con rapidez a comandos del usuario.
+- Agentes de voz full-duplex en local: el controlador decide en 80 ms si el usuario ha terminado de hablar o si ha interrumpido, lo que permite construir un asistente conversacional que no habla por encima del usuario.
+- Atencion al cliente automatizada: combinado con un backbone de sintesis (por ejemplo `stepfun-ai/Step-Audio-2-mini`), gestiona conversaciones multi-turno con deteccion de barge-in, evitando que el bot ignore interrupciones del cliente.
+- Telefonia y call centers: el encoder causal en streaming procesa audio a 16 kHz con 6,958 ms de media por trama de 80 ms en M3 Max, lo que deja margen para el resto del pipeline en entornos de baja latencia.
+- Asistentes de voz en macOS/iOS: al ejecutarse en MLX sobre Metal sin dependencias de CUDA ni PyTorch, se integra en aplicaciones nativas de Apple Silicon con 581 MiB de `ru_maxrss`.
+- Transcripcion asistida con backchannels: el controlador puede emitir senales de acompanamiento durante dictados o reuniones largas, mejorando la percepcion de escucha activa.
+- Evaluacion y benchmarking de sistemas de voz: el servidor WebSocket con `--backend mock` permite probar el comportamiento de turnos sin un modelo de sintesis real, util en CI y pruebas de regresion.
+- Portabilidad de pipelines PyTorch a Apple Silicon: el repositorio sirve como referencia para migrar modelos de audio con RoPE a MLX manteniendo paridad numerica.
 
 ## Benchmarks y rendimiento
 
-Paridad numérica frente a la implementación PyTorch de referencia (extracto de la model card):
-
-| Flujo de prueba | Frames | Codificador `max_abs_diff` | Logits controlador `max_abs_diff` | Probs `max_abs_diff` | Concordancia argmax |
-|---|---:|---:|---:|---:|---:|
-| `prompt_af_heart_short.wav` (solo) | 46 | 1,29e-05 | 1,81e-05 | 1,49e-07 | 46/46 (100%) |
-| `prompt_af_heart_short.wav` (solapamiento) | 46 | 4,82e-05 | 3,34e-05 | 6,11e-06 | 46/46 (100%) |
-| `prompt_af_heart.wav` (solo, w=250) | 129 | 1,94e-05 | 2,10e-05 | 1,49e-07 | 129/129 (100%) |
-| `prompt_af_heart.wav` (solapamiento real, 4 clases) | 129 | 1,34e-04 | 2,19e-05 | 1,91e-06 | 129/129 (100%) |
-| Stream sintético de 32 s (w=375) | 400 | 7,39e-05 | 7,68e-05 | 1,70e-05 | 400/400 (100%) |
-
-Rendimiento en Apple M3 Max (30 frames de calentamiento + 400 frames estables de 80 ms):
+La model card no publica benchmarks de calidad (MMLU, HumanEval, GSM8K u otros), pero si benchmarks de rendimiento de inferencia en Apple M3 Max con 30 tramas de warmup y 400 tramas estables de 80 ms:
 
 | Motor | Carga (ms) | Media estable (ms / 80 ms) | p99 estable (ms) | RTF estable | Concurrencia 1 hilo | `ru_maxrss` (MiB) | `phys_footprint` (MiB) |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | PyTorch CPU (sin modificar) | 864,05 | 20,172 | 22,182 | 0,252x | 3,97 | 1052,02 | 850,17 |
-| PyTorch MPS (con parche RoPE) | 1041,20 | 17,241 | 29,151 | 0,216x | 4,64 | 1031,19 | 1394,24 |
+| PyTorch MPS (parche RoPE) | 1041,20 | 17,241 | 29,151 | 0,216x | 4,64 | 1031,19 | 1394,24 |
 | MLX puro (sin compilar) | 27,10 | 7,832 | 10,673 | 0,098x | 10,21 | 577,53 | 841,61 |
 | MLX puro (`mx.compile`) | 29,93 | 6,958 | 9,104 | 0,087x | 11,50 | 581,17 | 844,99 |
 
-La versión MLX compilada es 2,90x más rápida que PyTorch CPU y 2,48x más rápida que PyTorch MPS con parche, con una carga en frío entre 29 y 35 veces más rápida y un 44,8% menos de `ru_maxrss` frente a PyTorch CPU. No se han publicado resultados de benchmarks de calidad conversacional (tasa de acierto de turno, falsos positivos de interrupción) en la información disponible.
+Conclusiones declaradas por el autor: 2,90x mas rapido que PyTorch CPU y 2,48x que PyTorch MPS parcheado; carga en frio 29x-35x mas rapida; 44,8 % menos `ru_maxrss` que PyTorch CPU y 39,4 % menos `phys_footprint` que PyTorch MPS.
+
+Tabla de paridad numerica frente al checkpoint original:
+
+| Stream de prueba | Tramas | `max_abs_diff` encoder | `max_abs_diff` logits | `max_abs_diff` probs | Acuerdo argmax |
+|---|---:|---:|---:|---:|---:|
+| `prompt_af_heart_short.wav` (solo) | 46 | 1,29e-05 | 1,81e-05 | 1,49e-07 | 46/46 (100 %) |
+| `prompt_af_heart_short.wav` (overlap) | 46 | 4,82e-05 | 3,34e-05 | 6,11e-06 | 46/46 (100 %) |
+| `prompt_af_heart.wav` (solo, `w=250`) | 129 | 1,94e-05 | 2,10e-05 | 1,49e-07 | 129/129 (100 %) |
+| `prompt_af_heart.wav` (overlap real, 4 clases) | 129 | 1,34e-04 | 2,19e-05 | 1,91e-06 | 129/129 (100 %) |
+| Stream sintetico de 32 s (`w=375`) | 400 | 7,39e-05 | 7,68e-05 | 1,70e-05 | 400/400 (100 %) |
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: unos 580 MiB de `ru_maxrss` en ejecución con MLX, y 489,69 MiB de pesos en disco.
-- GPU recomendadas: Apple Silicon con Metal (validado en M3 Max); no requiere GPU NVIDIA ni CUDA.
-- Cabe en cualquier Mac con Apple Silicon (M1 o superior) con memoria unificada suficiente; no aplica a GPU de consumo NVIDIA por tratarse de una build MLX.
-- Opciones de despliegue: CLI `mlx-duplex` para inferencia sobre WAV, servidor WebSocket `mlx-duplex-server` en el puerto 8791, y backend de respuesta pluggable. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 6,958 ms de media por frame de 80 ms (RTF 0,087x) con `mx.compile`, p99 de 9,104 ms y concurrencia de 11,50 en un solo hilo.
-- Dependencias: Python 3.12 con `uv`; sin PyTorch, torchaudio, scipy ni runtime CUDA.
+- VRAM/unified memory: 489,69 MiB de pesos (147,93 MiB encoder + 339,49 MiB controller); `ru_maxrss` medido de 577,53-581,17 MiB y `phys_footprint` de 841,61-844,99 MiB en M3 Max.
+- GPU recomendadas: cualquier Apple Silicon con Metal (M1, M2, M3, M4); no hay soporte CUDA ni ROCm en esta release.
+- Cabe en consumer GPU: si, en todos los Mac con Apple Silicon; no aplica a GPU NVIDIA o AMD.
+- Opciones de despliegue: MLX puro (libreria `mlx`), CLI `mlx-duplex` y servidor WebSocket `mlx-duplex-server` en el puerto 8791; no hay soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 6,958 ms de media por trama de 80 ms con `mx.compile` (RTF 0,087x), p99 de 9,104 ms y concurrencia de 11,50 en un hilo; carga en frio de 29,93 ms.
+- Dependencias: Python 3.12, `uv` para el entorno virtual; cero dependencias de PyTorch, torchaudio, scipy o CUDA.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Función | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RightNow-Duplex-v0-MLX | 127,77 M | Streaming continuo | Control de turno full-duplex en Apple Silicon | Apache-2.0 | Hugging Face + GitHub |
-| RightNowAI/duplex-v0 (PyTorch) | 127,77 M | Streaming continuo | Control de turno full-duplex | Apache-2.0 | Hugging Face |
-| stepfun-ai/Step-Audio-R1.1 | No disponible (62,39 GiB en disco) | No disponible | Modelo de respuesta de voz companion | No disponible | Hugging Face |
-| stepfun-ai/Step-Audio-2-mini (`token2wav/`) | No disponible (1,15 GiB en disco) | No disponible | Sintetizador de voz companion | No disponible | Hugging Face |
+| RightNow-Duplex-v0-MLX | 127,77 M (encoder + controller) | Streaming 80 ms, ventana `w` configurable | 6,958 ms/trama en M3 Max (RTF 0,087x) | Apache-2.0 | MLX, Apple Silicon |
+| RightNowAI/duplex-v0 (origen PyTorch) | 127,77 M | Igual | 20,172 ms/trama CPU, 17,241 ms/trama MPS | Apache-2.0 | PyTorch, CPU/MPS |
+| stepfun-ai/Step-Audio-2-mini (`token2wav/`) | no disponible | no disponible | no disponible | no disponible | Backbone de sintesis complementario (1,15 GiB) |
+| stepfun-ai/Step-Audio-R1.1 | no disponible | no disponible | no disponible | no disponible | Backbone de sintesis complementario (62,39 GiB) |
 
-La comparación relevante es frente al original PyTorch: misma arquitectura y pesos, pero la build MLX elimina dependencias y mejora latencia y memoria en Apple Silicon. Los modelos Step-Audio son complementarios, no alternativas directas, ya que cubren la generación de respuesta que este modelo no incluye.
+La comparativa directa solo es posible frente al modelo origen, del que este port es una reimplementacion con paridad numerica y mejoras de rendimiento en Apple Silicon. Los modelos de Step Audio son backbones de sintesis complementarios, no alternativas equivalentes al controlador de turnos.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no hay evidencia de capacidades multilingües.
-- No genera voz ni texto de respuesta: es un controlador de turno que necesita un modelo companion para completar el pipeline.
-- No se documentan sesgos del dataset de entrenamiento ni evaluación de robustez ante acentos, ruido o dominios distintos al de validación.
-- Riesgo de falsos positivos o negativos en la detección de interrupciones en entornos ruidosos; no hay métricas de calidad publicadas para cuantificarlo.
-- La precisión de RoPE se degrada más allá de pos=50000 (~33 minutos a 25 Hz) en la implementación estándar; esta build lo corrige, pero no se documenta el comportamiento más allá de ese punto.
-- Dependencia exclusiva de Apple Silicon y Metal: no es desplegable en servidores con GPU NVIDIA ni en CPU convencional.
-- Aunque la licencia es Apache-2.0, conviene verificar las condiciones de los modelos companion (Step-Audio) antes de un uso comercial conjunto.
-- Repositorio con 45 descargas y 0 likes: ecosistema pequeño, sin garantías de mantenimiento a largo plazo.
+- Solo ingles: el modelo no soporta otros idiomas.
+- No es un modelo de generacion de voz: requiere un backbone de sintesis externo (`Step-Audio-R1.1` o `Step-Audio-2-mini`); sin el, solo produce decisiones de turno.
+- Dependencia exclusiva de Apple Silicon: no hay soporte para CUDA, ROCm ni CPU x86 en esta release.
+- Sin datos de entrenamiento publicados: no se conoce la composicion del dataset, el numero de tokens ni si hubo RLHF/DPO, lo que dificulta evaluar sesgos.
+- Riesgo de alucinacion no aplicable en el sentido generativo, pero si hay riesgo de falsos positivos y falsos negativos en la deteccion de interrupciones y backchannels, especialmente en audio ruidoso o con solapamiento de voces.
+- Ventana de contexto de streaming limitada: las pruebas cubren hasta 375 tramas (32 s); el comportamiento en sesiones muy largas depende de la correccion de RoPE en `float64`, pero no hay validacion publicada mas alla de `pos=50000`.
+- Licencia Apache-2.0 permisiva para uso comercial, pero el modelo base y los backbones complementarios tienen sus propias condiciones que deben verificarse.
+- Repositorio con 71 descargas y 0 likes: ecosistema y soporte comunitario muy limitados; el mantenimiento depende de un unico autor.
+- El servidor WebSocket expone adaptadores `MockEchoBackend`, `OMLXHTTPBackend` y `StepAudioBackend`; el backend `mock` no produce audio real y solo sirve para pruebas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/vanch007/RightNow-Duplex-v0-MLX
-- Modelo base original: https://huggingface.co/RightNowAI/duplex-v0
-- Repositorio GitHub (inferencia MLX, runtime de streaming de 80 ms y servidor WebSocket): https://github.com/vanch007/mlx-rightnow-duplex
-- Modelo companion Step-Audio-R1.1: https://huggingface.co/stepfun-ai/Step-Audio-R1.1
-- Modelo companion Step-Audio-2-mini: https://huggingface.co/stepfun-ai/Step-Audio-2-mini
+- Hugging Face: https://huggingface.co/vanch007/RightNow-Duplex-v0-MLX
+- Modelo base: https://huggingface.co/RightNowAI/duplex-v0
+- GitHub (inferencia MLX, runtime de streaming 80 ms y servidor WebSocket): https://github.com/vanch007/mlx-rightnow-duplex
+- Perfil del autor en Hugging Face: https://huggingface.co/vanch007
+- X (Twitter) del autor: https://x.com/vanchYe
+- Backbone complementario Step-Audio-R1.1: https://huggingface.co/stepfun-ai/Step-Audio-R1.1
+- Backbone complementario Step-Audio-2-mini: https://huggingface.co/stepfun-ai/Step-Audio-2-mini

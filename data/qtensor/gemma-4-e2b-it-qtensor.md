@@ -2,86 +2,85 @@
 
 ## Resumen
 
-`Qtensor/gemma-4-e2b-it-qtensor` es una versión cuantizada en FP8 del modelo `google/gemma-4-E2B-it`, publicada por el usuario Qtensor en Hugging Face. Se trata de una conversión de pesos a formato FP8 con kernels Triton para inferencia acelerada, orientada a despliegues en hardware de borde (edge AI) y entornos con memoria limitada. El repositorio emplea un código de modelado personalizado (`qtensor_gemma4`) que requiere `trust_remote_code=True` en `transformers`.
+Qtensor/gemma-4-e2b-it-qtensor es una version cuantizada en formato FP8 del modelo google/gemma-4-E2B-it, la variante instruct de 2B de parametros efectivos de la familia Gemma 4 de Google. El modelo ha sido producido por Qtensor aplicando su pipeline de compresion propietario (`qtensor_gemma4`) sobre los pesos originales, manteniendo el comportamiento conversacional y de razonamiento del modelo base mientras reduce el peso en disco y en memoria.
 
-El modelo base pertenece a la familia Gemma 4 de Google, en su variante E2B (orientada a eficiencia, del orden de 2.000 millones de parámetros efectivos), ajustada para instrucciones (sufijo `-it`). La cuantización a FP8 reduce el tamaño de los pesos respecto al modelo original, manteniendo la estructura de la arquitectura transformer del modelo base.
+El repositorio ocupa 10,4 GB y declara 3.498.106.147 parametros totales en los metadatos del Hub, lo que sugiere que el modelo base tiene mas parametros almacenados que los 2B "efectivos" que sugiere el sufijo E2B (probablemente por el uso de una arquitectura con parametros compartidos o embeddings de gran tamano). La cuantizacion FP8 con kernels Triton apunta a despliegues en hardware con soporte de FP8 (H100, L40S, Ada Lovelace) y a entornos edge con requisitos de memoria ajustados.
 
-La relevancia de esta ficha radica en que se trata de una publicación de terceros con acceso restringido (gated), licencia dual propia (`qtensor-dual-license`) y escasa documentación pública. Los datos disponibles en el Hub son limitados, por lo que muchos campos se marcan como "no disponible".
+Es relevante ahora porque combina un modelo de la generacion mas reciente de Gemma con una cuantizacion de baja precision orientada a produccion, e incluye codigo personalizado (`custom_code`) y kernels Triton, lo que permite evaluar el trade-off entre calidad y eficiencia en inferencia local o en servidores con aceleradores modernos. El acceso esta restringido (gated) en Hugging Face y la licencia es una licencia dual propia de Qtensor, no la licencia estandar de Gemma.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Gemma 4, variante E2B); código de modelado personalizado `qtensor_gemma4` |
-| Parámetros totales | 3.498.106.147 (metadatos del Hub; el modelo base se denomina E2B) |
-| Parámetros activos | no disponible |
+| Arquitectura | Transformer (familia Gemma 4), con codigo personalizado `qtensor_gemma4` |
+| Parametros totales | 3.498.106.147 (segun metadatos del Hub) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | FP8 (cuantización de pesos) con kernels Triton |
-| Idiomas soportados | inglés (`en` en tags); resto no disponible |
-| Licencia | `qtensor-dual-license` (etiquetada como `license:other`) |
-| Formato de pesos | safetensors |
+| Tipos de cuantizacion | FP8 (cuantizacion Qtensor con kernels Triton) |
+| Idiomas soportados | ingles (tag `en`); el resto no disponible |
+| Licencia | qtensor-dual-license (licencia dual propia, acceso gated) |
+| Formato de pesos | safetensors (libreria transformers, `custom_code`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo deriva de `google/gemma-4-E2B-it`, un modelo de la familia Gemma 4 de Google ajustado para instrucciones. La versión publicada por Qtensor aplica cuantización FP8 a los pesos y utiliza kernels Triton para ejecutar las operaciones en precisión reducida, lo que reduce la huella de memoria y puede mejorar el rendimiento en GPUs compatibles con FP8.
+El modelo es una cuantizacion del checkpoint google/gemma-4-E2B-it, que pertenece a la arquitectura transformer de la familia Gemma 4 de Google. Qtensor no ha reentrenado el modelo: parte de los pesos instruct originales y aplica su esquema de cuantizacion FP8 con kernels Triton (`qtensor_gemma4`), lo que implica que las capas lineales se almacenan en precision reducida y se ejecutan mediante kernels optimizados para FP8.
 
-No se dispone de información pública sobre el proceso de cuantización (calibración, capas cuantizadas, precisión de activaciones), los datos de entrenamiento del modelo base, ni sobre técnicas de alineación como RLHF o DPO. Tampoco se documentan innovaciones técnicas adicionales más allá de la propia cuantización FP8 y el uso de Triton.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre si el modelo base utilizo RLHF, DPO u otras tecnicas de alineacion. Tampoco se documentan innovaciones tecnicas adicionales mas alla de la propia cuantizacion y los kernels Triton. El tag `reasoning` sugiere que el modelo base incorpora capacidades de razonamiento (probablemente con etiquetas think, al estilo de otras variantes instruct recientes), pero no se detalla su funcionamiento en la informacion disponible.
 
 ## Capacidades
 
-- Generación de texto conversacional (pipeline `text-generation`, sufijo `-it` de ajuste a instrucciones).
-- Razonamiento y tareas de lenguaje general, heredadas del modelo base Gemma 4 E2B-it.
-- Capacidad de ejecución con kernels Triton y pesos FP8 para inferencia eficiente.
-- Soporte de `custom_code`: requiere cargar el código de modelado incluido en el repositorio.
-- Tool calling / function calling: no disponible en la información proporcionada.
+- Generacion de texto conversacional en ingles (pipeline `text-generation`, tag `conversational`).
+- Razonamiento explicito (tag `reasoning`), presumiblemente mediante etiquetas think en la salida.
+- Generacion de codigo y matematicas: no confirmado en la informacion disponible, aunque es esperable en la familia Gemma; se indica como no disponible.
+- Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: solo se declara inglés en los tags; resto no disponible.
-- Capacidades especiales (modo de razonamiento, visión, audio): no disponible.
+- Capacidades multilingues: limitadas al ingles segun los tags; no disponible para otros idiomas.
+- Capacidades especiales: cuantizacion FP8 con kernels Triton para inferencia eficiente; no se mencionan vision ni audio.
+- Integracion con `transformers` mediante `custom_code` (requiere `trust_remote_code=True`).
 
 ## Casos de uso
 
-- Inferencia en dispositivos de borde: la cuantización FP8 reduce el tamaño de los pesos frente al modelo original, lo que permite desplegar el modelo en equipos con memoria limitada (edge AI, según los tags del repositorio).
-- Asistentes conversacionales ligeros: al estar ajustado a instrucciones (`-it`), puede emplearse en chatbots de bajo consumo de recursos para tareas de diálogo general en inglés.
-- Prototipado en GPUs con soporte FP8: los kernels Triton permiten aprovechar la aceleración de hardware en GPUs compatibles, útil para entornos de desarrollo e investigación.
-- Evaluación de técnicas de cuantización: el repositorio sirve como referencia para estudiar el impacto de la cuantización FP8 sobre un modelo Gemma 4 E2B-it en tareas de generación de texto.
-- Generación de texto en pipelines de `transformers`: integrable mediante `trust_remote_code=True` en aplicaciones existentes basadas en la librería `transformers`.
-- Despliegue en entornos con restricciones de licencia dual: la licencia `qtensor-dual-license` debe revisarse antes de su uso comercial, por lo que es adecuado para proyectos que puedan cumplir sus términos.
+- Asistente conversacional en ingles para entornos con memoria limitada: el modelo, al estar cuantizado en FP8, reduce el peso en memoria respecto al checkpoint original y puede servir respuestas conversacionales en GPUs de gama media o en servidores con FP8 nativo.
+- Despliegue en edge AI: el tag `edge-ai` y la cuantizacion indican que el modelo esta pensado para dispositivos con restricciones de memoria; se usaria para tareas de generacion de texto en local sin depender de la nube.
+- Prototipado de pipelines de razonamiento: el tag `reasoning` permite usar el modelo en tareas de cadena de pensamiento (por ejemplo, resolucion de problemas paso a paso) en fase de investigacion, siempre que se acepte la licencia y el acceso gated.
+- Evaluacion de cuantizacion FP8: investigadores que comparan la degradacion de calidad entre el modelo base google/gemma-4-E2B-it y su version FP8 pueden usar este checkpoint como referencia para medir el impacto de la cuantizacion en benchmarks propios.
+- Servidores de inferencia con Triton: al incluir kernels Triton, el modelo se puede integrar en stacks que ya usan Triton para acelerar operaciones en GPU, aprovechando FP8 en hardware Ada/Hopper.
+- Generacion de texto en aplicaciones de bajo trafico: con 64 descargas y acceso gated, el modelo es adecuado para experimentacion interna o proyectos pequenos donde no se requiere un throughput elevado.
+- Fine-tuning ligero o adaptacion: al estar en safetensors y ser compatible con `transformers`, puede servir como base para LoRA/QLoRA en tareas especificas en ingles, aunque la licencia dual debe revisarse antes de uso comercial.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. El repositorio ocupa 10,4 GB; con pesos FP8 y ~3.500 millones de parámetros, la huella de pesos ronda los 3,5 GB en FP8, más overhead de activaciones y KV cache (estimación orientativa, no confirmada por el autor).
-- GPU recomendadas: no disponible. Los kernels Triton y FP8 sugieren GPUs con soporte FP8 (por ejemplo, serie H100 o Ada Lovelace), aunque no se documenta compatibilidad concreta.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True`; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: con 3.498.106.147 parametros en FP8 (1 byte por parametro) mas overhead de activaciones y KV cache, se estima un minimo de 4-6 GB de VRAM para el modelo en si; el repo ocupa 10,4 GB en disco, lo que sugiere que puede incluir pesos adicionales o metadatos. No se dispone de cifras oficiales.
+- GPU recomendadas: hardware con soporte nativo de FP8, como NVIDIA H100, L40S o GPUs Ada Lovelace (RTX 4090). En GPUs sin FP8 nativo, los kernels Triton pueden emular la operacion con menor rendimiento.
+- Cabe en consumer GPU: si, previsiblemente en RTX 4090 (24 GB) y GPUs con 8-12 GB o mas, siempre que los kernels Triton sean compatibles; no confirmado en la informacion disponible.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True` (requerido por `custom_code`); no se mencionan vLLM, llama.cpp, Ollama ni TGI, y el formato FP8 con codigo personalizado puede no ser compatible con todos ellos.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qtensor/gemma-4-e2b-it-qtensor | 3.498.106.147 (metadatos) | no disponible | qtensor-dual-license | Gated en Hugging Face |
-| google/gemma-4-E2B-it (base) | no disponible | no disponible | licencia de Gemma (no disponible en detalle) | Modelo base referenciado |
-| Otras cuantizaciones de Gemma 4 E2B-it | no disponible | no disponible | variable | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Qtensor/gemma-4-e2b-it-qtensor | 3.498.106.147 (FP8) | no disponible | qtensor-dual-license | Gated en HF | Cuantizacion FP8 con kernels Triton |
+| google/gemma-4-E2B-it | no disponible (modelo base) | no disponible | licencia Gemma (no confirmada) | Gated en HF | Checkpoint original sin cuantizar |
+| Otros modelos de ~2-3B en FP8 | no disponible | no disponible | variable | variable | No se dispone de datos comparativos en la informacion |
 
-No se dispone de datos suficientes para una comparativa cuantitativa con alternativas concretas.
+No se dispone de informacion suficiente para comparar con alternativas concretas de la misma categoria (mismo tamano o misma tarea) en parametros, contexto, rendimiento y licencia.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face para descargar el modelo.
-- Licencia `qtensor-dual-license` (etiquetada como `license:other`): deben revisarse los términos antes de cualquier uso comercial; no se detallan en la información disponible.
-- Requiere `trust_remote_code=True` y el código personalizado `qtensor_gemma4`, lo que implica ejecutar código de terceros.
-- La cuantización FP8 puede degradar la calidad respecto al modelo base original; no se han publicado evaluaciones que lo cuantifiquen.
-- Idiomas: solo se declara inglés; el rendimiento en otros idiomas no está documentado.
-- Riesgo de alucinación: no disponible (no hay evaluaciones publicadas).
-- Sesgos conocidos: no disponible.
-- Longitud de contexto no documentada, lo que limita la planificación de aplicaciones con ventanas largas.
-- Repositorio con muy baja adopción (58 descargas, 0 likes) y sin documentación técnica detallada.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible; al derivar de Gemma 4, hereda los sesgos del modelo base.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fiabilidad; como todo modelo generativo, puede producir contenido incorrecto.
+- Limitaciones de contexto o idioma: el tag de idioma es solo `en`; el soporte multilingue no esta confirmado y la longitud de contexto no se indica.
+- Restricciones de licencia: la licencia es `qtensor-dual-license`, una licencia dual propia de Qtensor distinta de la licencia estandar de Gemma; es necesario revisar los terminos antes de cualquier uso comercial. El acceso esta restringido (gated) en Hugging Face y requiere aceptar condiciones.
+- Caveats para produccion: el modelo requiere `custom_code` (`trust_remote_code=True`) y kernels Triton, lo que anade dependencias y riesgos de seguridad al ejecutar codigo remoto; la compatibilidad con servidores de inferencia estandar (vLLM, TGI, llama.cpp) no esta confirmada. El numero de descargas (64) y likes (0) indica una adopcion muy baja, por lo que no hay validacion comunitaria extensa.
+- La cuantizacion FP8 puede degradar la calidad respecto al modelo base; no se han publicado mediciones de esa degradacion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Qtensor/gemma-4-e2b-it-qtensor
-- Modelo base: https://huggingface.co/google/gemma-4-E2B-it
+- Modelo base: https://huggingface.co/google/gemma-4-E2B-it (referenciado en los metadatos)
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.

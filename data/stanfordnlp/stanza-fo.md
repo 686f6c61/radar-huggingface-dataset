@@ -2,51 +2,52 @@
 
 ## Resumen
 
-Stanza-fo es el paquete de modelos linguisticos de Stanza para el idioma feroes (codigo ISO `fo`), desarrollado por el Stanford NLP Group. Stanza es una coleccion de herramientas para el analisis linguistico de texto en crudo, que cubre desde la tokenizacion y el etiquetado morfosintactico hasta el analisis sintactico de dependencias y el reconocimiento de entidades nombradas. Este repositorio concreto contiene los pesos entrenados especificamente para el feroes y se distribuye con la libreria `stanza` como pipeline de `token-classification`.
+Stanza for Faroese (fo) es el paquete de modelos lingüísticos que la Universidad de Stanford (Stanford NLP Group) publica dentro del proyecto Stanza para el procesamiento del feroés, una lengua germánica insular hablada en las Islas Feroe. El repositorio se distribuye bajo el identificador `stanfordnlp/stanza-fo` y agrupa los modelos entrenados de la pipeline de Stanza para este idioma: tokenización, análisis morfológico, lematización, etiquetado POS, análisis de dependencias y reconocimiento de entidades nombradas.
 
-El modelo se publica bajo licencia Apache 2.0 y esta pensado para integrarse en flujos de procesamiento del lenguaje natural sobre feroes, un idioma de bajos recursos con aproximadamente 70.000 hablantes. La version del modelo es la 1.16.0, etiquetada como `v1.16.0` en el repositorio, y el paquete ocupa 2,7 GB, lo que refleja que incluye varios componentes (tokenizador, etiquetador, lematizador, parser y NER) empaquetados conjuntamente.
+No es un modelo generativo de lenguaje, sino un conjunto de modelos discriminativos de etiquetado de tokens y análisis sintáctico, empaquetados con la librería Stanza y su formato propio de pesos. Su relevancia radica en que el feroés es un idioma de bajos recursos con muy pocas herramientas NLP disponibles; Stanza ofrece una pipeline completa y mantenida, con versión etiquetada v1.16.0 y licencia Apache 2.0, que permite procesar texto feroés para tareas de análisis lingüístico en investigación y aplicaciones.
 
-No se trata de un modelo generativo ni de un LLM: es un conjunto de modelos discriminativos de etiquetado de tokens orientados a tareas de analisis linguistico estructurado. Su relevancia actual radica en que proporciona una via lista para produccion de anotar texto en feroes con componentes entrenados y mantenidos por un grupo de referencia en NLP.
+El repositorio ocupa aproximadamente 3,0 GB, lo que refleja el conjunto de modelos y recursos incluidos en el paquete. La información pública disponible no detalla la arquitectura interna de cada componente ni el volumen de datos de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelos neuronales de etiquetado de tokens de Stanza (tokenizador, etiquetador POS, lematizador, parser de dependencias y NER empaquetados) |
+| Arquitectura | no disponible (pipeline de modelos de etiquetado de tokens y análisis sintáctico de Stanza; arquitectura interna no detallada en la model card) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no aplica (no es un modelo MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | feroes (fo) |
+| Idiomas soportados | feroés (fo) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (distribuido como paquete de la libreria `stanza`, repositorio de 2,7 GB) |
+| Formato de pesos | formato propio de Stanza (librería `stanza`); no se indica safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-Stanza emplea una arquitectura de pipeline neuronal en la que cada etapa (tokenizacion, etiquetado de partes de la oracion, lematizacion, analisis de dependencias y reconocimiento de entidades) se resuelve con un modelo de etiquetado de tokens entrenado de forma supervisada sobre treebanks anotados. El paquete `stanza-fo` agrupa todos esos componentes para el feroes en un unico repositorio versionado (v1.16.0).
+La model card no documenta la arquitectura concreta de los componentes. Por la naturaleza del proyecto Stanza y la etiqueta `token-classification`, se trata de una pipeline de modelos discriminativos (etiquetado de tokens, análisis morfológico y dependency parsing) entrenados específicamente para el feroés. Stanza se describe en la propia card como una colección de herramientas para el análisis lingüístico de muchas lenguas humanas, desde texto bruto hasta análisis sintáctico y reconocimiento de entidades.
 
-La informacion proporcionada no detalla el numero de tokens de entrenamiento, la composicion exacta de los datos ni si se aplicaron tecnicas de ajuste como RLHF o DPO (no aplicables, en cualquier caso, a un modelo discriminativo de este tipo). Tampoco se especifican innovaciones tecnicas particulares mas alla del propio diseno del pipeline de Stanza. Todos estos datos deben considerarse no disponibles.
+No se proporcionan en la información disponible datos sobre el número de tokens de entrenamiento, la composición de los corpus utilizados, ni si se aplicaron técnicas de ajuste como RLHF o DPO (poco habituales en modelos discriminativos de este tipo). Tampoco se detallan innovaciones técnicas específicas. El repositorio se generó automáticamente mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`, y corresponde a la versión 1.16.0 de Stanza.
 
 ## Capacidades
 
-- Tokenizacion de texto en feroes.
-- Etiquetado de partes de la oracion (POS tagging) y rasgos morfologicos.
-- Lematizacion.
-- Analisis sintactico de dependencias (dependency parsing).
+- Tokenización de texto en feroés.
+- Análisis morfológico y lematización.
+- Etiquetado de partes de la oración (POS tagging) y rasgos morfológicos.
+- Análisis de dependencias sintácticas (dependency parsing).
 - Reconocimiento de entidades nombradas (NER).
-- Procesamiento por lotes de documentos mediante la libreria `stanza`.
-- No soporta generacion de texto, razonamiento, codigo, matematicas ni vision.
-- No soporta tool calling ni flujos de agentes.
-- Capacidad multilingue limitada al feroes en este repositorio (Stanza ofrece paquetes separados para otros idiomas).
+- Procesamiento de texto bruto a través de la pipeline de Stanza.
+- No dispone de generación de texto, razonamiento generativo, código, matemáticas ni capacidades multimodales.
+- No se documenta soporte de tool calling ni de agentes.
+- Capacidad multilingüe limitada al feroés (modelo específico de idioma).
 
 ## Casos de uso
 
-- Anotacion linguistica de corpus en feroes: el pipeline permite etiquetar POS, lemas y dependencias sobre grandes volumenes de texto para construir o ampliar treebanks y corpus anotados.
-- Extraccion de entidades en documentos feroeses: el componente NER identifica nombres de personas, organizaciones y lugares en textos administrativos o periodisticos.
-- Preprocesamiento para busqueda y recuperacion: la lematizacion y el etiquetado POS mejoran la normalizacion de terminos en motores de busqueda sobre contenido en feroes.
-- Analisis sintactico para investigacion linguistica: el parser de dependencias permite estudiar estructuras gramaticales del feroes de forma automatizada.
-- Enriquecimiento de datos para entrenamiento de otros modelos: las anotaciones generadas pueden servir como datos auxiliares o de evaluacion para modelos multilingues.
-- Procesamiento de documentacion oficial o legal en feroes: la tokenizacion y el etiquetado permiten estructurar y clasificar texto administrativo para tareas downstream.
+- Análisis lingüístico de corpus en feroés: investigadores pueden procesar textos feroeses para obtener lemas, categorías gramaticales y árboles de dependencias, algo poco cubierto por otras herramientas.
+- Construcción de corpus anotados: la pipeline permite generar anotaciones morfosintácticas automáticas que luego se revisan manualmente en proyectos de lingüística computacional.
+- Extracción de entidades en documentos feroeses: reconocimiento de nombres de personas, lugares y organizaciones en textos administrativos o periodísticos.
+- Indexación y búsqueda léxica: la lematización y el POS tagging facilitan la construcción de índices de búsqueda que normalizan formas flexionadas del feroés.
+- Preprocesamiento para pipelines de NLP descendentes: servir como capa base de tokenización y análisis para tareas como clasificación de texto o traducción automática en feroés.
+- Herramientas educativas y lexicográficas: apoyo a la creación de diccionarios o materiales didácticos mediante el análisis morfológico automático de ejemplos reales.
+- Procesamiento de contenido web o archivístico en feroés: normalización y análisis de texto bruto procedente de fuentes digitales.
 
 ## Benchmarks y rendimiento
 
@@ -54,35 +55,32 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio ocupa 2,7 GB en disco, por lo que la huella en memoria es moderada y en la mayoria de configuraciones cabe en GPU de consumo.
-- GPU recomendadas: no especificadas por el autor; al ser modelos de etiquetado de tokens de tamano contenido, es habitual que funcionen en GPU de gama media (por ejemplo, RTX 3060 o superiores) y en CPU.
-- Cabe en GPU de consumo: previsiblemente si, aunque el autor no publica requisitos oficiales.
-- Opciones de despliegue: libreria `stanza` (Python); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que estan orientadas a modelos generativos.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. El repositorio ocupa 3,0 GB en disco, pero no se detalla el desglose por componente ni los requisitos de memoria en ejecución.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: la librería Stanza (instalación vía pip) es la vía documentada; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma | Tareas | Licencia | Disponibilidad |
+| Modelo | Idioma | Tipo | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| stanza-fo | Feroes | Tokenizacion, POS, lematizacion, dependencias, NER | Apache 2.0 | Hugging Face / Stanza |
-| spaCy (modelos para lenguas nordicas) | Varios (no feroes de forma oficial) | Tokenizacion, POS, dependencias, NER | MIT | spaCy |
-| UDPipe (modelos de Universal Dependencies) | Multiples, incluido feroes segun treebank | Tokenizacion, POS, lematizacion, dependencias | Varía segun modelo | LINDAT |
+| stanfordnlp/stanza-fo | Feroés (fo) | Pipeline de etiquetado de tokens y análisis sintáctico | Apache 2.0 | Hugging Face y repositorio Stanza |
+| Otros paquetes de idioma de Stanza (p. ej. islandés, danés) | Idiomas nórdicos | Pipeline equivalente | Apache 2.0 | Hugging Face y repositorio Stanza |
+| Herramientas NLP específicas para feroés | Feroés | No disponible | No disponible | No disponible |
 
-No se dispone de datos de rendimiento comparativos en la informacion proporcionada.
+La información disponible no permite una comparativa cuantitativa con alternativas concretas; no se han encontrado datos de rendimiento ni de modelos comparables específicos para feroés en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente para feroes; no debe esperarse un comportamiento correcto en otros idiomas.
-- Al ser un modelo de bajos recursos, la cobertura y precision pueden ser menores que en idiomas con mas datos anotados.
-- Riesgo de errores en textos con ortografia no estandar, dominios especializados o lenguaje informal.
-- No es un modelo generativo: no produce texto libre ni razona; cualquier expectativa de ese tipo queda fuera de su alcance.
-- No se documentan sesgos especificos, pero los modelos entrenados sobre corpus limitados pueden heredar sesgos de las fuentes de anotacion.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones de los datos de entrenamiento subyacentes antes de un despliegue en produccion.
-- El repositorio pesa 2,7 GB, lo que implica requisitos de almacenamiento y tiempos de carga no triviales en entornos con recursos limitados.
+- Sesgos conocidos: no documentados en la model card; al entrenarse sobre corpus limitados de un idioma de bajos recursos, puede presentar sesgos derivados de la composición de dichos corpus.
+- Riesgo de alucinación: no aplica en el sentido generativo, pero sí puede producir etiquetas o análisis incorrectos en texto fuera de dominio o con ortografía no estándar.
+- Limitaciones de contexto o idioma: el modelo está especializado exclusivamente en feroés; no debe esperarse buen rendimiento en otros idiomas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial y modificación, con las obligaciones habituales de atribución y aviso de cambios.
+- Caveats para producción: el repositorio ocupa 3,0 GB y agrupa varios componentes; conviene verificar la versión de Stanza compatible (v1.16.0) y el formato de pesos propio de la librería. No se documentan métricas de precisión ni evaluación en dominios específicos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/stanfordnlp/stanza-fo
 - Sitio web de Stanza: https://stanfordnlp.github.io/stanza
 - Repositorio GitHub de Stanza: https://github.com/stanfordnlp/stanza
-- Repositorio de preparacion de modelos de Hugging Face: https://github.com/stanfordnlp/huggingface-models

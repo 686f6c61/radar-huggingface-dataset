@@ -2,70 +2,72 @@
 
 ## Resumen
 
-NeuroPlato Mouse Sensorium 2022 es un decodificador de actividad neuronal para corteza visual primaria (V1) de raton, desarrollado por NeuroPlato. El modelo recibe la actividad de miles de neuronas registrada mediante imagen de calcio de dos fotones y la proyecta a un espacio de embeddings compartido con imagenes, lo que permite identificar que imagen estaba viendo el animal entre 100 candidatas. Resuelve un problema clasico de neurociencia: la decodificacion cerebral a partir de respuestas neuronales ruidosas y de alta dimension.
+NeuroPlato Mouse Sensorium 2022 es un decodificador neuronal especializado en visión de ratón: lee la actividad de miles de neuronas de la corteza visual primaria (V1) registrada mediante imagen de calcio de dos fotones y determina qué imagen, de entre 100 candidatas, estaba viendo el animal. Lo desarrolla NeuroPlato y se publica como el decodificador detrás del resultado de Sensorium 2022 presentado en la Figura 5 de su artículo (arXiv:2612.24909).
 
-El modelo tiene 76.634.375 parametros en pesos completos y se distribuye en formato safetensors con licencia Apache 2.0. No es un modelo de lenguaje: su pipeline es `feature-extraction` y su libreria es `neuroplato`, orientada a investigacion en neurociencia. Su relevancia actual radica en que supera de forma clara a las lineas base habituales (regresion ridge sobre caracteristicas de redes profundas, decodificadores contrastivos, arquitecturas tipo POYO+) en el benchmark oficial Sensorium 2022, con un 92,2 % de top-1 promediando repeticiones y un 65,0 % en un solo ensayo.
+El modelo resuelve una tarea concreta de brain-decoding: mapear respuestas neuronales a un espacio compartido con las imágenes y seleccionar la más cercana. Con 76,6 millones de parámetros y un repositorio de 0,3 GB, es un modelo compacto de extracción de características (pipeline `feature-extraction`) que se distribuye en formato safetensors bajo la librería `neuroplato`.
 
-La ficha se basa exclusivamente en la informacion publicada en el repositorio de Hugging Face y en la model card del autor.
+Su relevancia radica en el salto de rendimiento frente a líneas base clásicas: alcanza un 92,2 % de top-1 promediando repeticiones (frente al 85,0 % de la mejor línea base con regresión ridge) y un 65,0 % en un único ensayo, muy por encima de arquitecturas como POYO+ entrenada desde cero (19,1 %) o regresiones sobre características de CLIP ViT-H/14 (7,3 %).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (decodificador neuronal; la model card no detalla la arquitectura interna) |
+| Arquitectura | No disponible (decodificador neuronal; la model card no detalla la arquitectura interna) |
 | Parametros totales | 76.634.375 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; entrada variable segun numero de neuronas y presentaciones) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
-| Licencia | Apache 2.0 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (modelo no lingüístico) |
+| Licencia | MITNC-1.0 (etiquetada como `other` en el Hub) |
 | Formato de pesos | safetensors |
+| Libreria | neuroplato |
+| Pipeline | feature-extraction |
+| Tamano del repositorio | 0,3 GB |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe en detalle la arquitectura interna del decodificador. Se sabe que el modelo mapea las respuestas neuronales de un raton a un espacio compartido con imagenes y selecciona la imagen mas cercana entre 100 candidatas. El pipeline incluye un paso de estandarizacion por raton (`standardize`) que convierte presentaciones x neuronas en imagenes x neuronas, seguido de un paso de embedding (`embed`) que produce la representacion de la actividad cerebral.
+La model card no describe la arquitectura interna del decodificador más allá de su función: transforma las respuestas neuronales de un ratón a un espacio compartido con las imágenes y selecciona la imagen más cercana entre 100 candidatas. El modelo se entrenó sobre el conjunto de datos Sensorium 2022, con grabaciones de imagen de calcio de dos fotones en V1 de ratón, y se compara en la propia model card con alternativas como regresión ridge, un MLP contrastivo y la arquitectura POYO+ entrenada desde cero.
 
-El entrenamiento se realizo sobre el conjunto de datos Sensorium 2022, con grabaciones de cuatro ratones (identificadores 21067-10-18, 22846-10-16, 23343-5-17 y 23656-14-22). La model card indica que todas las comparativas usan las mismas imagenes y respuestas de entrenamiento y el mismo conjunto de 100 imagenes de test. No se especifica el numero de tokens ni la composicion del dataset, ni si hubo tecnicas de ajuste como RLHF o DPO (no aplicables a este tipo de modelo). Tres ejecuciones de entrenamiento con semillas distintas produjeron 92,2 %, 91,5 % y 93,5 % de top-1 promediado; el checkpoint publicado corresponde a la primera.
+Un detalle metodológico relevante es que el decodificador se entrena de forma compartida entre los cuatro ratones del conjunto de test (la línea base contrastiva MLP y POYO+ también comparten red), mientras que las líneas base ridge se ajustan por ratón. La model card indica además que el modelo generaliza a un quinto ratón no visto (23964) sin actualizar pesos, con un 59 % de top-1, aunque una regresión ridge ajustada con los datos de entrenamiento de ese mismo ratón alcanza el 85 %, por lo que para un animal nuevo sigue siendo preferible ajustar un decodificador propio.
 
 ## Capacidades
 
-- Decodificacion de imagenes a partir de actividad de calcio en V1 de raton: identifica la imagen vista entre 100 candidatas.
-- Extraccion de embeddings de actividad cerebral en un espacio compartido con imagenes.
-- Estandarizacion de respuestas neuronales por raton para normalizar la entrada.
-- Evaluacion en dos regimenes: promediando repeticiones de la misma imagen y en un solo ensayo (single trial).
-- Generalizacion limitada a un raton no visto en entrenamiento (raton 23964): 59 % top-1 promediado y 28,6 % en single trial sin actualizar pesos.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: no es un modelo de lenguaje.
-- No dispone de modo de vision, audio ni thinking mode.
+- Decodificación de imágenes a partir de actividad neuronal de V1 de ratón (imagen de calcio de dos fotones).
+- Identificación top-1 y top-5 entre 100 imágenes candidatas.
+- Funcionamiento en dos regímenes: promediando repeticiones de la misma presentación (92,2 % top-1) y en un único ensayo (65,0 % top-1).
+- Extracción de características (pipeline `feature-extraction`) para integrarse en pipelines de análisis neurocientífico.
+- Generalización a un ratón no visto en entrenamiento sin reentrenamiento (59 % top-1, 28,6 % en un único ensayo).
+- No dispone de capacidades de generación de texto, código, matemáticas, visión artificial clásica, tool calling, agentes ni multilingüismo: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Decodificacion de imagenes en experimentos de neurociencia: el modelo permite inferir que estimulo visual estaba viendo un raton a partir de la actividad de V1 registrada con imagen de calcio, con un 92,2 % de top-1 promediando repeticiones.
-- Analisis de representaciones neuronales: los embeddings de actividad cerebral permiten comparar representaciones entre ratones, condiciones experimentales o sesiones, al proyectar la actividad a un espacio compartido con imagenes.
-- Validacion de pipelines de registro: sirve como referencia para comprobar la calidad de grabaciones de imagen de calcio, ya que una caida en el top-1 puede indicar problemas de registro o de segmentacion de neuronas.
-- Investigacion sobre generalizacion entre individuos: el modelo permite estudiar hasta que punto un decodificador entrenado en cuatro ratones transfiere a un quinto animal no visto (59 % top-1 promediado), lo que es util para disenar estudios con menos datos por animal.
-- Reproduccion de resultados publicados: el script `examples/05_mouse_sensorium2022.py` reproduce la tabla por raton de la model card (87 / 91 / 95 / 96, media 92,25 %), lo que facilita la verificacion independiente.
-- Comparacion de metodos de decodificacion: el modelo sirve como linea base fuerte frente a regresion ridge, decodificadores contrastivos y arquitecturas tipo POYO+ en el benchmark Sensorium 2022.
-- Estudio de decodificacion en single trial: con un 65,0 % de top-1 en un solo ensayo, es adecuado para escenarios donde no se pueden promediar repeticiones de la misma imagen.
+- Decodificación de estímulos visuales en experimentos de neurociencia: el modelo permite inferir qué imagen se presentó a un ratón a partir de las respuestas de calcio registradas, sustituyendo análisis manuales y ofreciendo una métrica objetiva de cuánta información visual contiene la actividad de V1.
+- Evaluación de la calidad de grabaciones de imagen de calcio: comparar el top-1 obtenido por el modelo con los valores de referencia de la model card (87 %, 91 %, 95 % y 96 % por ratón) sirve para detectar sesiones con registros degradados o con neuronas mal segmentadas.
+- Línea base para nuevos decodificadores: al ser un checkpoint público con métricas reproducibles, se usa como referencia contra la que comparar arquitecturas propias en la tarea Sensorium 2022, tal como la model card hace con ridge, MLP contrastivo y POYO+.
+- Estudio de la representación visual en V1: analizando qué imágenes se confunden entre sí, los investigadores pueden caracterizar qué rasgos visuales codifica la corteza visual primaria del ratón.
+- Validación de pipelines de análisis: el script `examples/05_mouse_sensorium2022.py` descarga los pesos, lee las cinco grabaciones oficiales y reproduce la tabla de resultados (87/91/95/96, media 92,25 %), lo que lo convierte en una prueba de integración para entornos de análisis.
+- Transferencia a nuevos animales: el rendimiento del 59 % en el ratón 23964 sin reentrenamiento permite estimar rápidamente si un decodificador compartido es suficiente para una nueva cohorte o si conviene ajustar un modelo específico por animal.
+- Investigación en interfaces cerebro-máquina experimentales: el enfoque de mapear actividad neuronal a un espacio de imágenes compartido es un patrón reutilizable para tareas de decodificación en otros modelos animales.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el model-index y en la model card. Tarea: identificacion de imagen a partir de imagen de calcio en V1 de raton (1 entre 100), conjunto Sensorium 2022, split test. Los valores son la media de 4 ratones.
+Resultados declarados por el autor en la model card (no verificados de forma independiente). Tarea: identificación de imagen entre 100 candidatas a partir de imagen de calcio de V1 de ratón, conjunto de test oficial de Sensorium 2022.
 
-| Metodo | Top-1 promediado | Top-1 single trial |
+| Metodo | Top-1 promediado | Top-1 unico ensayo |
 |---|---:|---:|
 | NeuroPlato (este modelo) | 92,2 % | 65,0 % |
 | Ridge regression → caracteristicas de imagen NeuroPlato | 85,0 % | 53,7 % |
-| Decodificador MLP contrastivo → caracteristicas de imagen NeuroPlato | 79,4 % | 43,9 % |
+| MLP contrastivo → caracteristicas de imagen NeuroPlato | 79,4 % | 43,9 % |
 | Ridge regression → AlexNet conv3 | 69,8 % | 49,0 % |
 | Ridge regression → CORnet-S V1 | 56,8 % | 38,6 % |
 | Ridge regression → ResNet-50 layer 3 | 37,0 % | 21,8 % |
-| Arquitectura POYO+ entrenada desde cero | 19,1 % | 30,3 % |
-| Ridge regression → embedding CLIP ViT-H/14 | 7,3 % | 5,9 % |
+| POYO+ entrenada desde cero | 19,1 % | 30,3 % |
+| Ridge regression → CLIP ViT-H/14 | 7,3 % | 5,9 % |
 | Azar | 1,0 % | 1,0 % |
 
-Resultados por raton (top-1 promediado, top-5 y single trial):
+Rendimiento por ratón:
 
-| Raton (grabacion) | Top-1 NeuroPlato | Top-5 | Single trial | Top-1 ridge |
+| Raton (grabacion) | Top-1 | Top-5 | Unico ensayo | Ridge top-1 |
 |---|---:|---:|---:|---:|
 | 21067-10-18 | 87 % | 99 % | 57,9 % | 72 % |
 | 22846-10-16 | 91 % | 99 % | 64,6 % | 92 % |
@@ -73,48 +75,44 @@ Resultados por raton (top-1 promediado, top-5 y single trial):
 | 23656-14-22 | 96 % | 99 % | 76,7 % | 86 % |
 | Media | 92,2 % | 99,0 % | 65,0 % | 85,0 % |
 
-Datos adicionales de la model card:
-
-- Top-5 promediado: 99,0 % (azar 5 %).
-- Raton no visto (23964), sin actualizar pesos: 59 % top-1 promediado y 28,6 % single trial; una regresion ridge ajustada con los datos de entrenamiento de ese raton alcanza el 85 %.
-- Los modelos de codificacion (encoding) estilo Sensorium alcanzan 99,0 % promediado y 82,3 % single trial en el mismo test, pero requieren un codificador entrenado por raton y no producen embeddings de la actividad cerebral.
-- OmniMouse no se incluye en la comparativa de Sensorium 2022 porque sus datos de preentrenamiento incluyen las respuestas de test; en el dataset MTSD (100 imagenes), un decodificador sobre el nucleo congelado de OmniMouse alcanza 32,4 % top-1 frente al 42,6 % de un decodificador NeuroPlato entrenado en MTSD (no este checkpoint).
-- Las metricas del model-index figuran como no verificadas (`verified: false`).
+Notas adicionales de la model card: tres ejecuciones de entrenamiento con semillas distintas dan 92,2 %, 91,5 % y 93,5 %; este checkpoint es la primera. En el ratón no visto 23964 se obtiene 59 % top-1 (28,6 % en un único ensayo). Como referencia, un modelo de codificación estilo Sensorium (que predice respuestas neuronales a partir de la imagen) alcanza 99,0 % promediado y 82,3 % en un único ensayo, pero requiere un codificador entrenado por ratón y solo puede ordenar un conjunto fijo de imágenes candidatas, sin ofrecer un embedding de la actividad cerebral. La model card indica que OmniMouse no se incluye en la comparación porque sus datos de preentrenamiento incluyen las respuestas de test de Sensorium 2022; en un conjunto de calcio fuera de su preentrenamiento (MTSD, 100 imágenes), un decodificador sobre el núcleo congelado de OmniMouse alcanza 32,4 % top-1 frente al 42,6 % de un decodificador NeuroPlato entrenado en MTSD (checkpoint distinto de este).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Con 76,6 millones de parametros y un repositorio de 0,3 GB, el modelo es pequeno en terminos de pesos; la memoria real dependera del numero de neuronas y presentaciones procesadas por lotes.
-- GPU recomendadas: no disponible. El quickstart usa `device="cuda"`, por lo que se espera una GPU con CUDA; no se especifica modelo minimo.
-- Cabe en GPU de consumo: previsiblemente si, dado el tamano de los pesos, aunque no hay datos publicados que lo confirmen.
-- Opciones de despliegue: libreria `neuroplato` (instalacion con `python -m pip install ".[vision]"`), script `examples/05_mouse_sensorium2022.py` y API de Python (`MouseCalciumDecoder.from_pretrained`, `standardize`, `embed`, `identify`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- El repositorio ocupa 0,3 GB y el modelo tiene 76,6 millones de parámetros; en fp32 serían unos 0,3 GB de pesos, por lo que la inferencia cabe con holgura en cualquier GPU de consumo actual.
+- El ejemplo de la model card usa `from_pretrained(device="cuda")`, lo que indica soporte de GPU mediante PyTorch.
+- GPU recomendadas: no hay requisitos específicos publicados; por tamaño, cualquier GPU con al menos unos pocos GB de VRAM es suficiente, incluidas RTX 3060, RTX 4090, A100 o H100. La carga de las grabaciones de calcio (miles de neuronas por presentación) puede ser el factor dominante de memoria antes que los pesos.
+- No se publican opciones de despliegue alternativas (vLLM, llama.cpp, Ollama, TGI) ni cuantizaciones; el modelo se distribuye a través de la librería `neuroplato` y se instala con `python -m pip install ".[vision]"`.
+- No se publican cifras de latencia ni throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo / metodo | Parametros | Contexto | Top-1 promediado (Sensorium 2022) | Top-1 single trial | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| NeuroPlato Mouse Sensorium 2022 | 76.634.375 | no disponible | 92,2 % | 65,0 % | Apache 2.0 | Hugging Face |
-| Ridge regression → caracteristicas NeuroPlato | no disponible | no aplica | 85,0 % | 53,7 % | no disponible | linea base de la model card |
-| Decodificador MLP contrastivo → caracteristicas NeuroPlato | no disponible | no aplica | 79,4 % | 43,9 % | no disponible | linea base de la model card |
-| Ridge regression → AlexNet conv3 | no disponible | no aplica | 69,8 % | 49,0 % | no disponible | linea base de la model card |
-| POYO+ entrenado desde cero | no disponible | no disponible | 19,1 % | 30,3 % | no disponible | pesos preentrenados no publicos segun la model card |
-| OmniMouse | no disponible | no disponible | no comparable (fuga de datos de test) | no comparable | no disponible | no disponible |
+| Modelo / metodo | Parametros | Contexto | Top-1 promediado | Top-1 unico ensayo | Licencia | Disponibilidad |
+|---|---|---:|---:|---:|---|---|
+| NeuroPlato Mouse Sensorium 2022 | 76,6 M | No aplica | 92,2 % | 65,0 % | MITNC-1.0 | Pesos publicos en Hugging Face |
+| Ridge regression → caracteristicas NeuroPlato | No disponible | No aplica | 85,0 % | 53,7 % | No disponible | Linea base ajustada por raton |
+| MLP contrastivo → caracteristicas NeuroPlato | No disponible | No aplica | 79,4 % | 43,9 % | No disponible | Linea base compartida entre ratones |
+| POYO+ entrenada desde cero | No disponible | No aplica | 19,1 % | 30,3 % | No disponible | Pesos preentrenados no publicos |
+| Codificacion estilo Sensorium | No disponible | No aplica | 99,0 % | 82,3 % | No disponible | Requiere codificador por raton |
+| OmniMouse (nucleo congelado, MTSD) | No disponible | No aplica | 32,4 % | No disponible | No disponible | Excluido de Sensorium 2022 por fuga de datos |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos especificos en la model card.
-- Riesgo de alucinacion: no aplica en el sentido habitual de modelos generativos, pero la identificacion puede ser erronea; el rendimiento baja del 92,2 % al 65,0 % en single trial.
-- Generalizacion entre animales: en un raton no visto (23964) el top-1 cae al 59 % promediado y al 28,6 % en single trial; para un animal nuevo, ajustar un decodificador con sus propios datos (85 % con ridge) sigue siendo mejor opcion.
-- Limitaciones de contexto o idioma: no aplica; el modelo no procesa texto ni lenguaje natural.
-- Restricciones de licencia: Apache 2.0 permite uso comercial con las obligaciones de atribucion y aviso de licencia habituales; no se indican restricciones adicionales.
-- Caveats para produccion: las metricas del model-index estan marcadas como no verificadas; el modelo depende de la disponibilidad de los datos Sensorium 2022 (descarga desde GIN) y de la libreria `neuroplato`; no se documentan cuantizaciones ni requisitos de hardware; el checkpoint corresponde a una de tres ejecuciones con semillas distintas (92,2 %, 91,5 % y 93,5 %), por lo que existe variabilidad entre entrenamientos.
+- Los resultados de benchmarks son declarados por el autor y figuran como no verificados; no hay validación independiente publicada.
+- El modelo está especializado en una tarea y un conjunto de datos concretos (Sensorium 2022, V1 de ratón con imagen de calcio de dos fotones); no es un modelo generalista ni transferible sin más a otras modalidades de registro o a otros modelos animales.
+- En un ratón no visto en entrenamiento el rendimiento cae al 59 % top-1 (28,6 % en un único ensayo), por debajo del 85 % que consigue una regresión ridge ajustada con los datos de ese mismo animal; para cohortes nuevas conviene reentrenar.
+- En un único ensayo el rendimiento es sustancialmente menor (65,0 % frente a 92,2 % promediando repeticiones), lo que limita aplicaciones en tiempo real con una sola presentación.
+- La licencia MITNC-1.0 está etiquetada como `other` en el Hub; las condiciones exactas de uso comercial deben consultarse en el archivo LICENSE del repositorio, no asumirse equivalentes a MIT.
+- No se documentan sesgos, límites de contexto ni idiomas porque el modelo no procesa texto ni lenguaje.
+- La model card advierte de que OmniMouse no es comparable en Sensorium 2022 por incluir respuestas de test en su preentrenamiento; cualquier comparación futura debe comprobar la posible fuga de datos.
+- No se especifican requisitos de versión de PyTorch, CUDA ni de la librería `neuroplato`, ni se documenta el formato de las entradas de calcio más allá de la firma `standardize(recording, responses, groups)`.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/NeuroPlato/neuroplato-mouse-sensorium2022
-- Paper (arXiv 2612.24909): https://arxiv.org/abs/2612.24909
-- Paper de referencia (arXiv 2206.08666): https://arxiv.org/abs/2206.08666
+- Modelo en Hugging Face: https://huggingface.co/NeuroPlato/neuroplato-mouse-sensorium2022
+- Articulo (arXiv:2612.24909): https://arxiv.org/abs/2612.24909
+- Articulo Sensorium 2022 (arXiv:2206.08666): https://arxiv.org/abs/2206.08666
 - Pagina del proyecto: https://neuroplato.github.io
-- Codigo en GitHub: https://github.com/NeuroPlato/NeuroPlato
-- Dataset Sensorium 2022: https://gin.g-node.org/cajal/Sensorium2022
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Repositorio de codigo: https://github.com/NeuroPlato/NeuroPlato
+- Licencia: https://huggingface.co/NeuroPlato/neuroplato-mouse-sensorium2022/blob/main/LICENSE
+- Conjunto de datos Sensorium 2022: https://gin.g-node.org/cajal/Sensorium2022

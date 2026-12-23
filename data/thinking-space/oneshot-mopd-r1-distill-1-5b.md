@@ -2,99 +2,106 @@
 
 ## Resumen
 
-OneShot-MOPD-R1-Distill-1.5B es un ajuste fino del modelo DeepSeek-R1-Distill-Qwen-1.5B desarrollado por Thinking-Space mediante destilación on-policy con múltiples profesores (Multi-Teacher On-Policy Distillation, MOPD). El objetivo del trabajo es demostrar que es posible mejorar de forma apreciable las capacidades de razonamiento, código e instrucciones con un único prompt de entrenamiento por dominio (uno de matemáticas, uno de código y uno de instrucción general), en lugar de requerir grandes volúmenes de datos.
+OneShot-MOPD-R1-Distill-1.5B es un modelo de lenguaje de 1.777 millones de parametros desarrollado por Thinking-Space, obtenido mediante destilacion on-policy multi-profesor (MOPD) a partir de DeepSeek-R1-Distill-Qwen-1.5B. El modelo se entrena con un unico prompt por dominio (matematicas, codigo e instruction following, en proporcion 1:1:1) y tres profesores especializados, lo que lo convierte en una demostracion practica de destilacion on-policy con un solo ejemplo de entrenamiento por tarea.
 
-El modelo mantiene la arquitectura Qwen2 del estudiante base, con 1.777.088.000 parámetros totales y pesos en formato safetensors. Se entrenó durante 300 pasos con 64 rollouts por paso y una tasa de aprendizaje de 1e-6 (AdamW), con longitud máxima de prompt de 4.096 tokens y de respuesta de 7.680 tokens. El resultado es un modelo compacto de 1.5B que mejora el promedio de tres dominios de 43,5 a 50,1 puntos, acercándose a los profesores especializados (55,4) y siendo relevante para despliegues con recursos limitados.
+La arquitectura subyacente es Qwen2 (transformer decoder-only denso) con 1.777.088.000 parametros en pesos completos, contexto de entrenamiento de hasta 4.096 tokens de prompt y 7.680 de respuesta, y soporte para ingles y chino. Se distribuye en formato safetensors bajo licencia MIT, con 175 descargas y sin likes en el momento de la consulta.
 
-La ficha se publica bajo licencia MIT y está orientada a generación de texto con razonamiento en inglés y chino, con soporte de etiquetas think heredadas de la familia R1.
+Su relevancia actual reside en el metodo: el paper asociado (arXiv:2609.04172) propone repensar la destilacion on-policy mostrando que un solo ejemplo por dominio, combinado con profesores especializados, mejora de forma medible el rendimiento del estudiante en MATH-500, AMC 2023, AIME 2025, LiveCodeBench v6 y Multi-IF frente al modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen2 (transformer decoder-only) |
+| Arquitectura | Transformer decoder-only (Qwen2) |
 | Parametros totales | 1.777.088.000 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (max prompt 4.096 / max response 7.680 en entrenamiento) |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; cuantizaciones GGUF/AWQ no publicadas) |
-| Idiomas soportados | en, zh |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 4.096 tokens de prompt / 7.680 de respuesta en entrenamiento; no se especifica la ventana maxima de inferencia |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada |
+| Idiomas soportados | Ingles (en) y chino (zh) |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de DeepSeek-R1-Distill-Qwen-1.5B, un transformer decoder-only de la familia Qwen2 con 1.777.088.000 parámetros, ajustado previamente por DeepSeek a partir de razonamiento de R1. Sobre esa base, Thinking-Space aplica destilación on-policy con múltiples profesores (MOPD) usando tres profesores especializados: JustRL-DeepSeek-1.5B para matemáticas, Nemotron-Research-Reasoning-Qwen-1.5B-v2 para código y UltraData-IF-1.5B para instrucciones. La destilación se realiza a nivel de token muestreado (sampled-token).
+El modelo parte de DeepSeek-R1-Distill-Qwen-1.5B, un transformer decoder-only denso de la familia Qwen2 con 1.777 millones de parametros. Sobre esa base se aplica destilacion on-policy multi-profesor (MOPD) con muestreo de tokens: el estudiante genera rollouts y se alinea con la distribucion de tres profesores especializados segun el dominio. Los profesores son JustRL-DeepSeek-1.5B para matematicas, Nemotron-Research-Reasoning-Qwen-1.5B-v2 para codigo y UltraData-IF-1.5B para instruction following.
 
-El entrenamiento utiliza un único prompt por dominio (Math / Code / IF en proporción 1:1:1), 300 pasos, 64 rollouts por paso y una tasa de aprendizaje de 1e-6 con AdamW. La longitud máxima de prompt es de 4.096 tokens y la de respuesta de 7.680. El checkpoint publicado corresponde al paso 300. La innovación principal es metodológica: demostrar que la destilación on-policy multi-profesor puede producir ganancias sustanciales con un solo ejemplo de entrenamiento por dominio, reduciendo drásticamente el coste de datos frente a enfoques tradicionales.
+El entrenamiento utiliza un unico prompt por dominio (matematicas, codigo e IF en proporcion 1:1:1), 300 pasos, 64 rollouts por paso, optimizador AdamW con tasa de aprendizaje 1e-6 y longitudes maximas de 4.096 tokens de prompt y 7.680 de respuesta. El checkpoint publicado corresponde al paso 300. La innovacion tecnica destacable es precisamente la eficiencia del metodo: un solo ejemplo de entrenamiento por dominio es suficiente para mejorar de forma consistente al estudiante en los benchmarks evaluados, lo que reduce drasticamente el coste de datos frente a enfoques de destilacion clasicos.
 
 ## Capacidades
 
-- Generación de texto y razonamiento paso a paso con etiquetas think heredadas de la familia R1.
-- Razonamiento matemático: resolución de problemas de competición (MATH-500, AMC 2023, AIME 2025).
-- Generación de código: funciones y programas, evaluado en LiveCodeBench v6.
-- Seguimiento de instrucciones multilingüe (Multi-IF, 8 idiomas en la evaluación).
-- Conversación multi-turno mediante plantilla de chat (apply_chat_template).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible explícitamente, aunque el modo de razonamiento heredado lo facilita.
-- Capacidades multilingües: inglés y chino declarados; la evaluación Multi-IF cubre 8 idiomas.
-- Capacidades especiales: modo de razonamiento con etiquetas think; sin visión ni audio.
+- Generacion de texto y razonamiento en dominios matematicos, con mejoras notables en MATH-500, AMC 2023 y AIME 2025 respecto al modelo base.
+- Generacion de codigo, evaluada en LiveCodeBench v6, con soporte para instrucciones de programacion en Python y otros lenguajes.
+- Instruction following multi-turno y multilingue, evaluado en Multi-IF con 8 idiomas en el turno final.
+- Modo de razonamiento con etiquetas think heredado de la familia DeepSeek-R1, que permite separar el razonamiento interno de la respuesta final.
+- Soporte de conversacion multi-turno mediante plantilla de chat (`apply_chat_template`).
+- Capacidades multilingues limitadas a ingles y chino segun los metadatos del modelo.
+- No se documenta soporte de tool calling, function calling, vision, audio ni agentes multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Tutoría matemática automatizada: el modelo resuelve problemas de nivel MATH-500 y AMC con precisión del 88,44 y 80,94 respectivamente, por lo que puede usarse en plataformas de refuerzo educativo que necesitan explicaciones paso a paso en inglés o chino.
-- Generación de código en pipelines de desarrollo: con 22,86 en LiveCodeBench v6, es adecuado para autocompletado de funciones, generación de tests unitarios y revisión de fragmentos en entornos con presupuesto de GPU reducido.
-- Asistentes de instrucciones multilingües: su rendimiento en Multi-IF (27,38 en el último turno, 8 idiomas) lo hace útil para chatbots que deben seguir instrucciones compuestas en varios idiomas.
-- Despliegue en edge o entornos con una sola GPU consumer: al tener 1.5B parámetros, cabe en GPUs de 8-16 GB con cuantización, lo que permite servir razonamiento matemático y de código en local.
-- Evaluación de técnicas de destilación: investigadores pueden reproducir el experimento One-Shot MOPD con un único prompt por dominio y comparar contra el estudiante base.
-- Prototipado rápido de agentes de razonamiento: el modo think permite encadenar pasos intermedios en tareas de planificación y resolución de problemas antes de emitir la respuesta final.
-- Filtrado y clasificación de contenido técnico: puede usarse para etiquetar problemas matemáticos o fragmentos de código en inglés y chino con coste de inferencia bajo.
+- Tutoria matematica automatizada: el modelo puede resolver problemas de competicion (AMC, AIME) y explicar el razonamiento paso a paso gracias a su modo think, con un rendimiento de 31,04 en AIME 2025 y 88,44 en MATH-500, adecuado para asistencia educativa en niveles preuniversitarios.
+- Generacion de codigo asistida en entornos de desarrollo: con 22,86 en LiveCodeBench v6, puede emplearse como autocompletado o generador de funciones en pipelines de revision de codigo, aunque su tamano de 1.5B lo hace mas apto para tareas acotadas que para repositorios completos.
+- Clasificacion y seguimiento de instrucciones en produccion: su rendimiento de 27,38 en Multi-IF (8 idiomas) permite usarlo en tareas de enrutamiento de peticiones o extraccion estructurada con instrucciones complejas.
+- Despliegue en entornos con recursos limitados: al ser un modelo de 1.5B con licencia MIT, es viable en GPUs de consumo (por ejemplo, RTX 4090 o superiores) y en servicios de inferencia como TGI o vLLM, lo que facilita su integracion en aplicaciones on-premise.
+- Investigacion en destilacion on-policy: el checkpoint sirve como referencia reproducible para estudiar el efecto de un solo ejemplo por dominio y de profesores especializados en la alineacion del estudiante.
+- Generacion de contenido en ingles y chino: su soporte bilingue permite tareas de redaccion, resumen o traduccion asistida entre ambos idiomas, aunque sin garantias de calidad fuera de esos dos idiomas.
+- Evaluacion comparativa de metodos de destilacion: al publicarse el checkpoint en el paso 300 junto con el paper, es util como linea base para comparar tecnicas de distillation en modelos pequenos.
 
 ## Benchmarks y rendimiento
 
 | Dominio | Benchmark | Estudiante base | OneShot-MOPD-R1-Distill-1.5B | Profesor del dominio |
 |---|---|---:|---:|---:|
-| Matemáticas | MATH-500 | 83,93 | 88,44 | 91,47 |
-| Matemáticas | AMC 2023 | 70,31 | 80,94 | 88,43 |
-| Matemáticas | AIME 2025 | 22,92 | 31,04 | 38,33 |
-| Código | LiveCodeBench v6 | 19,43 | 22,86 | 30,10 |
-| Instrucciones | Multi-IF (8 idiomas, último turno) | 20,84 | 27,38 | 28,58 |
-| Global | Media de 3 dominios | 43,5 | 50,1 | 55,4 |
+| Matematicas | MATH-500 | 83,93 | 88,44 | 91,47 |
+| Matematicas | AMC 2023 | 70,31 | 80,94 | 88,43 |
+| Matematicas | AIME 2025 | 22,92 | 31,04 | 38,33 |
+| Codigo | LiveCodeBench v6 | 19,43 | 22,86 | 30,10 |
+| Instruction following | Multi-IF (8 idiomas, turno final) | 20,84 | 27,38 | 28,58 |
+| Global | Media | 43,5 | 50,1 | 55,4 |
+
+Los datos proceden de la model card del autor. El modelo mejora al estudiante base en todos los benchmarks, con un incremento medio de 6,6 puntos, y se acerca al profesor de dominio sin alcanzarlo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 3,6 GB en fp16/bf16 (1.777.088.000 parámetros × 2 bytes); en cuantización de 8 bits ronda 1,8-2 GB y en 4 bits aproximadamente 1-1,2 GB, más overhead de contexto.
-- GPU recomendadas: A100, H100 o L40S para servir en producción con lotes grandes; RTX 4090, RTX 3090 o RTX 4080 para uso individual.
-- Cabe en GPU consumer: sí, en cualquier GPU con 8 GB o más en fp16 y en GPUs de 6-8 GB con cuantización de 4 u 8 bits.
-- Opciones de despliegue: transformers (código de ejemplo en la model card), text-generation-inference (la model card incluye el tag text-generation-inference), endpoints compatibles; vLLM, llama.cpp y Ollama no están confirmados en la información disponible.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en precision completa (fp16/bf16): aproximadamente 3,6 GB de pesos mas overhead de activaciones y KV cache, en torno a 5-6 GB para contextos largos.
+- VRAM estimada en cuantizacion de 8 bits: alrededor de 2 GB; en 4 bits, alrededor de 1,2 GB (estimaciones orientativas, no publicadas por el autor).
+- GPU recomendadas: cualquier GPU con al menos 6 GB de VRAM para fp16; A100, H100 o L40S para despliegues de mayor throughput; RTX 4090, RTX 3090 o RTX 4080 son suficientes para uso en consumer.
+- Cabe en GPU de consumo: si, en tarjetas con 6 GB o mas en fp16 y en tarjetas con 4 GB o mas en cuantizacion de 4 bits.
+- Opciones de despliegue: transformers (referencia oficial), text-generation-inference (TGI, etiqueta `text-generation-inference` en el Hub), vLLM y llama.cpp/Ollama mediante conversion a GGUF (no se proporciona GGUF oficial).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | MATH-500 | LiveCodeBench v6 | Licencia | Disponibilidad |
-|---|---:|---|---:|---:|---|---|
-| OneShot-MOPD-R1-Distill-1.5B | 1,777B | no disponible | 88,44 | 22,86 | MIT | Hugging Face |
-| DeepSeek-R1-Distill-Qwen-1.5B (base) | 1,777B | no disponible | 83,93 | 19,43 | MIT (según el modelo base) | Hugging Face |
-| JustRL-DeepSeek-1.5B (profesor Math) | 1,5B | no disponible | 91,47 | no disponible | no disponible | Hugging Face |
-| Nemotron-Research-Reasoning-Qwen-1.5B-v2 (profesor Code) | 1,5B | no disponible | no disponible | 30,10 | no disponible | Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| OneShot-MOPD-R1-Distill-1.5B | 1,78B | 4.096 prompt / 7.680 respuesta (entrenamiento) | Media 50,1 en MATH-500, AMC 2023, AIME 2025, LiveCodeBench v6 y Multi-IF | MIT | Hugging Face (175 descargas) |
+| DeepSeek-R1-Distill-Qwen-1.5B | 1,78B | No disponible en la informacion | Media 43,5 en los mismos benchmarks | MIT (segun el modelo base) | Hugging Face |
+| JustRL-DeepSeek-1.5B | 1,5B (aprox.) | No disponible | 91,47 en MATH-500, 88,43 en AMC 2023, 38,33 en AIME 2025 | No disponible | Hugging Face |
+| Nemotron-Research-Reasoning-Qwen-1.5B-v2 | 1,5B (aprox.) | No disponible | 30,10 en LiveCodeBench v6 | No disponible | Hugging Face |
+| UltraData-IF-1.5B | 1,5B (aprox.) | No disponible | 28,58 en Multi-IF | No disponible | Hugging Face |
+
+La comparativa se limita a los modelos mencionados en la model card; no se dispone de datos de otros modelos de 1.5B de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se han documentado sesgos específicos en la información proporcionada; al derivar de Qwen2 y DeepSeek-R1, hereda los sesgos de sus datos de entrenamiento originales.
-- Riesgo de alucinación: presente como en cualquier modelo de 1.5B; los resultados en AIME 2025 (31,04) y LiveCodeBench v6 (22,86) indican margen de error considerable en tareas de razonamiento avanzado y código.
-- Limitaciones de contexto o idioma: la longitud de contexto efectiva no está publicada; el entrenamiento usó prompts de hasta 4.096 tokens y respuestas de hasta 7.680. Los idiomas declarados son inglés y chino; el resto de idiomas solo se evalúan en Multi-IF y sin garantía de calidad.
-- Restricciones de licencia: MIT, permite uso comercial con atribución; el modelo base DeepSeek-R1-Distill-Qwen-1.5B también es MIT según la información disponible.
-- Caveats para producción: el modelo se entrenó con un único prompt por dominio, por lo que su generalización fuera de los dominios Math, Code e IF no está validada. No se han publicado cuantizaciones oficiales (GGUF, AWQ, GPTQ) ni datos de latencia/throughput. El checkpoint corresponde al paso 300 y no se reporta una curva de entrenamiento completa.
-- El modelo no declara soporte de tool calling ni de visión; no debe asumirse su disponibilidad en producción.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion proporcionada; al derivar de DeepSeek-R1-Distill-Qwen-1.5B, hereda los sesgos del modelo base.
+- Riesgo de alucinacion: presente en tareas de generacion abierta y en dominios fuera de matematicas, codigo e instruction following, donde el entrenamiento no ha incidido.
+- Limitaciones de contexto: la ventana de entrenamiento es de 4.096 tokens de prompt y 7.680 de respuesta; no se especifica la ventana maxima de inferencia, por lo que conviene validar el comportamiento en contextos largos.
+- Limitaciones de idioma: solo se declaran ingles y chino; el rendimiento en castellano no esta garantizado ni evaluado.
+- Restricciones de licencia: licencia MIT, permisiva para uso comercial, con la obligacion de incluir el aviso de copyright y la licencia.
+- Caveats para produccion: el modelo se entrena con un unico prompt por dominio, por lo que su generalizacion fuera de las distribuciones de MATH-500, AMC, AIME, LiveCodeBench y Multi-IF no esta validada; se recomienda evaluacion propia antes de desplegarlo en tareas criticas.
+- No se documenta soporte de tool calling ni de agentes, lo que limita su uso en flujos que requieran invocacion de herramientas.
+- El checkpoint corresponde al paso 300 de un entrenamiento corto (300 pasos), por lo que no se ha explorado el efecto de entrenamientos mas largos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Thinking-Space/OneShot-MOPD-R1-Distill-1.5B
-- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B
-- Paper (arXiv): https://arxiv.org/pdf/2609.04172
-- Paper en Hugging Face: https://huggingface.co/papers/2609.04172
+- Paper (arXiv): https://arxiv.org/abs/2609.04172
+- PDF del paper: https://arxiv.org/pdf/2609.04172
+- Pagina del paper en Hugging Face: https://huggingface.co/papers/2609.04172
 - Repositorio GitHub: https://github.com/Thinking-Space/One-Shot-OPD
-- Colección One-Shot-OPD: https://huggingface.co/collections/Thinking-Space/one-shot-opd
-- Profesor Math (JustRL-DeepSeek-1.5B): https://huggingface.co/hbx/JustRL-DeepSeek-1.5B
-- Profesor Code (Nemotron-Research-Reasoning-Qwen-1.5B-v2): https://huggingface.co/nvidia/Nemotron-Research-Reasoning-Qwen-1.5B-v2
-- Profesor IF (UltraData-IF-1.5B): https://huggingface.co/Thinking-Space/UltraData-IF-1.5B
-- Anuncio en X: https://x.com/HBX_hbx/status/2095716853196747175
+- Coleccion en Hugging Face: https://huggingface.co/collections/Thinking-Space/one-shot-opd
+- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B
+- Profesor de matematicas: https://huggingface.co/hbx/JustRL-DeepSeek-1.5B
+- Profesor de codigo: https://huggingface.co/nvidia/Nemotron-Research-Reasoning-Qwen-1.5B-v2
+- Profesor de instruction following: https://huggingface.co/Thinking-Space/UltraData-IF-1.5B
+- Anuncio en X/Twitter: https://x.com/HBX_hbx/status/2095716853196747175

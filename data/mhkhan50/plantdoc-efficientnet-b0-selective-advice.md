@@ -2,94 +2,96 @@
 
 ## Resumen
 
-PlantDoc Field Leaf-Disease Classifier with an "ask an agronomist" threshold es un conjunto de tres modelos EfficientNet-B0 (semillas 0, 1 y 2) preentrenados en ImageNet y ajustados sobre fotografías de campo del dataset PlantDoc, desarrollado por MHkhan50. Su salida es la media de las probabilidades softmax de los tres modelos, que asigna una de 28 clases de cultivo-enfermedad, junto con umbrales de confianza calibrados que deciden cuándo responder y cuándo derivar la imagen a un agrónomo.
+PlantDoc EfficientNet-B0 Selective Advice es un clasificador de imagenes para deteccion de enfermedades en hojas de cultivos, desarrollado por Muzammal Hussain (MHkhan50). El modelo no es un LLM sino una CNN EfficientNet-B0 preentrenada en ImageNet y ajustada sobre fotografias de campo del dataset PlantDoc, con 28 clases de cultivo-enfermedad. Su particularidad es que incorpora un mecanismo de prediccion selectiva: umbrales de confianza calibrados que deciden cuando responder con una clase y cuando abstenerse y derivar la foto a un agronomo.
 
-El modelo aborda un problema práctico de los clasificadores de enfermedades de plantas en producción: la confianza excesiva en predicciones erróneas. En lugar de forzar siempre una etiqueta, incorpora un mecanismo de abstención selectiva con dos umbrales (80 % y 90 %) que sacrifica cobertura para aumentar la precisión en las imágenes respondidas. Es relevante porque demuestra un patrón de despliegue responsable en visión por computador agrícola, con auditoría de fugas de datos incluida.
+El paquete incluye tres modelos EfficientNet-B0 entrenados con semillas 0, 1 y 2 cuyas probabilidades softmax se promedian para reducir varianza. Sobre las 220 fotos limpias de test de PlantDoc, el promedio de las tres semillas alcanza un 0.686 de exactitud en enfermedad exacta respondiendo a todas las fotos, y un 0.892 cuando solo responde al 50.5% de mayor confianza (umbral 0.597). Es relevante para desarrolladores que quieran integrar clasificacion fitosanitaria con gestion explicita de incertidumbre en lugar de forzar una prediccion siempre.
 
-La arquitectura es una CNN EfficientNet-B0 estándar de timm, con 28 clases de salida. No se dispone de información sobre longitud de contexto ni idiomas, al tratarse de un modelo de clasificación de imágenes.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | EfficientNet-B0 (CNN, timm) |
-| Parámetros totales | no disponible (EfficientNet-B0 estándar, ~5,3 M) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (clasificación de imágenes) |
-| Tipos de cuantización | no disponible (pesos en precisión completa, safetensors) |
-| Idiomas soportados | no disponible (modelo de visión, sin texto) |
+| Arquitectura | EfficientNet-B0 (CNN, preentrenada en ImageNet, libreria timm) |
+| Parametros totales | no disponible (EfficientNet-B0 estandar, ~5.3M, no confirmado en la model card) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (clasificacion de imagen) |
+| Tipos de cuantizacion | no disponible (pesos en precision completa, safetensors) |
+| Idiomas soportados | no aplica (modelo de vision) |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | safetensors (tres ficheros: `efficientnet_b0_seed0.safetensors`, `seed1`, `seed2`) |
+| Formato de pesos | safetensors (tres ficheros: efficientnet_b0_seed0/1/2.safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un EfficientNet-B0 preentrenado en ImageNet y ajustado sobre el dataset PlantDoc (Singh et al., 2020, CODS-COMAD, CC BY 4.0), que contiene fotografías de campo de hojas de cultivo con 28 clases de cultivo-enfermedad. Se entrenaron tres semillas (0, 1 y 2) con el mismo split y schedule, y en inferencia se promedian sus softmax. El preprocesado indicado es redimensionar a 288, recorte central a 256 y normalización ImageNet.
+Se trata de un ensemble de tres EfficientNet-B0 independientes, cada uno con cabeza de clasificacion de 28 clases, preentrenados en ImageNet y ajustados sobre PlantDoc (Singh et al., 2020, CODS-COMAD). El pipeline de inferencia redimensiona a 288 px, aplica recorte central a 256 px y normalizacion estandar de ImageNet. Las probabilidades softmax de los tres modelos se promedian para obtener la prediccion final.
 
-Los pesos publicados se reentrenaron en un Mac con MPS en precisión completa, replicando el split, semillas y schedule del estudio original en GPU de Kaggle. El autor documenta una auditoría de fugas: 16 fotos oficiales de test eran copias de fotos de entrenamiento (11 con etiqueta distinta) y se eliminaron antes de evaluar, dejando 220 fotos limpias. Los umbrales de abstención se calibraron sobre fotos de entrenamiento retenidas (held-out), no sobre el test.
+El autor realizo una auditoria de fuga de datos: detecto que 16 fotos del test oficial de PlantDoc eran copias de fotos de entrenamiento (11 con etiqueta distinta) y las elimino antes de evaluar, quedando 220 fotos limpias. Los umbrales de abstencion se calibraron sobre fotos de entrenamiento reservadas (held-out), no sobre test. Los pesos publicados se reentrenaron en un Mac con MPS en precision completa, con el mismo split, semillas y schedule que un estudio previo en GPU (Kaggle) que obtuvo 0.714 con el mismo metodo; el autor senala que la diferencia de seis fotos cae dentro del intervalo de confianza.
 
 ## Capacidades
 
-- Clasificación de imágenes de hojas de cultivo en 28 clases de cultivo-enfermedad.
-- Predicción con abstención selectiva: dos umbrales calibrados (80 % y 90 %) que determinan si se responde o se deriva a un agrónomo.
-- Ensemble de tres semillas con promedio de softmax para reducir varianza.
-- Salida de probabilidades por clase (softmax) utilizable para umbrales personalizados.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües.
-- No dispone de modo thinking, visión generativa, audio ni generación de texto.
+- Clasificacion de imagen en 28 clases de cultivo-enfermedad (enfermedad exacta).
+- Prediccion selectiva con dos umbrales calibrados: uno orientado a ~80% de precision (umbral 0.320, responde al 75.9% de las fotos, 0.802 de exactitud) y otro a ~90% (umbral 0.597, responde al 50.5%, 0.892 de exactitud).
+- Mecanismo de abstencion: cuando la confianza no supera el umbral, el sistema deriva la foto a un agronomo en lugar de emitir una etiqueta.
+- Ensemble de tres semillas con promediado de softmax para reducir varianza.
+- Inferencia por lotes con PyTorch/timm y carga de pesos via safetensors y huggingface_hub.
+- No soporta tool calling, agentes, texto ni capacidades multilingues: es exclusivamente un clasificador de imagenes.
 
 ## Casos de uso
 
-- Triaje en aplicación móvil de campo: el agricultor fotografía una hoja y la app solo muestra un diagnóstico cuando la confianza supera el umbral del 90 % (50,5 % de fotos respondidas con 89,2 % de precisión); en caso contrario, muestra un aviso de "consulte a un agrónomo". Es adecuado porque evita diagnósticos erróneos en el campo.
-- Priorización de visitas de agrónomos: las imágenes derivadas por el umbral se enrutan a una cola de revisión humana, concentrando el tiempo experto en los casos ambiguos.
-- Filtrado previo en pipelines de monitorización de cultivos: el modelo descarta imágenes claramente sanas o con enfermedad evidente antes de pasarlas a un modelo más costoso o a revisión humana.
-- Detección temprana de enfermedad en invernadero: con el umbral del 80 % (75,9 % de fotos respondidas, 80,2 % de precisión) se obtiene cobertura amplia para alertas tempranas, asumiendo mayor tasa de error.
-- Análisis de salud foliar a escala en drones o robots agrícolas: la arquitectura EfficientNet-B0 es ligera (~5,3 M parámetros) y permite inferencia en dispositivos con recursos limitados.
-- Investigación en aprendizaje selectivo: el modelo y su código sirven como referencia reproducible para estudiar calibración de umbrales y abstención en clasificación de imágenes.
+- Aplicacion movil de campo para agricultores: el modelo clasifica una foto de hoja y, si la confianza no alcanza el umbral de 90%, muestra un mensaje pidiendo reenvio o consulta con agronomo, evitando diagnosticos erroneos en campo.
+- Triaje en servicio de asesoria agronomica: un sistema recibe fotos de clientes, responde automaticamente las de alta confianza (50.5% del volumen con 0.892 de exactitud) y encola las dudosas para revision humana, reduciendo carga de trabajo sin sacrificar precision.
+- Monitorizacion de cultivos con drones o robots: integracion del clasificador en un pipeline que procesa imagenes capturadas en parcela y marca las zonas con posible enfermedad para inspeccion presencial.
+- Filtro previo en datasets agricolas: uso del umbral de abstencion para descartar imagenes ambiguas antes de etiquetado manual, acelerando la curacion de datos.
+- Prototipo de investigacion en prediccion selectiva: el paquete sirve como ejemplo reproducible de calibracion de umbrales y auditoria de fuga de datos sobre PlantDoc.
+- Sistema de alerta temprana en invernadero: clasificacion periodica de hojas con registro de confianza para decidir si se activa una revision agronomica o se continua monitorizando.
+- Demo educativa de despliegue de modelos timm con safetensors y huggingface_hub, sin infraestructura de GPU dedicada.
 
 ## Benchmarks y rendimiento
 
 Resultados sobre las 220 fotos limpias de test de PlantDoc (tras eliminar 16 con fuga):
 
-| Configuración | Exactitud de enfermedad |
-|---|---|
-| Semilla individual 0 | 0,668 |
-| Semilla individual 1 | 0,673 |
-| Semilla individual 2 | 0,659 |
-| Media de 3 semillas, todas respondidas | 0,686 [0,627, 0,745] |
+| Configuracion | Exactitud enfermedad | Intervalo / notas |
+|---|---|---|
+| Semilla individual 0 | 0.668 | - |
+| Semilla individual 1 | 0.673 | - |
+| Semilla individual 2 | 0.659 | - |
+| Media de 3 semillas, todas respondidas | 0.686 | [0.627, 0.745] |
+| Umbral 80% (0.320), 75.9% respondidas | 0.802 | sobre fotos respondidas |
+| Umbral 90% (0.597), 50.5% respondidas | 0.892 | sobre fotos respondidas |
 
-Rendimiento con umbrales calibrados en fotos de entrenamiento retenidas:
-
-| Conjunto de umbral | Umbral | Fotos respondidas | Precisión en respondidas |
-|---|---|---|---|
-| 80 % | 0,320 | 75,9 % | 0,802 |
-| 90 % | 0,597 | 50,5 % | 0,892 |
-
-El estudio original en GPU de Kaggle reporta con el mismo método 0,714 de exactitud (la diferencia de seis fotos está dentro del intervalo). También reporta exactitud de cultivo 0,87, sano frente a enfermo 0,93 y que el 2,3 % de hojas enfermas se clasificaron como sanas; estos valores no se recalcularon para estos pesos.
+El estudio previo en GPU (Kaggle) reporto 0.714 con el mismo metodo, exactitud de cultivo 0.87, sano vs enfermo 0.93 y un 2.3% de hojas enfermas clasificadas como sanas. El autor indica que esas cifras no se recalcularon para los pesos publicados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja, inferior a 1 GB para EfficientNet-B0 en precisión completa con batch pequeño; el repo ocupa 0,0 GB.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) o incluso CPU; también Apple Silicon con MPS, como en el reentrenamiento del autor.
-- Cabe en GPU consumer: sí, en prácticamente cualquier GPU consumer y en dispositivos embebidos.
-- Opciones de despliegue: PyTorch + timm (código de ejemplo en la model card), exportación a ONNX o TorchScript, y despliegue en servidores de inferencia estándar.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada: muy baja, inferior a 1 GB para inferencia en precision completa con EfficientNet-B0 y lotes pequenos; el modelo cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con soporte PyTorch, incluidas RTX 3060/4060 o inferiores; tambien funciona en CPU y en Apple Silicon via MPS (el autor reentreno en Mac con MPS).
+- Cabe en GPU consumer: si, en practicamente todas, y en CPU para inferencia puntual.
+- Opciones de despliegue: PyTorch + timm (recomendado por el autor), exportacion a ONNX o TorchScript no documentada en la informacion disponible; vLLM, llama.cpp, Ollama y TGI no aplican (no es un LLM).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de comparativas publicadas con otros modelos en la información proporcionada. Como referencia estructural, el propio modelo es un EfficientNet-B0 (~5,3 M parámetros) con 28 clases; alternativas de la misma categoría serían otros clasificadores de PlantDoc (ResNet, ViT) o modelos agrícolas especializados, pero no hay datos de rendimiento comparables en la información disponible.
+| Modelo | Arquitectura | Clases | Contexto / entrada | Licencia | Notas |
+|---|---|---|---|---|---|
+| PlantDoc EfficientNet-B0 Selective Advice | EfficientNet-B0 x3 ensemble | 28 | imagen 288 -> crop 256 | CC BY 4.0 | Prediccion selectiva con umbrales calibrados |
+| EfficientNet-B0 PlantDoc (sin ensemble) | EfficientNet-B0 | 28 | imagen | depende del autor | Referencia base; este modelo anade ensemble y abstencion |
+| Otros clasificadores PlantDoc publicados | CNN variadas (ResNet, etc.) | 27-28 | imagen | variable | no disponible en la informacion proporcionada |
+
+No se dispone de datos de benchmarks comparativos con otros modelos publicados en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Un solo dataset y un solo split; varias clases tienen menos de cinco fotos de test.
-- Las etiquetas no fueron revisadas por un agrónomo.
-- Es un prototipo de investigación, no un servicio agronómico.
-- Riesgo de falsos negativos: el 2,3 % de hojas enfermas se clasificaron como sanas en el estudio original.
-- La precisión en fotos respondidas con umbral del 90 % es 0,892, pero solo cubre el 50,5 % de las fotos; el resto se deriva a un agrónomo.
-- Los umbrales se calibraron en fotos de entrenamiento retenidas, no en el test; pueden requerir recalibración en otros dominios.
-- Licencia CC BY 4.0: permite uso comercial con atribución; el dataset PlantDoc no se incluye en el repo.
-- No hay información sobre sesgos, idiomas ni cuantizaciones disponibles.
+- Un unico dataset (PlantDoc) y un unico split; varias clases tienen menos de cinco fotos de test, por lo que las metricas por clase son poco fiables.
+- Las etiquetas no fueron revisadas por un agronomo; puede haber errores de etiquetado en el dataset original.
+- Riesgo de alucinacion controlado solo parcialmente: el 2.3% de hojas enfermas se clasificaron como sanas en el estudio previo, un falso negativo con impacto agronomico.
+- Umbrales calibrados sobre fotos de entrenamiento reservadas, no sobre test; su transferencia a condiciones reales de campo (iluminacion, camara, especie) no esta validada.
+- Es un prototipo de investigacion, no un servicio agronomico; el autor lo advierte explicitamente.
+- Licencia CC BY 4.0: permite uso comercial con atribucion, pero el dataset PlantDoc no se incluye y debe obtenerse por separado bajo su propia licencia.
+- No es un LLM: no genera texto, no soporta tool calling ni agentes; la salida es una distribucion de probabilidad sobre 28 clases.
+- Los pesos se reentrenaron en MPS con diferencias menores respecto al estudio en GPU; las cifras de cultivo, sano/enfermo y falsos negativos no se recalcularon para estos pesos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/MHkhan50/plantdoc-efficientnet-b0-selective-advice
-- Código, auditoría de fugas y resultados completos: https://github.com/MHKhan50/smart-farming-advisory-agents
-- Dataset PlantDoc (Singh et al., 2020, CODS-COMAD, CC BY 4.0): no se incluye en el repo; referencia citada en la model card.
+- Repositorio de codigo, auditoria de fuga y resultados: https://github.com/MHKhan50/smart-farming-advisory-agents
+- Perfil del autor: https://masmatixinnovations.co.uk/muzammal-hussain.html
+- ORCID: https://orcid.org/0009-0001-2570-5686
+- Dataset PlantDoc (Singh et al., 2020, CODS-COMAD, CC BY 4.0): no se incluye en el repositorio; consultar la publicacion original para su descarga.

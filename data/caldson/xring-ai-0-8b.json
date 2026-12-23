@@ -5,7 +5,7 @@
   "author": "Caldson",
   "url": "https://huggingface.co/Caldson/xring-ai-0.8b",
   "created_at": "2026-12-20T23:33:11.000Z",
-  "updated_at": "2026-12-20T23:45:35.000Z",
+  "updated_at": "2026-12-23T00:06:34.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -32,7 +32,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 227,
+  "downloads_30d": 277,
   "trending_score": 0,
   "parameters": 852985920,
   "parameters_human": "853.0M",

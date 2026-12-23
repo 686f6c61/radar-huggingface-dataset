@@ -2,109 +2,108 @@
 
 ## Resumen
 
-Ultimate-OCR-4-Autocorrect es un modelo de vision-lenguaje especializado en lectura de escritura manual (OCR de caligrafía) que, en una sola pasada, devuelve el texto transcrito con la ortografía, la gramática y la puntuación corregidas, y con las frases torpes suavizadas. Lo desarrolla Lucasgitguy-co como un fine-tuning de su propio Ultimate-OCR-4, del que hereda la capacidad de lectura de imágenes y el mismo formato de prompt, de modo que los scripts existentes siguen funcionando sin cambios. La propuesta diferencial es eliminar la necesidad de encadenar un OCR y un modelo de lenguaje corrector en un pipeline en cascada.
+Ultimate-OCR-4-Autocorrect es un modelo de vision-lenguaje especializado en OCR de escritura manuscrita que, en una sola pasada, transcribe la imagen y devuelve el texto con la ortografia, la gramatica y la puntuacion corregidas, ademas de suavizar frases torpes. Lo desarrolla el usuario Lucasgitguy-co como ajuste fino de su propio modelo Ultimate-OCR-4, y mantiene exactamente el mismo prompt y flujo de uso que el modelo base, por lo que los scripts existentes funcionan sin cambios.
 
-El modelo parte de una base Qwen3.5 (tag `qwen3_5`) y se ajusta mediante LoRA de rango 16 sobre las capas de lenguaje, posteriormente fusionada en los pesos. Cuenta con 852.985.920 parámetros totales (aproximadamente 0,85 mil millones) y un repositorio de 1,7 GB en formato safetensors. Está pensado para fragmentos de pocas líneas hasta un párrafo completo de notas manuscritas, no para páginas enteras.
+Se construye sobre una arquitectura Qwen3.5 (etiqueta `qwen3_5` en el Hub) con unos 853 millones de parametros totales y un repositorio de 1,7 GB en formato safetensors. El ajuste se realizo con LoRA de rango 16 sobre las capas de lenguaje, fusionada posteriormente en los pesos, usando 4.850 ejemplos en una sola pasada. Su relevancia actual radica en que elimina la necesidad de encadenar un OCR y un modelo de correccion posterior: el propio modelo corrige mientras lee, con mejor chrF y menos errores en numeros que esa cascada.
 
-Su relevancia actual radica en que demuestra que un modelo pequeño y de licencia Apache 2.0 puede superar a una cascada OCR + LLM de 9 mil millones de parámetros en métricas de calidad de corrección (chrF 90,5 frente a 88,6) y reducir la tasa de alteración de números (7,4 % frente a 9,1 %), con un coste de inferencia mucho menor.
+La licencia es Apache 2.0 y el modelo esta orientado a bloques de pocas lineas o parrafos de notas manuscritas en ingles, no a paginas completas ni a transcripcion literal (para eso se recomienda el modelo base Ultimate-OCR-4).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal image-text-to-text basada en Qwen3.5 (tag `qwen3_5`), con adaptadores LoRA de rango 16 fusionados en las capas de lenguaje |
+| Arquitectura | Qwen3.5 (transformer multimodal image-text-to-text) con LoRA rango 16 fusionada en las capas de lenguaje |
 | Parametros totales | 852.985.920 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible en la model card; existen repositorios GGUF, MLX y OpenVINO que implican cuantizaciones estándar de esos formatos |
-| Idiomas soportados | no disponible (los datasets de entrenamiento son de escritura manuscrita en inglés: GNHK, IAM y FUNSD) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (original); GGUF, MLX y OpenVINO en repositorios derivados |
+| Tipos de cuantizacion | no disponible en la model card; existen repositorios GGUF, MLX y OpenVINO |
+| Idiomas soportados | ingles (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (transformers); variantes GGUF, MLX y OpenVINO en repositorios separados |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning de Ultimate-OCR-4, que a su vez se apoya en una arquitectura Qwen3.5 multimodal de tipo image-text-to-text. El ajuste consistió en un LoRA de rango 16 aplicado sobre las capas de lenguaje, entrenado en una única pasada sobre 4.850 ejemplos y fusionado después en los pesos base. El pipeline de Hugging Face es `image-text-to-text` y la entrada es una imagen de texto manuscrito junto con un prompt, devolviendo texto corregido.
+El modelo parte de Ultimate-OCR-4, que a su vez se basa en Qwen3.5, y aplica un ajuste fino supervisado con LoRA de rango 16 sobre las capas de lenguaje, fusionada en los pesos finales. El entrenamiento se ejecuto en una unica GPU Modal A10G con 4.850 ejemplos en una sola pasada. Los datos combinan 1.329 bloques GNHK de 2 a 4 lineas manuscritas consecutivas (vistos dos veces cada uno), 980 parrafos manuscritos de IAM y 1.212 campos de formulario FUNSD con sus etiquetas intactas (una cuarta parte de la mezcla, para preservar fechas, codigos y nombres de campo).
 
-Los datos de entrenamiento combinan tres fuentes: 1.329 bloques GNHK de 2 a 4 líneas manuscritas consecutivas (cada uno visto dos veces), 980 párrafos manuscritos de IAM y 1.212 campos de formulario FUNSD con sus etiquetas intactas (un cuarto de la mezcla). Las referencias de corrección las generó Qwen3.5-9B en modo greedy con un prompt fijo que exigía corregir ortografía, gramática y puntuación, reformular frases torpes conservando el significado, el orden de frases, nombres, números, fechas y códigos, y mantener ítems de lista y encabezados en líneas propias. Cada reescritura se validaba con tres reglas: ningún número podía cambiar, ninguna palabra capitalizada en medio de línea podía desaparecer y la longitud debía quedar entre el 60 % y el 150 % del original. De 2.659 textos, 2.461 conservaron la reescritura completa, 34 solo la corrección ortográfica y 164 quedaron sin cambios. El entrenamiento se ejecutó en una única GPU Modal A10G.
+Los objetivos de entrenamiento son versiones corregidas de las transcripciones humanas generadas por Qwen3.5-9B en modo greedy con un prompt fijo: corregir ortografia, gramatica y puntuacion, reformular frases rotas manteniendo significado, orden de frases, nombres, numeros, fechas y codigos, y conservar elementos de lista y encabezados en lineas propias. Se aplicaron filtros de calidad: una reescritura se rechazaba si cambiaba algun numero, si desaparecia una palabra capitalizada en mitad de linea o si su longitud salia del rango 60-150% del original. De 2.659 textos, 2.461 conservaron la reescritura completa, 34 solo la pasada ortografica y 164 quedaron sin cambios. Qwen3.5-9B solo genero los objetivos; ninguno de sus pesos esta incluido en el modelo.
 
 ## Capacidades
 
-- Lectura de escritura manual (OCR de caligrafía) en imágenes de notas, con salida de texto.
-- Corrección ortográfica, gramatical y de puntuación en la misma pasada que la lectura.
-- Reformulación de frases torpes o rotas conservando el significado original.
-- Preservación explícita de nombres, números, fechas y códigos durante la corrección.
-- Mantenimiento del orden de las frases y de la estructura de listas y encabezados en líneas separadas.
-- Procesamiento de campos de formulario impresos sin alterar su contenido (3,34 % CER en los 200 campos FUNSD de prueba).
-- Compatibilidad de prompt con Ultimate-OCR-4, lo que permite reutilizar scripts existentes.
-- Capacidad de tool calling, agentes o razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible; el entrenamiento se limita a manuscritos en inglés.
-- Modo thinking, visión general o audio: no disponible.
+- OCR de escritura manuscrita en ingles sobre bloques de 2 a 4 lineas o parrafos.
+- Correccion ortografica, gramatica y de puntuacion en la misma pasada que la transcripcion.
+- Reformulacion de frases torpes o rotas preservando el significado y el orden de las frases.
+- Preservacion de nombres, numeros, fechas y codigos; preservacion de etiquetas de campos de formulario.
+- Mantenimiento de listas y encabezados en lineas separadas.
+- Procesamiento de campos de formulario impresos (FUNSD) sin alterar el texto.
+- Compatibilidad con el mismo prompt y scripts que Ultimate-OCR-4.
+- No dispone de tool calling, modo de razonamiento explicito ni capacidades de audio segun la informacion disponible.
 
 ## Casos de uso
 
-- Digitalización de notas de reunión manuscritas: el modelo lee un bloque de pocas líneas y devuelve el texto ya corregido, listo para pegar en un acta o en un gestor de tareas, sin necesidad de una segunda pasada de corrección.
-- Procesamiento de apuntes de estudiantes: al corregir ortografía y gramática en la misma pasada, los cuadernos manuscritos se convierten en material de estudio limpio y legible, manteniendo la estructura de listas y encabezados.
-- Archivado de formularios y documentos administrativos: con el 3,34 % CER en campos FUNSD, es adecuado para extraer fechas, códigos y nombres de campos impresos sin alterarlos, integrándose en flujos de captura documental.
-- Transcripción de diarios o correspondencia personal: la preservación de nombres y números permite conservar datos biográficos y fechas exactas mientras se normaliza la redacción.
-- Preprocesado para pipelines de NLP: al entregar texto ya puntuado y gramaticalmente coherente, reduce el trabajo de limpieza previo en tareas posteriores de análisis de sentimiento, extracción de entidades o resumen.
-- Sustitución de cascadas OCR + LLM en producción: un único modelo de 0,85 mil millones de parámetros reemplaza a un lector más un corrector de 9 mil millones, con menor latencia y menor coste de GPU, manteniendo o mejorando la calidad (chrF 90,5 frente a 88,6 de la cascada).
-- Aplicaciones móviles o de borde: la existencia de repositorios GGUF, MLX y OpenVINO sugiere despliegue en dispositivos con recursos limitados para escanear notas sobre la marcha.
+- Digitalizacion de notas de reunion manuscritas: el modelo lee un bloque de 2 a 4 lineas y devuelve el texto ya corregido, evitando una segunda pasada de correccion y reduciendo el coste de pipeline en flujos de actas.
+- Procesamiento de formularios y registros: al haberse entrenado con 1.212 campos FUNSD, conserva fechas, codigos y nombres de campo tal como aparecen, lo que lo hace adecuado para extraer datos estructurados de formularios escaneados.
+- Archivado de cuadernos y diarios: para parrafos manuscritos de IAM, el modelo alcanza un chrF de 92,1 frente a la referencia corregida, lo que lo hace util en proyectos de preservacion documental en ingles.
+- Generacion de subtitulos o transcripciones limpias a partir de fotos de pizarras y notas: la correccion integrada reduce el trabajo manual de revision posterior.
+- Integracion en aplicaciones moviles o de escritorio mediante los repositorios GGUF, MLX y OpenVINO, que permiten ejecucion local en CPU, Apple Silicon o dispositivos Intel sin depender de la nube.
+- Evaluacion comparativa de pipelines OCR: el modelo sirve como referencia de linea base frente a cascadas OCR + LLM, ya que la model card publica `evaluation.json`, `predictions.json` y `references.json` para reproducir la comparacion.
+- Preprocesado para motores de busqueda o RAG sobre documentos manuscritos: al devolver texto corregido y con puntuacion, mejora la calidad de indexacion respecto a una transcripcion literal.
 
 ## Benchmarks y rendimiento
 
-Conjunto de prueba: 200 bloques de las páginas de test de GNHK y 150 párrafos IAM que contienen líneas del split de test de IAM (escritores no presentes en entrenamiento). La referencia es la versión corregida por Qwen3.5-9B del transcrito humano. chrF va de 0 a 100, mayor es mejor.
+Conjunto de prueba: 200 bloques de las paginas de test de GNHK y 150 parrafos de IAM que contienen lineas del split de test de IAM (escritores no vistos en entrenamiento). La referencia es la version corregida por Qwen3.5-9B de la transcripcion humana. chrF es una medida de coincidencia de n-gramas de caracteres de 0 a 100, mayor es mejor.
 
-| Sistema | chrF vs referencia corregida | chrF vs transcrito original | Tasa de discrepancia numérica |
+| Sistema | chrF vs referencia corregida | chrF vs transcripcion original | Desajuste de numeros |
 |---|---:|---:|---:|
-| Ultimate-OCR-4, sin corrección | 85,6 | 87,7 | 9,1 % |
-| Cascada: Ultimate-OCR-4 + Qwen3.5-9B | 88,6 | 84,0 | 9,1 % |
-| Ultimate-OCR-4-Autocorrect | 90,5 | 88,6 | 7,4 % |
+| Ultimate-OCR-4, sin correccion | 85,6 | 87,7 | 9,1% |
+| Cascada: Ultimate-OCR-4 + Qwen3.5-9B | 88,6 | 84,0 | 9,1% |
+| Ultimate-OCR-4-Autocorrect | 90,5 | 88,6 | 7,4% |
 
-| Subconjunto | Sin corrección | Cascada | Autocorrect |
+| Subconjunto | Sin correccion | Cascada | Autocorrect |
 |---|---:|---:|---:|
 | Bloques GNHK (200), chrF vs referencia corregida | 80,3 | 84,6 | 85,5 |
-| Párrafos IAM (150), chrF vs referencia corregida | 87,3 | 89,9 | 92,1 |
+| Parrafos IAM (150), chrF vs referencia corregida | 87,3 | 89,9 | 92,1 |
 
-La tasa de discrepancia numérica mide la proporción de textos de prueba en los que los números de la salida difieren de los del transcrito. El criterio de publicación fijado antes del entrenamiento exigía un chrF al menos igual al de la cascada y una tasa de discrepancia numérica no superior; ambos se cumplieron. En campos impresos FUNSD, el modelo deja el texto intacto con 3,34 % CER (Ultimate-OCR-4: 3,49 %).
+En campos de formulario impresos (200 campos FUNSD) el modelo obtiene un CER del 3,34% frente al 3,49% de Ultimate-OCR-4. La model card advierte de que la cascada corrige mas errores ortograficos individuales (86% de las palabras cambiadas por Qwen3.5-9B frente al 62% de Autocorrect), pero Autocorrect queda mas cerca de las referencias porque lee mejor y altera menos lo que ya era correcto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. Con 852.985.920 parámetros, en fp16 serían aproximadamente 1,7 GB de pesos; en cuantizaciones de 8 y 4 bits, del orden de 0,9 GB y 0,5 GB respectivamente, más el coste del codificador visual y de activaciones.
-- GPU recomendadas: el entrenamiento se realizó en una Modal A10G (24 GB), lo que indica que la inferencia cabe holgadamente en GPUs de gama media y profesional.
-- Cabe en GPU de consumo: sí, por tamaño; los repositorios GGUF, MLX y OpenVINO apuntan a despliegue en equipos de consumo e incluso en Apple Silicon y dispositivos Intel.
-- Opciones de despliegue: transformers (versión 5.25.0 según las instrucciones), llama.cpp vía GGUF, MLX para Apple Silicon, OpenVINO, y el script `mirage_ocr.py` del autor con backend transformers.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 853 millones de parametros en precision completa (fp16/bf16) se situa en torno a 1,7 GB de pesos mas el coste de la torre de vision y las activaciones, aunque la model card no publica cifras.
+- GPU recomendadas: el entrenamiento se realizo en una Modal A10G; no se especifican GPU recomendadas para inferencia.
+- Cabe en GPU de consumo: si, por el tamano del modelo (sub-1B), aunque no hay confirmacion en la model card.
+- Opciones de despliegue: transformers (flujo principal con `mirage_ocr.py`), GGUF, MLX y OpenVINO mediante los repositorios publicados; no se mencionan vLLM, TGI ni Ollama.
+- Latencia y throughput: no disponibles.
+- Dependencias indicadas: `torch==2.14.0`, `torchvision==0.29.0`, `transformers==5.25.0` y `pillow`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | chrF vs referencia corregida | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ultimate-OCR-4-Autocorrect | 852.985.920 | no disponible | 90,5 | Apache 2.0 | Hugging Face (safetensors, GGUF, MLX, OpenVINO) |
-| Ultimate-OCR-4 (lector literal) | no disponible | no disponible | 85,6 | Apache 2.0 | Hugging Face |
-| Cascada Ultimate-OCR-4 + Qwen3.5-9B | ~9 mil millones (corrector) + lector | no disponible | 88,6 | Apache 2.0 | Hugging Face |
+| Ultimate-OCR-4-Autocorrect | 852.985.920 | no disponible | OCR manuscrito + autocorreccion en una pasada | Apache 2.0 | Hugging Face, GGUF, MLX, OpenVINO |
+| Ultimate-OCR-4 | no disponible | no disponible | OCR manuscrito literal | Apache 2.0 | Hugging Face |
+| Qwen3.5-9B | 9B (aproximado por el nombre) | no disponible | LLM general usado como generador de objetivos y en la cascada | Apache 2.0 | Hugging Face |
 
-La comparación principal es interna al ecosistema del autor: el modelo supera tanto al lector literal como a la cascada con un corrector de 9 mil millones de parámetros, con menor tasa de alteración numérica. No se dispone de datos de benchmarks frente a otros sistemas OCR comerciales o de código abierto (Tesseract, TrOCR, Donut, etc.) en la información proporcionada.
+No se dispone de datos de otros modelos OCR comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sigue fallando en caligrafía difícil: una lectura errónea puede convertirse en una palabra incorrecta pero confiada (por ejemplo, "Took part in the show and told" en lugar de "Took part in show and tell", o leer "11/17" como "1/17").
-- Corrige menos errores individuales que la cascada: de las palabras que Qwen3.5-9B cambió en los transcritos verdaderos, la cascada también las cambió en el 86 % de los casos y Autocorrect en el 62 %; compensa con una lectura mejor y menos cambios sobre lo que ya era correcto.
-- Las referencias de evaluación las generó Qwen3.5-9B, que favorece su propia redacción, por lo que las métricas miden también la cercanía al estilo de Qwen; conviene contrastar con la columna frente al transcrito original.
-- Está entrenado sobre bloques y párrafos de notas manuscritas; funciona mejor en recortes de pocas líneas hasta un párrafo, no en páginas completas.
-- En campos de formulario impresos deja el texto sin tocar, por lo que no debe esperarse normalización lingüística en ese tipo de entrada.
-- El idioma de entrenamiento es el inglés; no hay datos sobre rendimiento en castellano u otros idiomas.
-- El dataset IAM es solo para investigación no comercial y no se redistribuye; aunque el modelo se publica con Apache 2.0, conviene revisar el NOTICE para el uso comercial derivado de los datos de entrenamiento.
-- No se han publicado datos sobre sesgos, contexto máximo ni comportamiento en dominios distintos de la escritura manual.
+- Solo soporta ingles; no hay indicacion de capacidades multilingues.
+- Puede misleer escritura dificil y convertir un error de lectura en una palabra incorrecta con apariencia segura: la model card cita "Took part in the show and told" en lugar de "Took part in show and tell" y "1/17" en lugar de "11/17".
+- Las referencias de evaluacion las genero Qwen3.5-9B, que favorece su propio estilo de redaccion, por lo que las metricas miden parcialmente la cercania al estilo de Qwen; conviene comparar tambien con la transcripcion original (tercera columna de la tabla).
+- La cascada corrige mas errores ortograficos individuales que este modelo (86% frente a 62% de las palabras cambiadas).
+- Esta pensado para bloques de pocas lineas o parrafos; no se recomienda para paginas completas ni para transcripcion literal (para eso existe Ultimate-OCR-4).
+- El conjunto de datos IAM es solo para investigacion no comercial y no se redistribuye; los datos de entrenamiento derivados de IAM pueden arrastrar esa restriccion en contextos comerciales, aunque la licencia del modelo es Apache 2.0.
+- La model card no documenta sesgos especificos, longitud de contexto ni cuantizaciones disponibles.
+- El modelo tiene 59 descargas y 0 likes en el Hub, lo que indica una validacion comunitaria muy limitada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Lucasgitguy-co/Ultimate-OCR-4-Autocorrect
 - Modelo base Ultimate-OCR-4: https://huggingface.co/Lucasgitguy-co/Ultimate-OCR-4
-- Versión GGUF: https://huggingface.co/Lucasgitguy-co/Ultimate-OCR-4-Autocorrect-GGUF
-- Versión MLX: https://huggingface.co/Lucasgitguy-co/Ultimate-OCR-4-Autocorrect-MLX
-- Versión OpenVINO: https://huggingface.co/Lucasgitguy-co/Ultimate-OCR-4-Autocorrect-OpenVINO
-- Qwen3.5-9B (generador de las referencias de corrección): https://huggingface.co/Qwen/Qwen3.5-9B
-- Código, scripts de entrenamiento y evaluación: https://github.com/Gitguy268/ultimate-ocr-v4
-- Dataset GNHK: https://huggingface.co/datasets/radhakrishnadeshpande/gnhk-pagelevel
+- Variante GGUF: https://huggingface.co/Lucasgitguy-co/Ultimate-OCR-4-Autocorrect-GGUF
+- Variante MLX: https://huggingface.co/Lucasgitguy-co/Ultimate-OCR-4-Autocorrect-MLX
+- Variante OpenVINO: https://huggingface.co/Lucasgitguy-co/Ultimate-OCR-4-Autocorrect-OpenVINO
+- Qwen3.5-9B (generador de objetivos): https://huggingface.co/Qwen/Qwen3.5-9B
+- Codigo, scripts de entrenamiento y evaluacion: https://github.com/Gitguy268/ultimate-ocr-v4
+- Dataset GNHK page-level: https://huggingface.co/datasets/radhakrishnadeshpande/gnhk-pagelevel
 - Dataset IAM paragraph: https://huggingface.co/datasets/vklinhhh/iam_paragraph
 - Dataset FUNSD: https://huggingface.co/datasets/nielsr/funsd

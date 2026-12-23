@@ -306,6 +306,48 @@
       "dataset": "OmniDocBench confirm on 48 regions with MiniCPM OCR Q4_K_M",
       "metric": "OpenBMB F16 file Single pass in seconds",
       "value": 85.61
+    },
+    {
+      "task": "Local PDF OCR via Haystack",
+      "dataset": "USGS 2026 Aluminum, two rasterized PDF pages",
+      "metric": "Haystack compact reader and projector bytes",
+      "value": 1054964096
+    },
+    {
+      "task": "Local PDF OCR via Haystack",
+      "dataset": "USGS 2026 Aluminum, two rasterized PDF pages",
+      "metric": "Haystack stock reader and projector bytes",
+      "value": 1430124352
+    },
+    {
+      "task": "Local PDF OCR via Haystack",
+      "dataset": "USGS 2026 Aluminum, two rasterized PDF pages",
+      "metric": "Haystack shared layout model bytes",
+      "value": 136837160
+    },
+    {
+      "task": "Local PDF OCR via Haystack",
+      "dataset": "USGS 2026 Aluminum, two rasterized PDF pages",
+      "metric": "Haystack ordered pages in both arms (of 2)",
+      "value": 2
+    },
+    {
+      "task": "Local PDF OCR via Haystack",
+      "dataset": "USGS 2026 Aluminum, two rasterized PDF pages",
+      "metric": "Haystack reference headings correct in both arms (of 8)",
+      "value": 8
+    },
+    {
+      "task": "Local PDF OCR via Haystack",
+      "dataset": "USGS 2026 Aluminum, two rasterized PDF pages",
+      "metric": "Haystack reference cells correct in both arms (of 24)",
+      "value": 24
+    },
+    {
+      "task": "Local PDF OCR via Haystack",
+      "dataset": "USGS 2026 Aluminum, two rasterized PDF pages",
+      "metric": "Haystack pages with identical output (of 2)",
+      "value": 2
     }
   ],
   "sources": []

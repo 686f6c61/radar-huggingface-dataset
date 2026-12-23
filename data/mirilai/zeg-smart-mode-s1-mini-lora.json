@@ -5,7 +5,7 @@
   "author": "MirilAI",
   "url": "https://huggingface.co/MirilAI/Zeg-Smart-Mode-S1-mini-LoRA",
   "created_at": "2026-12-18T15:00:52.000Z",
-  "updated_at": "2026-12-19T07:59:42.000Z",
+  "updated_at": "2026-12-22T13:26:40.000Z",
   "license": "s1-mini-license",
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -69,6 +69,7 @@
     "sl",
     "sv",
     "uk",
+    "dataset:MirilAI/Zeg-Smart-Mode-Training",
     "base_model:superwhisper/s1-mini-GGUF",
     "base_model:adapter:superwhisper/s1-mini-GGUF",
     "license:other",
@@ -79,8 +80,8 @@
   "trending_score": 0,
   "parameters": 10092544,
   "parameters_human": "10.1M",
-  "storage_bytes": 40424064,
-  "storage_human": "40 MB",
+  "storage_bytes": 60996527,
+  "storage_human": "61 MB",
   "context_length": null,
   "base_model": "superwhisper/s1-mini-GGUF",
   "formats": [
@@ -95,11 +96,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Lidl : Commandez en ligne et retrouvez nos produits en supermarché",
-      "url": "https://www.lidl.fr/",
-      "snippet": "Dans votre boutique en ligne LIDL, vous trouverez les dernières offres sur l'ensemble de nos produits : mode, bricolage & jardinage, …"
-    }
-  ]
+  "sources": []
 }

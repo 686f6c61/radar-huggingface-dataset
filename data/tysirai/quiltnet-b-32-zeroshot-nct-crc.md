@@ -2,87 +2,97 @@
 
 ## Resumen
 
-QuiltNet-B-32-ZeroShot-NCT-CRC es un modelo de clasificación multiclase de imagenes histopatologicas publicado por tysirai, derivado de QuiltNet-B-32 (un CLIP ViT-B/32 entrenado sobre el dataset Quilt-1M de un millon de pares imagen-texto de histopatologia, presentado en NeurIPS 2023 Datasets and Benchmarks). El modelo implementa un clasificador zero-shot para el protocolo histo/crc@v1 sobre el dataset NCT-CRC-HE, evaluando cada parche de imagen contra embeddings de texto precalculados para nueve clases (adipose, background, debris, lymphocytes, mucus, smooth muscle, normal colon mucosa, cancer-associated stroma y colorectal adenocarcinoma epithelium).
+QuiltNet-B-32-ZeroShot-NCT-CRC es un clasificador de imagenes histopatologicas en modo zero-shot para el protocolo histo/crc@v1, publicado por TysirAI sobre el modelo base QuiltNet-B-32 (un CLIP ViT-B/32 entrenado sobre el dataset Quilt-1M de un millon de pares imagen-texto en histopatologia, presentado por Ikezogwo et al. en NeurIPS 2023). El modelo resuelve la clasificacion multiclase de parches de tejido de cancer colorrectal (NCT-CRC-HE) sin reentrenamiento: puntua cada parche de imagen contra una unica embedding de texto por clase.
 
-La relevancia practica reside en que el modelo no fue entrenado con los datos del protocolo de evaluacion, por lo que sirve como referencia zero-shot reproducible para clasificacion de tejido colorrectal. Los pesos publicados contienen unicamente el codificador de imagen, los embeddings de texto de las clases y la escala de logits; el codificador de texto no es necesario para la inferencia, lo que reduce el coste de despliegue.
+El paquete distribuido no incluye el codificador de texto: los pesos contienen el codificador de imagen, las embeddings de texto de las nueve clases y la escala de logits, de modo que la inferencia es una comparacion coseno directa. El repositorio ocupa 0,4 GB y declara 87.853.824 parametros en los metadatos del Hub.
 
-El repositorio ocupa 0,4 GB y declara 87.853.824 parametros. La licencia de los pesos es MIT y la del codigo Apache-2.0, si bien la model card original de los autores restringe el uso a investigacion y excluye explicitamente el diagnostico clinico.
+Su relevancia practica es acotada: las metricas declaradas por el autor (52,53 % de accuracy y 50,74 % de balanced accuracy sobre CRC-VAL-HE-7K) indican un rendimiento moderado que, segun la propia model card, no debe usarse para diagnostico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CLIP ViT-B/32 (codificador de imagen ViT-B/32 + embeddings de texto precalculados) |
-| Parametros totales | 87.853.824 |
+| Arquitectura | CLIP ViT-B/32 (codificador de imagen ViT-B/32 con embeddings de texto precomputadas por clase) |
+| Parametros totales | 87.853.824 (metadatos del Hub) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de vision, no de texto generativo) |
+| Longitud de contexto | no disponible (modelo de vision, entrada de imagen 224x224) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (clasificacion de imagenes; prompts en ingles) |
-| Licencia | MIT (pesos); Apache-2.0 (codigo); datos de entrenamiento: unknown |
+| Idiomas soportados | no disponible (prompts en ingles) |
+| Licencia | MIT (pesos); codigo Apache-2.0; datos de entrenamiento: desconocida |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura CLIP ViT-B/32, con un codificador visual de tipo Vision Transformer con parches de 32x32 y un codificador de texto que, en la version publicada por tysirai, se sustituye por embeddings de texto precalculados por clase. La entrada se redimensiona con interpolacion bicubica y se recorta centralmente a 224x224, normalizandose con la media y la desviacion tipica de CLIP, tal como aplica el procesador original.
+El modelo deriva de QuiltNet-B-32, un CLIP con codificador de imagen ViT-B/32 entrenado sobre Quilt-1M (un millon de pares imagen-texto de histopatologia). Para la tarea de clasificacion zero-shot, TysirAI sustituye el codificador de texto por embeddings de texto precomputadas por clase, calculadas promediando las embeddings de cuatro plantillas de prompt del paper original ("a histopathology slide showing {c}", "histopathology image of {c}", "pathology tissue showing {c}", "presence of {c} tissue on image") sobre nueve clases: adipose, background, debris, lymphocytes, mucus, smooth muscle, normal colon mucosa, cancer-associated stroma y colorectal adenocarcinoma epithelium. La clase background se anade respecto a los nombres de clase del autor original.
 
-El entrenamiento se realizo sobre la particion de entrenamiento de Quilt-1M (Ikezogwo et al., NeurIPS 2023, arXiv:2306.11207), un corpus de un millon de pares imagen-texto de histopatologia. Para la clasificacion zero-shot se emplean las cuatro plantillas de prompt del articulo (Tabla 10): "a histopathology slide showing {c}", "histopathology image of {c}", "pathology tissue showing {c}" y "presence of {c} tissue on image", promediando los embeddings de las cuatro plantillas por clase, siguiendo el clasificador zero-shot de CLIP_benchmark usado por los autores. La fidelidad respecto al modelo original (transformers CLIPModel, wisdomik/QuiltNet-B-32 en el commit 8ce77289) es de 1,5e-06 en probabilidades sobre el conjunto de fidelidad.
+La inferencia consiste en redimensionar (bicubica) y recortar centralmente la imagen a 224x224, normalizar con la media y desviacion tipica de CLIP, calcular la embedding de imagen y compararla con las embeddings de texto de clase, aplicando la escala de logits. La model card declara una fidelidad frente al CLIPModel original (wisdomik/QuiltNet-B-32, commit 8ce77289, con su codificador de texto) de 1,5e-06 en las probabilidades sobre el conjunto de fidelidad. No hubo reentrenamiento sobre los datos del protocolo: es estrictamente zero-shot.
 
 ## Capacidades
 
-- Clasificacion multiclase zero-shot de parches histopatologicos en nueve clases de tejido colorrectal.
-- Salida de logits (Tensor B x C), probabilidades opcionales (Tensor B x C) y etiqueta predicha opcional (Tensor B, int64).
-- Inferencia sin codificador de texto: los embeddings de clase estan precalculados y almacenados en los pesos.
-- Evaluacion reproducible del protocolo histo/crc@v1 sobre NCT-CRC-HE.
-- No soporta generacion de texto, tool calling, agentes ni razonamiento multi-paso.
-- No dispone de modo thinking, vision generativa ni capacidades de audio.
-- Soporte multilingue no disponible; las plantillas de prompt estan en ingles.
+- Clasificacion multiclase de parches histopatologicos de cancer colorrectal en zero-shot (nueve clases del protocolo NCT-CRC-HE).
+- Inferencia por lotes: las salidas `cls:logits` y `cls:probs` tienen forma `Tensor(B, C)`.
+- Etiqueta predicha opcional (`cls:label`, int64) ademas de logits y probabilidades.
+- No incluye generacion de texto, razonamiento, codigo, matematicas ni vision general.
+- Sin soporte de tool calling, function calling ni agentes.
+- Sin capacidades multilingues declaradas; los prompts estan en ingles.
+- No dispone de modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Evaluacion comparativa de metodos zero-shot en histopatologia: el modelo sirve como linea base reproducible para medir la calidad de clasificadores de tejido colorrectal sin reentrenamiento, gracias a la fidelidad documentada de 1,5e-06 frente al modelo original.
-- Clasificacion rapida de parches en pipelines de investigacion: al requerir solo el codificador de imagen, se puede integrar en flujos de preprocesado de biopsias digitalizadas para etiquetar tejido en nueve categorias con un coste de inferencia reducido.
-- Seleccion y curacion de datasets: etiquetar automaticamente parches de Whole Slide Images para construir conjuntos de entrenamiento o validar anotaciones existentes en estudios de patologia computacional.
-- Prototipado de sistemas de triaje de tejido: generar probabilidades por clase que permitan priorizar revisiones en entornos de investigacion, siempre con supervision humana y sin uso diagnostico.
-- Analisis de sensibilidad a plantillas de prompt: comparar el efecto de las cuatro plantillas del articulo sobre el rendimiento de clasificacion en un conjunto de validacion propio.
-- Docencia y formacion en patologia computacional: ilustrar el funcionamiento de clasificadores zero-shot basados en CLIP sobre datos histopatologicos con un modelo ligero de 0,4 GB.
-- Integracion en cuadernos de investigacion: la API `tysirai.load("hf://tysirai/QuiltNet-B-32-ZeroShot-NCT-CRC@v1")` permite invocar el modelo con una lista de imagenes y obtener logits, probabilidades y etiquetas en una sola llamada.
+- Prototipado de pipelines de analisis histopatologico: el modelo permite obtener una linea base zero-shot sobre parches NCT-CRC-HE sin entrenamiento, util para validar la infraestructura de carga de imagenes, normalizacion y evaluacion antes de invertir en modelos supervisados.
+- Filtrado preliminar de parches en conjuntos de investigacion: con 52,53 % de accuracy sobre CRC-VAL-HE-7K, puede usarse como triaje de baja confianza en estudios exploratorios, nunca como criterio diagnostico.
+- Comparativa de metodos zero-shot: sirve como referencia reproducible (prompts y pesos fijados) frente a otros clasificadores histopatologicos en estudios academicos.
+- Evaluacion de fidelidad de conversiones: los pesos permiten reproducir el comportamiento de QuiltNet-B-32 sin cargar el codificador de texto, con tolerancias declaradas (atol 0,001 en logits, 0,0001 en probabilidades).
+- Docencia e investigacion en vision-lenguaje aplicada a patologia: ilustra el mecanismo de clasificacion zero-shot de CLIP con prompts especificos de dominio.
+- Integracion en notebooks y demos con la libreria `tysirai`: la interfaz `tysirai.load("hf://tysirai/QuiltNet-B-32-ZeroShot-NCT-CRC@v1")` expone directamente logits, probabilidades y etiqueta.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo documenta la fidelidad numerica frente al modelo original (atol 0,001 para logits y 0,0001 para probabilidades sobre el conjunto de fidelidad), no metricas de exactitud o F1 sobre NCT-CRC-HE.
+Resultados declarados por el autor (no verificados) sobre el protocolo histo/crc@v1, run c7a00e6166e675c8 del board TysirAI histo-crc 2026.2:
+
+| Dataset | Metrica | Valor |
+|---|---|---|
+| CRC-VAL-HE-7K (test, revision v1) | balanced_accuracy | 50,74 |
+| CRC-VAL-HE-7K (test, revision v1) | accuracy | 52,53 |
+| CRC-VAL-HE-7K (test, revision v1) | f1_macro | 46,28 |
+| histo/crc@v1 average (revision 2026.2) | accuracy (average) | 52,53 |
+| histo/crc@v1 average (revision 2026.2) | balanced_accuracy (average) | 50,74 |
+| histo/crc@v1 average (revision 2026.2) | f1_macro (average) | 46,28 |
+
+No se han publicado otros resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con 87,85 millones de parametros y pesos en safetensors de 0,4 GB, la huella en memoria es inferior a 1 GB en precision completa.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM; no se documentan requisitos especificos de A100, H100 o RTX 4090.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna (por ejemplo, GTX 1060 6 GB, RTX 3060, RTX 4090) e incluso en CPU para lotes pequenos.
-- Opciones de despliegue: la libreria `tysirai` con la llamada `tysirai.load("hf://tysirai/QuiltNet-B-32-ZeroShot-NCT-CRC@v1")`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 87,85 M de parametros y pesos en safetensors (repo de 0,4 GB), la huella en memoria es inferior a 1 GB en precision completa y menor aun en fp16/bf16.
+- GPU recomendadas: no disponibles; por tamano, cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) es suficiente, asi como CPU para lotes pequenos.
+- Cabe en GPU consumer: si, por el tamano del modelo (menos de 0,5 GB de pesos).
+- Opciones de despliegue: la model card solo documenta la libreria `tysirai` (carga `hf://`); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que ademas no aplican a un clasificador de vision de este tipo.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| QuiltNet-B-32-ZeroShot-NCT-CRC | 87.853.824 | no disponible | Clasificacion zero-shot histopatologia (9 clases) | MIT (pesos), Apache-2.0 (codigo) | Hugging Face (tysirai) |
-| QuiltNet-B-32 (wisdomik) | no disponible | no disponible | CLIP imagen-texto histopatologia | no disponible | Hugging Face (wisdomik) |
-| CLIP ViT-B/32 original (OpenAI) | no disponible | no disponible | CLIP imagen-texto generalista | no disponible | Hugging Face |
+No se dispone de datos de modelos comparables en la informacion proporcionada; la model card no incluye tabla comparativa con otras alternativas zero-shot sobre NCT-CRC-HE.
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la informacion proporcionada. QuiltNet-B-32-ZeroShot-NCT-CRC es una adaptacion de QuiltNet-B-32 con embeddings de clase precalculados y sin codificador de texto, orientada especificamente al protocolo histo/crc@v1.
+| Modelo | Parametros | Contexto | Rendimiento (CRC-VAL-HE-7K) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| tysirai/QuiltNet-B-32-ZeroShot-NCT-CRC | 87.853.824 | no disponible | accuracy 52,53; balanced_accuracy 50,74; f1_macro 46,28 | MIT (pesos), Apache-2.0 (codigo) | Hugging Face |
+| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La model card de los autores originales indica que el modelo es solo para investigacion y que cualquier uso desplegado queda fuera de alcance; no debe usarse para diagnostico.
-- Riesgo de alucinacion y errores de clasificacion: al ser zero-shot y no haberse entrenado con los datos del protocolo, la precision en clases poco representadas (por ejemplo, background, anadida por tysirai y ausente en el conjunto original de nombres de clase) puede ser limitada.
-- La clase background no forma parte de los nombres de clase de los autores (eval/en_classnames.json, commit 0ca843fb); su inclusion es una decision del publicador y puede introducir sesgo en las predicciones.
-- Sesgos conocidos: no documentados en la informacion disponible.
-- Limitaciones de contexto o idioma: el modelo no procesa texto libre; las plantillas de prompt estan fijadas en ingles y cualquier cambio de idioma o formulacion requiere recalcular embeddings, lo que no es posible sin el codificador de texto.
-- Restricciones de licencia: pesos MIT y codigo Apache-2.0, pero la licencia de los datos de entrenamiento figura como unknown, lo que puede afectar a usos comerciales derivados.
-- Caveat para produccion: el modelo no incluye el codificador de texto, por lo que no admite clasificacion con prompts arbitrarios en tiempo de inferencia; solo las nueve clases precalculadas.
-- La fecha de creacion del repositorio (2026-12-19) y el hecho de tener 0 descargas y 0 likes sugieren que se trata de una publicacion reciente sin validacion comunitaria.
+- La model card del autor original (wisdomik/QuiltNet-B-32) indica que el modelo es solo para investigacion y que cualquier uso en produccion queda fuera de alcance. No es apto para diagnostico.
+- Rendimiento moderado: 52,53 % de accuracy y 46,28 de f1_macro en un problema de nueve clases implican una tasa de error alta; no debe usarse como unico criterio en decisiones clinicas o de investigacion sensible.
+- Riesgo de alucinacion de clase: al ser zero-shot, puede asignar etiquetas plausibles pero incorrectas a tejidos fuera de distribucion.
+- La clase background se anadio por parte de TysirAI y no figura en los nombres de clase originales del autor, lo que introduce una discrepancia respecto al protocolo de referencia.
+- Los prompts estan en ingles y las embeddings de texto estan fijas; no hay soporte multilingue ni posibilidad de adaptar prompts sin recalcular embeddings con el codificador de texto original.
+- Licencia de los datos de entrenamiento desconocida (Quilt-1M), lo que puede afectar a la redistribucion o al uso comercial de los pesos derivados.
+- Las metricas declaradas no estan verificadas (`verified: false` en el model-index).
+- No se documentan sesgos especificos ni comportamiento con imagenes de otras modalidades o resoluciones distintas de 224x224.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tysirai/QuiltNet-B-32-ZeroShot-NCT-CRC
 - Paper Quilt-1M (arXiv:2306.11207): https://arxiv.org/abs/2306.11207
-- Codigo original de Quilt-1M: https://github.com/wisdomikezogwo/quilt1m
-- Pesos originales de QuiltNet-B-32: https://huggingface.co/wisdomik/QuiltNet-B-32/resolve/8ce77289ce35a90b2f1db1137dfa4bc2df175e33/pytorch_model.bin
+- Codigo original: https://github.com/wisdomikezogwo/quilt1m
+- Pesos originales: https://huggingface.co/wisdomik/QuiltNet-B-32/resolve/8ce77289ce35a90b2f1db1137dfa4bc2df175e33/pytorch_model.bin
+- Dataset de resultados del leaderboard: https://huggingface.co/datasets/tysirai/Histopathology-CRC-Leaderboard-results/tree/2026.2

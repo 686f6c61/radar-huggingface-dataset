@@ -55,8 +55,19 @@
       "task": "Log parsing",
       "dataset": "Loghub-2.0, 14 systems, 50.6M raw lines",
       "metric": "Lines grouped exactly right (%)",
-      "value": 63.4
+      "value": 63.2
     }
   ],
-  "sources": []
+  "sources": [
+    {
+      "title": "Google Traduction",
+      "url": "https://translate.google.fr/",
+      "snippet": "Google Traduction offre un service gratuit pour traduire instantanément des mots, expressions et pages Web entre le français et plus …Read more"
+    },
+    {
+      "title": "Google Traduction",
+      "url": "https://translate.google.fr/details",
+      "snippet": "La saisie vocale n'est pas compatible avec ce navigateur Traduire avec la voix Activer l'écriture manuscriteSélectionner un outil de …Read more"
+    }
+  ]
 }

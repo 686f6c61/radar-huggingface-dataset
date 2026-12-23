@@ -2,84 +2,84 @@
 
 ## Resumen
 
-PHAET es un encoder de visión especializado en imagen patológica, desarrollado por el equipo de wearewaiv como un ajuste fino (finetune) del modelo base `owkin/phikon-v2`. Se distribuye a través de Hugging Face bajo acceso restringido y está diseñado para la extracción de características de imágenes histopatológicas, una tarea fundamental en pipelines de análisis computacional de patología digital.
+Phaet es un modelo de visión por computador especializado en patología computacional, desarrollado por el equipo de wearewaiv. Se trata de un encoder afinado (finetuned encoder) a partir del modelo base owkin/phikon-v2, orientado a la extracción de características de imágenes histológicas. Su pipeline declarado en Hugging Face es `image-feature-extraction`, lo que lo sitúa como un backbone para tareas downstream de análisis de tejidos, como clasificación de subtipos tumorales, detección de regiones de interés o búsqueda por similitud en bases de datos de imágenes patológicas.
 
-El modelo cuenta con aproximadamente 303 millones de parámetros y se distribuye en formato safetensors con código personalizado (`custom_code`), lo que implica que su arquitectura requiere módulos adicionales para su carga en `transformers`. Su relevancia radica en que reutiliza un encoder de patología ya validado (Phikon-v2 de Owkin) y lo adapta a un caso de uso concreto, lo que reduce el coste de entrenamiento frente a un modelo desde cero.
+El modelo cuenta con aproximadamente 303 millones de parámetros en pesos completos, un tamaño de repositorio de 1,2 GB y se distribuye en formato safetensors con código personalizado (`custom_code`) y compatibilidad con la librería transformers. Está asociado a la referencia arXiv:2607.22861 y su acceso está restringido (gated), requiriendo la aceptación de condiciones en Hugging Face antes de su descarga.
 
-La información pública disponible es limitada: no se detallan los datos de entrenamiento, los idiomas soportados ni los resultados de benchmarks. Esta ficha recoge únicamente lo que consta en los metadatos del Hub y marca explícitamente como "no disponible" todo aquello que no se ha publicado.
+Su relevancia actual radica en la creciente demanda de modelos fundacionales especializados en dominios médicos, donde los encoders genéricos de visión rinden por debajo de modelos preentrenados específicamente con datos histopatológicos. Phaet se posiciona como una alternativa afinada sobre Phikon-v2 para equipos que necesitan representaciones de alta calidad en flujos de patología digital.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder de visión (finetuned_encoder), basado en `owkin/phikon-v2`; requiere `custom_code` |
+| Arquitectura | Encoder de visión (finetuned encoder, basado en owkin/phikon-v2) |
 | Parametros totales | 303.351.808 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (modelo de visión, sin procesamiento de lenguaje) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de visión, no de texto) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo de visión, sin capacidades de texto) |
 | Licencia | other (acceso restringido, requiere aceptar condiciones) |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-PHAET es un encoder de visión ajustado a partir de `owkin/phikon-v2`, un modelo de la familia Phikon desarrollado por Owkin para representación de imágenes de patología. La etiqueta `finetuned_encoder` y el pipeline `image-feature-extraction` indican que su función principal es transformar imágenes histopatológicas en vectores de características (embeddings) de alta dimensión, no generar texto ni realizar clasificación directa.
+Phaet es un encoder de visión afinado a partir de owkin/phikon-v2, un modelo fundacional de patología desarrollado por Owkin. La arquitectura subyacente corresponde a un transformer de visión (ViT) adaptado al dominio histopatológico, aunque los detalles específicos de la arquitectura interna, el número de capas, la dimensión de los embeddings o el tamaño de parche no están disponibles en la información proporcionada.
 
-No se ha publicado información sobre el número de tokens o imágenes de entrenamiento, la composición del dataset, el régimen de ajuste (supervisado, contrastivo, etc.) ni si se emplearon técnicas de alineación como RLHF o DPO, que por otra parte no son habituales en encoders de visión. Tampoco consta ninguna innovación técnica destacable más allá de la herencia del backbone Phikon-v2. El uso de `custom_code` sugiere que la arquitectura o la cabeza de extracción de características no son estándar y requieren cargar código remoto con `trust_remote_code=True`.
+El modelo se ha afinado sobre el checkpoint de Phikon-v2, lo que implica que hereda el preentrenamiento en grandes volúmenes de imágenes de patología y añade un ajuste adicional orientado a la extracción de características. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset de afinado, ni si se emplearon técnicas de alineación como RLHF o DPO (poco habituales en encoders de visión). Tampoco se detallan innovaciones técnicas específicas como atención lineal o decodificación especulativa, que no aplican a este tipo de modelo.
 
 ## Capacidades
 
-- Extracción de características (embeddings) de imágenes de patología para tareas downstream como recuperación, clustering o clasificación.
-- Representación de imágenes histopatológicas en el espacio latente aprendido por el backbone Phikon-v2.
-- Integración en pipelines de `transformers` mediante `custom_code`.
-- No se ha documentado soporte de tool calling ni function calling.
-- No se ha documentado soporte de agentes ni razonamiento multi-paso.
-- No se ha documentado capacidad multilingüe (es un modelo de visión sin componente de lenguaje).
-- No se ha documentado modo de razonamiento (thinking), visión generalista, audio ni otras modalidades.
+- Extracción de características (embeddings) de imágenes histopatológicas para tareas downstream.
+- Generación de representaciones vectoriales aptas para clasificación, clustering y búsqueda por similitud.
+- Procesamiento de imágenes de patología digital (whole-slide images por parches).
+- Integración con la librería transformers mediante código personalizado (`custom_code`).
+- Compatibilidad con endpoints de Hugging Face (`endpoints_compatible`).
+- No dispone de capacidades de generación de texto, razonamiento, código, matemáticas, tool calling, agentes ni multilingüismo, al ser un encoder de visión puro.
+- No se ha documentado soporte de visión general fuera del dominio patológico.
 
 ## Casos de uso
 
-- Recuperación de imágenes patológicas similares: los embeddings generados permiten construir índices vectoriales para buscar casos histológicamente parecidos en un archivo hospitalario, útil para segundas opiniones o docencia.
-- Clasificación débilmente supervisada de tejidos: los vectores de características pueden alimentar un clasificador ligero (regresión logística, MLP) entrenado con etiquetas a nivel de diapositiva, reduciendo la necesidad de anotación a nivel de píxel.
-- Agrupamiento no supervisado de diapositivas: el clustering sobre los embeddings permite descubrir subtipos morfológicos o detectar lotes con deriva de coloración en control de calidad.
-- Búsqueda de casos índice en estudios de cohorte: para investigación retrospectiva, los embeddings permiten seleccionar diapositivas candidatas antes de una revisión manual costosa.
-- Preprocesado para modelos de múltiples instancias (MIL): PHAET actúa como extractor de parches que alimenta una cabeza MIL para predicción de biomarcadores o pronóstico.
-- Detección de artefactos y control de calidad: la distancia entre embeddings de una misma muestra puede señalar diapositivas mal escaneadas o teñidas de forma anómala antes de entrar en producción.
+- Clasificación de subtipos tumorales: el modelo genera embeddings de parches histológicos que alimentan un clasificador ligero entrenado con datos etiquetados, permitiendo distinguir subtipos de cáncer con menos datos anotados que entrenando desde cero.
+- Búsqueda por similitud en archivos de patología: los embeddings permiten construir índices vectoriales para recuperar imágenes morfológicamente similares en bases de datos hospitalarias, facilitando la revisión de casos análogos.
+- Detección de regiones de interés en whole-slide images: al procesar parches, el encoder ayuda a identificar áreas con alta densidad celular o anomalías morfológicas para priorizar la revisión del patólogo.
+- Control de calidad de preparaciones histológicas: los embeddings pueden detectar parches con artefactos, tejido necrótico o mala tinción, automatizando el filtrado previo al análisis.
+- Análisis de biomarcadores morfológicos: el modelo sirve como extractor de características para modelos que predicen la expresión de biomarcadores (por ejemplo, receptores hormonales) a partir de la morfología tisular.
+- Investigación traslacional y descubrimiento de patrones: los embeddings permiten agrupar cohortes de pacientes por similitud morfológica, apoyando estudios de asociación entre fenotipo histológico y desenlaces clínicos.
+- Integración en pipelines de patología digital: al ser compatible con transformers y endpoints, puede desplegarse como servicio de extracción de características dentro de infraestructuras de análisis de imágenes médicas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precisión completa (fp32): aproximadamente 1,2 GB solo de pesos, más activaciones y memoria de trabajo; en torno a 2-3 GB para lotes pequeños de parches.
-- VRAM estimada en fp16/bf16: aproximadamente 0,6 GB de pesos, con margen para activaciones según el tamaño de lote.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para inferencia en fp16; A100, H100 o L4 para procesamiento por lotes a gran escala de diapositivas completas.
-- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4090 y similares, siempre que se use fp16 o cuantización.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True` (requisito por el `custom_code`); no consta soporte verificado en vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo de lenguaje.
+- VRAM estimada para inferencia: con 303 millones de parámetros en precisión FP32 se requieren aproximadamente 1,2 GB solo para pesos, más memoria para activaciones; en FP16/BF16 el peso ronda los 600 MB, y en cuantizaciones de 8 bits podría situarse en torno a 300 MB. No se dispone de datos oficiales de cuantización.
+- GPU recomendadas: el modelo cabe con holgura en GPUs de consumo como RTX 3090, RTX 4090 o RTX 4080 para inferencia por lotes moderados; para procesamiento masivo de whole-slide images se recomiendan A100, H100 o L40S.
+- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más de VRAM en FP16, siempre que el tamaño de lote se ajuste.
+- Opciones de despliegue: transformers (con `trust_remote_code=True` por el `custom_code`), endpoints de Hugging Face; no se ha documentado soporte en vLLM, llama.cpp, Ollama ni TGI, que están orientados a modelos de lenguaje.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| wearewaiv/phaet | 303 M | No disponible | Extracción de características de patología | other (acceso restringido) | Hugging Face, gated |
-| owkin/phikon-v2 | No disponible en esta ficha | No disponible | Extracción de características de patología | No disponible en esta ficha | Hugging Face |
-| Otros encoders de patología (p. ej. UNI, CONCH) | No disponible en esta ficha | No disponible | Extracción de características de patología | No disponible en esta ficha | No disponible en esta ficha |
+| wearewaiv/phaet | 303 M | no aplica (visión) | no disponible | other (gated) | Hugging Face, acceso restringido |
+| owkin/phikon-v2 | no disponible | no aplica (visión) | no disponible | no disponible | Hugging Face (modelo base) |
+| Modelos fundacionales de patología comparables | no disponible | no aplica (visión) | no disponible | no disponible | no disponible |
 
-La comparativa se limita al modelo base declarado (`owkin/phikon-v2`), del que PHAET es un ajuste fino. No se dispone de datos verificados de los demás encoders de patología en la información proporcionada, por lo que no se incluyen cifras que no consten.
+La comparativa se limita al modelo base declarado (owkin/phikon-v2), del que Phaet es un afinado. No se dispone de datos suficientes para comparar con otras alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; al ser un ajuste fino de un encoder de patología, hereda los sesgos del dataset de entrenamiento de Phikon-v2, que no se detalla.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero los embeddings pueden producir representaciones poco fiables en dominios histológicos alejados de la distribución de entrenamiento.
-- Limitaciones de contexto o idioma: no hay ventana de contexto ni componente lingüístico; la limitación real es la resolución y el tipo de tinción de las imágenes de entrada, no documentada.
-- Restricciones de licencia: licencia `other` con acceso restringido (gated); es obligatorio aceptar las condiciones en Hugging Face antes de descargar, y el uso comercial debe verificarse en los términos del autor.
-- Caveats para producción: requiere `trust_remote_code=True`, lo que implica ejecutar código remoto y debe revisarse por seguridad; no consta soporte en servidores de inferencia estándar para modelos de lenguaje; el número de descargas (83) y likes (2) es bajo, por lo que la validación comunitaria es escasa.
-- No se han publicado métricas de rendimiento ni comparativas, lo que dificulta justificar su elección frente al modelo base en un entorno clínico o regulado.
+- Sesgos conocidos: no disponibles en la información proporcionada; al tratarse de un modelo médico, es esperable que herede sesgos de los datasets histopatológicos de origen (variabilidad entre laboratorios, tinciones y poblaciones), pero no se documentan.
+- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero los embeddings pueden producir representaciones poco fiables en dominios fuera de la patología para los que fue entrenado.
+- Limitaciones de contexto o idioma: al ser un encoder de visión, no tiene contexto textual ni capacidades multilingües; su dominio se restringe a imágenes histopatológicas.
+- Restricciones de licencia: la licencia es "other" y el acceso está restringido (gated), requiriendo aceptar condiciones en Hugging Face; es imprescindible revisar los términos antes de cualquier uso comercial o clínico.
+- Caveats para producción: el modelo requiere `trust_remote_code=True` por el uso de código personalizado, lo que implica auditar el código antes de desplegarlo; no se han publicado benchmarks que permitan validar su rendimiento clínico; su uso en entornos sanitarios exige validación regulatoria adicional.
+- El número de descargas (104) y likes (2) es bajo, lo que sugiere una adopción limitada y poca validación comunitaria.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/wearewaiv/phaet
 - Modelo base: https://huggingface.co/owkin/phikon-v2
-- Paper referenciado en los tags (arXiv:2607.22861): https://arxiv.org/abs/2607.22861
+- Referencia arXiv: 2607.22861 (enlace directo no proporcionado en la información disponible)

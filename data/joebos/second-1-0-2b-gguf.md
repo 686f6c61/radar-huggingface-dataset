@@ -2,106 +2,115 @@
 
 ## Resumen
 
-Second-1.0-2B-GGUF es la versión cuantizada en formato GGUF del modelo Second-1.0-2B, un modelo de lenguaje de 1.881.825.088 parámetros desarrollado por el colectivo second-chess y empaquetado por el usuario joebos. Su propósito es muy específico: asistir en el análisis de partidas de ajedrez, operando como un asistente conversacional especializado en tareas de revisión post-partida y estudio, no como un motor de ajedrez al uso. La versión que nos ocupa se distribuye en cuantización Q4_K_M y está optimizada para ejecutarse íntegramente en el navegador mediante wllama (WebAssembly), lo que la convierte en una opción poco habitual dentro del ecosistema de modelos open source.
+Second-1.0-2B-GGUF es la version cuantizada en formato GGUF (Q4_K_M) de Second-1.0-2B, un modelo de lenguaje de 1.881.825.088 parametros (aproximadamente 1,88 mil millones) desarrollado por el usuario joebos y especializado en analisis y explicacion de posiciones de ajedrez. El modelo esta disenado para ejecutarse en el navegador del cliente mediante wllama (WebAssembly) y llama.cpp, lo que permite integrarlo en extensiones de navegador y paneles laterales sin enviar datos a servidores externos.
 
-El modelo base emplea una arquitectura híbrida con atención Gated DeltaNet, según se desprende de las notas del autor sobre fallos de compilación de shaders en WebLLM y Transformers.js. El contexto de ejecución documentado en el ejemplo de uso es de 1024 tokens, aunque no se especifica la longitud de contexto nativa del modelo base. La licencia Apache 2.0 y el formato GGUF facilitan su integración tanto en entornos de escritorio (llama.cpp, Ollama) como en extensiones de navegador.
+La relevancia de esta publicacion radica en su enfoque de despliegue: proporciona tanto un archivo GGUF monolitico de 1.204,9 MB para ejecucion en escritorio como tres fragmentos de menos de 500 MB pensados para cacheo en IndexedDB y descarga en streaming dentro de navegadores y extensiones de Chrome Manifest V3. El modelo base emplea una arquitectura de atencion hibrida Gated DeltaNet (segun se menciona en la model card al comentar los fallos de compilacion de shaders en WebLLM y Transformers.js), aunque no se detallan mas especificaciones arquitectonicas.
 
-La relevancia de esta ficha radica en su carácter de caso práctico: un modelo pequeño, especializado y desplegable en cliente, que ilustra una vía alternativa a los grandes modelos generalistas para tareas acotadas. No obstante, la información pública disponible es limitada y muchos parámetros técnicos habituales no están documentados.
+El modelo esta orientado exclusivamente a revision post-partida y estudio de ajedrez, con una politica de juego limpio que le impide operar durante partidas en vivo. Su licencia Apache 2.0 facilita el uso comercial y la redistribucion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido con atención Gated DeltaNet (según notas del autor sobre kernels de atención) |
-| Parámetros totales | 1.881.825.088 (1,88 B) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 1024 tokens en la configuración de ejemplo documentada; contexto nativo del modelo base no disponible |
-| Tipos de cuantización | Q4_K_M (única publicada en este repositorio) |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | Transformer con atencion hibrida Gated DeltaNet (segun referencias de la model card; no se detalla mas) |
+| Parametros totales | 1.881.825.088 (aproximadamente 1,88 mil millones) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 1024 tokens (valor usado en los ejemplos de inferencia con wllama y llama.cpp) |
+| Tipos de cuantizacion | Q4_K_M (unica cuantizacion publicada en este repositorio) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (monolítico y fragmentado en 3 shards de menos de 500 MB) |
+| Formato de pesos | GGUF (archivo monolitico y tres shards para navegador) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Second-1.0-2B emplea una arquitectura transformer con mecanismos de atención híbridos basados en Gated DeltaNet, tal y como se deduce de las notas del autor, que mencionan que WebLLM y Transformers.js fallaron al compilar los shaders de los kernels de atención híbrida de "Qwen 3.5". Esta referencia sugiere que el modelo base podría derivar de la familia Qwen, aunque no se confirma explícitamente en la información disponible. El tamaño de 1,88 mil millones de parámetros lo sitúa en la gama de modelos pequeños, aptos para ejecución en cliente.
+La model card no proporciona detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La unica referencia arquitectonica explicita es la mencion a los kernels de atencion hibrida Gated DeltaNet de Qwen 3.5, que fallaron al compilar shaders en WebLLM y Transformers.js, lo que sugiere que el modelo base emplea una arquitectura de atencion hibrida similar. El modelo esta especializado en tareas de ajedrez: explicacion de movimientos, evaluacion de posiciones y generacion de texto en formato estructurado con etiquetas think para razonamiento interno.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. La model card menciona una evaluación interna sobre 100 prompts de un conjunto de test (`eval/testset-1.0.jsonl`) con decodificación greedy, y hace referencia a una "voz de diario en primera persona" con una tasa de cumplimiento del 0,00%, lo que sugiere que el modelo fue ajustado para evitar ciertos estilos narrativos y mantener un formato estructurado de análisis de ajedrez. El proceso de cuantización a Q4_K_M se validó con una puerta de calidad: la tasa de fallos graves pasó del 4,67% en bfloat16 a un máximo del 6,70% en Q4_K_M, considerándose aceptable.
+El proceso de cuantizacion a Q4_K_M fue validado con una comprobacion de calidad post-cuantizacion sobre 100 prompts estratificados de un conjunto de evaluacion (`eval/testset-1.0.jsonl`) con decodificacion greedy (temperatura 0). La tasa de fallo duro (hard-fail rate) paso del 2,00% en bfloat16 al 4,00% en Q4_K_M (delta de +2,00 puntos porcentuales), dentro del umbral de aceptacion de 6,70%. La conformidad con la longitud objetivo fue del 99,00% (media de 61,7 palabras), la tasa de exito de formato fue del 100,00% y la voz de diario en primera persona fue del 0,00%.
 
 ## Capacidades
 
-- Generación de texto especializada en análisis de ajedrez: explicación de movimientos, revisión post-partida y estudio de posiciones.
-- Formato de conversación basado en la plantilla de chat de Second, con etiquetas `<|im_start|>` y `<|im_end|>` y soporte de modo de razonamiento mediante `<think>`.
-- Cumplimiento estricto de formato: 100,0% de tasa de aprobación de formato en la evaluación interna.
-- Cumplimiento de longitud objetivo: 99,67% dentro del rango esperado.
-- Ejecución en navegador mediante WebAssembly (wllama), sin dependencia de shaders GPU.
-- Compatibilidad con llama.cpp y Ollama para ejecución en escritorio.
-- Capacidad conversacional multi-turno dentro de la ventana de contexto configurada.
-- No se documentan capacidades de tool calling, function calling, agentes multi-paso, visión, audio ni otros idiomas distintos del inglés.
+- Generacion de texto especializada en ajedrez: explicacion de movimientos, evaluacion de posiciones y analisis de partidas.
+- Razonamiento interno mediante etiquetas think, con decodificacion greedy recomendada (temperatura 0,0) para resultados deterministas.
+- Generacion de texto en formato estructurado con cumplimiento del 100% en las pruebas de formato.
+- Cumplimiento de longitud objetivo (99% de los casos dentro del rango esperado, media de 61,7 palabras).
+- Capacidad conversacional con plantilla de chat basada en etiquetas im_start/im_end.
+- Soporte de ejecucion en navegador mediante wllama (WebAssembly) y en escritorio mediante llama.cpp.
+- Politica de juego limpio: el modelo falla de forma cerrada y rechaza operar durante partidas en vivo.
+- Capacidades multilingues limitadas al ingles.
+- No se dispone de informacion sobre soporte de tool calling, function calling, agentes o vision.
 
 ## Casos de uso
 
-- Revisión de partidas de ajedrez en el navegador: el modelo puede cargarse en una extensión de Chrome (Manifest V3 Side Panel) mediante wllama y analizar jugadas concretas sin enviar datos a un servidor, gracias a su tamaño de 1,22 GB en Q4_K_M y su ejecución sobre WebAssembly.
-- Estudio de posiciones y explicación de movimientos: el prompt de ejemplo de llama.cpp muestra una tarea `explain_move`, lo que indica que el modelo está ajustado para describir la lógica de una jugada dentro de una posición dada.
-- Asistente de ajedrez en aplicaciones web estáticas: al distribuirse en shards de menos de 500 MB, puede cachearse en IndexedDB y servirse desde un CDN, permitiendo un asistente sin backend.
-- Análisis post-partida en entornos con recursos limitados: con 1,88 B de parámetros y cuantización Q4_K_M, cabe en equipos de consumo sin GPU dedicada, ejecutándose por CPU.
-- Integración en herramientas de escritorio de ajedrez: mediante llama.cpp CLI u Ollama, puede incorporarse a flujos locales de revisión de partidas guardadas en formato PGN.
-- Filtro de cumplimiento de fair play: el modelo "falla cerrado" y rechaza operar durante partidas en vivo, por lo que puede usarse como componente de revisión exclusivamente posterior al juego.
-- Prototipado de asistentes especializados en dominios acotados: sirve como referencia para equipos que quieran desplegar un modelo pequeño y especializado en cliente sin infraestructura de servidor.
+- Revision post-partida en el navegador: el modelo puede cargarse mediante wllama en una extension de Chrome o Edge y analizar posiciones de partidas ya finalizadas sin enviar datos a servidores externos, gracias a los tres shards de menos de 500 MB y el cacheo en IndexedDB.
+- Extension de panel lateral de Lichess: la extension publicada en Chrome Web Store utiliza el modelo para explicar posiciones y movimientos directamente en el panel lateral, con una velocidad verificada de 14,38 tokens por segundo en un Intel Core Ultra 7.
+- Estudio de ajedrez offline en escritorio: con el archivo GGUF monolitico de 1.204,9 MB y llama.cpp, el modelo puede ejecutarse localmente en un portatil para generar explicaciones de posiciones y movimientos sin conexion a internet.
+- Generacion de explicaciones de movimientos en formato estructurado: la tasa de exito de formato del 100% y la conformidad de longitud del 99% lo hacen adecuado para pipelines que requieren salidas con formato predecible, como fichas de analisis o informes de partida.
+- Integracion en aplicaciones web de ensenanza de ajedrez: al ejecutarse en WebAssembly, el modelo puede integrarse en plataformas educativas que necesiten explicaciones de posiciones sin coste de inferencia en servidor.
+- Analisis de posiciones con razonamiento interno: el uso de etiquetas think permite obtener cadenas de razonamiento antes de la respuesta final, util para generar explicaciones pedagogicas paso a paso.
+- Prototipado de asistentes de ajedrez en navegador: el ejemplo de codigo TypeScript con wllama permite a desarrolladores integrar el modelo en aplicaciones web con pocas lineas de codigo.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados son los de la prueba en navegador con wllama y la comprobación de calidad post-cuantización. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+La model card no publica resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.). Los unicos datos de rendimiento disponibles son las pruebas en navegador con wllama y la comprobacion de calidad post-cuantizacion:
 
-| Prueba | Configuración | Resultado |
+| Metrica | Valor |
+|---|---|
+| Tiempo hasta el primer token (wllama, Wasm, Q4_K_M) | 16.571 ms |
+| Velocidad de generacion (wllama, Wasm, Q4_K_M) | 14,38 tok/s |
+| Memoria / buffer | 1024 MB de heap Wasm |
+| Tamano de descarga | 1.221,5 MB |
+| Estado | Verificado |
+| Fallback wllama 0.8B (Q4_K_M) | 28,11 tok/s, 6.647 ms hasta primer token, 507,8 MB |
+
+| Metrica de calidad post-cuantizacion | bfloat16 | Q4_K_M |
 |---|---|---|
-| Time to first token (wllama, Wasm) | Q4_K_M, Chrome MV3 Side Panel, Intel Core Ultra 7 | 16.571 ms |
-| Velocidad de generación (wllama, Wasm) | Q4_K_M, mismo entorno | 14,38 tok/s |
-| Memoria | Q4_K_M, wllama | 1024 MB de heap Wasm |
-| Tasa de fallos graves (bfloat16) | 300 ítems de test congelados | 4,67% |
-| Tasa de fallos graves (Q4_K_M) | 100 prompts, greedy | ≤ 6,70% (aprobado) |
-| Cumplimiento de longitud objetivo | Q4_K_M | 99,67% |
-| Tasa de aprobación de formato | Q4_K_M | 100,0% |
-| Voz de diario en primera persona | Q4_K_M | 0,00% |
+| Tasa de fallo duro (100 prompts estratificados) | 2,00% | 4,00% |
+| Tasa de fallo duro (conjunto completo de 300 items) | 4,67% | no disponible |
+| Conformidad de longitud objetivo | no disponible | 99,00% (media 61,7 palabras) |
+| Tasa de exito de formato | no disponible | 100,00% |
+| Voz de diario en primera persona | no disponible | 0,00% |
 
-Como referencia, el autor incluye un fallback de 0,8B con Q4_K_M que alcanza 28,11 tok/s y 6.647 ms hasta el primer token, lo que evidencia el coste de latencia asociado al modelo de 2B en el mismo entorno.
+No se han publicado resultados de benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no se dispone de medición de VRAM; en el navegador se reserva un heap Wasm de 1024 MB. Para ejecución en GPU con llama.cpp, una estimación conservadora para Q4_K_M de un modelo de 1,88 B sería de aproximadamente 1,5-2 GB, aunque no está confirmado por el autor.
-- GPU recomendadas: no documentadas. El modelo está optimizado para CPU mediante WebAssembly; no se han publicado pruebas con A100, H100 ni RTX 4090.
-- Compatibilidad con GPU de consumo: por tamaño, es plausible que quepa en GPUs de consumo con 4 GB o más de VRAM, pero no hay datos oficiales.
-- Opciones de despliegue: wllama (WebAssembly, en navegador), llama.cpp CLI, Ollama. No se documenta soporte de vLLM ni TGI.
-- Latencia y throughput: 14,38 tok/s y 16,571 ms hasta el primer token en un Intel Core Ultra 7 con wllama; no hay datos para otras configuraciones.
-- Almacenamiento: archivo monolítico de aproximadamente 1,22 GB; shards de 480 MB, 480 MB y 261 MB.
+- VRAM estimada para inferencia: aproximadamente 1,2 GB para el archivo Q4_K_M monolitico (1.204,9 MB); en navegador se reserva un heap Wasm de 1024 MB.
+- GPU recomendadas: no se especifican GPU concretas; las pruebas se realizaron en CPU (Intel Core Ultra 7) con WebAssembly.
+- Cabe en GPU de consumo: si, en cualquier GPU con al menos 2 GB de VRAM para el archivo monolitico; en navegador funciona sobre CPU via Wasm.
+- Opciones de despliegue: wllama (WebAssembly, navegador), llama.cpp (`llama-completion`), Ollama (segun la model card, el archivo monolitico es compatible), y potencialmente cualquier runtime compatible con GGUF.
+- Latencia y throughput estimados: 16.571 ms hasta el primer token y 14,38 tok/s en wllama sobre Intel Core Ultra 7; el fallback de 0.8B alcanza 28,11 tok/s con 6.647 ms hasta el primer token.
+- Nota: WebLLM y Transformers.js fallaron al compilar shaders con los kernels de atencion hibrida Gated DeltaNet; wllama con WebAssembly opera de forma fiable en todos los sistemas operativos sin fallos de shaders.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks comparables para establecer una comparativa rigurosa con otros modelos de ajedrez o de 2B parámetros. La siguiente tabla recoge únicamente los datos disponibles del propio modelo y del fallback citado por el autor.
+No se dispone de datos suficientes para una comparativa rigurosa con modelos de la misma categoria. El unico punto de comparacion disponible en la model card es el fallback de 0.8B del propio autor:
 
-| Modelo | Parámetros | Contexto | Cuantización | Velocidad (wllama) | Licencia |
+| Modelo | Parametros | Contexto | Velocidad (wllama) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Second-1.0-2B-GGUF | 1,88 B | 1024 (config. ejemplo) | Q4_K_M | 14,38 tok/s | Apache 2.0 |
-| Fallback 0,8B (citado por el autor) | no disponible | no disponible | Q4_K_M | 28,11 tok/s | no disponible |
+| Second-1.0-2B-GGUF (Q4_K_M) | 1,88 mil millones | 1024 tokens | 14,38 tok/s | Apache 2.0 | Hugging Face |
+| Fallback wllama 0.8B (Q4_K_M) | no disponible (0.8B) | no disponible | 28,11 tok/s | no disponible | Incluido en wllama |
+| Second-1.1-2B-GGUF | no disponible | no disponible | no disponible | Apache 2.0 (segun repositorio) | Hugging Face (sucesor recomendado) |
 
-No se han identificado en la información proporcionada alternativas comparables de ajedrez con las que contrastar parámetros, contexto, rendimiento y licencia.
+No se conocen modelos comparables especializados en ajedrez con despliegue en navegador en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Información pública muy escasa: no se documentan datos de entrenamiento, contexto nativo, sesgos ni evaluación estándar, lo que dificulta una evaluación rigurosa.
-- Especialización estrecha: el modelo está diseñado para análisis de ajedrez; su rendimiento en tareas generales de texto no está evaluado y probablemente sea limitado.
-- Idioma: solo se declara soporte de inglés, lo que excluye su uso fiable en castellano u otros idiomas.
-- Contexto corto en la configuración documentada: 1024 tokens en el ejemplo de uso, insuficiente para partidas completas o conversaciones largas.
-- Riesgo de alucinación: no cuantificado; en un dominio factual como el ajedrez, las explicaciones de jugadas pueden contener errores no detectados.
-- Restricción de fair play: el modelo rechaza operar durante partidas en vivo; no es apto como motor de juego ni para asistencia en tiempo real.
-- Latencia elevada en navegador: 16,5 segundos hasta el primer token en el hardware probado, lo que limita su uso interactivo.
-- Dependencia de un único formato de cuantización: solo se publica Q4_K_M, sin opciones de mayor precisión o menor tamaño en este repositorio.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base second-chess/Second-1.0-2B, ya que la información disponible no detalla posibles restricciones adicionales.
-- Repositorio con cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso en producción ni de validación por parte de la comunidad.
+- Sesgos conocidos: no se han documentado sesgos especificos; el modelo esta entrenado solo en ingles y especializado en ajedrez, por lo que su comportamiento fuera de dominio no esta caracterizado.
+- Riesgo de alucinacion: la tasa de fallo duro es del 4,00% en Q4_K_M (frente al 2,00% en bfloat16), lo que implica que aproximadamente 1 de cada 25 respuestas puede fallar en el formato o contenido esperado; se recomienda validacion en produccion.
+- Limitaciones de contexto: la longitud de contexto usada en los ejemplos es de 1024 tokens, insuficiente para partidas completas o analisis extensos.
+- Limitaciones de idioma: solo soporta ingles; no hay soporte documentado de castellano ni otros idiomas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo esta sujeto a una politica de juego limpio que le impide operar durante partidas en vivo; los desarrolladores deben respetar esta restriccion.
+- Caveat de produccion: el modelo ha sido superado por Second-1.1-2B-GGUF, que segun la model card presenta menores tasas de fallo duro y mejores explicaciones posicionales; se recomienda migrar a la version 1.1.
+- Compatibilidad de runtime: WebLLM y Transformers.js no son viables debido a fallos de compilacion de shaders con los kernels Gated DeltaNet; solo wllama (WebAssembly) y llama.cpp estan verificados.
+- El modelo esta disenado para revision post-partida, no para asistencia en vivo; su uso en partidas activas viola la politica de juego limpio.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/joebos/Second-1.0-2B-GGUF
-- Modelo base: https://huggingface.co/second-chess/Second-1.0-2B
-- Repositorio GitHub del proyecto: https://github.com/kleinebossie/second
-- Decisión de runtime documentada: https://github.com/kleinebossie/second/blob/main/docs/decisions/runtime.md
+- Hugging Face (este repositorio): https://huggingface.co/joebos/Second-1.0-2B-GGUF
+- Modelo base: https://huggingface.co/joebos/Second-1.0-2B
+- Version sucesora recomendada: https://huggingface.co/joebos/Second-1.1-2B-GGUF
+- Repositorio GitHub: https://github.com/kleinebossie/second
+- Decision de runtime: https://github.com/kleinebossie/second/blob/main/docs/decisions/runtime.md
+- Demo web (Space): https://huggingface.co/spaces/joebos/second-chess-demo
+- Extension de Chrome Web Store: https://chromewebstore.google.com/detail/second-local-ai-chess-coa/ddckghabjikodlmagijjaljbdcebeglb
 - wllama (runtime WebAssembly): https://github.com/ngxson/wllama

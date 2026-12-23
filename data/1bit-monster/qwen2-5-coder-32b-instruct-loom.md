@@ -2,65 +2,86 @@
 
 ## Resumen
 
-`qwen2.5-coder-32b-instruct-loom` es un paquete de despliegue para AMD Loom del modelo Qwen2.5-Coder-32B-Instruct en cuantizacion Q4_K_M, publicado por el usuario 1bit-MONSTER. No se trata de un modelo nuevo ni de un fine-tune: el checkpoint GGUF subyacente es el original de Qwen, sin modificar, y lo que aporta este repositorio es un formato `.loom` (programas y un `model.json`) generado con el flujo `loom-skills` sobre un AMD Ryzen AI Max+ 395 "Strix Halo".
+`1bit-MONSTER/qwen2.5-coder-32b-instruct-loom` es un empaquetado en formato Loom (programas `.loom` y un `model.json`) del checkpoint GGUF `qwen2.5-coder-32b-instruct-q5_k_m.gguf` de Qwen2.5-Coder-32B-Instruct, publicado por el usuario 1bit-MONSTER. No es un modelo entrenado desde cero ni un fine-tuning nuevo: los pesos son los originales de Qwen, sin modificar, y el valor anadido esta en el empaquetado y en las mediciones de calidad y rendimiento que acompanan a la ficha.
 
-Su interes es de infraestructura mas que de modelado: permite servir un modelo de codigo de 32B parametros en un SoC AMD con memoria unificada, con un servidor compatible con la API de chat completions de OpenAI (`/v1/chat/completions`) y con mejoras medidas frente a llama.cpp ROCm en el mismo hardware, especialmente en contextos largos (hasta +131 % en prefill a 32k y +86 % en decode a 32k).
+El paquete esta generado con el flujo `loom-skills` sobre un AMD Ryzen AI Max+ 395 ("Strix Halo", gfx1151) y se sirve con `hrx-loom` 0.3.0 mediante `loom-serve`, exponiendo una API compatible con `/v1/chat/completions`. La seleccion de cuantizacion se justifica con una escalera de mediciones: Q5_K_M es la cuantizacion mas pequena que supera el umbral interno del 95 % de coincidencia en el token top-1 frente al GGUF FP16 de referencia (96,544 ± 0,286 % naive, error estandar agrupado por chunks de 0,276 % sobre 16 chunks).
 
-El propio autor advierte de que el paquete incumple su umbral de calidad interno: la cuantizacion Q4_K_M usada obtiene un 94,1 % de coincidencia top-1 frente al F16 (KLD medio 0,0135), por debajo del 95 % que exigen. El archivo Q5_K_M del mismo repo si supera el umbral (96,5 %) y hay una reconstruccion del paquete sobre el encolada.
+Es relevante para desarrolladores que quieran ejecutar un modelo de codigo de 32B en hardware AMD integrado (APU Strix Halo) sin depender de CUDA, con datos reproducibles de fidelidad frente al modelo original y comparativas medidas contra llama.cpp ROCm en el mismo equipo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5-Coder), no disponible el detalle en la informacion proporcionada |
-| Parametros totales | 32B (segun el nombre del modelo base Qwen2.5-Coder-32B-Instruct) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Hasta 32k tokens medidos en las pruebas de rendimiento; el limite nativo del modelo base no se detalla en la informacion disponible |
-| Tipos de cuantizacion | Q4_K_M (paquete actual); la escalera de referencia del repo incluye tambien Q3_K_M, Q5_K_M, Q6_K, Q8_0 y FP16 |
-| Idiomas soportados | No disponible en la informacion proporcionada |
+| Arquitectura | Transformer decoder-only (arquitectura de Qwen2.5-Coder-32B-Instruct; no se detalla en la informacion disponible) |
+| Parametros totales | 32B (segun el nombre del modelo base) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la ficha; las mediciones de rendimiento cubren hasta 32k tokens de contexto/prompt |
+| Tipos de cuantizacion | GGUF; el paquete usa Q5_K_M. La escalera medida incluye FP16, Q8_0, Q6_K, Q5_K_M, Q4_K_M y Q3_K_M |
+| Idiomas soportados | no disponibles en la ficha (heredados del modelo base Qwen2.5-Coder-32B-Instruct) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (empaquetado como `.loom` con `model.json`); el GGUF referenciado es `qwen2.5-coder-32b-instruct-q4_k_m.gguf` de 19,85 GB |
+| Formato de pesos | GGUF empaquetado como paquete Loom (`.loom` + `model.json`); tamano del fichero Q5_K_M: 23,26 GB |
 
 ## Arquitectura y entrenamiento
 
-Este repositorio no documenta arquitectura ni entrenamiento propios: es un paquete de inferencia sobre el checkpoint `Qwen/Qwen2.5-Coder-32B-Instruct-GGUF` (revision `9d3053fc`), que hereda la arquitectura transformer del modelo Qwen2.5-Coder-32B-Instruct y su entrenamiento original. Lo relevante tecnicamente es la capa de ejecucion: programas `.loom` y un `model.json` que describen el grafo y la configuracion de memoria para el runtime Loom (proyecto `hrx-system` de ROCm), con opciones como `--pool_backing=fixed` (pool de memoria reservado por adelantado) y `completion_spin_ns=4294967295` (espera activa de las finalizaciones en GPU).
+El modelo subyacente es Qwen2.5-Coder-32B-Instruct, un transformer decoder-only de 32B parametros afinado para instrucciones y generacion de codigo. Esta ficha no aporta detalles sobre la arquitectura interna, el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO; esa informacion corresponde a la documentacion oficial de Qwen y no esta incluida aqui.
 
-El autor publica una escalera de cuantizaciones medida con `llama-perplexity --kl-divergence` de un fork de llama.cpp (`345dbad3c`), en CPU (`-ngl 0 -t 4`), sobre 16 ventanas de 512 tokens de wikitext-2-raw, tomando como referencia el FP16 del repo oficial (PPL 7,5431 ± 0,315):
+La innovacion tecnica de este paquete es de despliegue, no de entrenamiento. El autor ejecuta una escalera de cuantizaciones con `llama-perplexity --kl-divergence` (fork propio de llama.cpp en el commit `345dbad3c`, solo CPU con `-ngl 0 -t 4`, 16 ventanas de 512 tokens de `wikitext-2-raw`) y compara la distribucion de logits de cada cuantizacion contra el GGUF FP16 de referencia (9 shards, PPL 7,5431 ± 0,31495). El resultado se resume en la siguiente tabla:
 
-| Archivo | Tamano | KLD medio vs F16 | Coincidencia top-1 |
+| Fichero | Tamano | KLD medio vs F16 | Same top-1 token |
 |---|---|---|---|
 | FP16 (referencia, 9 shards) | 65,54 GB | 0,0000 | 100,00 % |
 | Q8_0 | 34,82 GB | 0,0005 | 99,02 ± 0,15 % |
 | Q6_K | 26,89 GB | 0,0031 | 97,18 ± 0,26 % |
-| Q5_K_M | 23,26 GB | 0,0055 | 96,54 ± 0,29 % |
-| Q4_K_M (paquete actual) | 19,85 GB | 0,0135 | 94,12 ± 0,37 % |
-| Q3_K_M | 15,94 GB | 0,0434 | 90,66 ± 0,46 % |
+| Q5_K_M (este paquete) | 23,26 GB | 0,0055 | 96,54 ± 0,29 % naive (EE agrupado 0,28 %) |
+| Q4_K_M | 19,85 GB | 0,0135 | 94,12 ± 0,37 % (por debajo del umbral) |
+| Q3_K_M | 15,94 GB | 0,0434 | 90,66 ± 0,46 % (por debajo del umbral) |
 
 ## Capacidades
 
-- Generacion de codigo y asistencia de programacion, heredadas de Qwen2.5-Coder-32B-Instruct (completado, explicacion, refactorizacion y depuracion de codigo).
-- Razonamiento y matematicas: capacidades del modelo base, no verificadas en la informacion disponible.
-- Instrucciones conversacionales: la variante es `-Instruct`, con API de chat completions (`/v1/chat/completions`) expuesta por `loom-serve`.
-- Servicio HTTP local compatible con el esquema de OpenAI: campo `model` y `messages` con roles.
-- Multiples flujos concurrentes: se miden 4 streams simultaneos con 43,8 tok/s agregados de decode.
-- Contextos largos de hasta 32k tokens documentados en las mediciones de rendimiento.
+- Generacion de texto y codigo en el marco del modelo base Qwen2.5-Coder-32B-Instruct.
+- Razonamiento y matematicas: capacidades heredadas del modelo base; la ficha no las detalla ni las evalua.
+- Servido como API HTTP compatible con OpenAI (`/v1/chat/completions`) mediante `loom-serve`.
+- Ejecucion en GPU AMD via `--device=amdgpu://` con espera activa de finalizacion (`completion_spin_ns=4294967295`) y pool de memoria fijo (`--pool_backing=fixed`).
+- Multiples streams concurrentes: se han medido 4 streams con un agregado de 43,8 tok/s en decode (paquete Q4_K_M).
+- Decodificacion especulativa: no disponible (marcada como `n/a` en las mediciones).
 - Tool calling, function calling, modo thinking, vision o audio: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistencia de codigo local en estaciones de trabajo AMD Strix Halo: servir el modelo con `loom-serve` y consumirlo desde un IDE o CLI mediante la API compatible con OpenAI, aprovechando los 11,6 tok/s de decode en prompts cortos y los 421 tok/s de prefill con documentos de 1k.
-- Revision y analisis de repositorios completos: con 32k de contexto y 259 tok/s de prefill a 32k, es viable pasar ficheros o diffs largos y obtener respuestas en un unico turno, algo relevante para auditorias de codigo en local.
-- Generacion de codigo en pipelines internos: el endpoint HTTP permite integrar el modelo en scripts de build o CI autoalojados sin depender de servicios externos, siempre que el entorno tenga el hardware AMD y el runtime Loom.
-- Prototipado de agentes multi-turno: la API de chat completions y los 4 streams concurrentes (43,8 tok/s agregados) permiten atender varias sesiones de desarrollo en paralelo en una sola maquina.
-- Evaluacion de cuantizaciones: la escalera publicada (KLD y coincidencia top-1 frente a FP16) sirve como metodologia reproducible para decidir entre Q4_K_M, Q5_K_M y Q6_K segun el presupuesto de memoria.
-- Despliegue en entornos con memoria unificada: un paquete de 19,85 GB cabe en los 128 GB de memoria compartida de un Ryzen AI Max+ 395, permitiendo ejecutar un modelo de 32B sin GPU dedicada.
-- Banco de pruebas de motores de inferencia: la comparativa Loom frente a llama.cpp ROCm (mismo GGUF, misma maquina, mismos prompts) es un caso de uso en si para decidir el motor de serving.
+- Asistente de codigo en estacion de trabajo con APU AMD: el paquete se sirve con `loom-serve` sobre un Ryzen AI Max+ 395 y expone una API compatible con OpenAI, de modo que cualquier cliente (IDE, CLI, scripts) puede consumirlo sin CUDA y con 23,26 GB de pesos Q5_K_M.
+- Generacion de codigo en local para entornos con requisitos de privacidad: al ejecutarse en hardware propio con pesos Apache 2.0, permite autocompletado y generacion de funciones sin enviar codigo a servicios externos.
+- Procesamiento de documentos largos: las mediciones de prefill cubren prompts de hasta 32k tokens (259,1 tok/s en Loom frente a 112,1 tok/s en llama.cpp ROCm), adecuado para analisis de repositorios o ficheros extensos en una sola peticion.
+- Servicio multi-cliente de baja concurrencia: con 4 streams concurrentes y 43,8 tok/s agregados en decode, es viable para un equipo pequeno que comparta un unico nodo Strix Halo.
+- Evaluacion y benchmarking de motores de inferencia: la escalera de KLD y las tablas de rendimiento permiten reproducir comparativas entre Loom y llama.cpp ROCm con el mismo GGUF, la misma maquina y los mismos prompts.
+- Integracion en pipelines de chat internos: la API `/v1/chat/completions` con el identificador `Qwen/Qwen2.5-Coder-32B-Instruct` permite sustituir un endpoint remoto por uno local manteniendo el formato de peticion.
+- Prototipado de agentes de codigo en hardware de consumo profesional: al caber en un APU con memoria unificada, sirve para validar flujos de generacion y revision de codigo antes de escalar a GPUs dedicadas.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido en un AMD Ryzen AI Max+ 395 "Strix Halo", mismo GGUF y mismos prompts, Loom con espera activa frente a llama.cpp ROCm (build no registrado):
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Si se publican metricas de fidelidad de cuantizacion y de rendimiento de inferencia.
 
-| Metrica | llama.cpp | Loom | Margen vs mejor llama.cpp | Roofline | Loom % del roofline |
+Fidelidad frente al FP16 (instrumento: `llama-perplexity --kl-divergence`, 16 ventanas x 512 tokens de wikitext-2-raw):
+
+| Cuantizacion | KLD medio vs F16 | Same top-1 |
+|---|---|---|
+| Q8_0 | 0,0005 | 99,02 ± 0,15 % |
+| Q6_K | 0,0031 | 97,18 ± 0,26 % |
+| Q5_K_M (paquete) | 0,0055 | 96,54 ± 0,29 % |
+| Q4_K_M | 0,0135 | 94,12 ± 0,37 % |
+| Q3_K_M | 0,0434 | 90,66 ± 0,46 % |
+
+Rendimiento medido en el paquete Q5_K_M (2026-12-20, `loom-benchmark perf.py`, AMD Ryzen AI Max+ 395, gfx1151, hrx-loom 0.3.0, preset `chat`, greedy sin drafter):
+
+| Metrica | Valor |
+|---|---|
+| Decode tok/s (300 tokens) | 9,57 |
+| Decode tok/s tras prompt de ~2k (256 tokens) | 9,20 |
+| Prefill tok/s (~1,1k) | 430,7 |
+| Prefill tok/s (~2,2k) | 426,1 |
+
+Comparativa Loom vs llama.cpp ROCm medida en el paquete anterior Q4_K_M (no re-medida en Q5_K_M):
+
+| Metrica | llama.cpp | Loom | Margen vs mejor llama.cpp | Roofline | % de roofline |
 |---|---|---|---|---|---|
 | Decode tok/s, prompt corto | 10,9 | 11,6 | +6 % | 11,7 | 99 % |
 | Decode tok/s, contexto 2k | 8,6 | 11,0 | +28 % | 11,4 | 96 % |
@@ -73,42 +94,40 @@ Rendimiento medido en un AMD Ryzen AI Max+ 395 "Strix Halo", mismo GGUF y mismos
 | 4 streams, decode agregado tok/s | 35,6 | 43,8 | +23 % | 46,4 | 94 % |
 | Decodificacion especulativa, tokens aceptados | n/a | n/a | n/a | n/a | n/a |
 
-Notas de metodologia: valores mediana de 1 sesion (4 streams: mediana de 1); Loom cronometrado por el cliente y llama.cpp por su servidor; sin barrido de ajuste en ninguno de los dos motores; llama.cpp ejecutado con los valores por defecto de su build mas los argumentos de servidor indicados (offload, contexto y slots). No se han publicado resultados de benchmarks de calidad tipo MMLU, HumanEval o GSM8K en la informacion disponible.
-
 ## Requisitos de hardware
 
-- VRAM/memoria: el paquete Q4_K_M pesa 19,85 GB; en memoria unificada de un Strix Halo (hasta 128 GB compartidos) queda holgado. Para el Q5_K_M (23,26 GB) o Q6_K (26,89 GB) el requisito sube en consecuencia.
-- GPU objetivo: AMD Ryzen AI Max+ 395 "Strix Halo" con `--device=amdgpu://`; el paquete esta generado y medido en ese SoC.
-- GPU consumer: no hay datos de ejecucion en GPUs NVIDIA o AMD dedicadas; el runtime Loom y el paquete estan orientados a AMD.
-- Despliegue: `hrx-loom[hf]==0.3.0` (instalacion con pipx), `loom-fetch` para materializar el paquete y `loom-serve` como servidor. En hosts con memlock de 8 MiB hay que lanzar `loom-serve` bajo `systemd-run --user --pty --same-dir -p SystemCallFilter=~io_uring_setup -p SystemCallErrorNumber=ENOSYS` o elevar `ulimit -l`.
-- Latencia y throughput: 11,6 tok/s de decode con prompt corto, 7,8 tok/s a 32k de contexto; prefill entre 421 tok/s (1k) y 259 tok/s (32k); 43,8 tok/s agregados con 4 streams.
-- Alternativa de ejecucion: al ser un GGUF estandar, el archivo subyacente puede servirse con llama.cpp, aunque las cifras anteriores corresponden a Loom.
+- VRAM/memoria: el fichero Q5_K_M ocupa 23,26 GB, por lo que se necesita al menos esa cantidad de memoria accesible para el modelo, mas el overhead del pool de memoria (`--pool_backing=fixed` reserva el pool por adelantado). En hardware con memoria unificada, como el Ryzen AI Max+ 395, se comparte con el sistema.
+- GPU objetivo: AMD Ryzen AI Max+ 395 ("Strix Halo", gfx1151) con ROCm; es la plataforma en la que se han realizado todas las mediciones.
+- GPU consumer NVIDIA: no hay datos de ejecucion en CUDA en esta ficha; el paquete esta orientado a Loom sobre AMD.
+- Despliegue: `hrx-loom[hf]==0.3.0` con `loom-fetch` y `loom-serve` (API HTTP compatible con OpenAI). El GGUF subyacente es compatible con llama.cpp, pero las metricas publicadas para este paquete son de Loom.
+- Nota de arranque: en hosts con memlock de 8 MiB, el autor recomienda lanzar `loom-serve` con `systemd-run --user --pty --same-dir -p SystemCallFilter=~io_uring_setup -p SystemCallErrorNumber=ENOSYS` (sin root, IREE usa el proactor POSIX) o elevar `ulimit -l`.
+- Latencia y throughput: 9,57 tok/s en decode y 430,7 tok/s en prefill (~1,1k) para Q5_K_M en el equipo de referencia; en Q4_K_M, Loom alcanza el 94-99 % del roofline en decode y el 49-64 % en prefill.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `qwen2.5-coder-32b-instruct-loom` (este paquete) | 32B | 32k medidos | 94,1 % top-1 vs F16 (Q4_K_M); 11,6 tok/s decode en Strix Halo | Apache 2.0 | Paquete `.loom` en HF (142 descargas) |
-| `Qwen/Qwen2.5-Coder-32B-Instruct-GGUF` (base) | 32B | No detallado en la informacion disponible | Referencia FP16: PPL 7,5431 ± 0,315; Q5_K_M 96,5 % top-1 | Apache 2.0 | Repo oficial en HF, 9 shards FP16 y cuantizaciones |
-| llama.cpp ROCm sirviendo el mismo GGUF | 32B | 32k | 10,9 tok/s decode corto; 4,2 tok/s a 32k; 112,1 tok/s prefill 32k | Apache 2.0 (modelo) | Runtime generico, multiplataforma |
-
-No se dispone de datos en la informacion proporcionada para comparar con otros modelos de la misma categoria (por ejemplo, otros code models de 30B) en parametros, contexto o benchmarks de calidad.
+| Este paquete (Qwen2.5-Coder-32B-Instruct Q5_K_M, Loom) | 32B | no disponible (medido hasta 32k) | 96,54 % same top-1 vs FP16; 9,57 tok/s decode en Strix Halo | Apache 2.0 | Hugging Face, paquete Loom |
+| Qwen/Qwen2.5-Coder-32B-Instruct-GGUF (upstream) | 32B | no disponible en esta ficha | Referencia FP16 (PPL 7,5431); Q4_K_M 94,12 % same top-1 | Apache 2.0 | Hugging Face |
+| Mismo GGUF servido con llama.cpp ROCm | 32B | no disponible (medido hasta 32k) | 10,9 tok/s decode corto; 4,2 tok/s a 32k; 112,1 tok/s prefill 32k | Apache 2.0 | llama.cpp |
+| Mismo GGUF servido con Loom en Q4_K_M (paquete anterior) | 32B | no disponible (medido hasta 32k) | 11,6 tok/s decode corto; 7,8 tok/s a 32k; 259,1 tok/s prefill 32k | Apache 2.0 | Paquete anterior del autor |
 
 ## Limitaciones y advertencias
 
-- Calidad por debajo del umbral del autor: el paquete se construye sobre Q4_K_M, con 94,1 % de coincidencia top-1 frente al F16 y KLD medio de 0,0135, frente al 95 % exigido. El propio autor recomienda usar Q5_K_M (96,5 %) o el GGUF a precision completa hasta que se publique la reconstruccion (issue #3723).
-- Riesgo de alucinacion: no hay evaluaciones de calidad publicadas en la informacion disponible; las unicas metricas son de divergencia de logits y de rendimiento.
-- Dependencia de plataforma: el paquete `.loom` requiere el runtime Loom y hardware AMD; no es portable a otros backends sin usar el GGUF subyacente por separado.
-- Requisitos de sistema: en hosts con memlock de 8 MiB hay que aplicar el workaround con `systemd-run` o elevar `ulimit -l`; la espera activa (`completion_spin_ns=4294967295`) consume CPU mientras hay trabajo en GPU.
-- Metodologia de rendimiento limitada: medianas de una sola sesion, sin barrido de ajuste, y llama.cpp cronometrado por su servidor frente a Loom cronometrado por el cliente; las cifras deben tomarse como orientativas.
-- Idiomas soportados no documentados en este repositorio; hay que remitirse a la model card de Qwen2.5-Coder-32B-Instruct para cobertura multilingue.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base y de las dependencias del runtime.
-- Repositorio con muy poca traccion (142 descargas, 0 likes) y sin pipeline declarado; no hay garantia de mantenimiento.
+- No es un modelo nuevo: los pesos son los de Qwen2.5-Coder-32B-Instruct sin modificar. Cualquier limitacion del modelo base (sesgos, alucinaciones, calidad en dominios fuera de codigo) aplica integramente.
+- La ficha no documenta sesgos conocidos, tasas de alucinacion ni idiomas soportados; hay que consultar la model card de Qwen para esos datos.
+- La cuantizacion Q5_K_M introduce una divergencia medible frente al FP16: KLD medio 0,0055 y 96,54 % de coincidencia top-1. Aunque supera el umbral del autor, no es equivalente bit a bit al modelo original.
+- Las mediciones de rendimiento corresponden a un unico equipo (Ryzen AI Max+ 395) y, en el caso de la comparativa Loom vs llama.cpp, a una sola sesion (mediana de 1) y al paquete Q4_K_M, no al Q5_K_M de esta ficha.
+- La comparativa con llama.cpp usa una build ROCm cuyo numero de version no se registro, lo que limita la reproducibilidad exacta.
+- En hosts con memlock bajo (8 MiB) es necesario un arranque especial de `loom-serve` o elevar `ulimit -l`; de lo contrario puede fallar el inicio.
+- La decodificacion especulativa no esta disponible en las mediciones (`n/a`).
+- El ecosistema Loom (`hrx-loom`, `loom-skills`) es especifico del autor y de AMD; la portabilidad a otros entornos no esta documentada.
+- Licencia Apache 2.0: permite uso comercial con las obligaciones habituales de atribucion y aviso de cambios; conviene revisar tambien la licencia del modelo base Qwen.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/1bit-MONSTER/qwen2.5-coder-32b-instruct-loom
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-32B-Instruct-GGUF
-- Runtime Loom (ROCm): https://github.com/ROCm/hrx-system
-- Flujo loom-skills: https://github.com/loom-fun/loom-skills
-- Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/
+- [Hugging Face: 1bit-MONSTER/qwen2.5-coder-32b-instruct-loom](https://huggingface.co/1bit-MONSTER/qwen2.5-coder-32b-instruct-loom)
+- [Modelo base: Qwen/Qwen2.5-Coder-32B-Instruct-GGUF](https://huggingface.co/Qwen/Qwen2.5-Coder-32B-Instruct-GGUF)
+- [Loom (ROCm/hrx-system)](https://github.com/ROCm/hrx-system)
+- [loom-skills](https://github.com/loom-fun/loom-skills)
+- [Sitio del ecosistema Loom](https://loom-fun.github.io/loom-dev/)

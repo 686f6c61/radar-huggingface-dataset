@@ -57,6 +57,31 @@
   "removal_pattern": null,
   "renamed_to": "quynhphuong1209/RehabMotion-Lite-2D",
   "renamed_at": "2026-12-21T12:33:41.792Z",
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Shoulder Rehabilitation Exercise Quality (2D Pose Windows)",
+      "dataset": "Shoulder Rehab Cohort (4 patients, 8 unique videos, 863 windows, LOPO)",
+      "metric": "Mean Fold LOPO Balanced Accuracy (%)",
+      "value": 61.63
+    },
+    {
+      "task": "Shoulder Rehabilitation Exercise Quality (2D Pose Windows)",
+      "dataset": "Shoulder Rehab Cohort (4 patients, 8 unique videos, 863 windows, LOPO)",
+      "metric": "Pooled LOPO Balanced Accuracy (%)",
+      "value": 64.83
+    },
+    {
+      "task": "Shoulder Rehabilitation Exercise Quality (2D Pose Windows)",
+      "dataset": "Shoulder Rehab Cohort (4 patients, 8 unique videos, 863 windows, LOPO)",
+      "metric": "Pooled LOPO Accuracy (%)",
+      "value": 75.67
+    },
+    {
+      "task": "Shoulder Rehabilitation Exercise Quality (2D Pose Windows)",
+      "dataset": "Shoulder Rehab Cohort (4 patients, 8 unique videos, 863 windows, LOPO)",
+      "metric": "Pooled LOPO Macro-F1",
+      "value": 0.6226
+    }
+  ],
   "sources": []
 }

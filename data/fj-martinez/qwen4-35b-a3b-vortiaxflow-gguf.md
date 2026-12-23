@@ -2,99 +2,112 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-VortiaxFlow-GGUF es una redistribución del modelo Qwen4-35B-A3B de Qwen, cuantizado en formato GGUF con la variante UD-IQ2_XXS de Unsloth y adaptado por FJ-Martinez para su uso con Vortiax Flow, un fork de llama.cpp que implementa streaming de expertos MoE desde el SSD. El objetivo es ejecutar un modelo de arquitectura MoE de aproximadamente 35B de parámetros totales y unos 3B activos en un iPhone con 12 GB de memoria unificada, algo que no cabría de otro modo en la memoria que iOS concede a una aplicación.
+Qwen4-35B-A3B-VortiaxFlow-GGUF es una redistribucion en formato GGUF del modelo Qwen4-35B-A3B de Qwen, cuantizado con el esquema Unsloth Dynamic UD-IQ2_XXS y empaquetado por FJ-Martinez para su uso con Vortiax Flow, un fork de llama.cpp que permite la transmision (streaming) de los expertos MoE desde el SSD del dispositivo. El objetivo del proyecto es ejecutar un modelo MoE de aproximadamente 35.000 millones de parametros totales (unos 3.000 millones activos) en un iPhone de forma completamente offline, algo inviable si se intentase cargar todo el modelo en la memoria que iOS concede a una aplicacion.
 
-El modelo base emplea 40 capas (30 Gated DeltaNet y 10 de atención dispersa QSA), 256 expertos con 8 activos más uno compartido, y multiplicadores de hiper-conexión ×4. Esta versión añade una tabla de embeddings n-gram de unos 20B de parámetros (11,5 GB) que se lee del SSD, y una capa de predicción multi-token (MTP) de unos 2B afinada específicamente para esta cuantización, lo que permite decodificación especulativa con ganancias de velocidad de aproximadamente el 50 % sobre la generación sin MTP.
+La relevancia del proyecto radica en la combinacion de tres piezas: una cuantizacion agresiva de 2 bits (UD-IQ2_XXS) que reduce el peso de los expertos, un motor de inferencia que mantiene en GPU solo una fraccion residente (~1,6 GB) y una cache de expertos (~4,4 GB) mientras lee el resto bajo demanda desde el SSD, y una capa de multi-token prediction (MTP) reentrenada para esta cuantizacion concreta que actua como decodificacion especulativa. El autor reporta velocidades de generacion de hasta 53,6 tokens por segundo escribiendo codigo y 45,2 tokens por segundo en chat en un iPhone 18 Pro Max.
 
-La relevancia actual reside en que demuestra inferencia totalmente offline de un modelo de 35B en hardware móvil, con velocidades medidas de hasta ~47 tokens/s con MTP y prefill de ~865 tokens/s en un iPhone 18 Pro Max, estableciendo un precedente para despliegue on-device de modelos MoE mediante streaming de pesos desde almacenamiento.
+El modelo base pertenece a la familia Qwen4, con arquitectura hibrida de 40 capas (30 Gated DeltaNet y 10 de atencion dispersa QSA), 256 expertos con 8 activos mas un experto compartido, y conexiones hiper x4. La licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida: 40 capas (30 Gated DeltaNet, 10 atención dispersa QSA), MoE con 256 expertos, 8 activos + 1 compartido, hiper-conexiones ×4, tabla n-gram |
-| Parametros totales | ~35B (base MoE) + tabla n-gram de ~20B + capa MTP de ~2B; 56.807.870.920 parámetros en metadatos del Hub |
-| Parametros activos | ~3B (del MoE base) |
-| Longitud de contexto | No disponible (no especificada en la información proporcionada) |
-| Tipos de cuantizacion | Unsloth Dynamic UD-IQ2_XXS (solo la capa MTP se modifica respecto al original) |
-| Idiomas soportados | No disponible oficialmente; el ajuste de MTP se evaluó en español, inglés y código |
+| Arquitectura | Hibrida: 40 capas (30 Gated DeltaNet + 10 sparse attention QSA), MoE con 256 expertos (8 activos + 1 compartido), x4 hyper-connections, capa MTP y tabla n-gram |
+| Parametros totales | ~35B (56.807.870.920 parametros en pesos completos segun metadatos del Hub), mas tabla n-gram de 20B y capa MTP de 2B |
+| Parametros activos | ~3B |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Unsloth Dynamic UD-IQ2_XXS (solo se modifica la capa MTP); output head en Q5_K con shortlist q1_0 de 1.024 tokens |
+| Idiomas soportados | No disponibles en metadatos; el autor menciona espanol e ingles en las mediciones y en el dataset de entrenamiento de MTP |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (2 archivos: 12,17 GB + 11,52 GB) |
+| Formato de pesos | GGUF dividido en dos ficheros: parte 1 de 12,17 GB y parte 2 de 11,52 GB (tabla n-gram) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B combina capas Gated DeltaNet (un mecanismo de atención lineal recurrente) con 10 capas de atención dispersa QSA, dentro de un diseño MoE con 256 expertos por capa, de los que 8 se activan más un experto compartido. Los pesos provienen de la cuantización UD-IQ2_XXS de Unsloth, sin re-cuantificación adicional por parte del autor de esta ficha: solo se reordenan los tensores, se añade una copia podada de la cabeza de salida, una tabla de embeddings n-gram de 11,5 GB y cinco pequeños predictores aprendidos.
+El modelo base Qwen4-35B-A3B emplea una arquitectura hibrida que combina 30 capas Gated DeltaNet (un mecanismo de estado recurrente lineal) con 10 capas de atencion dispersa QSA, dentro de un bloque MoE con 256 expertos por capa, de los cuales se activan 8 mas un experto compartido. Las conexiones hiper x4 conectan las capas. Los pesos de este repositorio son identicos a los del fichero de Unsloth salvo la capa MTP: no se ha recuantizado nada, solo se han reordenado los tensores y se ha anadido una copia podada de la output head junto con 5 predictores pequenos aprendidos.
 
-La capa MTP (multi-token prediction) fue afinada por FJ-Martinez sobre los valores cuantizados, entrenando 52M de parámetros (todo excepto sus expertos y su indexador de atención) con ~9.800 conversaciones en español e inglés, parte de las cuales usan preguntas de OpenAssistant/oasst2 (Apache 2.0) y respuestas generadas por el propio modelo cuantizado. El resto de las 40 capas permanece intacta. Esta capa MTP permite decodificación especulativa (borrador de 2 tokens por paso y verificación posterior), lo que incrementa la velocidad de generación sin alterar la calidad de las respuestas.
+La capa de multi-token prediction (MTP) de Qwen fue reentrenada parcialmente (52 millones de parametros, todo excepto sus expertos y su indexador de atencion) para que los borradores que propone coincidan con lo que acepta esta cuantizacion concreta. El entrenamiento se realizo sobre los valores cuantizados, encadenando los 4 pasos de borrador tal como ocurre en inferencia, y con unas 10.200 conversaciones en espanol e ingles generadas por el propio modelo cuantizado, incluyendo codigo; parte de las preguntas proviene de OpenAssistant/oasst2 (solo se usaron las preguntas). Las otras 40 capas no se tocaron.
+
+El motor Vortiax Flow lee del SSD los expertos MoE que no caben en memoria. En el iPhone 18 Pro Max se mantienen ~1,6 GB de pesos residentes en GPU y una cache de ~4,4 GB de expertos (131 de los 256 expertos por capa); el resto se lee bajo demanda. La output head se usa en Q5_K con una shortlist q1_0 de 1.024 tokens candidatos por paso, cuyas puntuaciones finales son las exactas de Q5_K.
 
 ## Capacidades
 
-- Generación de texto conversacional y de código (se demuestra generando un juego de Tetris en HTML).
-- Razonamiento de múltiples pasos y conversaciones multi-turno (se midió una conversación de 3 mensajes).
-- Decodificación especulativa mediante capa MTP integrada, con ganancia de velocidad medible.
-- Soporte multilingüe: el ajuste MTP se evaluó en español e inglés; en otros idiomas las respuestas son equivalentes (cada borrador se verifica) pero la ganancia de velocidad no está medida.
-- Inferencia totalmente offline en dispositivo (iOS/iPhone) mediante streaming de expertos desde SSD.
-- Compatible con endpoints (tag `endpoints_compatible`).
-- Capacidades de visión, audio o tool calling: no disponibles en la información proporcionada.
+- Generacion de texto conversacional multi-turno en espanol e ingles.
+- Razonamiento con modo thinking (la capa MTP tambien hace borrador del razonamiento; el autor reporta 46,1 tok/s con thinking activado).
+- Generacion de codigo: el autor midio la escritura de una pagina HTML+CSS de ~3.000-4.000 tokens a 53,6 tok/s con MTP.
+- Decodificacion especulativa mediante MTP con hasta 4 tokens borrador por paso, con umbrales de probabilidad por paso (0,40, 0,20, 0,75, 0,80) y corte acumulado de la cadena (0,40, 0,25, 0,30, 0,35).
+- Ejecucion on-device completamente offline en iOS (iPhone), con streaming de expertos desde SSD.
+- Compatibilidad con endpoints (tag `endpoints_compatible` en el Hub).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de vision o audio: no disponibles en la informacion proporcionada.
+- Capacidades de agentes y multi-step reasoning: no disponibles explicitamente en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional offline en iPhone: el modelo gestiona conversaciones multi-turno con prefill rápido (~865 tok/s en prompts de 2.814 tokens) y generación de ~43-47 tok/s con MTP, sin conexión a red ni servidores externos.
-- Generación de código en dispositivo: con 49,9 tok/s en generación de código (medido escribiendo un Tetris en HTML), es viable para autocompletado y generación de fragmentos de código en editores móviles.
-- Privacidad y cumplimiento normativo: al ejecutarse íntegramente en el dispositivo sin salida de datos, encaja en escenarios con requisitos de soberanía de datos (sanidad, legal, sector público) donde no se permite enviar prompts a la nube.
-- Prototipado de agentes móviles: la capa MTP y la arquitectura MoE permiten iteraciones rápidas de razonamiento multi-paso en el propio teléfono, útil para demos y validación de flujos agénticos antes de pasar a producción.
-- Evaluación de técnicas de streaming de pesos: investigadores pueden reproducir y comparar el rendimiento de Vortiax Flow frente a llama.cpp estándar con el mismo checkpoint UD-IQ2_XXS, usando los datos de velocidad publicados como referencia.
-- Despliegue en entornos con memoria limitada: la combinación de residente en GPU (~1,6 GB) más caché de expertos (~4,4 GB) y lectura bajo demanda del SSD permite servir un modelo de 35B en hardware con 12 GB de memoria unificada.
-- Educación y formación técnica: sirve como caso de estudio reproducible de cuantización dinámica, decodificación especulativa y arquitecturas híbridas SSM/atención dispersa.
+- Asistente conversacional offline en iPhone: el modelo gestiona chat multi-turno con contexto de miles de tokens (el autor midio prefill de 801 tok/s con un prompt de 2.357 tokens) sin conexion a red, manteniendo ~45 tok/s con MTP en respuestas largas.
+- Generacion de codigo en movil: escribir paginas HTML+CSS o fragmentos de codigo de 3.000-4.000 tokens a 53,6 tok/s con un 89 % de tokens borrador aceptados, adecuado para editores o asistentes de codigo en dispositivo.
+- Razonamiento con modo thinking en dispositivo: el modelo puede activar razonamiento extendido (46,1 tok/s con MTP, 33,5 tok/s sin MTP) para tareas que requieren pasos intermedios sin depender de la nube.
+- Prototipado y evaluacion de motores de inferencia MoE con streaming: util para desarrolladores que quieran probar tecnicas de expert streaming, decodificacion especulativa con MTP reentrenada y shortlist de output head sobre hardware con memoria limitada.
+- Aplicaciones de privacidad estricta: al ejecutarse completamente offline, el modelo es apto para escenarios donde los datos no pueden salir del dispositivo (notas personales, borradores, analisis de texto local).
+- Educacion y demos tecnicas: permite demostrar en un telefono la ejecucion de un modelo de ~35B totales / ~3B activos con cuantizacion de 2 bits y tecnicas de streaming, como material de formacion o charlas.
+- Integracion en pipelines compatibles con GGUF: al ser un GGUF estandar (salvo el reordenado de tensores y la capa MTP), puede servir como referencia para comparar calidad frente al build Q8_0 (el autor reporta la misma calidad medida por divergencia KL en texto en espanol e ingles).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Los únicos datos de rendimiento son mediciones de velocidad en iPhone 18 Pro Max (12 GB, A20 Pro), realizadas el 2026-12-13 con decodificación greedy:
+El autor publica mediciones de velocidad en un iPhone 18 Pro Max (12 GB, A20 Pro) con decodificacion greedy y generacion medida sobre los tokens 10-149 de la respuesta. No se publican resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
-| Escenario | Prefill | TTFT | Generación |
+| Prueba | Prefill | Time to first token | Generacion |
 |---|---|---|---|
-| Prompt de 48 tokens (sin MTP) | 81 tok/s | 0,59 s | 31,0 tok/s |
-| Prompt de 749 tokens (sin MTP) | 437 tok/s | 1,71 s | 31,2 tok/s |
-| Prompt de 2.357 tokens (sin MTP) | 801 tok/s | 2,94 s | 30,9 tok/s |
-| Prompt de 2.814 tokens (con MTP, capa de Qwen) | ~865 tok/s | — | 37-39 tok/s |
-| Pregunta única (con MTP propio, media de 4 semillas) | — | 0,43 s (prompt de 47 tokens) | 46,6 tok/s |
-| Conversación de 3 mensajes (con MTP propio) | — | — | 43,5 tok/s |
-| Generación de código (con MTP propio) | — | — | 49,9 tok/s |
+| Prompt de 48 tokens | 81 tok/s | 0,59 s | 31,0 tok/s |
+| Prompt de 749 tokens | 437 tok/s | 1,71 s | 31,2 tok/s |
+| Prompt de 2.357 tokens | 801 tok/s | 2,94 s | 30,9 tok/s |
+| Prompt de 2.815 tokens | 859 tok/s | 3,3 s | no disponible en la misma fila |
 
-Comparación con cuantización de 4 bits (UD-Q4_K_XL, 24,9 GB) en el mismo teléfono: 17,3 tok/s sin MTP y 15,7 tok/s con MTP, frente a 30,9 y 39,8 tok/s de UD-IQ2_XXS, debido a que la variante de 4 bits solo admite 51 expertos por capa en caché y lee ~155 MiB por token frente a ~22 MiB.
+| Prueba con MTP | Generacion | Borradores aceptados |
+|---|---|---|
+| Escritura de codigo (HTML+CSS, ~3.000-4.000 tokens) | 53,6 tok/s | 89 % (4,27 tokens por paso) |
+| Chat con chat sampling (media de 3 respuestas largas) | 45,2 tok/s | 56-64 % |
+| Thinking activado | 46,1 tok/s | 68 % |
+
+Sin MTP, el autor reporta ~31 tok/s en generacion y 33,5 tok/s en la prueba de thinking. El prefill se procesa en lotes, de modo que prompts mas largos resultan mas rapidos por token porque cada lote lee del SSD los expertos que toca. La calidad se valida frente al build Q8_0 mediante divergencia KL en texto en espanol e ingles, con resultados equivalentes con y sin los kernels rapidos de GPU.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: ~1,6 GB de pesos residentes en GPU más ~4,4 GB de caché de expertos (131 de 256 expertos por capa) en memoria compartida con GPU en iPhone 18 Pro Max; el resto (tabla n-gram y expertos no cacheados) se lee del SSD bajo demanda.
-- GPU recomendadas: el caso de uso principal es iPhone 18 Pro Max (A20 Pro, 12 GB). Para escritorio no se proporcionan datos específicos.
-- Cabe en GPU de consumo: sí, en el escenario móvil descrito; no se detallan requisitos para RTX 4090 u otras GPU de escritorio en la información disponible.
-- Opciones de despliegue: Vortiax Flow (fork de llama.cpp con streaming de expertos desde SSD, https://github.com/FJ-Martinez/vortiax-flow). Compatible con endpoints. Otras opciones (vLLM, Ollama, TGI) no están documentadas en la información proporcionada.
-- Latencia y throughput: TTFT de 0,43 s con prompt de 47 tokens y MTP; prefill de hasta ~865 tok/s; generación de 31 tok/s sin MTP y 43-50 tok/s con MTP según escenario. La generación tras prompts largos (2.814 tokens) baja a 37-39 tok/s.
+- VRAM/RAM residente en iPhone 18 Pro Max: ~1,6 GB de pesos residentes en GPU y ~4,4 GB de cache de expertos (131 de 256 expertos por capa); el resto del modelo (parte 1 de 12,17 GB y parte 2 de 11,52 GB) permanece en SSD y se lee bajo demanda.
+- Tamano total del repositorio: 36,1 GB; los dos ficheros GGUF suman 12,17 GB + 11,52 GB = 23,69 GB.
+- GPU recomendadas: no disponibles en la informacion proporcionada para escritorio o servidor; el autor solo documenta iPhone 18 Pro Max (A20 Pro, 12 GB).
+- Cabida en GPU consumer: no disponible en la informacion proporcionada. El modelo esta pensado para ejecutarse con streaming de expertos desde SSD, no para cargarse completo en VRAM.
+- Opciones de despliegue: Vortiax Flow (fork de llama.cpp con streaming de expertos desde SSD, repositorio https://github.com/FJ-Martinez/vortiax-flow). Otras opciones como vLLM, Ollama o TGI no se mencionan en la informacion disponible; al ser un GGUF con tensores reordenados y capa MTP modificada, la compatibilidad con llama.cpp estandar no esta garantizada.
+- Latencia y throughput: prefill entre 81 y 859 tok/s segun longitud del prompt; time to first token entre 0,59 s y 3,3 s; generacion entre 31 tok/s sin MTP y hasta 53,6 tok/s con MTP escribiendo codigo.
+- Ajustes de despliegue relevantes: `--draft-p-min auto` para la curva de borrador por paso y `LLAMA_HEAD_SHORTLIST=q1_0:1024` para la shortlist de la output head.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-VortiaxFlow-GGUF (esta ficha) | ~35B totales / ~3B activos + 20B n-gram + 2B MTP | No disponible | 43-50 tok/s con MTP en iPhone 18 Pro Max | Apache 2.0 | Hugging Face (GGUF, 2 archivos) |
-| Qwen4-35B-A3B (base) | ~35B / ~3B activos | No disponible | No disponible en la información | Apache 2.0 | Hugging Face |
-| Qwen4-35B-A3B-GGUF (Unsloth UD-IQ2_XXS) | ~35B / ~3B activos | No disponible | 30,9 tok/s sin MTP en iPhone 18 Pro Max | Apache 2.0 | Hugging Face |
-| Qwen4-35B-A3B-GGUF UD-Q4_K_XL (Unsloth) | ~35B / ~3B activos | No disponible | 17,3 tok/s sin MTP en iPhone 18 Pro Max | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B-VortiaxFlow-GGUF (este) | ~35B totales / ~3B activos (+20B n-gram, +2B MTP) | No disponible | 31-53,6 tok/s en iPhone 18 Pro Max; calidad equivalente a Q8_0 por KL | Apache 2.0 | Hugging Face (GGUF, 2 ficheros) |
+| Qwen/Qwen4-35B-A3B | ~35B totales / ~3B activos | No disponible | No disponible | Apache 2.0 | Hugging Face |
+| unsloth/Qwen4-35B-A3B-GGUF (UD-IQ2_XXS) | ~35B totales / ~3B activos | No disponible | No disponible | Apache 2.0 | Hugging Face |
 
-No se dispone de comparativas con modelos de otros fabricantes en la información proporcionada.
+El modelo de este repositorio se diferencia de los dos anteriores por el reordenado de tensores, la capa MTP reentrenada para la cuantizacion UD-IQ2_XXS, la output head en Q5_K con shortlist q1_0 y el soporte de streaming de expertos en Vortiax Flow. No se dispone de datos de benchmarks de calidad para establecer una comparativa numerica frente a otros modelos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la información disponible; al derivar de Qwen4-35B-A3B, hereda los sesgos del modelo base y del dataset de ajuste MTP (español e inglés principalmente).
-- Riesgo de alucinación: no evaluado en la información proporcionada; el ajuste MTP no altera la calidad de las respuestas (cada borrador se verifica), pero no hay métricas de factualidad.
-- Limitaciones de contexto o idioma: la longitud de contexto no está especificada; la ganancia de velocidad del MTP solo se midió en español, inglés y código, no en otros idiomas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero debe verificarse el cumplimiento de las licencias de los datasets usados en el ajuste MTP (OpenAssistant/oasst2 es Apache 2.0).
-- Caveats para producción: la inferencia depende de Vortiax Flow (fork de llama.cpp), no del llama.cpp estándar; los kernels GPU de este teléfono redondean de forma distinta y el texto puede diferir de la ruta de streaming simple; el rendimiento con prompts largos (2.814 tokens) baja a 37-39 tok/s con la capa MTP de Qwen, y la capa MTP propia no se ha medido en ese escenario; el modelo requiere almacenamiento SSD con ~24 GB libres para los dos archivos GGUF.
-- La tabla n-gram de 20B parámetros y la capa MTP de 2B no están incluidas en el recuento de parámetros activos del MoE base; el consumo real de memoria y almacenamiento debe considerarse en conjunto.
+- No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible; la unica validacion de calidad es la divergencia KL frente al build Q8_0 en texto en espanol e ingles.
+- La cuantizacion UD-IQ2_XXS es de 2 bits, lo que implica una perdida de precision frente a cuantizaciones mayores; el autor afirma calidad equivalente al Q8_0 segun KL, pero no se aportan metricas por tarea.
+- Los kernels rapidos de GPU que usa el motor en este telefono redondean de forma distinta, por lo que el texto generado puede diferir de la ruta de streaming estandar.
+- La capa MTP fue reentrenada con ~10.200 conversaciones en espanol e ingles generadas por el propio modelo cuantizado; el dataset de entrenamiento de MTP es limitado y solo cubre esos dos idiomas.
+- Los idiomas soportados no estan declarados en los metadatos del Hub; las mediciones y el entrenamiento de MTP se limitan a espanol e ingles.
+- La longitud de contexto no esta disponible en la informacion proporcionada; las mediciones de prefill llegan hasta 2.815 tokens, pero no se especifica el maximo soportado.
+- El modelo esta empaquetado para Vortiax Flow, un fork de llama.cpp; no hay garantia de compatibilidad con llama.cpp estandar, Ollama, vLLM o TGI debido al reordenado de tensores y a la capa MTP modificada.
+- El rendimiento depende criticamente del almacenamiento: los expertos se leen del SSD bajo demanda, por lo que un SSD lento degradara el throughput y el time to first token.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y la cuantizacion de Unsloth deben cumplir sus propias condiciones (ambas Apache 2.0 segun los metadatos).
+- Riesgo de alucinacion y sesgos conocidos: no disponibles en la informacion proporcionada; al ser un modelo de ~3B parametros activos con cuantizacion de 2 bits, es razonable esperar mayor propension a errores factuales que en versiones de mayor precision, aunque no hay datos publicados que lo cuantifiquen.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/FJ-Martinez/Qwen4-35B-A3B-VortiaxFlow-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Cuantización Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Motor Vortiax Flow (fork de llama.cpp): https://github.com/FJ-Martinez/vortiax-flow
+- Cuantizacion de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Motor Vortiax Flow: https://github.com/FJ-Martinez/vortiax-flow
 - Dataset OpenAssistant/oasst2: https://huggingface.co/datasets/OpenAssistant/oasst2
+- README en espanol: https://huggingface.co/FJ-Martinez/Qwen4-35B-A3B-VortiaxFlow-GGUF/blob/main/README.es.md

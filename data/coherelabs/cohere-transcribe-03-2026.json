@@ -54,11 +54,10 @@
     "license:apache-2.0",
     "eval-results",
     "endpoints_compatible",
-    "deploy:azure",
     "region:us"
   ],
-  "likes": 1282,
-  "downloads_30d": 79257,
+  "likes": 1283,
+  "downloads_30d": 81352,
   "trending_score": 11,
   "parameters": 2065804048,
   "parameters_human": "2.07B",

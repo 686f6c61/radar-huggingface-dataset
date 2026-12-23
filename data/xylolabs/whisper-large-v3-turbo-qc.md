@@ -2,90 +2,97 @@
 
 ## Resumen
 
-whisper-large-v3-turbo-QC es una version cuantizada del modelo de reconocimiento automatico del habla openai/whisper-large-v3-turbo, publicada por Xylolabs. Se distribuye como binarios de contexto QNN (Qualcomm Neural Network) empaquetados en formato ONNX para ejecutarse sobre la NPU Hexagon de Qualcomm mediante el backend onnxruntime-qnn. Tanto el codificador de 32 capas como el decodificador de 4 capas estan cuantizados en W8A16 (pesos de 8 bits, activaciones de 16 bits).
+whisper-large-v3-turbo-QC es una version cuantizada del modelo de reconocimiento automatico del habla openai/whisper-large-v3-turbo, empaquetada como binarios de contexto QNN para la NPU Hexagon de Qualcomm. Lo publica Xylolabs, un proyecto comunitario independiente no afiliado a Qualcomm, y su objetivo es ejecutar Whisper large-v3-turbo sobre aceleradores Hexagon HTP mediante ONNX Runtime con el execution provider QNN, en lugar de sobre CPU o GPU convencionales.
 
-El modelo resuelve la necesidad de ejecutar transcripcion multilingue de alta calidad en hardware Qualcomm de bajo consumo (por ejemplo, placas basadas en QCS6490 DragonWing) sin depender de GPU. Es relevante porque permite desplegar un modelo de la familia Whisper large en dispositivos edge con NPU dedicada, manteniendo un tamano de repositorio de 1,3 GB y un consumo de memoria RSS de unos 204 MB en el hardware de referencia.
+El modelo mantiene la arquitectura original de Whisper large-v3-turbo (encoder de 32 capas y decoder de 4 capas) y aplica cuantizacion W8A16 tanto al encoder como al decoder. La revision del 22 de diciembre de 2026 sustituye a las anteriores: el encoder ejecuta LayerNorm y GELU como operaciones nativas de la NPU y el decoder se ha recalibrado. El resultado publicado es una mejora sustancial de velocidad del encoder (3,69x) con una perdida de precision muy contenida frente a FP32.
 
-La ficha se centra en los datos disponibles en la model card y en los metadatos de Hugging Face; cualquier dato no publicado se indica explicitamente como no disponible.
+Es relevante ahora porque demuestra que un modelo ASR de gran tamano puede ejecutarse en tiempo real (RTF de 0,105 para ventanas de 30 s) sobre hardware movil y de borde con NPU, con un consumo de memoria de 256 MB y una temperatura de 56,2 grados, lo que habilita transcripcion local sin depender de la nube.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Whisper large-v3-turbo (transformer encoder-decoder: 32 capas de codificador, 4 capas de decodificador) |
-| Parametros totales | no disponible (modelo base whisper-large-v3-turbo; el repo ocupa 1,3 GB en W8A16) |
+| Arquitectura | Transformer encoder-decoder (Whisper large-v3-turbo: 32 capas encoder, 4 capas decoder) |
+| Parametros totales | no disponible (modelo base: whisper-large-v3-turbo, ~809 M en la version original; no confirmado en esta ficha) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (ventana de audio de 30 s log-mel en los benchmarks) |
-| Tipos de cuantizacion | W8A16 (pesos 8 bits, activaciones 16 bits) en codificador y decodificador |
-| Idiomas soportados | multilingue; etiquetas explicitas en y ko |
-| Licencia | MIT |
-| Formato de pesos | ONNX / binarios de contexto QNN (qualcomm, hexagon, qnn, onnxruntime-qnn) |
+| Longitud de contexto | Ventana de audio de 30 s (log-mel); no disponible el contexto en tokens |
+| Tipos de cuantizacion | W8A16 (pesos 8 bits, activaciones 16 bits) en encoder y decoder |
+| Idiomas soportados | Multilingue; evaluado en ingles y coreano (tags: multilingual, en, ko) |
+| Licencia | MIT (heredada de openai/whisper-large-v3-turbo) |
+| Formato de pesos | Binarios de contexto QNN para ONNX Runtime (onnxruntime-qnn); repo de 2,4 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de openai/whisper-large-v3-turbo, un transformer encoder-decoder para reconocimiento automatico del habla. La version publicada por Xylolabs mantiene el codificador de 32 capas y el decodificador de 4 capas, pero los compila y cuantiza a W8A16 para ejecutarse como binarios de contexto QNN sobre la NPU Hexagon (HTP v68 en el hardware de referencia). El repositorio incluye un script de ejecucion (`run_whisper_qc.py`) y depende de onnxruntime, onnxruntime-qnn, numpy, tokenizers y huggingface-hub.
+La arquitectura subyacente es la de Whisper large-v3-turbo de OpenAI: un transformer encoder-decoder disenado para reconocimiento automatico del habla multilingue, con un encoder de 32 capas que procesa ventanas de log-mel de 30 segundos y un decoder de 4 capas que genera tokens de texto de forma autorregresiva. Esta version concreta no reentrena el modelo: parte del checkpoint `41f01f3fe87f` de openai/whisper-large-v3-turbo y lo cuantiza a W8A16 para ejecucion en la NPU Hexagon de Qualcomm.
 
-No se dispone de informacion sobre el proceso de entrenamiento del modelo base en la informacion proporcionada (numero de tokens, composicion del dataset, RLHF/DPO). El modelo es una cuantizacion del checkpoint `41f01f3fe87f` de openai/whisper-large-v3-turbo; no se documentan tecnicas adicionales como decodificacion especulativa o atencion lineal.
+La innovacion tecnica de esta publicacion es de despliegue, no de entrenamiento. Los binarios QNN permiten que el encoder ejecute LayerNorm y GELU como operaciones nativas de la NPU, y el decoder se ha recalibrado en la revision del 22 de diciembre de 2026. Segun la model card, el encoder es 3,69 veces mas rapido que en los ficheros anteriores, y el uso conjunto de encoder y decoder nuevos es obligatorio: mezclar el encoder nuevo con el decoder antiguo incumple el limite de precision fijado antes de la prueba (0,18 puntos peor en ingles, con intervalo de -0,41 a +0,92 y limite de +0,5). No se dispone de informacion sobre datos de entrenamiento, tokens vistos ni procesos de RLHF o DPO, ya que el modelo base es el de OpenAI y esta ficha no los detalla.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (ASR) multilingue, con etiquetas explicitas para ingles y coreano.
-- Transcripcion de audio en ventanas de 30 s (log-mel), segun los benchmarks publicados.
-- Ejecucion en NPU Qualcomm Hexagon mediante onnxruntime-qnn, sin GPU.
-- Decodificacion autoregresiva del decodificador (medida con AR=1 en los benchmarks).
-- No se documentan capacidades de vision, audio generativo, tool calling, agentes ni modo de razonamiento extendido.
+- Reconocimiento automatico del habla multilingue (pipeline automatic-speech-recognition), con evaluacion publicada en ingles y coreano.
+- Transcripcion de ventanas de audio de 30 segundos mediante procesado de log-mel.
+- Generacion autorregresiva de tokens de texto en el decoder (AR=1 en los benchmarks).
+- Ejecucion en NPU Hexagon de Qualcomm mediante ONNX Runtime con el execution provider QNN (onnxruntime-qnn).
+- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, vision ni audio mas alla de la transcripcion.
+- No se documenta modo thinking ni etiquetas think.
 
 ## Casos de uso
 
-- Transcripcion en dispositivos edge con NPU Qualcomm: el modelo se ejecuta sobre Hexagon HTP v68 con un RSS de 204 MB y una temperatura de 48,1 °C en QCS6490 DragonWing, lo que lo hace adecuado para equipos embebidos con restricciones termicas y de memoria.
-- Procesamiento de audio en tiempo casi real: con un RTF de 0,246 para ventanas de 30 s, el modelo transcribe aproximadamente 4 veces mas rapido que el tiempo real en el hardware de referencia, permitiendo aplicaciones de subtitulado o dictado.
-- Integracion en pipelines ONNX Runtime: al distribuirse como binarios QNN y script de ejecucion, puede incorporarse a aplicaciones Python existentes que ya usan onnxruntime-qnn sin reentrenamiento.
-- Transcripcion multilingue en ingles y coreano: las etiquetas de idioma explicitas permiten cubrir escenarios de atencion al cliente o documentacion en esos idiomas.
-- Prototipado en placas QCS6490 DragonWing: util para validar flujos de ASR en hardware Qualcomm antes de pasar a produccion.
-- Evaluacion de cuantizacion W8A16 en ASR: sirve como referencia para comparar precision y latencia frente al modelo base en FP16/FP32 en el mismo hardware.
+- Transcripcion local en dispositivos de borde: el modelo se ejecuta sobre la NPU Hexagon de un SoC Qualcomm con 256 MB de RSS y un RTF de 0,105 para ventanas de 30 s, lo que permite transcribir audio en tiempo real sin enviar datos a la nube.
+- Subtitulado y actas de reuniones en movil: con un encoder de 1.480 ms por ventana de 30 s, es viable procesar grabaciones largas por fragmentos en un telefono o dispositivo IoT con NPU.
+- Asistentes de voz embebidos: la latencia del encoder (1,48 s por 30 s de audio) y el throughput del decoder (27,24 tokens/s) permiten integrar transcripcion en pipelines de comandos de voz en local.
+- Aplicaciones de accesibilidad: transcripcion de conversaciones para personas con discapacidad auditiva en dispositivos de bajo consumo, aprovechando el reducido uso de memoria (256 MB).
+- Procesado de audio en entornos sin conectividad: industria, vehiculos o equipos de campo donde no hay red, usando los binarios QNN empaquetados en el dispositivo.
+- Evaluacion y prototipado de ASR en NPU: el repo incluye `run_whisper_qc.py` y enlaces a benchmarks, lo que facilita medir precision (WER/CER) y rendimiento en hardware Hexagon antes de integrar el modelo en produccion.
+- Transcripcion multilingue en coreano e ingles: los benchmarks publicados cubren ambos idiomas (WER 2,39% en ingles, CER 3,12% en coreano), adecuado para aplicaciones dirigidas a esos mercados.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card, medidos en QCS6490 DragonWing (Hexagon HTP v68, modo `burst`, ventana log-mel de 30 s):
+Medidos en QCS6490 DragonWing (Hexagon HTP v68, modo `burst`, ventana de log-mel de 30 s):
 
 | Hardware | Precision | Binario | Encoder (30 s) | Decoder (AR=1, tokens/s) | RTF 30 s | RSS / Temp |
 |---|---|---|---|---|---|---|
-| QCS6490 DragonWing | W8A16 | 1.188,1 MB | 5.421 ms | 18,22 | 0,246 | 204 MB / 48,1 °C |
+| QCS6490 DragonWing | W8A16 | 1.090,9 MB | 1.480 ms | 27,24 | 0,105 | 256 MB / 56,2 °C |
 
-No se han publicado resultados de benchmarks comparativos (MMLU, HumanEval, GSM8K, WER) en la informacion disponible. La model card remite a un archivo BENCHMARKS.md para el desglose completo de precision, que no esta incluido en la informacion proporcionada.
+| Tasa de error | Estos ficheros | Ficheros 2026-12-14 | FP32 | Cambio, puntos (intervalo 95%) |
+|---|---|---|---|---|
+| WER ingles, 207 clips LibriSpeech | 2,39% | 3,75% | 2,28% | -1,36 (-1,91 a -0,83) |
+| CER coreano, 100 clips FLEURS | 3,12% | 5,04% | 3,06% | -1,92 (-4,75 a -0,25) |
+
+El encoder es 3,69x mas rapido que en los ficheros anteriores. La model card advierte que deben usarse ambas partes nuevas juntas: el encoder nuevo con el decoder antiguo incumple el limite de precision fijado (0,18 puntos peor en ingles, intervalo -0,41 a +0,92, limite +0,5). Los resultados por build y los clips con bucle estan en BENCHMARKS.md del repositorio.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo esta disenado para NPU Qualcomm Hexagon, no para GPU. El binario ocupa 1.188,1 MB y el RSS medido es de 204 MB.
-- GPU recomendadas: no disponibles; el modelo no esta pensado para ejecucion en GPU.
-- NPU compatible: Qualcomm Hexagon HTP v68 (probado en QCS6490 DragonWing). No se documentan otros SoC compatibles.
-- Cabe en hardware consumer: si, en placas con NPU Qualcomm compatibles; no se indica compatibilidad con GPU de consumo.
-- Opciones de despliegue: onnxruntime con backend onnxruntime-qnn; script `run_whisper_qc.py` incluido en el repositorio. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: encoder de 5.421 ms para 30 s de audio; decodificador a 18,22 tokens/s con AR=1; RTF de 0,246 en el hardware de referencia.
+- VRAM/RAM estimada: 256 MB de RSS en QCS6490 DragonWing segun la model card; el binario QNN ocupa 1.090,9 MB.
+- GPU/NPU recomendadas: NPU Hexagon HTP v68 (QCS6490 DragonWing); no se documenta soporte para GPU convencionales ni para otras NPU.
+- No cabe en GPU consumer en el sentido habitual: el modelo esta empaquetado como binarios de contexto QNN para Hexagon, no como pesos genericos para CUDA o ROCm.
+- Opciones de despliegue: ONNX Runtime con el execution provider QNN (`onnxruntime-qnn`), segun las instrucciones de la model card (`pip install onnxruntime onnxruntime-qnn numpy "tokenizers<1" huggingface-hub` y ejecucion con `run_whisper_qc.py`). No se documenta vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: encoder 1.480 ms por ventana de 30 s; decoder 27,24 tokens/s con AR=1; RTF de 0,105; temperatura de 56,2 °C en la prueba.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto audio | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| whisper-large-v3-turbo-QC | no disponible (repo 1,3 GB, W8A16) | ventana de 30 s (benchmarks) | RTF 0,246 en QCS6490; sin WER publicado | MIT | Hugging Face (Xylolabs) |
-| openai/whisper-large-v3-turbo | no disponible en la informacion | no disponible | no disponible en la informacion | MIT | Hugging Face (OpenAI) |
-| Otras cuantizaciones de Whisper large-v3-turbo | no disponible | no disponible | no disponible | MIT (heredada) | no disponible en la informacion |
+| whisper-large-v3-turbo-QC (este) | no disponible (~809 M en el base) | 30 s | WER 2,39% ingles, CER 3,12% coreano; RTF 0,105 en QCS6490 | MIT | Hugging Face, binarios QNN |
+| openai/whisper-large-v3-turbo (FP32) | ~809 M (no confirmado en esta ficha) | 30 s | WER 2,28% ingles, CER 3,06% coreano (referencia FP32 de la model card) | MIT | Hugging Face |
+| Ficheros 2026-12-14 de este repo | no disponible | 30 s | WER 3,75% ingles, CER 5,04% coreano | MIT | Hugging Face (sustituidos) |
 
-La comparativa se limita al modelo base y a la version cuantizada; no se dispone de datos de rendimiento de alternativas en la informacion proporcionada.
+No se dispone de datos comparativos con otras alternativas ASR (por ejemplo, Whisper large-v3 sin turbo u otros modelos de la familia) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo se documentan etiquetas de idioma para multilingue, ingles y coreano; el soporte real para otros idiomas no esta verificado en la informacion disponible.
-- El modelo esta restringido a NPU Qualcomm Hexagon (QNN); no es ejecutable directamente en GPU o CPU sin conversiones adicionales no documentadas.
-- No se publican metricas de calidad (WER) de la version cuantizada frente al modelo base, por lo que el impacto de la cuantizacion W8A16 en la precision no esta cuantificado en la informacion disponible.
-- El modelo es una cuantizacion de terceros (Xylolabs); no esta afiliado ni respaldado por Qualcomm, segun la propia model card.
-- Riesgo de alucinacion en transcripcion: no se documentan evaluaciones especificas; aplican los riesgos habituales de Whisper en audio ruidoso o silencios.
-- La licencia MIT se hereda de openai/whisper-large-v3-turbo; se recomienda revisar el archivo NOTICE del repositorio.
-- El repositorio tiene 67 descargas y 0 likes en el momento de la consulta, lo que indica una validacion comunitaria limitada.
+- La evaluacion publicada se limita a ingles (207 clips LibriSpeech) y coreano (100 clips FLEURS); el rendimiento en otros idiomas del modelo base no esta documentado en esta ficha.
+- Riesgo de alucinacion y bucles: la model card menciona "looping clips" en BENCHMARKS.md, lo que indica que existen casos de repeticion en la decodificacion que conviene revisar.
+- Dependencia estricta de hardware: los binarios QNN estan orientados a la NPU Hexagon de Qualcomm; no son pesos portables a GPU o CPU sin conversion adicional.
+- Deben usarse conjuntamente el encoder y el decoder de la revision del 22 de diciembre de 2026; mezclarlos con versiones anteriores degrada la precision por encima del limite aceptado.
+- La cuantizacion W8A16 introduce una perdida de precision frente a FP32 (0,11 puntos de WER en ingles y 0,06 puntos de CER en coreano en la medicion publicada).
+- Licencia MIT heredada de openai/whisper-large-v3-turbo; el proyecto es comunitario e independiente, sin afiliacion ni respaldo de Qualcomm. Qualcomm, Dragonwing y Hexagon son marcas registradas de Qualcomm Incorporated.
+- El repositorio tiene 113 descargas y 0 likes en el momento de la consulta, lo que indica una validacion comunitaria muy limitada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/whisper-large-v3-turbo-QC
 - Modelo base: https://huggingface.co/openai/whisper-large-v3-turbo/tree/41f01f3fe87f28c78e2fbf8b568835947dd65ed9
-- Repositorio de assets de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Resultado de busqueda web no relacionado con el modelo (crowdfunding y blockchain): https://www.turbocrowd.it/en/crowdfunding-blockchain/
+- Guia de ejecucion (Model Zoo): https://modelzoo.xylolabs.com/m/whisper-large-v3-turbo-qc/
+- Benchmarks NPU: https://github.com/XylolabsInc/npu-benchmarks
+- Repositorio de referencia: https://raw.githubusercontent.com/XylolabsInc/tensix-bfp-gptq/main/assets/xylolabs-lockup.svg

@@ -2,49 +2,49 @@
 
 ## Resumen
 
-Mako-Pro-Qwen4-35B-A3B-BF16-i1-GGUF es un repositorio de cuantizaciones en formato GGUF generadas por mradermacher a partir del modelo base SharkQuant/Mako-Pro-Qwen4-35B-A3B-BF16. Por la nomenclatura del nombre, el modelo subyacente parece ser una variante de la familia Qwen con arquitectura Mixture of Experts (MoE) de 35.000 millones de parametros totales y aproximadamente 3.000 millones de parametros activos por token, aunque esta informacion no esta confirmada en la model card publicada.
+Mako-Pro-Qwen4-35B-A3B-BF16-i1-GGUF es una coleccion de cuantizaciones GGUF generadas por mradermacher a partir del modelo base SharkQuant/Mako-Pro-Qwen4-35B-A3B-BF16, un modelo experimental de arquitectura Mixture-of-Experts (MoE) con etiqueta qwen4. El nombre indica 35B de parametros totales y 3B activos por token, aunque los metadatos del Hub reportan 56.376.690.560 parametros en los pesos completos, una discrepancia que conviene verificar antes de desplegarlo.
 
-El repositorio contiene unicamente pesos cuantizados (no el modelo original en BF16) y esta orientado a ejecucion local en hardware con memoria limitada mediante llama.cpp y derivados. El tamano del repositorio es de 0,4 GB, lo que sugiere que se trata de un conjunto parcial de ficheros o de cuantizaciones muy agresivas, y no del conjunto completo de todas las variantes listadas.
+El repositorio ofrece cuantizaciones de tipo weighted/imatrix (prefijo i1), desde IQ1_S (20,1 GB) hasta Q6_K (51,8 GB), con el archivo imatrix incluido para generar cuantizaciones propias. La relevancia practica es que permite ejecutar un modelo MoE grande en hardware de consumo o en servidores con VRAM limitada usando llama.cpp, Ollama o cualquier runtime compatible con GGUF, manteniendo un numero reducido de parametros activos por token.
 
-El modelo no presenta descargas ni likes en el momento de la consulta, y la model card no aporta informacion sobre licencia, idiomas, arquitectura detallada ni datos de entrenamiento, por lo que muchos campos de esta ficha deben marcarse como no disponibles.
+El modelo se publica bajo licencia Apache 2.0, esta etiquetado como experimental y conversational, y la model card lo identifica como modelo de vision, con archivos mmproj disponibles en el repositorio estatico del mismo autor. No hay informacion publicada sobre datos de entrenamiento, contexto ni benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (por nomenclatura, probablemente transformer MoE de la familia Qwen) |
-| Parametros totales | 35B segun el nombre del modelo; 99.693.460 parametros de pesos completos segun metadatos del Hub (dato no coherente con el nombre) |
-| Parametros activos | 3B segun el nombre del modelo (A3B); no confirmado en la model card |
+| Arquitectura | Mixture-of-Experts (MoE), etiqueta qwen4 |
+| Parametros totales | 56.376.690.560 segun metadatos del Hub (el nombre indica 35B) |
+| Parametros activos | 3B segun el nombre del modelo (A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones ponderadas con imatrix) |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, Q4_1, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K (todas i1/imatrix) |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (cuantizado); el modelo base en safetensors/BF16 |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura del modelo base. El nombre del repositorio indica "Qwen4-35B-A3B-BF16", lo que apunta a un modelo derivado de la familia Qwen con 35.000 millones de parametros totales y 3.000 millones activos (esquema MoE). No obstante, no hay confirmacion en la informacion proporcionada sobre el numero de expertos, la dimension de la atencion, la longitud de contexto nativa ni el esquema de entrenamiento (pretraining, SFT, RLHF o DPO).
+La arquitectura es Mixture-of-Experts, segun las etiquetas del repositorio (mixture-of-experts, qwen4). El modelo base se distribuye en BF16 y safetensors, y esta cuantizacion GGUF se ha generado con cuantizacion ponderada mediante archivo imatrix, lo que mejora la calidad de las cuantizaciones de baja precision (IQ1 a IQ4) respecto a las cuantizaciones estaticas equivalentes.
 
-El proceso de cuantizacion realizado por mradermacher utiliza cuantizacion ponderada con matriz de importancia (imatrix), segun la etiqueta `weighted/imatrix quants` de la model card. Se ofrecen variantes desde IQ1_S hasta Q6_K, lo que permite ajustar el equilibrio entre calidad y tamano en funcion del hardware disponible. No se especifica que metodo de imatrix ni que dataset de calibracion se ha empleado.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas concretas (decodificacion especulativa, atencion lineal, etc.). El autor etiqueta el modelo como experimental, por lo que no hay garantias documentadas de estabilidad en produccion.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva (asumida por el formato GGUF y la familia Qwen; no confirmada en la model card).
-- Razonamiento y codigo: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional (etiqueta conversational).
+- Razonamiento y generacion de codigo: no documentado explicitamente en la informacion disponible.
+- Capacidad multimodal de vision: la model card indica que es un modelo de vision y que los archivos mmproj estan en el repositorio estatico.
 - Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
-- Ejecucion local en CPU y GPU mediante llama.cpp y derivados (Ollama, LM Studio, KoboldCpp), por el formato GGUF.
+- Capacidades multilingues: limitadas a ingles (etiqueta language: en).
+- Modo de razonamiento con etiquetas think: no disponible.
 
 ## Casos de uso
 
-- Ejecucion local en equipos de sobremesa: las cuantizaciones Q4_K_M o Q5_K_M permitirian, en teoria, ejecutar un modelo MoE de 35B con 3B activos en GPUs de consumo (por ejemplo, RTX 4090 de 24 GB) si el tamano real de pesos lo permite, aprovechando que solo se activan 3B parametros por token.
-- Prototipado de asistentes conversacionales offline: el formato GGUF y las multiples cuantizaciones permiten desplegar el modelo en entornos sin conexion con llama.cpp, util para pruebas de concepto y evaluacion de calidad antes de pasar a un despliegue en servidor.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 24 variantes de cuantizacion (desde IQ1_S hasta Q6_K), lo que lo hace adecuado para estudios empiricos de degradacion de calidad frente a reduccion de tamano en modelos MoE.
-- Inferencia en entornos con VRAM limitada: las variantes IQ2/IQ3 permiten cargar el modelo en GPUs de 8-12 GB, a costa de una perdida de calidad que debe validarse tarea por tarea.
-- Integracion en pipelines de generacion de texto con llama.cpp server: el formato GGUF es compatible con el servidor HTTP de llama.cpp, lo que facilita su uso como backend en aplicaciones locales.
-- Investigacion sobre modelos MoE cuantizados: util para analizar como afecta la cuantizacion agresiva a la seleccion de expertos y a la coherencia de la salida en arquitecturas de mezcla de expertos.
+- Inferencia local en GPU de consumo: las cuantizaciones Q4_K_M (36,7 GB) o IQ4_XS (31,6 GB) permiten ejecutar el modelo en GPUs de 24-48 GB combinando RAM y VRAM, con un coste por token bajo gracias a los 3B de parametros activos.
+- Servidores de bajo presupuesto con llama.cpp: la version IQ3_M (28,2 GB) o Q3_K_M (29,6 GB) cabe en una unica GPU de 32 GB o en dos RTX 4090, adecuada para prototipos y pruebas internas.
+- Analisis de imagenes en local: al ser un modelo de vision con archivos mmproj, puede usarse para descripcion de imagenes o extraccion de informacion visual en entornos sin conexion, siempre que se verifique la calidad de la cuantizacion.
+- Chat conversacional en ingles: el modelo esta etiquetado como conversational y en ingles, por lo que encaja en asistentes de chat en ese idioma.
+- Evaluacion comparativa de cuantizaciones: el archivo imatrix y la amplia gama de cuantizaciones permiten medir el impacto de la precision en la perplejidad y la calidad de generacion.
+- Experimentacion en investigacion: al ser un modelo experimental con licencia Apache 2.0, es apto para estudios de arquitecturas MoE y para generar cuantizaciones propias con el imatrix proporcionado.
 
 ## Benchmarks y rendimiento
 
@@ -52,34 +52,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma exacta. Como referencia orientativa basada en el nombre (35B totales, 3B activos), las cuantizaciones Q4_K_M rondarian los 18-20 GB de pesos, las IQ3 alrededor de 14-16 GB y las IQ2 en torno a 10-12 GB; estas cifras son estimaciones y no estan confirmadas en la model card.
-- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano, un modelo de 35B en Q4 requeriria GPUs de 24 GB o superiores (RTX 4090, A6000, A100 40 GB, H100) o bien configuraciones multi-GPU.
-- Cabe en GPU de consumo: previsiblemente si en cuantizaciones IQ2/IQ3 en GPUs de 12-16 GB, y en Q4 en RTX 4090 de 24 GB; no confirmado.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, KoboldCpp y cualquier runtime compatible con GGUF. vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: entre 20,1 GB (IQ1_S) y 51,8 GB (Q6_K); la opcion recomendada Q4_K_M ocupa 36,7 GB y Q4_K_S 35,3 GB.
+- GPU recomendadas: A100 40/80 GB, H100 80 GB o RTX 6000 Ada para cuantizaciones Q4_K_M y superiores; dos RTX 4090 (48 GB en total) para Q4_K_S o Q4_K_M; una RTX 4090 (24 GB) solo permite cuantizaciones IQ1/IQ2 con descarga parcial a RAM.
+- Cabe en GPU de consumo: si, en configuraciones de 24 GB con cuantizaciones IQ2 o IQ3 y offload a RAM; en 48 GB con Q4_K_S/Q4_K_M.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, koboldcpp y cualquier runtime compatible con GGUF; tambien es posible usar vLLM o TGI con el modelo base en safetensors (no con GGUF).
+- Latencia y throughput estimados: no disponibles; al ser MoE con 3B activos, el throughput deberia ser superior al de un modelo denso de 35B, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Mako-Pro-Qwen4-35B-A3B-BF16-i1-GGUF | 35B totales / 3B activos (segun nombre) | no disponible | no disponible | GGUF en Hugging Face |
-| Qwen3-30B-A3B (referencia de familia) | 30B totales / 3B activos | no disponible en esta ficha | no disponible | disponible en Hugging Face |
-| Mixtral 8x7B | 47B totales / 12B activos | no disponible en esta ficha | no disponible | disponible en Hugging Face |
+| Mako-Pro-Qwen4-35B-A3B-BF16-i1-GGUF | 35B totales / 3B activos (nombre); 56,4B en metadatos | no disponible | Apache 2.0 | GGUF en Hugging Face |
+| Mako-Pro-Qwen4-35B-A3B-BF16-GGUF (estatico) | igual | no disponible | Apache 2.0 | GGUF estatico, incluye mmproj |
+| Modelos MoE comparables de la familia Qwen | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa se ofrece solo a titulo orientativo por similitud de esquema MoE; no se dispone de datos de rendimiento del modelo Mako-Pro para establecer comparaciones cuantitativas.
+No se dispone de datos de rendimiento ni de especificaciones verificadas de modelos comparables en la informacion proporcionada, por lo que la comparativa se limita a la disponibilidad de cuantizaciones del mismo modelo base.
 
 ## Limitaciones y advertencias
 
-- La model card no especifica licencia, lo que impide determinar si el uso comercial esta permitido; debe consultarse el repositorio del modelo base SharkQuant/Mako-Pro-Qwen4-35B-A3B-BF16 antes de cualquier despliegue en produccion.
-- No hay informacion sobre sesgos, datos de entrenamiento ni idiomas soportados.
-- El riesgo de alucinacion no puede evaluarse sin benchmarks ni documentacion del modelo base.
-- El repositorio tiene 0 descargas y 0 likes, y el tamano declarado (0,4 GB) es incoherente con un modelo de 35B en GGUF, lo que sugiere que el conjunto de ficheros puede estar incompleto o que los metadatos no reflejan el contenido real.
-- Los metadatos del Hub indican 99.693.460 parametros de pesos completos, cifra incompatible con el nombre "35B-A3B"; debe verificarse el contenido real del repositorio antes de usarlo.
-- Las cuantizaciones IQ1/IQ2 agresivas degradan notablemente la calidad en tareas de razonamiento y codigo; se recomienda validar con evaluaciones propias.
-- El formato GGUF limita el despliegue en servidores de alto rendimiento como vLLM o TGI, que prefieren safetensors.
+- Modelo etiquetado como experimental: no hay garantias de estabilidad ni de calidad en produccion.
+- Solo ingles: la etiqueta de idioma es en; el rendimiento en castellano no esta documentado.
+- Discrepancia en el numero de parametros: el nombre indica 35B y los metadatos del Hub reportan 56,4B; hay que verificar la arquitectura real antes de dimensionar hardware.
+- Riesgo de alucinacion: no cuantificado; al no haber benchmarks publicados, no se puede estimar su fiabilidad.
+- Cuantizaciones de muy baja precision (IQ1, IQ2, Q2_K) degradan notablemente la calidad; la propia model card advierte de que IQ1_S es "for the desperate" y Q2_K_S de "very low quality".
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base y el repositorio de cuantizacion no incluyen clausulas adicionales documentadas.
+- El repositorio ocupa 687,6 GB, por lo que conviene descargar solo la cuantizacion necesaria.
+- Para vision hay que descargar los archivos mmproj del repositorio estatico, no de este repositorio i1.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Mako-Pro-Qwen4-35B-A3B-BF16-i1-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Mako-Pro-Qwen4-35B-A3B-BF16-i1-GGUF
 - Modelo base: https://huggingface.co/SharkQuant/Mako-Pro-Qwen4-35B-A3B-BF16
-- Perfil del autor: https://huggingface.co/mradermacher
+- Repositorio de cuantizaciones estaticas: https://huggingface.co/mradermacher/Mako-Pro-Qwen4-35B-A3B-BF16-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#Mako-Pro-Qwen4-35B-A3B-BF16-i1-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5

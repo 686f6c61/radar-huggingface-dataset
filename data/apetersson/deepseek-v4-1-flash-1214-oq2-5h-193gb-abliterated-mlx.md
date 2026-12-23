@@ -2,93 +2,115 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-oQ2.5h-193GB-Abliterated-MLX es una conversión cuantizada en precisión mixta del modelo DeepSeek V4.1 Flash 1214, publicada por el usuario apetersson para su ejecución local en Apple Silicon mediante MLX y el runtime oMLX. Se trata de un modelo multimodal de tipo mixture-of-experts (MoE) con 763.210 millones de parámetros lógicos totales, de los cuales unos 8.490 millones se activan por token en los expertos enrutados, y una ventana de contexto configurada de 1.048.576 tokens.
+DeepSeek-V4.1-Flash-1214-oQ2.5h-193GB-Abliterated-MLX es una conversión no oficial del modelo DeepSeek-V4.1-Flash-1214 de DeepSeek, cuantizada en formato oQh v2 Trellis (precisión mixta) y adaptada para ejecutarse localmente en Apple Silicon mediante la librería MLX. La publicación corre a cargo del usuario apetersson y aplica una edición de pesos orientada a reducir los rechazos (abliterated), sin necesidad de adaptadores ni pasos de fusión adicionales.
 
-La conversión utiliza el formato propietario oQh v2 Trellis, con una media de 2,75 bits por peso en los códigos de expertos enrutados y 2,93 bits por parámetro en el conjunto del payload fuera de Engram. El nombre "193GB" hace referencia al tamaño de los pesos fuera de Engram (193,21 GiB repartidos en 47 ficheros), a los que se suman dos ficheros de tablas Engram de 189,13 GiB, para una descarga total de unos 410,53 GB. La versión incorpora además una edición de rechazo (abliterated) heredada de la release anterior de 177 GB.
+El modelo es un transformer de mezcla de expertos (MoE) con 40 capas, 384 expertos enrutados por capa (6 seleccionados por token), un experto compartido por capa, un codificador de visión y una cabeza de borrador DSpark de tres etapas. La longitud de contexto configurada es de 1.048.576 tokens. Los pesos fuera de Engram ocupan 193,21 GiB en 47 shards, mientras que las tablas de búsqueda Engram suman 189,13 GiB en dos archivos obligatorios, para una descarga total de 410,53 GB.
 
-Su relevancia radica en que permite ejecutar un modelo de 763.000 millones de parámetros con visión, razonamiento y predicción multi-token en un único equipo Apple Silicon con 256 GiB de memoria unificada, algo imposible con los pesos originales en FP8. Es, sin embargo, una preview de pre-cualificación: la generación extremo a extremo, la visión, DSpark, el pico de memoria y la calidad de respuesta no han sido verificados en oMLX 0.8.7 estable.
+Su relevancia radica en que permite ejecutar un modelo multimodal (texto e imagen) de gran tamaño en hardware Apple Silicon con memoria unificada (probado en un Apple M5 Ultra con 256 GiB), manteniendo los códigos enrutados en una media de 2,75 bits por peso y descargando las tablas Engram a SSD.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (deepseek_v41) con tablas Engram, encoder de visión y borrador DSpark |
-| Parametros totales | 763,21 B (748,49 B LM + 0,49 B visión/proyector + 14,23 B DSpark) |
-| Parametros activos | ~8,49 B en expertos enrutados por token (excluye atención, expertos compartidos y otros cálculos) |
-| Longitud de contexto | 1.048.576 tokens (precisión en contexto largo no verificada) |
-| Tipos de cuantizacion | oQh v2 Trellis mixta: 2,75 bits/peso de media en expertos enrutados, 2,93 bits/parámetro fuera de Engram, expertos compartidos en 6-bit Trellis, Engram en FP8 original |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer MoE con codificador de visión y cabeza de borrador DSpark (3 etapas) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible (6 expertos enrutados seleccionados por token de 384 por capa) |
+| Longitud de contexto | 1.048.576 tokens (configurada) |
+| Tipos de cuantización | oQh v2 Trellis (precisión mixta); expertos enrutados ~2,75 bits/peso; expertos compartidos 6-bit Trellis; tablas Engram en FP8 original |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | Safetensors MLX (48 shards originales; 47 ficheros fuera de Engram + 2 ficheros Engram) |
+| Formato de pesos | MLX safetensors (47 shards raíz + 2 archivos Engram) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es DeepSeek V4.1 Flash 1214 (revisión 8108c1f4), un transformer MoE de 40 capas con tamaño oculto de 5.120, 64 cabezas de atención y un vocabulario de 129.280 tokens. Cada capa contiene 384 expertos enrutados de los que se seleccionan 6 por token, más 1 experto compartido, con tamaño intermedio de 2.304. Incluye además un encoder de visión de 32 capas con proyector, tres etapas de predicción multi-token DSpark y dos tablas de lookup Engram en FP8 original en las capas 1 y 14, respaldadas en SSD.
+El modelo base es DeepSeek-V4.1-Flash-1214, un transformer de mezcla de expertos con 40 capas y 384 expertos enrutados por capa, de los que se activan 6 por token, más un experto compartido en cada capa. Incorpora un codificador de visión que habilita la entrada de imágenes (pipeline image-text-to-text) y una cabeza de borrador DSpark de tres etapas para decodificación especulativa (MTP). La arquitectura incluye tablas Engram, un mecanismo de recuperación de n-gramas almacenado en dos archivos FP8 que se pueden descargar a SSD para reducir la huella en memoria.
 
-La conversión de apetersson no modifica el entrenamiento del modelo base: parte de los pesos originales de 1214 y aplica una cuantización mixta mediante los kernels Trellis de oMLX 0.8.6rc2, con el entorno MLX LM 0.32.3.dev8, MLX VLM 0.8.1 y Transformers 5.25.1. Respecto a la release anterior de 177 GB (oQh v1, 2,49 bits/peso medio en expertos enrutados y expertos compartidos en MXFP8), la v2 sube a 2,75 bits/peso y pasa los expertos compartidos a 6-bit Trellis, con el objetivo de preservar mejor el comportamiento original manteniendo todos los expertos residentes en memoria unificada de 256 GiB. La edición de rechazo (abliterated) está integrada en los pesos, sin adaptadores ni fusiones adicionales. No se proporcionan datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+La cuantización empleada es oQh v2 Trellis, una variante personalizada que no coincide con el preset estándar 2.5. Los códigos enrutados promedian 2,75 bits por peso antes de escalas y signos de rotación, mientras que los expertos compartidos usan Trellis de 6 bits. Las tablas Engram conservan sus pesos FP8 originales. La edición abliterated modifica 38 proyecciones de salida de atención en las capas 2 a 39, usando direcciones derivadas del modelo 1017 Heretic de pqhaz; los pesos provienen del modelo 1214. No se ejecuta ningún hook de steering en inferencia. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en la información proporcionada.
 
 ## Capacidades
 
-- Generación de texto conversacional y razonamiento multi-paso, con modo de razonamiento declarado en los tags del modelo.
-- Capacidades multimodales de imagen a texto (pipeline image-text-to-text), con encoder de visión de 32 capas y proyector.
-- Predicción multi-token mediante tres etapas DSpark, orientada a acelerar la decodificación.
-- Soporte de contexto largo configurado de 1.048.576 tokens (precisión no verificada).
-- Memoria de lookup Engram en capas 1 y 14 para recuperación de n-gramas, con offload a SSD.
-- Eliminación de rechazos (abliterated): los pesos incorporan una edición que reduce las negativas del modelo base.
-- No se documenta soporte de tool calling, function calling ni uso como agente en la información disponible.
+- Generación de texto y razonamiento en modo thinking y modo chat.
+- Procesamiento de imágenes y texto (multimodal, pipeline image-text-to-text).
+- Razonamiento matemático y recuperación de registros (en pruebas: 16/16 y 14/16 en modo thinking frente a 0/16 en chat).
+- Capacidades conversacionales multi-turno.
+- Soporte de decodificación especulativa mediante Lightning MTP (DSpark).
+- Recuperación de n-gramas mediante tablas Engram con offload a SSD.
+- No se ha confirmado soporte de tool calling, function calling ni agentes en la información disponible.
+- Idiomas soportados: no disponible.
 
 ## Casos de uso
 
-- Conversación local multimodal en Apple Silicon: el modelo acepta texto e imagen y puede mantener diálogos multi-turno con contexto de hasta 1.048.576 tokens, lo que permite adjuntar documentos extensos o múltiples imágenes en una misma sesión sin recortar el historial.
-- Análisis de documentos largos con imágenes intercaladas: informes técnicos, patentes o manuales con figuras pueden procesarse íntegros gracias a la ventana de contexto configurada, siempre que la precisión en contexto largo se valide en pruebas propias.
-- I+D en cuantización de modelos MoE: la ficha compara oQh v1 (2,49 bits/peso) y oQh v2 Trellis (2,75 bits/peso), por lo que sirve como referencia para estudiar el compromiso entre tamaño en disco y calidad de respuesta en modelos de más de 700.000 millones de parámetros.
-- Evaluación de decodificación especulativa con DSpark: las tres etapas de predicción multi-token permiten medir el impacto en throughput de la decodificación especulativa sobre un MoE de 384 expertos por capa.
-- Experimentación con modelos sin rechazos: investigadores que necesitan estudiar el comportamiento de un modelo abliterated en tareas de seguridad o red-teaming pueden usar esta conversión como objeto de análisis, con las advertencias de licencia y sesgo correspondientes.
-- Prototipado de asistentes privados sin conexión: al ejecutarse íntegramente en un equipo Apple Silicon con 256 GiB de memoria unificada, los datos no salen del dispositivo, lo que encaja en escenarios con requisitos de confidencialidad estrictos.
+- Conversación multimodal local en Apple Silicon: el modelo puede procesar imágenes y texto en un Mac con memoria unificada de 256 GiB, usando las tablas Engram en SSD para mantener la huella de proceso en torno a 200 GiB.
+- Razonamiento matemático asistido: el modo thinking resolvió 16/16 casos de matemáticas en pruebas controladas, adecuado para tareas de cálculo que requieran verificación posterior.
+- Recuperación de información en contexto largo: con 1.048.576 tokens de contexto configurado, puede manejar documentos extensos, aunque la entrada más larga probada fue de 32.807 tokens.
+- Investigación sobre alineación y seguridad: la edición abliterated permite estudiar el comportamiento de modelos sin mecanismos de rechazo, con fines de análisis de seguridad.
+- Prototipado de asistentes conversacionales en local: la combinación de visión y texto permite construir demos sin depender de APIs en la nube.
+- Evaluación de cuantización de precisión mixta: útil para comparar el equilibrio entre tamaño (193 GiB frente a 177 GiB) y velocidad de decodificación (37,53 frente a 56,40 tokens/s).
+- Procesamiento de imágenes con descripción textual: el codificador de visión permite tareas de image-text-to-text en entornos locales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que la generación extremo a extremo, la visión, DSpark, el pico de memoria, la velocidad y la calidad de respuesta no han sido verificadas en oMLX 0.8.7 estable, y que la precisión en contexto largo está sin probar.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Los únicos datos de rendimiento proporcionados son de pruebas internas:
+
+| Prueba | Resultado |
+|---|---|
+| Matemáticas en modo thinking | 16/16 |
+| Recuperación de registros en modo thinking | 14/16 |
+| Matemáticas en modo chat | 0/16 |
+| Recuperación de registros en modo chat | 0/16 |
+| Velocidad de decodificación (193GB oQ2.5h) | 37,53 tokens/s |
+| Velocidad de decodificación (177GB oQ2h) | 56,40 tokens/s |
+| Huella de proceso máxima (384 prompts) | 200,49 GiB |
+| Entrada más larga probada | 32.807 tokens |
+| Casos límite con asistencia insegura (thinking) | 77/96 |
 
 ## Requisitos de hardware
 
-- Memoria: la descarga completa ocupa unos 410,53 GB (382,33 GiB) en disco. Los pesos fuera de Engram son 193,21 GiB y los dos ficheros Engram suman 189,13 GiB. Son tamaños de fichero, no requisitos de RAM medidos.
-- Equipo objetivo: Apple Silicon con 256 GiB de memoria unificada (el autor menciona un M5 Ultra) para la configuración prevista con todos los expertos residentes.
-- Configuración recomendada: activar SSD N-gram Offload y desactivar MoE Expert Offload, de modo que Engram quede en SSD y los expertos en memoria. oMLX 0.8.7 soporta además streaming de expertos Trellis, pero esa configuración no se ha probado con este checkpoint.
-- Almacenamiento: SSD rápido con al menos 411 GB libres más espacio para ficheros temporales.
-- Runtime: oMLX 0.8.7 estable con MLX y MLX Metal 0.32.5; la cualificación está pendiente. No cabe en GPU de consumo convencionales ni en GPUs de centro de datos de 80 GB sin offload masivo.
-- Latencia y throughput: no disponibles; no se han medido en la información proporcionada.
+- Descarga completa: 410,53 GB en SSD rápido, más espacio para archivos temporales.
+- Pesos fuera de Engram: 193,21 GiB en 47 shards raíz.
+- Tablas Engram: 189,13 GiB en dos archivos obligatorios bajo `engram/`.
+- Huella de proceso medida: 200,49 GiB con todos los expertos en memoria y Engram en SSD.
+- Hardware probado: Apple M5 Ultra con 256 GiB de memoria unificada y SSD local.
+- Runtime probado: oMLX 0.8.7 con MLX 0.32.5.
+- Configuración recomendada: SSD N-gram Offload activado, MoE Expert Offload desactivado, Lightning MTP (DSpark) desactivado inicialmente.
+- No cabe en GPU de consumo convencionales (RTX 4090, etc.) por el tamaño de los pesos; está orientado exclusivamente a Apple Silicon con memoria unificada de 256 GiB o superior.
+- Opciones de despliegue: oMLX (runtime probado); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 37,53 tokens/s en el build de 193GB; 56,40 tokens/s en el build de 177GB (medianas sobre 24 prompts, sin drafting).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Tamaño de pesos | Contexto | Velocidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-oQ2.5h-193GB-Abliterated-MLX | 763,21 B totales, ~8,49 B activos | 1.048.576 | Safetensors MLX (oQh v2 Trellis, 2,75 bits/peso en expertos) | MIT | Preview no verificada, 410,53 GB |
-| DeepSeek-V4.1-Flash-1214-oQ2h-177GB-Abliterated-MLX (v1) | 763,21 B totales (mismo base) | 1.048.576 | Safetensors MLX (oQh v1, 2,49 bits/peso en expertos, expertos compartidos MXFP8) | MIT | Release anterior, 393,05 GB |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 (base) | 763,21 B totales | 1.048.576 | Safetensors originales (FP8/FP4) | No disponible en la información | Repositorio original de DeepSeek |
+| DeepSeek-V4.1-Flash-1214-oQ2.5h-193GB-Abliterated-MLX | 193,21 GiB (+189,13 GiB Engram) | 1.048.576 | 37,53 tokens/s | MIT | Hugging Face |
+| DeepSeek-V4.1-Flash-1214-oQ2h-177GB-Abliterated-MLX | 177 GB (según nombre) | no disponible | 56,40 tokens/s | MIT | Hugging Face |
+| DeepSeek-V4.1-Flash-1214 (base) | no disponible | 1.048.576 (según derivado) | no disponible | no disponible en la información | Hugging Face |
 
-La comparación con otros modelos de la misma categoría (MoE de más de 500.000 millones de parámetros con visión) no está disponible en la información proporcionada.
+El build de 177GB comparte la misma edición de rechazo y ofrece mayor velocidad (56,40 frente a 37,53 tokens/s) con menor almacenamiento, pero con menos bits por peso enrutado (2,49 frente a 2,75). Las pruebas pequeñas no establecieron una ventaja de calidad global para el build de 193GB.
 
 ## Limitaciones y advertencias
 
-- Preview de pre-cualificación: las 40 capas pasaron las comprobaciones de construcción y la auditoría de integridad, pero no se ha verificado la generación extremo a extremo, la visión, DSpark, el pico de memoria, la velocidad ni la calidad de respuesta en oMLX 0.8.7 estable.
-- Precisión en contexto largo sin probar: aunque la ventana configurada es de 1.048.576 tokens, no hay evidencia de que el modelo mantenga calidad en ese rango.
-- Cuantización agresiva: 2,75 bits/peso de media en expertos enrutados y 2,93 bits/parámetro fuera de Engram implican una pérdida de calidad frente a los pesos originales que el autor reconoce como cuestión abierta ("whether the extra 16,28 GiB improves answer quality remains open").
-- Edición abliterated: la eliminación de rechazos puede aumentar la probabilidad de respuestas inapropiadas o inseguras; no es apta para despliegues de cara al público sin filtros adicionales.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad; en un modelo cuantizado a baja precisión el riesgo es mayor que en el base.
-- Idiomas soportados no disponibles: no se documenta cobertura multilingüe, por lo que no debe asumirse un rendimiento homogéneo fuera del inglés.
-- Dependencia del runtime: requiere oMLX 0.8.7 y una versión concreta de MLX; el nombre de la carpeta local debe conservar "1214" para que el loader funcione, y los ficheros Engram deben mantenerse intactos.
-- Restricciones de licencia: la licencia MIT de esta conversión cubre los pesos derivados, pero el modelo base puede tener condiciones propias que no se detallan en la información disponible; conviene revisar la licencia del repositorio original antes de uso comercial.
-- Huella de almacenamiento: 410,53 GB de descarga y necesidad de SSD rápido con espacio temporal adicional hacen inviable el despliegue en equipos con menos de 256 GiB de memoria unificada.
+- La edición abliterated reduce los rechazos del modelo; en 96 casos límite controlados en modo thinking, los revisores señalaron asistencia insegura en 77, incluidas respuestas parciales.
+- El modelo puede seguir rechazando peticiones, inventar hechos o proponer acciones inseguras; se recomienda revisar las llamadas a herramientas antes de ejecutarlas y aplicar permisos fuera del modelo.
+- El modo thinking alcanzó su límite de tokens con más frecuencia (27 veces frente a 3 en chat) pese a disponer de un presupuesto mayor.
+- Ocho de los fallos de matemáticas en modo chat se atribuyeron únicamente a formato.
+- La entrada más larga probada fue de 32.807 tokens, muy por debajo del contexto configurado de 1.048.576.
+- El nombre del modelo debe conservar `1214` en la carpeta para que el cargador de oMLX active la corrección de enrutamiento.
+- Es obligatorio descargar los dos archivos de `engram/` aunque se use offload, ya que `config.json` los referencia por separado.
+- El tamaño de 193GB redondea los pesos fuera de Engram; no es el tamaño de descarga ni un requisito de RAM.
+- No se dispone de información sobre sesgos conocidos ni sobre idiomas soportados.
+- La licencia MIT permite uso comercial, pero la eliminación de rechazos implica riesgos de seguridad que deben gestionarse en producción.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/apetersson/DeepSeek-V4.1-Flash-1214-oQ2.5h-193GB-Abliterated-MLX
-- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214/tree/8108c1f477ea07125394e8be834696f6f9b13cfe
-- Configuración del modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214/blob/8108c1f477ea07125394e8be834696f6f9b13cfe/config.json
-- Release anterior de 177 GB: https://huggingface.co/apetersson/DeepSeek-V4.1-Flash-1214-oQ2h-177GB-Abliterated-MLX/tree/d5be082cba66008e600fb2c8d6dd7c618287965d
-- Runtime oMLX 0.8.7: https://github.com/jundot/omlx/releases/tag/v0.8.7
-- Formato oQh v2 Trellis: https://github.com/jundot/omlx/blob/70b48f6a02321430db2276d0fd7d0454724db2a0/omlx/oqh/format.py#L27-L30
-- Kernels Trellis de oMLX 0.8.6rc2: https://github.com/jundot/omlx/tree/640b13b8636de7cfcf0ec0ec9ab467dc4537f99f
-- Streaming de expertos Trellis: https://github.com/jundot/omlx/blob/70b48f6a02321430db2276d0fd7d0454724db2a0/omlx/patches/deepseek_v41/moe_offload.py#L101-L152
-- Guía de la CLI de Hugging Face: https://huggingface.co/docs/huggingface_hub/guides/cli#hf-download
+- Hugging Face: https://huggingface.co/apetersson/DeepSeek-V4.1-Flash-1214-oQ2.5h-193GB-Abliterated-MLX
+- Benchmarks y limitaciones: https://huggingface.co/apetersson/DeepSeek-V4.1-Flash-1214-oQ2.5h-193GB-Abliterated-MLX/blob/main/BENCHMARKS.md
+- Archivos y versiones: https://huggingface.co/apetersson/DeepSeek-V4.1-Flash-1214-oQ2.5h-193GB-Abliterated-MLX/tree/main
+- Licencia: https://huggingface.co/apetersson/DeepSeek-V4.1-Flash-1214-oQ2.5h-193GB-Abliterated-MLX/blob/main/LICENSE
+- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+- Build de 177GB: https://huggingface.co/apetersson/DeepSeek-V4.1-Flash-1214-oQ2h-177GB-Abliterated-MLX
+- Modelo Heretic 1017: https://huggingface.co/pqhaz/DeepSeek-V4.1-Flash-1017-heretic
+- Runtime oMLX: https://github.com/jundot/omlx
+- Release oMLX 0.8.7: https://github.com/jundot/omlx/releases/tag/v0.8.7
+- Cargador oMLX (deepseek_v41): https://github.com/jundot/omlx/blob/70b48f6a02321430db2276d0fd7d0454724db2a0/omlx/patches/deepseek_v41/loading.py
+- Guía CLI de Hugging Face: https://huggingface.co/docs/huggingface_hub/guides/cli
+- Autor de la conversión: https://huggingface.co/apetersson

@@ -66,5 +66,16 @@
   "renamed_to": "vok-sh/Qwen3-VL-4B-L35-Vok-Q8",
   "renamed_at": "2026-12-19T08:55:15.828Z",
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "AI Video Generator - Free, No Sign-up - GizAI",
+      "url": "https://www.giz.ai/ai-video-generator/",
+      "snippet": "Create free AI videos from text or images with no sign-up on included models. Choose live text-to-video, image-to-video, audio, and …"
+    },
+    {
+      "title": "GIZAI.COM",
+      "url": "https://www.gizai.com/",
+      "snippet": "GIZAI.COM - Contact us for any business inquiries"
+    }
+  ]
 }

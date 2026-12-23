@@ -2,87 +2,90 @@
 
 ## Resumen
 
-Nemotron-SEA-LION-v5-E4B-4bit es una cuantizacion de 4 bits en formato MLX del modelo aisingapore/Nemotron-SEA-LION-v5-E4B, desarrollado por AI Singapore y adaptado para Apple Silicon por la comunidad mlx-community. El modelo resuelve el problema de ejecutar un LLM multilingue orientado al sudeste asiatico en hardware de consumo con memoria unificada limitada, reduciendo el peso en disco a aproximadamente 3,91 GB en safetensors.
+Nemotron-SEA-LION-v5-E4B-4bit es una cuantizacion de 4 bits en formato MLX del modelo aisingapore/Nemotron-SEA-LION-v5-E4B, desarrollado por AI Singapore y adaptado para inferencia local en Apple Silicon por la comunidad mlx-community. El modelo base emplea arquitectura Gemma4 con 8B parametros totales y 4B efectivos, y esta orientado a generacion de texto conversacional en lenguas del sudeste asiatico.
 
-El modelo base emplea la arquitectura Gemma4 con 8.000 millones de parametros totales y 4.000 millones efectivos (configuracion MoE), con una ventana de contexto de 64.000 tokens. La cuantizacion es afina de 4 bits con group_size=64, generada con mlx-lm, e incluye ficheros de verificacion (checksums.sha256 y mlx_smoke_test.txt).
+Su relevancia radica en que reduce el peso en disco a unos 3,91 GB (4,2 GB de repositorio) manteniendo una ventana de contexto de 64K tokens, lo que permite ejecutar un modelo multilingue de 8B en equipos con memoria unificada de Apple (M1-M4) sin GPU dedicada. La cuantizacion usa cuantizacion afina de 4 bits con group_size=64, generada con mlx-lm, e incluye checksums.sha256 y un registro de smoke test para verificacion.
 
-Su relevancia actual radica en que cubre nueve idiomas (ingles, chino, birmano, indonesio, filipino, malayo, tamil, tailandes y vietnamita) bajo licencia MIT, lo que permite uso comercial sin restricciones y despliegue local en Mac con chip M1-M4.
+La licencia MIT del modelo original se mantiene en esta conversion, lo que facilita su uso comercial y su integracion en aplicaciones locales de procesamiento de lenguaje para mercados de Indonesia, Malasia, Filipinas, Tailandia, Vietnam, Myanmar y Tamil, ademas de ingles y chino.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Gemma4 (MoE) |
-| Parametros totales | 8.000 millones (8B) |
-| Parametros activos | 4.000 millones (4B efectivos) |
-| Longitud de contexto | 64.000 tokens (64K) |
-| Tipos de cuantizacion | 4-bit afina MLX, group_size=64 |
+| Arquitectura | Gemma4 (transformer; detalles de atencion no disponibles) |
+| Parametros totales | 8B |
+| Parametros activos | 4B efectivos (el modelo base se describe como 8B total / 4B efectivos) |
+| Longitud de contexto | 64K tokens |
+| Tipos de cuantizacion | 4-bit affine MLX, group_size=64 |
 | Idiomas soportados | en, zh, my, id, fil, ms, ta, th, vi |
 | Licencia | MIT |
-| Formato de pesos | safetensors (MLX) |
+| Formato de pesos | safetensors (MLX), ~3,91 GB en disco |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con arquitectura Gemma4 en configuracion Mixture of Experts: 8.000 millones de parametros totales con 4.000 millones activos por token. La cuantizacion de 4 bits afina con group_size=64 reduce el peso a 3,91 GB en disco, manteniendo la estructura MoE del modelo original.
+El modelo base aisingapore/Nemotron-SEA-LION-v5-E4B emplea la arquitectura Gemma4 con 8B parametros totales y 4B efectivos, segun la model card de esta conversion. No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
-No se dispone en la informacion proporcionada de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card del repositorio solo indica que la conversion se realizo con mlx-lm y que se incluyen ficheros de verificacion (checksums.sha256 y mlx_smoke_test.txt) para validar la integridad de los pesos.
+La conversion a MLX aplica cuantizacion afina de 4 bits con group_size=64 mediante mlx-lm, pensada para ejecucion en Apple Silicon. El repositorio incluye verificacion con checksums.sha256 y un registro de smoke test (mlx_smoke_test.txt) que documenta una generacion de 96 tokens a 11,560 tokens por segundo con un pico de memoria de 4,238 GB. La model card menciona etiquetas think en la salida del smoke test, lo que indica soporte de modo de razonamiento interno en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto conversacional en nueve idiomas, con enfasis en lenguas del sudeste asiatico (indonesio, malayo, filipino, tailandes, vietnamita, birmano, tamil) ademas de ingles y chino.
-- Modo de razonamiento: la salida de la prueba de humo muestra el uso de etiquetas think para el razonamiento interno antes de la respuesta final.
-- Contexto largo de 64.000 tokens, adecuado para documentos extensos y conversaciones multi-turno.
-- Capacidad de seguir instrucciones con restricciones de formato y concision (demostrado en la prueba de humo con una peticion en indonesio).
-- No se documenta en la informacion disponible soporte explicito de tool calling, function calling, agentes, vision ni audio.
+- Generacion de texto conversacional multilingue en nueve idiomas: ingles, chino, birmano, indonesio, filipino, malayo, tamil, tailandes y vietnamita.
+- Razonamiento con modo de pensamiento interno (etiquetas think observadas en el smoke test).
+- Generacion de respuestas concisas y orientadas a tareas practicas, como se muestra en el ejemplo de consejos de gestion de flujo de caja para pymes indonesias.
+- Capacidad de seguir instrucciones con restricciones de formato e idioma (el smoke test impone "concise Indonesian language").
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades de vision o audio: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Atencion al cliente en indonesio y malayo: el modelo gestiona conversaciones multi-turno con hasta 64.000 tokens de contexto, suficiente para mantener el historial de una sesion completa e incorporar documentacion de producto en el prompt.
-- Generacion de contenido local para pymes del sudeste asiatico: la prueba de humo demuestra respuestas concisas y practicas en indonesio (por ejemplo, consejos de gestion de flujo de caja para UMKM), lo que encaja en asistentes de negocio para mercados locales.
-- Traduccion y localizacion entre los nueve idiomas soportados: util para equipos que necesitan versiones en indonesio, malayo, tailandes o vietnamita de material en ingles o chino, con la ventaja de ejecutarse en local sin enviar datos a la nube.
-- Prototipado en Mac con Apple Silicon: al ocupar 3,91 GB en disco y unos 4,2 GB de memoria pico segun la prueba de humo, permite desarrollar y probar aplicaciones de LLM en portatiles M1-M4 sin GPU dedicada.
-- Procesamiento de documentos largos en contexto de 64K: resumen, extraccion de datos y preguntas y respuestas sobre informes extensos en cualquiera de los idiomas soportados.
-- Educacion y asistencia en lengua materna: el soporte de tamil, birmano y filipino lo hace adecuado para tutoria o asistencia en comunidades donde los modelos occidentales tienen cobertura limitada.
-- Investigacion sobre cuantizacion MLX: el repositorio incluye checksums y un registro de prueba de humo, lo que facilita reproducir y validar experimentos de cuantizacion de 4 bits en arquitecturas MoE.
+- Atencion al cliente en indonesio y malayo: el modelo puede gestionar conversaciones multi-turno en lenguas del sudeste asiatico con una ventana de 64K tokens, adecuada para historiales largos de soporte en comercio electronico y banca.
+- Asistentes locales para pymes (UMKM): el ejemplo del smoke test muestra la generacion de consejos practicos de gestion financiera en indonesio; el tamano de 3,91 GB permite ejecutarlo en portatiles Apple sin conexion.
+- Traduccion y adaptacion entre ingles, chino y lenguas del sudeste asiatico: el soporte de nueve idiomas permite tareas de traduccion y localizacion de contenidos para mercados regionales.
+- Generacion de contenido en filipino, tamil, tailandes y vietnamita: util para redaccion de articulos, descripciones de producto y comunicaciones corporativas en mercados con menor cobertura de modelos grandes.
+- Procesamiento de documentos largos en local: la ventana de 64K tokens permite resumir y extraer informacion de contratos o informes extensos sin enviar datos a la nube, relevante por privacidad.
+- Prototipado de aplicaciones de IA en Apple Silicon: desarrolladores que necesitan probar flujos conversacionales multilingues en M1-M4 pueden usar mlx-lm con una sola linea de comando, como muestra el quickstart de la model card.
+- Educacion y tutoria en idiomas regionales: respuestas concisas y estructuradas en lenguas como birmano o tamil, con modo de razonamiento para explicar pasos intermedios.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-Los unicos datos de rendimiento proporcionados son de la prueba de humo en el host de conversion: 39 tokens de prompt a 0,497 tokens por segundo y 96 tokens generados a 11,560 tokens por segundo, con un pico de memoria de 4,238 GB. Estas cifras corresponden al host Linux de conversion y no son representativas de Apple Silicon.
+El unico dato de rendimiento disponible es el del smoke test incluido en el repositorio: generacion de 96 tokens a 11,560 tokens por segundo con un pico de memoria de 4,238 GB, medido en el host de conversion Linux tras la cuantizacion.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: aproximadamente 3,91 GB en disco y 4,238 GB de pico de memoria segun la prueba de humo del repositorio.
-- GPU recomendadas: chips Apple Silicon M1-M4 con memoria unificada; el formato MLX no esta pensado para GPU NVIDIA.
-- Cabe en hardware de consumo: si, en Mac con Apple Silicon y al menos 8 GB de memoria unificada (con margen para el sistema operativo).
-- Opciones de despliegue: mlx-lm (libreria oficial del formato), con comandos como mlx_lm.generate. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, ya que los pesos estan en formato MLX.
-- Latencia y throughput: la prueba de humo reporta 11,560 tokens por segundo en generacion sobre el host de conversion; no hay datos medidos en Apple Silicon.
+- VRAM/memoria unificada estimada: pico de 4,238 GB documentado en el smoke test; el peso en disco es de ~3,91 GB.
+- GPU recomendadas: Apple Silicon M1-M4 (el repositorio esta etiquetado como apple-silicon y usa la libreria MLX, por lo que no esta pensado para GPU NVIDIA).
+- Cabe en equipos consumer Apple con al menos 8 GB de memoria unificada, segun el pico de 4,238 GB observado.
+- Opciones de despliegue: mlx-lm (libreria oficial del repositorio); vLLM, llama.cpp, Ollama y TGI no estan indicados en la informacion disponible para este formato MLX.
+- Latencia y throughput: 11,560 tokens por segundo en generacion y 0,497 tokens por segundo en prefill (39 tokens de prompt), segun el smoke test.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
-|---|---|---|---|---|---|
-| Nemotron-SEA-LION-v5-E4B-4bit | 8B totales / 4B activos | 64K | 9 (SEA + en, zh) | MIT | MLX 4-bit |
-| aisingapore/Nemotron-SEA-LION-v5-E4B | 8B totales / 4B activos | 64K | 9 (SEA + en, zh) | MIT | safetensors (sin cuantizar) |
-| Otros modelos SEA de 7-8B | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada. La siguiente tabla recoge unicamente los datos estructurales disponibles del modelo y de su version base sin cuantizar:
 
-La comparativa directa mas relevante es con el modelo base sin cuantizar: misma arquitectura, mismo contexto y misma licencia, pero con mayor huella de memoria. No se dispone de datos de benchmarks ni de otros modelos comparables en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Formato |
+|---|---|---|---|---|---|
+| mlx-community/Nemotron-SEA-LION-v5-E4B-4bit | 8B totales / 4B efectivos | 64K | 4-bit MLX (group_size=64) | MIT | safetensors MLX |
+| aisingapore/Nemotron-SEA-LION-v5-E4B | 8B totales / 4B efectivos | 64K | no cuantizado | MIT | no disponible |
+
+No se han identificado en la informacion proporcionada otros modelos comparables de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinacion: no se documentan evaluaciones de fidelidad; como cualquier LLM de 4B activos, puede generar informacion incorrecta con apariencia de certeza.
-- La cuantizacion de 4 bits introduce perdida de precision respecto al modelo base; no se proporcionan metricas de degradacion.
-- Sesgos conocidos: no disponible en la informacion proporcionada.
-- Cobertura idiomatica desigual: el modelo declara nueve idiomas, pero no se especifica el nivel de calidad por idioma; los idiomas con menos datos de entrenamiento (birmano, tamil) probablemente rindan peor.
-- Restricciones de licencia: MIT permite uso comercial, modificacion y redistribucion con atribucion; no hay restricciones documentadas adicionales.
-- Caveat de produccion: el formato MLX solo es compatible con Apple Silicon; para despliegue en servidores con GPU NVIDIA o en la nube habria que usar el modelo base en safetensors.
-- El repositorio de cuantizacion tiene 0 descargas y 0 likes en el momento de la consulta, y la model card menciona un autor de conversion distinto (ridloabelian) al de la organizacion publicadora (mlx-community); conviene verificar la procedencia antes de usarlo en produccion.
-- La fecha de creacion del repositorio (2026-12-18) es posterior a la fecha actual, lo que sugiere que los metadatos pueden no ser fiables.
+- La cuantizacion a 4 bits puede degradar la calidad de generacion respecto al modelo base sin cuantizar; no se han publicado evaluaciones comparativas en la informacion disponible.
+- El modelo esta limitado a ejecucion en Apple Silicon mediante MLX; no es directamente desplegable en GPU NVIDIA con las herramientas habituales (vLLM, TGI) sin conversion adicional.
+- El smoke test muestra un throughput de prefill bajo (0,497 tokens por segundo para 39 tokens de prompt), lo que puede afectar a la latencia en prompts largos.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad en la informacion disponible.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Cobertura idiomatica: aunque declara nueve idiomas, no se especifica el nivel de competencia por idioma ni el volumen de datos de entrenamiento para cada uno.
+- La licencia MIT permite uso comercial, pero la conversion es una contribucion comunitaria no oficial de AI Singapore; conviene verificar la integridad de los pesos con checksums.sha256 antes de usarla en produccion.
+- El recuento de parametros del repositorio figura como no verificado; el tamano de 8B/4B efectivos proviene de la model card y no de una inspeccion independiente de los pesos.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mlx-community/Nemotron-SEA-LION-v5-E4B-4bit
 - Modelo base: https://huggingface.co/aisingapore/Nemotron-SEA-LION-v5-E4B
-- Perfil del autor de la conversion: https://huggingface.co/ridloabelian
-- Coleccion de cuantizaciones SEA/indonesio: https://huggingface.co/collections/ridloabelian/local-llm-and-edge-quantization
+- Perfil del contribuidor: https://huggingface.co/ridloabelian
+- Coleccion de cuantizaciones locales y edge: https://huggingface.co/collections/ridloabelian/local-llm-and-edge-quantization

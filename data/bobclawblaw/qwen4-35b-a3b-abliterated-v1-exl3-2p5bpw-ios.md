@@ -2,124 +2,121 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Abliterated-v1-EXL3-2p5bpw-iOS es un checkpoint multimodal cuantizado y "abliterado" (sin rechazos aprendidos) derivado de Qwen/Qwen4-35B-A3B, publicado por el usuario BobClawblaw. El modelo base es un transformer MoE de 35.000 millones de parametros totales con 3.000 millones activos por token, y esta version se ha empaquetado en formato MLX con cuantizacion EXL3 de 2,5 bits por peso para ejecutarse completamente en local sobre chips Apple (Metal 4 NAX) en dispositivos iOS/iPadOS con RAM limitada.
+Qwen4-35B-A3B-Abliterated-v1-EXL3-2p5bpw-iOS es un checkpoint multimodal de tipo MoE (35B parametros totales, 3B activos segun el nombre del modelo) derivado de Qwen/Qwen4-35B-A3B y publicado por el usuario BobClawblaw. Se trata de una variante "abliterated" (con las capas de rechazo eliminadas mediante ablacion de direcciones) cuantizada con EXL3 a 2,5 bits por peso (bpw) y empaquetada especificamente para ejecucion 100% offline en dispositivos Apple con Metal 4 NAX: iPad Pro con M5 (16 GB) e iPhone 17 Pro Max (12 GB).
 
-El objetivo del pack es permitir inferencia 100% offline de un modelo multimodal (texto e imagen) en un iPad Pro M5 con 16 GB y en un iPhone 17 Pro Max con 12 GB, respetando los limites de memoria de las cuentas gratuitas de Apple Personal Team. Para ello combina un backbone en Q4 afinado con expertos MoE en EXL3 2,5 bpw, tablas de embeddings leidas bajo demanda mediante `pread()` sin asignacion de memoria virtual, y una torre de vision BF16 que se transmite por bloques a la GPU.
+El pack ocupa 31,66 GiB en disco (34,0 GB de repositorio) y combina un backbone de texto en MLX Affine Q4 g64, una tabla de embeddings por capa (PLE) en FP8 E4M3 de 19,07 GiB accedida mediante `pread()` sin asignacion de memoria virtual, expertos MoE enrutados en EXL3 2,5 bpw con calibracion Hessiana LDLQ, y una torre de vision BF16 transmitida por bloques. El objetivo es ejecutar un modelo de 35B con capacidades de vision y tool calling dentro de los limites de RAM de un Apple Personal Team gratuito (4,99 GiB en iPad, 3,29 GiB en iPhone).
 
-Su relevancia radica en que demuestra que un MoE multimodal de 35B puede caber y ejecutarse a velocidades utilizables (hasta 76 tok/s de prefill y 21,3 tok/s de decodificacion en iPad Pro M5) en hardware de consumo Apple, algo impracticable con pesos en BF16 o FP16.
+Es relevante porque demuestra inferencia local de un MoE multimodal de gran tamano en hardware movil de consumo, con cifras medidas de 21,3 tok/s de decodificacion en M5 iPad Pro y 13,3 tok/s en iPhone 17 Pro Max, y con evaluaciones internas que reportan 9/10 en logica, 6/6 en vision, 18/18 en salidas estructuradas y 5/5 en uso de herramientas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (texto + vision), con GDN, HC, QSA y expert compartido segun la model card |
-| Parametros totales | 35B (segun nomenclatura del modelo base Qwen4-35B-A3B; recuento no verificado) |
-| Parametros activos | 3B (segun nomenclatura A3B del modelo base) |
-| Longitud de contexto | No disponible (la model card menciona evaluacion de prefill a 32K, sin declarar contexto maximo) |
-| Tipos de cuantizacion | EXL3 2,5 bpw (expertos MoE), MLX Affine Q4 g64 (backbone), FP8 E4M3 (tabla PLE), BF16 (embeddings, vision tower) |
-| Idiomas soportados | Ingles (en) y chino (zh) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | MLX safetensors (57 archivos, 31,66 GiB en disco; repo de 34,0 GB) |
+| Arquitectura | Transformer MoE multimodal (texto + vision), con GDN, HC, QSA, experto compartido y lm_head; sin MTP |
+| Parametros totales | 35B (segun nombre del modelo; recuento no verificado) |
+| Parametros activos | 3B (segun nombre del modelo; recuento no verificado) |
+| Longitud de contexto | no disponible (se menciona prefill de 32K en las pruebas del autor) |
+| Tipos de cuantizacion | EXL3 2,5 bpw (expertos enrutados), MLX Affine Q4 g64 (backbone), FP8 E4M3 (tabla PLE), BF16 (embeddings y torre de vision) |
+| Idiomas soportados | ingles (en), chino (zh) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (MLX), 57 archivos, 31,66 GiB en disco |
 
 ## Arquitectura y entrenamiento
 
-El modelo deriva de Qwen/Qwen4-35B-A3B, un MoE multimodal con 40 capas y 256 expertos enrutados por capa, mas un experto compartido. La model card cita componentes GDN, HC y QSA en el backbone de texto, sin detallar su funcionamiento interno. La torre de vision (`model.visual.*`, 333 tensores) usa BF16 y 3D M-RoPE, y se ejecuta de forma transmitida por bloques con unos 61 MiB de staging en Metal.
+El modelo parte de Qwen/Qwen4-35B-A3B, un MoE multimodal de 35B parametros totales con 3B activos. La variante publicada aplica "abliteration" (eliminacion de direcciones de rechazo en los pesos) sobre el checkpoint base, lo que modifica el comportamiento de seguridad del modelo original. El pack para iOS reorganiza el modelo en cinco componentes: backbone de texto (485 matrices en MLX Affine Q4 g64 mas 408 tensores BF16/F32, 1,25 GiB residentes en Metal), `embed_tokens` en BF16 (0,95 GiB, acceso por `pread()`), tabla PLE en FP8 E4M3 repartida en 5 shards (19,07 GiB, acceso por `pread()`), 40 capas x 256 expertos enrutados en EXL3 2,5 bpw (9,53 GiB, con LRU en GPU y `pread()` NVMe solapado de 3 vias / 10 workers) y torre de vision BF16 (333 tensores, 0,83 GiB, transmitida bloque a bloque con 3D M-RoPE).
 
-La cuantizacion es el rasgo tecnico mas destacable: los expertos MoE se comprimen a EXL3 2,5 bpw con calibracion Hessiana LDLQ (SNR de ~13,2 dB en gate/up y ~12,6 dB en down), mientras que el backbone usa MLX Affine Q4 g64. La tabla Per-Layer Embedding (19,07 GiB en FP8) y `embed_tokens` (0,95 GiB en BF16) se leen bajo demanda con `pread()` sin asignacion de memoria virtual, de modo que solo ocupan RAM de GPU cuando se necesitan. Los expertos se cargan mediante mmap con una cache LRU en GPU (0,8-2,2+ GiB) y pread() NVMe solapado con 10 workers.
-
-No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens vistos ni si hubo RLHF o DPO. El termino "Abliterated" indica que se ha aplicado una tecnica de abliteracion para eliminar direcciones de rechazo del modelo base, pero la model card no documenta el procedimiento.
+La cuantizacion EXL3 usa calibracion Hessiana LDLQ con `mul1`, reportando ~13,2 dB de SNR en gate/up y ~12,6 dB en down. El autor no proporciona datos sobre el entrenamiento original de Qwen4-35B-A3B (numero de tokens, composicion del dataset, uso de RLHF/DPO), por lo que esos datos no estan disponibles en esta ficha. Las innovaciones destacables del pack son el acceso zero-VA mediante `pread()` para tablas de embeddings y PLE, la gestion LRU de expertos MoE en memoria Metal y la ejecucion con Metal 4 NAX y `uint4b_format`.
 
 ## Capacidades
 
-- Generacion de texto conversacional multilingue en ingles y chino.
-- Razonamiento multimodal: entrada de imagen y texto (pipeline `image-text-to-text`), con torre de vision integrada.
-- Modo de razonamiento con etiquetas think (la model card reporta trazas de logica con thinking activado y desactivado).
-- Soporte de tool calling / function calling (la evaluacion reporta 5/5 en pruebas de herramientas).
-- Salidas estructuradas (18/18 en pruebas de structured output).
-- Generacion con muestreo sembrado y determinista (9/9 en pruebas de seeded sampling).
-- Razonamiento de multiples pasos y tareas de logica (9/10 en el conjunto de logica de recipe-harness).
-- Ejecucion 100% offline en dispositivo, sin llamadas a red.
+- Generacion de texto conversacional multi-turno en ingles y chino.
+- Razonamiento con modo de pensamiento (etiquetas think) activable o desactivable; el autor reporta 9/10 en pruebas de logica con thinking off y on.
+- Comprension de imagenes (image-text-to-text) con torre de vision BF16 y 3D M-RoPE; el autor reporta 6/6 (100%) en evaluacion de vision.
+- Salidas estructuradas: 18/18 en las pruebas del autor.
+- Uso de herramientas (tool calling / function calling): 5/5 en las pruebas del autor.
+- Muestreo con semilla reproducible: 9/9 en las pruebas del autor.
+- Capacidad multimodal entrada imagen + texto con prefill de fotos a 76,0 tok/s en M5 iPad Pro.
+- Comportamiento "abliterated": el modelo no aplica los filtros de rechazo del checkpoint base.
 
 ## Casos de uso
 
-- Asistente multimodal en iPad o iPhone sin conexion: el modelo procesa fotos y texto directamente en el dispositivo con la torre de vision transmitida por bloques, util en entornos sin red o con requisitos de privacidad estrictos.
-- Analisis de documentos y capturas en movilidad: con prefill de 72-76 tok/s en iPad Pro M5, se pueden enviar imagenes de recibos, formularios o pantallazos y obtener resumenes o extraccion de campos estructurados.
-- Automatizacion de tareas con herramientas en local: el soporte de function calling (5/5 en la evaluacion) permite integrar el modelo en agentes que invocan APIs locales o atajos del sistema.
-- Generacion de codigo asistida en editores iOS: el modelo puede completar o explicar fragmentos de codigo en un IDE movil, con la ventaja de no enviar codigo propietario a servidores externos.
-- Prototipado de agentes multi-paso en Apple Silicon: la ventana de contexto evaluada a 32K y el modo thinking permiten cadenas de razonamiento largas para tareas de planificacion.
-- Evaluacion de modelos abliterados en investigacion de seguridad: al carecer de direcciones de rechazo, sirve como banco de pruebas para estudiar el comportamiento de modelos sin filtros en entornos controlados.
-- Chat conversacional privado en el movil: con 13,3 tok/s de decodificacion en iPhone 17 Pro Max, es viable para conversaciones interactivas sin salir del dispositivo.
+- Asistente local en iPad o iPhone sin conexion: el pack cabe en los limites de RAM de un Apple Personal Team gratuito (4,99 GiB en iPad, 3,29 GiB en iPhone) y permite conversaciones multimodales completamente offline con 21,3 tok/s de decodificacion en M5 iPad Pro.
+- Analisis de fotos en dispositivo: la torre de vision BF16 transmitida por bloques permite describir o extraer informacion de imagenes capturadas con la camara del telefono sin enviar datos a la nube, con 52,2 tok/s de prefill de foto en iPhone 17 Pro Max.
+- Automatizacion de agentes con tool calling: las pruebas del autor reportan 5/5 en uso de herramientas, lo que permite integrar el modelo en apps iOS que invocan funciones nativas (calendario, archivos, red) mediante function calling.
+- Generacion de salidas JSON estructuradas en apps moviles: el resultado de 18/18 en salidas estructuradas lo hace adecuado para rellenar formularios o extraer entidades de texto y fotos en local.
+- Prototipado de razonamiento con modo think en dispositivo: el modelo permite activar o desactivar las etiquetas think, util para tareas de logica (9/10 reportado) sin depender de servidores externos.
+- Evaluacion de modelos abliterated en entornos de investigacion: al eliminar los filtros de rechazo, sirve para estudiar el comportamiento de modelos sin alineacion de seguridad en un entorno controlado y aislado.
+- Procesamiento de documentos largos en local: el autor reporta prefill en frio de 32K a 4.409,5 tok/s en M5 Ultra, lo que permite resumir o consultar documentos extensos en hardware Apple Silicon de sobremesa.
 
 ## Benchmarks y rendimiento
 
-La model card reporta resultados de `recipe-harness` sobre un M5 Ultra con TensorFold 8957066113:
+Resultados reportados por el autor (evaluaciones internas `recipe-harness` con TensorFold 8957066113 en M5 Ultra, y baseline fisico en dispositivos iOS/iPadOS):
 
 | Prueba | Resultado | Notas |
 |---|---|---|
-| Logica | 9/10 | 119,7 tok/s (thinking off), 125,2 tok/s (thinking on) |
+| Logica | 9/10 | thinking off 119,7 tok/s; thinking on 125,2 tok/s |
 | Vision | 6/6 (100%) | 91,0 tok/s |
 | Salidas estructuradas | 18/18 | - |
 | Tool calling | 5/5 | - |
-| Muestreo sembrado | 9/9 | - |
-| RULER decode | 143,4 tok/s | - |
-| Prefill 32K en frio | 4.409,5 tok/s | - |
+| Muestreo con semilla | 9/9 | - |
+| Ruler decode | 143,4 tok/s | M5 Ultra |
+| Prefill 32K en frio | 4.409,5 tok/s | M5 Ultra |
 
 Rendimiento fisico en dispositivo (TensorFold c1cf22e70c, Personal Team gratuito):
 
-| Dispositivo | Carga | Prefill | Decode | Memoria |
+| Dispositivo | Carga | Prefill | Decode | Memoria Metal |
 |---|---|---|---|---|
-| M5 iPad Pro 13" | Texto (189 prompt / 260 gen) | 72,1 tok/s | 21,3 tok/s | 4,04 GiB Metal |
-| M5 iPad Pro 13" | Foto multimodal (139 prompt / 38 gen) | 76,0 tok/s | 18,7 tok/s | - |
-| iPhone 17 Pro Max | Foto multimodal | 52,2 tok/s | 12,0 tok/s | 2,61 GiB Metal |
-| iPhone 17 Pro Max | Texto | 44,6 tok/s | 13,3 tok/s | - |
+| M5 iPad Pro 13" | Texto (189 prompt / 260 gen) | 72,1 tok/s | 21,3 tok/s | 4,04 GiB |
+| M5 iPad Pro 13" | Foto multimodal (139 prompt / 38 gen) | 76,0 tok/s | 18,7 tok/s | 4,05 GiB |
+| iPhone 17 Pro Max | Foto multimodal | 52,2 tok/s | 12,0-13,3 tok/s | 2,61 GiB |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) para este checkpoint concreto en la informacion disponible. El modelo hermano FITQ2-3bpw-iOS reporta 49/50 en GSM8K y 51/57 en MMLU, pero no corresponde a este pack.
 
 ## Requisitos de hardware
 
-- RAM de GPU en iOS/iPadOS: el pack esta disenado para caber en los limites de Apple Personal Team, 4,99 GiB en M5 iPad Pro y 3,29 GiB en iPhone 17 Pro Max. El backbone residente ocupa 1,25 GiB y la cache LRU de expertos 0,8-2,2+ GiB.
-- Dispositivos objetivo: M5 iPad Pro 13" (16 GB) y iPhone 17 Pro Max (12 GB); no se declara soporte para otros modelos.
-- Almacenamiento: 31,66 GiB en disco (57 archivos); el repo ocupa 34,0 GB.
-- GPU de escritorio: no disponible para esta variante concreta; para macOS y CUDA el autor remite a la variante EXL3 4bpw de su pipeline `model-unfiltering`.
-- Despliegue: requiere la app TensorFold Qwen4 iOS/iPadOS (v0.3.0, rama `feat/qwen4-ios-metal4`) y Metal 4 NAX. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: segun las tablas anteriores, 21,3 tok/s de decodificacion en iPad Pro M5 y 13,3 tok/s en iPhone 17 Pro Max para texto.
+- VRAM/RAM en GPU: el pack completo ocupa 31,66 GiB en disco; en ejecucion residente en Metal usa 4,04-4,05 GiB en M5 iPad Pro y 2,61 GiB en iPhone 17 Pro Max, gracias al acceso zero-VA por `pread()` de las tablas PLE y embeddings.
+- GPU recomendadas: Apple M5 (iPad Pro 13", 16 GB) e Apple A19 Pro (iPhone 17 Pro Max, 12 GB) son los objetivos verificados; M5 Ultra para pruebas de escritorio.
+- Cabe en GPU de consumo: si, en Apple Silicon con Metal 4 NAX (iPad Pro M5, iPhone 17 Pro Max). No esta pensado para CUDA ni para GPUs NVIDIA.
+- Opciones de despliegue: app TensorFold Qwen4 iOS/iPadOS (descarga en un toque desde Hugging Face), libreria MLX, TensorFold (`feat/qwen4-ios-metal4`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 21,3 tok/s decode en M5 iPad Pro, 13,3 tok/s en iPhone 17 Pro Max, 143,4 tok/s en M5 Ultra; prefill de 32K a 4.409,5 tok/s en M5 Ultra.
+- Almacenamiento: 31,66 GiB libres necesarios para el pack (57 archivos).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Abliterated-v1-EXL3-2p5bpw-iOS | 35B totales / 3B activos | No disponible | 9/10 logica, 76 tok/s prefill iPad M5 | Apache 2.0 | MLX para iOS/iPadOS |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | No disponible | No disponible | Apache 2.0 | Pesos completos en HF |
-| BobClawblaw/Qwen4-35B-A3B-Unfiltered-EXL3-4bpw | 35B totales / 3B activos | No disponible | No disponible | Apache 2.0 | EXL3 4bpw para macOS/CUDA |
+| Qwen4-35B-A3B-Abliterated-v1-EXL3-2p5bpw-iOS (este) | 35B totales / 3B activos | no disponible (prefill 32K probado) | 9/10 logica, 6/6 vision, 18/18 estructurado, 5/5 tools | apache-2.0 | Hugging Face, 472 descargas |
+| Qwen4-35B-A3B-FITQ2-3bpw-iOS (hermano) | 35B / 3B | no disponible | 10/10 logica, 49/50 GSM8K, 51/57 MMLU | apache-2.0 | Hugging Face, 34,38 GiB |
+| Qwen4-35B-A3B-Abliterated-v1-EXL3-2bpw-iOS (hermano) | 35B / 3B | no disponible | no disponible | apache-2.0 | Hugging Face, 29,79 GiB |
+| Qwen4-35B-A3B-Unfiltered-EXL3-4bpw (pipeline activo) | 35B / 3B | no disponible | no disponible | apache-2.0 | Hugging Face, para macOS/CUDA |
 
-La comparativa con otras familias MoE de tamano similar (por ejemplo, variantes de 30-40B con 3-4B activos) no esta disponible en la informacion proporcionada.
+No se dispone de datos de comparativas con modelos de otros fabricantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo esta abliterado: se han eliminado los mecanismos de rechazo del modelo base, por lo que puede generar contenido que el Qwen4 original rechazaria. No es apto para despliegues orientados al publico sin filtros adicionales.
-- Solo soporta ingles y chino; no hay cobertura declarada de otros idiomas, incluido el castellano.
-- La cuantizacion EXL3 a 2,5 bpw introduce perdida de precision (SNR de ~12,6-13,2 dB en los expertos); la calidad puede degradarse frente al modelo base en tareas sensibles.
-- El recuento de parametros no esta verificado y no debe inferirse el tamano real de pesos ni la VRAM a partir de la nomenclatura.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo abliterado.
-- La variante esta marcada como "superseded" por el propio autor: para macOS y CUDA recomienda la variante 4bpw del pipeline `model-unfiltering`.
-- Depende de software especifico (TensorFold, Metal 4 NAX) y de hardware Apple reciente; no hay ruta de despliegue estandar documentada.
-- Riesgo de alucinacion no cuantificado en la informacion disponible.
-- El contexto maximo no esta declarado; solo se ha evaluado prefill a 32K.
+- Modelo "abliterated": se han eliminado las capas de rechazo del checkpoint base, por lo que no aplica filtros de seguridad y puede generar contenido inapropiado; no es apto para produccion orientada al publico sin moderacion adicional.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad factual; el modo de razonamiento (etiquetas think) puede aumentar la verbosidad sin garantizar precision.
+- Idiomas limitados: solo ingles y chino; el rendimiento en castellano no esta verificado.
+- Longitud de contexto: no se especifica oficialmente; el autor solo reporta una prueba de prefill de 32K, sin confirmar que 32K sea la ventana maxima.
+- Cuantizacion agresiva: EXL3 a 2,5 bpw con SNR de ~12,6-13,2 dB implica perdida de precision frente al modelo base; los resultados de logica (9/10) son inferiores a los del pack FITQ2-3bpw (10/10).
+- Limitado a Apple Silicon: requiere Metal 4 NAX y la app TensorFold; no hay soporte documentado para CUDA, vLLM o llama.cpp.
+- Licencia Apache 2.0: permite uso comercial, pero la naturaleza abliterated traslada al usuario la responsabilidad sobre el contenido generado.
+- El autor marca este pipeline como "superseded" (reemplazado) por el pipeline `model-unfiltering` y recomienda el checkpoint Unfiltered EXL3-4bpw para macOS y CUDA.
+- El recuento de parametros (35B/3B) no esta verificado y procede del nombre del modelo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/BobClawblaw/Qwen4-35B-A3B-Abliterated-v1-EXL3-2p5bpw-iOS
+- Hugging Face: https://huggingface.co/BobClawblaw/Qwen4-35B-A3B-Abliterated-v1-EXL3-2p5bpw-iOS
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Variante recomendada para macOS/CUDA: https://huggingface.co/BobClawblaw/Qwen4-35B-A3B-Unfiltered-EXL3-4bpw
-- App TensorFold Qwen4 iOS: https://github.com/BobClawblaw/tensorfold-qwen4-ios
+- Checkpoint recomendado (Unfiltered EXL3-4bpw): https://huggingface.co/BobClawblaw/Qwen4-35B-A3B-Unfiltered-EXL3-4bpw
+- Pack hermano FITQ2-3bpw-iOS: https://huggingface.co/BobClawblaw/Qwen4-35B-A3B-FITQ2-3bpw-iOS
+- Pack hermano EXL3-2bpw-iOS: https://huggingface.co/BobClawblaw/Qwen4-35B-A3B-Abliterated-v1-EXL3-2bpw-iOS
+- App TensorFold Qwen4 iOS/iPadOS: https://github.com/cantkow/tensorfold-qwen4-ios
 - Mirror de la app: https://recipes.c21r.com/recipe/tensorfold-qwen4-ios/
-- Repositorio TensorFold: https://github.com/BobClawblaw/TensorFold/tree/feat/qwen4-ios-metal4
-- Mirror de TensorFold: https://recipes.c21r.com/BobClawblaw/TensorFold/
+- TensorFold (rama qwen4-ios-metal4): https://github.com/cantkow/TensorFold/tree/feat/qwen4-ios-metal4
 - Pipeline model-unfiltering: https://recipes.c21r.com/recipe/model-unfiltering/
-- GitHub model-unfiltering: https://github.com/BobClawblaw/model-unfiltering
-- Dossier de evaluacion: https://bobclawblaw.github.io/recipe-harness/target/qwen4-35b-abliterated-v1-exl3-2p5bpw-ios-m5/20261209-144801-quick/
-- Mirror del dossier: https://recipes.c21r.com/target/qwen4-35b-abliterated-v1-exl3-2p5bpw-ios-m5/20261209-144801-quick/
-- Trazas de logica: https://bobclawblaw.github.io/recipe-harness/logic/qwen4-35b-abliterated-v1-exl3-2p5bpw-ios-m5/
-- Mirror de trazas: https://recipes.c21r.com/logic/qwen4-35b-abliterated-v1-exl3-2p5bpw-ios-m5/
-- Evaluacion de prefill 32K: https://bobclawblaw.github.io/recipe-harness/target/qwen4-35b-abliterated-v1-exl3-2p5bpw-ios-m5/20261209-145126-prefill-32k/
-- Mirror de prefill 32K: https://recipes.c21r.com/target/qwen4-35b-abliterated-v1-exl3-2p5bpw-ios-m5/20261209-145126-prefill-32k/
+- GitHub model-unfiltering: https://github.com/cantkow/model-unfiltering
+- Mirror de recetas: https://recipes.c21r.com/
+- Quick Dossier: https://recipes.c21r.com/target/qwen4-35b-abliterated-v1-exl3-2p5bpw-ios-m5/20261209-144801-quick/
+- Logic Traces: https://recipes.c21r.com/logic/qwen4-35b-abliterated-v1-exl3-2p5bpw-ios-m5/
+- 32K Prefill: https://recipes.c21r.com/target/qwen4-35b-abliterated-v1-exl3-2p5bpw-ios-m5/20261209-145126-prefill-32k/

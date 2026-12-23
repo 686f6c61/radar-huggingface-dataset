@@ -2,103 +2,103 @@
 
 ## Resumen
 
-Xylolabs/Qwen3-VL-2B-Instruct-NVFP4 es una version cuantizada en NVFP4 del modelo multimodal Qwen3-VL-2B-Instruct de Qwen (Alibaba). Se trata de un modelo vision-language de 2.000 millones de parametros que procesa entradas de imagen y texto y genera respuestas de texto, orientado a tareas conversacionales con soporte de imagenes. La cuantizacion la ha realizado Xylolabs mediante GPTQ/OBS en formato `compressed-tensors` con esquema NVFP4 (W4A16), reduciendo el peso del repositorio a 2,302 GB.
+Xylolabs/Qwen3-VL-2B-Instruct-NVFP4 es una cuantización NVFP4 (W4A16, formato `compressed-tensors`, `nvfp4-pack-quantized`) del modelo vision-language Qwen/Qwen3-VL-2B-Instruct, publicada por Xylolabs. El objetivo es reducir el peso del checkpoint a 2,30 GB (un único shard) para facilitar el despliegue en GPUs con soporte de FP4, manteniendo las capas de visión, la capa 0 del decoder, los embeddings, las normalizaciones y el `lm_head` en BF16 para preservar la precisión en las partes más sensibles.
 
-El modelo base pertenece a la familia Qwen3-VL, disenada para tareas de comprension visual, razonamiento multimodal y generacion de texto asistida por imagenes. Esta variante cuantizada mantiene en BF16 las capas criticas (pesos de vision `model.visual.*`, capa 0 del decoder, embeddings, normas y `lm_head`), mientras que las capas 1 a 27 del decoder se cuantizan a 4 bits con escalas en FP4. El resultado es un checkpoint de ~2,3 GB pensado para despliegue en GPU con soporte de NVFP4, con una degradacion medida de KL media de 0,0258 frente al modelo BF16.
+La cuantización se aplica con OBS/GPTQ sobre las capas 1 a 27 del decoder. El modelo hereda la arquitectura y las capacidades de Qwen3-VL-2B-Instruct (pipeline `image-text-to-text`), por lo que sirve para tareas de comprensión de imagen y texto, conversación multimodal y generación de respuestas a partir de entradas imagen-texto. La licencia es Apache 2.0, lo que permite uso comercial sin restricciones adicionales.
 
-Su relevancia actual radica en que permite ejecutar un modelo vision-language de 2B en hardware con capacidad FP4 (por ejemplo, GPUs Blackwell o H200 con kernels compatibles), reduciendo la huella de memoria y facilitando el despliegue en entornos con restricciones de VRAM sin renunciar a las capacidades multimodales del modelo original.
+Es relevante ahora porque permite ejecutar un modelo multimodal de 2B parámetros con pesos de 4 bits en hardware con aceleración NVFP4 (por ejemplo, NVIDIA DGX Spark) usando vLLM con `--quantization compressed-tensors`, con una pérdida de calidad medida y documentada frente a BF16.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer vision-language (qwen3_vl) |
-| Parametros totales | 2B (modelo base Qwen3-VL-2B-Instruct) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (W4A16, `compressed-tensors`, `nvfp4-pack-quantized`); vision, capa 0, embeddings, normas y `lm_head` en BF16 |
+| Arquitectura | Qwen3-VL (transformer multimodal vision-language), cuantizado con NVFP4 W4A16 |
+| Parametros totales | no disponible (el autor indica que el recuento de parámetros no está verificado) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 32.768 tokens (según el comando de ejemplo con `--max-model-len 32768`) |
+| Tipos de cuantizacion | NVFP4 W4A16 (`compressed-tensors`, `nvfp4-pack-quantized`); capas 1-27 del decoder en NVFP4, resto en BF16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (1 shard, 2,302 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura Qwen3-VL del checkpoint Qwen/Qwen3-VL-2B-Instruct (commit `89644892e4d8`), un transformer multimodal con un encoder de vision (`model.visual.*`) y un decoder de lenguaje de 28 capas (capas 0 a 27). La cuantizacion aplicada por Xylolabs emplea GPTQ con optimizacion OBS sobre las capas 1 a 27 del decoder, en esquema NVFP4 con pesos de 4 bits y activaciones de 16 bits (W4A16), empaquetados mediante `compressed-tensors`. Las capas de vision, la capa 0, los embeddings, las normas y la cabeza de salida (`lm_head`) permanecen en BF16 para preservar la calidad en las partes mas sensibles del modelo.
+El modelo base es Qwen3-VL-2B-Instruct, un modelo vision-language de la familia Qwen3-VL con pipeline `image-text-to-text`. Esta ficha corresponde a una versión cuantizada, no a un entrenamiento nuevo: los pesos del decoder (capas 1 a 27) se cuantizan a NVFP4 mediante OBS/GPTQ, mientras que los pesos de visión (`model.visual.*`), la capa 0 del decoder, los embeddings, las normas y el `lm_head` se mantienen en BF16. El checkpoint ocupa 2,302 GB en un único shard.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base uso RLHF o DPO. La model card de esta variante solo documenta el proceso de cuantizacion y las metricas de degradacion frente al BF16, no el entrenamiento del modelo original.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base. La model card indica que el 22 de diciembre de 2026 se reemplazaron los pesos para que las capas que vLLM fusiona compartan una única escala, corrigiendo una pérdida de precisión significativa en versiones anteriores.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno (pipeline `image-text-to-text`).
-- Comprension de imagenes y respuesta a preguntas visuales (VQA).
-- Razonamiento multimodal combinando texto e imagen como entrada.
-- Capacidades de codigo y matematicas heredadas del modelo base Qwen3-VL-2B-Instruct (no verificadas en esta variante cuantizada).
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Capacidades especiales (modo thinking, audio, etc.): no disponible en la informacion proporcionada.
+- Generación de texto y conversación multimodal a partir de entradas imagen-texto.
+- Comprensión de imágenes y respuesta a preguntas sobre su contenido (pipeline `image-text-to-text`).
+- Conversación multi-turno con contexto de hasta 32.768 tokens.
+- Razonamiento y generación de código y matemáticas: no disponible como capacidad verificada en la información proporcionada; depende del modelo base.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible (el campo de idiomas no está informado).
+- Modo de razonamiento con etiquetas think: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente visual para atencion al cliente: el modelo puede recibir capturas de pantalla o fotos de productos junto con texto del usuario y generar respuestas contextuales, aprovechando su naturaleza image-text-to-text y su tamano reducido para despliegues de bajo coste.
-- Extraccion de informacion de documentos escaneados: al procesar imagenes de facturas, tickets o formularios, el modelo puede transcribir y estructurar los datos en texto, integrándose en pipelines de automatizacion documental.
-- Accesibilidad: descripcion automatica de imagenes para usuarios con discapacidad visual, generando texto alternativo en aplicaciones web o moviles con latencia baja gracias al tamano de 2B.
-- Moderacion de contenido visual: clasificacion y descripcion de imagenes subidas por usuarios para detectar contenido no permitido, con la ventaja de un checkpoint de 2,3 GB desplegable en GPUs modestas con soporte NVFP4.
-- Asistente de compras o e-commerce: analisis de fotos de productos para responder preguntas sobre caracteristicas, compatibilidad o comparativas, integrado en chatbots de tienda.
-- Prototipado de aplicaciones multimodales en investigacion: servir como modelo de referencia cuantizado para experimentar con tecnicas de inferencia FP4 en GPUs Blackwell/H200 sin necesidad de un modelo de mayor tamano.
-- Analisis de imagenes medicas o tecnicas de baja complejidad: apoyo en la descripcion de imagenes y generacion de informes preliminares en entornos donde el modelo base BF16 no cabe por restricciones de memoria.
+- Atención al cliente multimodal: el modelo puede gestionar conversaciones multi-turno con imágenes adjuntas (capturas, fotos de producto) gracias a su ventana de 32.768 tokens y a su pipeline image-text-to-text.
+- Descripción y etiquetado automático de imágenes: generación de descripciones y metadatos a partir de imágenes en pipelines de catálogo o moderación de contenido.
+- Asistente de accesibilidad: conversión de imágenes en descripciones textuales para usuarios con discapacidad visual, con despliegue en hardware con soporte NVFP4.
+- Extracción de información de documentos escaneados: preguntas y respuestas sobre capturas o páginas de documentos dentro de un flujo de automatización.
+- Prototipado e investigación multimodal: evaluación de modelos vision-language de 2B parámetros en un único shard de 2,30 GB, con menor huella de memoria que BF16.
+- Despliegue en el borde o en estaciones de trabajo: inferencia con vLLM en GPUs con aceleración NVFP4 (por ejemplo, NVIDIA DGX Spark) para aplicaciones con requisitos de memoria ajustados.
+- Generación de código o razonamiento: uso potencial heredado del modelo base, aunque no está verificado en la información disponible.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona metricas de degradacion de la cuantizacion frente al modelo BF16, medidas en NVIDIA H200 con PyTorch y `transformers` (W4A16):
+La model card publica métricas de fidelidad frente a BF16 (divergencia KL y acuerdo top-1) sobre 80 ventanas de WikiText-2, 39 de chat y 40 de held-out de 512 tokens, usando las escalas que aplica vLLM.
 
-| Metrica | Valor |
-|---|---|
-| Tamano | 2,302 GB |
-| WikiText-2 KL | 0,022926 |
-| Chat KL | 0,025818 |
-| Held-out KL | 0,028749 |
-| Mean KL | 0,025831 |
-| Mean top-1 | 93,01% |
-| Answer check | 29/33 |
+| Cuantización | Tamaño | WikiText-2 KL | Chat KL | Held-out KL | KL medio | Top-1 | Respuestas |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Xylolabs NVFP4 (W4A16) | 2,30 GB | 0,03197 | 0,03720 | 0,03888 | 0,03602 | 91,56% | 6/7 (BF16 6/7) |
 
-La model card menciona tambien una comparacion con el baseline `Q4_K_M` estandar (0,43x mean KL) y detalles de W4A4 en `BENCHMARKS.md`, pero no se incluyen en la informacion disponible los numeros completos de esa comparativa. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+| Servido en vLLM | Redondeo | Perplejidad WikiText-2 | Perplejidad held-out |
+|---|---|---:|---:|
+| Xylolabs NVFP4, NVIDIA DGX Spark | solo pesos | 19,3 | 15,7 |
+| BF16, NVIDIA DGX Spark | - | 18,8 | 15,0 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint ocupa 2,302 GB en disco; en inferencia W4A16 se requiere ademas memoria para activaciones, cache KV y overhead de runtime, aunque no se proporciona una cifra exacta en la informacion disponible.
-- GPU recomendadas: NVIDIA H200 (utilizada para las mediciones de precision de la model card). El esquema NVFP4 requiere GPUs con soporte de operaciones FP4, tipicamente arquitectura Blackwell (B100/B200) o kernels compatibles en H200.
-- Compatibilidad con GPU de consumo: no disponible; el formato NVFP4 no es ejecutable de forma nativa en GPUs consumer convencionales (RTX 4090, etc.) sin kernels especificos, y la model card no documenta soporte para ellas.
-- Opciones de despliegue: `transformers` con `compressed-tensors` (documentado en la model card). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput estimados: no disponible.
+- Peso del checkpoint: 2,30 GB en un único shard safetensors (NVFP4 W4A16), según el autor.
+- VRAM estimada para inferencia: no disponible de forma explícita; el autor no infiere VRAM a partir del recuento de parámetros. El checkpoint ocupa 2,30 GB, a lo que hay que sumar la caché KV y los buffers de ejecución.
+- GPU recomendadas: NVIDIA DGX Spark (único hardware donde el autor ha verificado el arranque con vLLM 0.35.0rc1.dev1031). No se informa de otras GPU compatibles.
+- Compatibilidad con GPU de consumo: no disponible; requiere soporte de NVFP4 y de `compressed-tensors` en vLLM.
+- Opciones de despliegue: vLLM con `--quantization compressed-tensors --max-model-len 32768`. No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs/Qwen3-VL-2B-Instruct-NVFP4 | 2B | no disponible | NVFP4 (W4A16) | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3-VL-2B-Instruct (base) | 2B | no disponible | BF16 | Apache 2.0 | Hugging Face |
-| Baseline Q4_K_M citado en la model card | 2B | no disponible | Q4_K_M | Apache 2.0 | no disponible |
+| Xylolabs/Qwen3-VL-2B-Instruct-NVFP4 | no disponible (base 2B) | 32.768 | NVFP4 W4A16 | Apache 2.0 | Hugging Face, 155 descargas |
+| Qwen/Qwen3-VL-2B-Instruct (BF16) | 2B (según nombre) | no disponible en esta ficha | BF16 | Apache 2.0 | Hugging Face |
+| Otros modelos vision-language de 2B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa se limita al modelo base y al baseline Q4_K_M mencionado en la model card, ya que no se dispone de datos de rendimiento de otros modelos de la misma categoria en la informacion proporcionada. La ventaja documentada de esta variante es un mean KL de 0,025831 frente al BF16, con un tamano de 2,302 GB.
+No se dispone de datos de benchmarks comparativos con otros modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion introduce degradacion medible: mean KL de 0,025831 y mean top-1 de 93,01% frente al BF16; el answer check es 29/33, lo que indica que algunas respuestas difieren del modelo original.
-- Riesgo de alucinacion: no se documenta una evaluacion especifica de alucinacion en la model card; al ser un modelo de 2B, la tendencia a alucinar puede ser mayor que en modelos de mayor tamano.
-- Limitaciones de contexto e idioma: no disponibles en la informacion proporcionada.
-- Restricciones de licencia: Apache 2.0, heredada del modelo base, permite uso comercial con las obligaciones habituales de atribucion y aviso de licencia.
-- El formato NVFP4 requiere hardware y kernels especificos (documentado en H200); no hay evidencia de soporte en GPUs consumer ni en runtimes como llama.cpp u Ollama, lo que limita su portabilidad.
-- El alcance del recuento de parametros no esta verificado; no se debe inferir tamano de pesos ni VRAM a partir de el.
-- La model card no documenta el entrenamiento del modelo base ni sus datos, por lo que no se puede evaluar la composicion del dataset original.
+- La cuantización NVFP4 introduce pérdida de precisión medible: KL medio de 0,03602 y acuerdo top-1 del 91,56% frente a BF16; la perplejidad en WikiText-2 sube de 18,8 (BF16) a 19,3.
+- El recuento de parámetros no está verificado por el autor; no debe inferirse el tamaño ni la VRAM a partir de él.
+- Los pesos de visión, la capa 0 del decoder, embeddings, normas y `lm_head` permanecen en BF16, por lo que el checkpoint no es completamente de 4 bits.
+- La versión anterior de los pesos tenía una precisión notablemente peor en vLLM; es necesario usar la revisión del 22 de diciembre de 2026.
+- Requiere vLLM con soporte de `compressed-tensors` y NVFP4 (verificado en vLLM 0.35.0rc1.dev1031); no se documenta compatibilidad con otros motores de inferencia.
+- Idiomas soportados no disponibles: no se puede garantizar el comportamiento multilingüe.
+- Riesgo de alucinación y sesgos: no disponible en la información proporcionada; son riesgos inherentes a los modelos de lenguaje y visión, pero no se documentan específicamente.
+- Licencia Apache 2.0: permite uso comercial, con las obligaciones de atribución y avisos habituales (ver LICENSE y NOTICE del repositorio).
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/Qwen3-VL-2B-Instruct-NVFP4
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Qwen3-VL-2B-Instruct-NVFP4
 - Modelo base: https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct
-- Repositorio de la herramienta de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
-- BENCHMARKS.md: https://huggingface.co/Xylolabs/Qwen3-VL-2B-Instruct-NVFP4/blob/main/BENCHMARKS.md
-- accuracy-by-size.csv: https://huggingface.co/Xylolabs/Qwen3-VL-2B-Instruct-NVFP4/blob/main/accuracy-by-size.csv
-- MANIFEST: https://huggingface.co/Xylolabs/Qwen3-VL-2B-Instruct-NVFP4/blob/main/MANIFEST
-- LICENSE: https://huggingface.co/Xylolabs/Qwen3-VL-2B-Instruct-NVFP4/blob/main/LICENSE
-- NOTICE: https://huggingface.co/Xylolabs/Qwen3-VL-2B-Instruct-NVFP4/blob/main/NOTICE
+- Guía de ejecución en Model Zoo: https://modelzoo.xylolabs.com/m/qwen3-vl-2b-instruct-nvfp4/
+- Repositorio vLLM: https://github.com/vllm-project/vllm
+- Repositorio de cuantización de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Benchmarks: https://huggingface.co/Xylolabs/Qwen3-VL-2B-Instruct-NVFP4/blob/main/BENCHMARKS.md
+- Datos de precisión por tamaño: https://huggingface.co/Xylolabs/Qwen3-VL-2B-Instruct-NVFP4/blob/main/accuracy-by-size.csv

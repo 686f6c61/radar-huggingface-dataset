@@ -2,87 +2,97 @@
 
 ## Resumen
 
-`adaption_multilingual_text_to_sql` es un adaptador LoRA (PEFT) entrenado sobre el modelo base `Qwen/Qwen3-4B-Base` mediante ajuste supervisado (SFT) con la plataforma AutoScientist de Adaption Labs. Su propósito declarado es la generación de consultas SQL a partir de texto en lenguaje natural, aunque el nombre sugiere un alcance multilingüe que la propia model card no respalda: el campo de idioma solo declara inglés y el conjunto de datos de entrenamiento se describe como adaptado con un 99 % de contenido de código.
+El modelo `Yasaswi77/adaption_multilingual_text_to_sql` es un adaptador LoRA (PEFT) sobre el modelo base `Qwen/Qwen3-4B-Base` que convierte preguntas en inglés, hindi, tamil y telugu en una única consulta SQLite de solo lectura de tipo `SELECT`. Lo desarrolla Yasaswi77 en el marco de la Adaptive Intelligence Challenge de Adaption Labs (HackCulture), empleando la herramienta AutoScientist de Adaption para el entrenamiento supervisado y Expand para la traducción de las preguntas del conjunto de datos.
 
-El adaptador tiene rango LoRA 32 con alpha 64 y se entrenó durante 3 épocas sobre 3.586 filas en formato chat, con pesos maestros guardados en FP32 sin cuantización. El repositorio ocupa 0,3 GB y no registra descargas ni valoraciones en el momento de la consulta, por lo que debe considerarse un experimento de investigación más que un artefacto listo para producción.
+El problema que resuelve es concreto: los modelos base tienden a copiar palabras traducidas al SQL (por ejemplo, valores escritos en escritura devanagari, tamil o telugu dentro de una cláusula `WHERE`), mientras que las bases de datos reales almacenan los valores en inglés. El adaptador corrige ese comportamiento y mejora la precisión de ejecución en las cuatro lenguas.
 
-Su relevancia radica en ser un ejemplo reproducible de adaptación ligera de un modelo Qwen3 de 4.000 millones de parámetros para una tarea estructurada concreta, con hiperparámetros y configuración de entrenamiento publicados de forma explícita.
+Con 4.000 millones de parámetros en el modelo base, una ventana de contexto no especificada en la información disponible y licencia Apache 2.0, el adaptador es relevante porque demuestra que un ajuste LoRA de bajo coste (rango 64, 5 épocas) puede añadir 25,6 puntos porcentuales de precisión de ejecución agregada sin tocar los pesos del modelo base.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3) con adaptador LoRA PEFT |
-| Parametros totales | 4B en el modelo base; adaptador LoRA de rango 32 (tamaño exacto del adaptador no disponible) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Adaptador guardado en FP32 sin cuantizar; cuantizaciones del base no documentadas |
-| Idiomas soportados | Inglés (según metadatos del repositorio) |
-| Licencia | other |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Arquitectura | Transformer decoder-only (Qwen3) con adaptador LoRA |
+| Parámetros totales | 4.000 millones (modelo base Qwen3-4B-Base) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible (el adaptador se publica en safetensors; el base admite las cuantizaciones habituales de Qwen3, no documentadas aquí) |
+| Idiomas soportados | inglés, hindi, tamil, telugu |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA), tamaño del repo 0,8 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA aplicado sobre `Qwen/Qwen3-4B-Base`, un transformer decoder-only de 4.000 millones de parámetros. El adaptador se aplica a los módulos `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj`, es decir, a las proyecciones de atención y de la MLP de todas las capas. La configuración LoRA usa rango 32, alpha 64 y dropout 0.
+El modelo es un adaptador LoRA de rango 64 y alpha 128, con dropout 0, aplicado sobre las proyecciones `q`, `k`, `v`, `o`, `gate`, `up` y `down` del modelo base `Qwen/Qwen3-4B-Base`. El entrenamiento se realizó con Adaption AutoScientist (Tiny) mediante ajuste supervisado en formato de chat, calculando la pérdida únicamente sobre el SQL generado y no sobre el prompt. La configuración incluye 5 épocas, tasa de aprendizaje 1e-5, planificador coseno, 5 % de warmup, decaimiento de pesos 0,01 y recorte de gradiente 1,0.
 
-El entrenamiento se realizó con SFT en formato chat, con `train_on_inputs` desactivado, 3 épocas, batch size máximo, learning rate 1e-5, scheduler coseno con 0,5 ciclos, warmup ratio 0,05, weight decay 0,01, max grad norm 1 y 5 evaluaciones intermedias. Se utilizó precisión mixta BF16 con pesos maestros FP32, y el adaptador se exporta directamente desde esos pesos maestros en FP32. El conjunto de datos consta de 3.586 filas adaptadas con distribución de dominios 99 % código y 1 % análisis y visualización de datos. No se documenta el número de tokens de entrenamiento ni si hubo fases de RLHF o DPO; la configuración indica únicamente SFT.
+El conjunto de datos de entrenamiento es `Yasaswi77/indic-text2sql-4lang`, con 3.960 filas en el split de entrenamiento (1.000 en inglés, 979 en hindi, 986 en tamil y 995 en telugu). Las preguntas se tradujeron con Adaption Expand. Un detalle técnico relevante: el modelo base nunca aprendió el token de fin de turno de Qwen3 y, como LoRA no entrena la capa de salida, el adaptador emite un token espurio tras el SQL; el evaluador corta la consulta en el primer carácter no ASCII fuera de comillas. Una primera ejecución con rango 32, alpha 64 y 3 épocas alcanzó el 42,2 % global, frente al 35,8 % del base; la ejecución publicada, con rango 64 y 5 épocas, llega al 61,5 %.
 
 ## Capacidades
 
-- Generación de consultas SQL a partir de instrucciones en lenguaje natural (tarea objetivo declarada en el nombre del modelo).
-- Generación de texto en formato chat, ya que el entrenamiento usó `data_format: chat`.
-- Razonamiento y generación de código heredados del modelo base Qwen3-4B, aunque el adaptador está especializado en la tarea de text-to-SQL.
-- Capacidad multilingüe: no confirmada. A pesar del término "multilingual" en el nombre, los metadatos solo declaran inglés y el dataset se describe como adaptado sin desglose lingüístico.
-- Tool calling y function calling: no documentado en la model card.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Modo de razonamiento con etiquetas think: no documentado para este adaptador.
-- Capacidades de visión o audio: no disponibles (el modelo base es solo texto).
+- Generación de consultas SQLite `SELECT` de solo lectura a partir de un esquema y una pregunta.
+- Comprensión de preguntas en inglés, hindi, tamil y telugu, manteniendo los nombres de tablas y columnas en inglés.
+- Generación de SQL válido en el 96,9 % de los casos evaluados (98,0 % en inglés, 95,4 % en hindi, 95,9 % en tamil, 98,5 % en telugu).
+- Modo de razonamiento desactivado (`enable_thinking=False`) en el formato de chat de Qwen3.
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni otras capacidades especiales.
 
 ## Casos de uso
 
-- Generación de consultas SQL en asistentes de análisis de datos: el adaptador se integra sobre Qwen3-4B-Base y permite convertir preguntas en lenguaje natural en sentencias SQL dentro de un pipeline de chat, aprovechando que el entrenamiento se hizo en formato conversacional.
-- Prototipado de interfaces de consulta para bases de datos internas: útil para equipos que quieren evaluar si un adaptador LoRA de bajo coste (0,3 GB) mejora un base de 4B en una tarea vertical concreta antes de invertir en un modelo mayor.
-- Investigación en adaptación eficiente: el repositorio publica la configuración completa de AutoScientist y los hiperparámetros, lo que lo convierte en una referencia reproducible para experimentos de SFT con LoRA sobre modelos Qwen3.
-- Evaluación de generalización en tareas de código: el autor declara evaluación en un conjunto de test in-distribution y otro de dominio más amplio; el adaptador puede servir como punto de partida para estudiar la transferencia de un dataset mayoritariamente de código a tareas SQL.
-- Integración en entornos con recursos limitados: al ser un adaptador de 0,3 GB, se puede cargar y fusionar con el base en una única GPU consumer, lo que facilita pruebas locales de text-to-SQL sin infraestructura dedicada.
-- Generación de consultas en pipelines de CI/CD para validación de esquemas: el adaptador puede generar SQL candidato que luego se valida sintácticamente contra el esquema de la base de datos antes de ejecutarse.
+- Asistentes de consulta sobre bases de datos SQLite para usuarios no técnicos: el adaptador traduce una pregunta en hindi, tamil o telugu directamente a SQL ejecutable contra un esquema dado, sin que el usuario escriba SQL.
+- Aplicaciones de business intelligence multilingües: integrado en un panel que recibe preguntas en las cuatro lenguas y devuelve resultados de una base de datos con nombres de columna en inglés.
+- Automatización de informes internos en organizaciones con equipos que trabajan en lenguas índicas: el modelo genera la consulta y un ejecutor la lanza contra la base de datos.
+- Evaluación y monitorización de calidad de datos: el adaptador permite generar consultas de agregación a partir de preguntas en lenguaje natural para comprobar métricas de tablas concretas.
+- Prototipado de interfaces conversacionales sobre bases de datos heredadas: al ser un adaptador LoRA sobre un base de 4B, se puede servir en hardware modesto y ajustar el esquema en el prompt.
+- Investigación en text-to-SQL multilingüe: el adaptador y su conjunto de datos sirven como línea base reproducible para comparar estrategias de ajuste en lenguas índicas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona evaluación en un conjunto de test in-distribution y en un conjunto de dominio específico, y muestra gráficas de métricas de entrenamiento y de win rates, pero no incluye cifras numéricas de MMLU, HumanEval, GSM8K, Spider, BIRD ni de ninguna otra métrica en el texto proporcionado.
+Evaluación sobre 784 preguntas reservadas (196 preguntas formuladas en cada una de las cuatro lenguas), decodificación greedy. Una consulta se considera correcta si devuelve las mismas filas que el SQL de referencia en tres bases de datos SQLite aleatorias construidas a partir del esquema.
+
+| Lengua | Base: precisión de ejecución | Ajustado: precisión de ejecución | Cambio | Ajustado: SQL válido |
+|---|---|---|---|---|
+| Inglés | 51,0 % | 74,5 % | +23,5 pts | 98,0 % |
+| Hindi | 35,2 % | 56,1 % | +20,9 pts | 95,4 % |
+| Tamil | 28,1 % | 54,1 % | +26,0 pts | 95,9 % |
+| Telugu | 29,1 % | 61,2 % | +32,1 pts | 98,5 % |
+| Todas las lenguas | 35,8 % | 61,5 % | +25,6 pts | 96,9 % |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base Qwen3-4B en BF16 requiere aproximadamente 8-9 GB de VRAM; en cuantización de 8 bits, alrededor de 5 GB; en 4 bits, alrededor de 3-4 GB. El adaptador LoRA añade una cantidad marginal de memoria y puede fusionarse con el base mediante `merge_and_unload()`.
-- GPU recomendadas: A100 40 GB, H100 o L40S para despliegues de producción con lotes grandes; RTX 4090 (24 GB) o RTX 3090 (24 GB) para inferencia en BF16 con holgura.
-- GPU consumer: sí cabe en RTX 4090, RTX 3090, RTX 4080 (16 GB) en BF16 con contexto moderado, y en GPUs de 8-12 GB si se cuantiza el base a 8 o 4 bits.
-- Opciones de despliegue: transformers con PEFT (`PeftModel.from_pretrained` y `merge_and_unload`), vLLM tras fusionar el adaptador, TGI y llama.cpp/Ollama si se convierte el modelo fusionado a GGUF. La model card solo documenta el flujo con transformers y PEFT.
-- Latencia y throughput estimados: no disponibles. No se han publicado mediciones de latencia ni de tokens por segundo.
+- VRAM estimada para inferencia: no disponible de forma explícita; con el modelo base de 4B en float16 se sitúa en torno a 8-10 GB, y el adaptador añade un tamaño de repo de 0,8 GB.
+- GPU recomendadas: no especificadas en la información disponible; por tamaño del base, caben en GPU de consumo de gama alta (RTX 4090, RTX 3090) y en GPU de datacenter (A100, H100).
+- Cabe en GPU de consumo: sí, previsiblemente en tarjetas con 12 GB o más en float16, y con menos VRAM si se cuantiza el base.
+- Opciones de despliegue: el ejemplo de la model card usa `transformers` con `peft` y `merge_and_unload()`; no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento text-to-SQL | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| adaption_multilingual_text_to_sql | 4B (base) + LoRA r=32 | No disponible | Adaptador LoRA para text-to-SQL sobre Qwen3-4B-Base | other | Hugging Face, 0 descargas |
-| Qwen/Qwen3-4B-Base | 4B | No disponible en esta ficha | Modelo base generalista | No disponible en esta ficha | Hugging Face, ampliamente usado |
-| Adaptadores text-to-SQL sobre modelos 7B (familia genérica) | 7B | Variable | LoRA o fine-tuning completo para SQL | Variable | No disponible como referencia concreta |
+| Yasaswi77/adaption_multilingual_text_to_sql (adaptador sobre Qwen3-4B-Base) | 4B (base) + LoRA r64 | no disponible | 61,5 % precisión de ejecución en 4 lenguas | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3-4B-Base | 4B | no disponible | 35,8 % precisión de ejecución en el mismo conjunto | Apache 2.0 | Hugging Face |
+| Otros modelos text-to-SQL multilingües | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks que permitan comparar el rendimiento de este adaptador con alternativas de la misma categoría. La comparación se limita a parámetros, enfoque y disponibilidad.
+No se dispone de datos de benchmarks de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El nombre incluye "multilingual" pero los metadatos solo declaran inglés y el dataset de entrenamiento no documenta composición lingüística; no hay evidencia de capacidad multilingüe real.
-- El conjunto de entrenamiento tiene solo 3.586 filas, con un 99 % de contenido de código y un 1 % de análisis y visualización de datos; el riesgo de sobreajuste y de escasa generalización a dominios SQL diversos es alto.
-- No se publican cifras de benchmarks ni de evaluación numérica, solo gráficas; no es posible verificar el rendimiento declarado.
-- La licencia es "other" sin texto de licencia específico en la información disponible; antes de uso comercial hay que consultar los términos exactos del repositorio y los del modelo base Qwen3-4B-Base.
-- Riesgo de alucinación en la generación de SQL: el adaptador puede producir consultas sintácticamente válidas pero semánticamente incorrectas o referidas a tablas y columnas inexistentes; se recomienda validación contra el esquema antes de ejecutar.
-- El repositorio tiene 0 descargas y 0 likes y fue creado y actualizado en el mismo intervalo de tiempo, lo que sugiere un artefacto experimental sin validación comunitaria.
-- No se documenta la longitud de contexto efectiva del adaptador ni si el entrenamiento respetó la ventana nativa de Qwen3-4B-Base.
-- El adaptador se guarda en FP32; si se fusiona con el base en BF16 hay que verificar que la fusión no introduzca pérdida de precisión relevante.
-- No hay información sobre sesgos conocidos, comportamiento en dominios fuera de código ni robustez ante prompts adversarios.
+- El adaptador solo genera consultas `SELECT` de solo lectura sobre SQLite; no cubre `INSERT`, `UPDATE`, `DELETE`, DDL ni dialectos distintos de SQLite.
+- Los nombres de tablas y columnas deben estar en inglés; solo la pregunta cambia de lengua.
+- El modelo emite un token espurio tras el SQL (emoji, carácter CJK o símbolo raro) porque el base no aprendió el token de fin de turno de Qwen3 y LoRA no entrena la capa de salida; es necesario aplicar una regla de extracción que corte en el primer carácter no ASCII fuera de comillas.
+- Riesgo de alucinación de columnas o valores no presentes en el esquema; no se documenta ningún mecanismo de verificación automática.
+- Precisión de ejecución del 61,5 % global: más de un tercio de las consultas no devuelven las filas correctas, lo que exige supervisión humana o validación adicional en producción.
+- Sesgos conocidos: no documentados en la información disponible.
+- La model card no detalla el proceso de limpieza de datos (la sección queda truncada en la información proporcionada).
+- El modelo se publica con 59 descargas y 0 likes; no hay evidencia de validación por terceros fuera del conjunto de evaluación del autor.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se recomienda revisar las condiciones del modelo base Qwen3-4B-Base.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Yasaswi77/adaption_multilingual_text_to_sql
+- Modelo en Hugging Face: https://huggingface.co/Yasaswi77/adaption_multilingual_text_to_sql
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Base
-- Plataforma Adaption: https://adaptionlabs.ai
+- Conjunto de datos de entrenamiento: https://huggingface.co/datasets/Yasaswi77/indic-text2sql-4lang
+- Conjunto de datos auxiliar: https://huggingface.co/datasets/b-mc2/sql-create-context
+- Repositorio GitHub con código de evaluación: https://github.com/TimerCosmos/multilingual-text2sql
+- Notebook de Kaggle: https://www.kaggle.com/code/yasaswikanchibhotla/multilingual-text-to-sql

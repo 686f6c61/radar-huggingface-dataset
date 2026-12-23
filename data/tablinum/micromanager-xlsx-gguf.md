@@ -2,102 +2,118 @@
 
 ## Resumen
 
-MicroManager-XLSX-GGUF es la variante en formato GGUF del clasificador tabular MicroManager-XLSX, desarrollado por Tablinum como una previsualización experimental (version 0.2.0rc2). El modelo resuelve un problema muy concreto de automatizacion de oficina: decidir si una factura debe retenerse (proponer "Hold") o mantenerse en estado "Clear" en funcion de reglas de politica con umbrales monetarios exactos al centimo, como facturas que superan un limite tras un retraso de mas de dos dias.
+MicroManager-XLSX-GGUF es la variante en formato GGUF de MicroManager-XLSX, un modelo experimental de clasificación tabular desarrollado por Tablinum dentro de su proyecto MicroManager (versión 0.2.0rc3). Su propósito es muy acotado: evaluar reglas de negocio sobre hojas de cálculo XLSX, como decidir si una factura debe retenerse ("Hold") o mantenerse como "Clear" en función de importes y retrasos, con precisión de un céntimo.
 
-El modelo tiene un tamano de pesos de 824 parametros segun los metadatos del Hub, por lo que no es un modelo de lenguaje generativo sino un clasificador binario de decisiones tabulares orientado a integraciones mediante Model Context Protocol (MCP). Se distribuye como un unico archivo `classifier.gguf` acompanado de un `Router.json`, y su formato es un tensor personalizado de micromanager escrito para el lector GGUF propio del proyecto, sin plantilla de chat ni compatibilidad con llama.cpp.
+El modelo se sirve como un único archivo de pesos `classifier.gguf` acompañado de un `Router.json` obligatorio. No es un modelo de lenguaje generativo: no tiene plantilla de chat ni compatibilidad con llama.cpp. El tensor GGUF es un formato personalizado pensado para el lector GGUF propio del proyecto, y el servidor MCP de MicroManager valida su hash antes de usarlo.
 
-Su relevancia actual radica en el enfoque: inferencia local, verificable por hash, integrada en flujos de automatizacion de hojas de calculo (XLSX) con decisiones deterministas al centimo y sin modificar celdas de la hoja. La licencia MIT y el soporte de MCP lo hacen adecuado para prototipos de agentes de oficina, aunque su caracter experimental y su nula adopcion publica (0 descargas, 0 likes) exigen cautela.
+Con 824 parámetros en los metadatos del Hub, el modelo está diseñado para inferencia local y automatización de oficina vía Model Context Protocol (MCP). Su relevancia actual es acotada pero interesante: demuestra un patrón de modelos diminutos, verificables y orientados a decisiones binarias auditables dentro de flujos de automatización documental.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (clasificador tabular; tensor personalizado de micromanager, no transformer generativo) |
-| Parametros totales | 824 (pesos completos segun metadatos del Hub) |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible (no aplica: clasificador tabular, sin ventana de contexto) |
-| Tipos de cuantizacion | GGUF (variante de cuantizacion del proyecto; no se detallan niveles Q4/Q8) |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | No disponible (clasificador tabular; tensor GGUF personalizado del proyecto micromanager) |
+| Parametros totales | 824 (según metadatos del Hub) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (no es un modelo de lenguaje con ventana de contexto) |
+| Tipos de cuantizacion | No disponible (formato GGUF personalizado; no compatible con cuantizaciones estándar de llama.cpp) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (`classifier.gguf`) + `Router.json` |
+| Formato de pesos | GGUF (tensor personalizado `classifier.gguf`) + `Router.json` obligatorio |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo mas alla de indicar que `classifier.gguf` es un tensor personalizado de micromanager escrito para el lector GGUF propio del proyecto. No hay informacion sobre si se trata de una red neuronal pequena, un arbol de decision o un clasificador lineal; los 824 parametros de pesos sugieren un modelo extremadamente compacto orientado a una tarea de clasificacion binaria muy acotada.
+La información disponible no detalla la arquitectura interna del clasificador. Se trata de un modelo de clasificación tabular con 824 parámetros, empaquetado como tensor GGUF personalizado que solo puede leer el lector GGUF suministrado por el proyecto MicroManager. No es un transformer generativo ni un modelo de lenguaje: no dispone de plantilla de chat ni de mecanismo de atención sobre texto libre.
 
-Tampoco se documentan datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de ajuste como RLHF o DPO. Lo unico que se describe es un conjunto de prueba disenado de 96 ordenes sinteticas (32 por cada valor de 8.820,39, 8.820,40 y 8.820,41 dolares) para verificar que el modelo respeta el umbral al centimo: las 64 ordenes iguales o inferiores al limite proponen Hold y las 32 superiores permanecen Clear. El proyecto incluye un script de reproduccion (`policy_cards.py`) en el repositorio de GitHub.
+El entrenamiento se apoya en conjuntos sintéticos diseñados para probar reglas de política con precisión de céntimos. El ejemplo publicado usa 96 pedidos sintéticos (32 por cada valor: 8.820,39; 8.820,40 y 8.820,41 dólares) con umbral de retención en 8.820,40 tras más de dos días de retraso. El modelo debe proponer "Hold" para los dos primeros valores y mantener "Clear" para el tercero. No se especifican el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO, por lo que esos datos figuran como no disponibles.
 
 ## Capacidades
 
-- Clasificacion tabular binaria de ordenes o facturas segun reglas de politica con umbrales monetarios exactos al centimo.
-- Decision determinista sobre el limite de retencion: 8.820,40 dolares aplica la regla, 8.820,41 no.
-- Integracion mediante Model Context Protocol (MCP) con la herramienta `review_policy`.
-- Inspeccion de archivos XLSX locales mediante `inspect_office`: cuenta hojas ocultas, formulas y valores en cache ausentes.
-- Procesamiento por lotes: una llamada en bloque frente a llamadas individuales.
-- Verificacion de integridad por hash antes del uso del modelo.
-- Inferencia local en CPU sin llamadas de red.
-- No soporta generacion de texto, razonamiento general, codigo, matematicas, vision, tool calling generico ni agentes multi-paso fuera del flujo MCP disenado.
+- Clasificación binaria de decisiones de política sobre datos tabulares de hojas de cálculo (por ejemplo, Hold frente a Clear).
+- Evaluación de reglas con precisión de céntimos (comparaciones exactas en enteros de céntimos).
+- Integración con Model Context Protocol (MCP) mediante las herramientas `review_policy` e `inspect_office`.
+- Procesamiento por lotes: el servidor MCP acepta un lote de solicitudes en una sola llamada.
+- Inspección de libros XLSX locales para contar hojas ocultas, fórmulas y valores en caché ausentes (sin recálculo de fórmulas).
+- No soporta generación de texto, razonamiento abierto, código, matemáticas generales, visión, audio ni tool calling genérico fuera del protocolo MCP del proyecto.
+- Capacidades multilingües limitadas al inglés.
 
 ## Casos de uso
 
-- Revision de cuentas a pagar: el modelo evalua cada factura entrante contra una regla de retencion (por ejemplo, retener importes de hasta 8.820,40 dolares con retraso superior a dos dias) y emite una propuesta Hold o Clear que despues revisa una persona.
-- Automatizacion de politicas financieras en hojas de calculo: se integra via MCP para leer datos verificados de un XLSX y proponer acciones sin modificar celdas, dejando la aprobacion final al revisor.
-- Deteccion de casos limite al centimo: su utilidad principal es distinguir importes separados por un solo centimo alrededor de un umbral, un escenario donde los LLM generativos suelen fallar por imprecision numerica.
-- Auditoria previa de libros de trabajo: la herramienta `inspect_office` permite inventariar hojas ocultas, formulas y valores en cache ausentes antes de aplicar cualquier politica.
-- Procesamiento por lotes en flujos de oficina: con 96 ordenes, una llamada en bloque tardo 6,82 ms frente a 161,61 ms en llamadas individuales (mediana en Windows ARM64, ruta JSON CPU), lo que lo hace adecuado para revisiones masivas de facturas.
-- Prototipos de agentes MCP en entorno local: al ser un modelo de 824 parametros con verificacion por hash e inferencia offline (`HF_HUB_OFFLINE=1`), encaja en entornos con requisitos de privacidad o sin conectividad.
-- Pruebas de regresion de reglas de negocio: el script `policy_cards.py` y el conjunto de 96 ordenes permiten validar que cambios en la politica no alteran las decisiones esperadas.
+- **Revisión de políticas de retención de facturas**: el modelo evalúa cada factura contra un umbral económico y un retraso, proponiendo Hold o Clear con exactitud de céntimos. Es adecuado porque las reglas son deterministas y el modelo está entrenado específicamente para esos límites.
+- **Automatización de oficina vía MCP**: integrado en un cliente MCP, el modelo responde a `review_policy` con el paquete `XLSX`, permitiendo que agentes externos consulten decisiones sin salir del entorno local.
+- **Procesamiento por lotes de pedidos**: el servidor MCP admite enviar los 96 pedidos en una sola llamada (mediana de 6,82 ms frente a 161,61 ms en llamadas individuales), lo que lo hace apto para revisiones masivas de fin de mes.
+- **Auditoría previa a escritura en hojas de cálculo**: las propuestas del modelo se detienen en revisión y no modifican celdas, lo que permite usarlo como paso de verificación antes de cualquier automatización que sí escriba.
+- **Inspección de libros XLSX propios**: la herramienta `inspect_office` cuenta hojas ocultas, fórmulas y valores en caché ausentes, útil para diagnosticar libros antes de aplicar reglas.
+- **Inferencia local sin red**: con `HF_HUB_OFFLINE=1` y `MICROMANAGER_HOME` apuntando a un directorio extraído, el modelo funciona completamente offline, adecuado para entornos con requisitos de privacidad.
+- **Prototipado de reglas de negocio**: el comando `uvx` con `--policy-example XLSX` permite probar el flujo completo en un solo paso antes de integrarlo en producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye mediciones del conjunto de prueba disenado y de latencia del servidor MCP:
+Los datos publicados corresponden a un conjunto de prueba sintético y diseñado, no a benchmarks estándar de la industria.
 
-| Medicion | Resultado |
-|---|---|
-| Ordenes de 8.820,39 USD (32) | Proponer Hold (64 propuestas totales detenidas en revision) |
-| Ordenes de 8.820,40 USD (32) | Proponer Hold |
-| Ordenes de 8.820,41 USD (32) | Mantener Clear |
-| Llamadas individuales (96 ordenes) | 161,61 ms (mediana) |
-| Llamada en lote (96 ordenes) | 6,82 ms (mediana), ratio 23,7x |
+| Escenario | Pedidos | Acción esperada | Resultado |
+|---|---:|---|---|
+| 8.820,39 USD | 32 | Proponer Hold | 32/32 correctos |
+| 8.820,40 USD | 32 | Proponer Hold | 32/32 correctos |
+| 8.820,41 USD | 32 | Mantener Clear | 32/32 correctos |
 
-Las mediciones de latencia corresponden a llamadas stdio locales en caliente sobre Windows ARM64 con Python 3.12.16 y la ruta JSON CPU; excluyen arranque, descargas, parseo de archivos, llamadas de red y automatizacion de Office.
+Las 64 propuestas de Hold se detuvieron en revisión y las 32 por encima del límite permanecieron Clear. No se modificó ninguna celda.
+
+| Métrica de latencia (Windows ARM64, Python 3.12.16, ruta CPU JSON) | Mediana |
+|---|---:|
+| 96 llamadas individuales | 161,61 ms |
+| 1 llamada por lotes | 6,82 ms |
+| Ratio | 23,7× |
+
+Las mediciones cubren el manejo de solicitud y respuesta, incluida la verificación repetida de políticas, pero excluyen arranque, descargas de modelo, análisis de archivos, llamadas de red y automatización de Office.
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: practicamente nula; con 824 parametros el modelo cabe en memoria RAM convencional y no requiere GPU.
-- GPU recomendadas: no aplica; el proyecto esta orientado a inferencia local en CPU.
-- Cabe en cualquier equipo consumer, incluidos portatiles y dispositivos ARM (las mediciones se hicieron en Windows ARM64).
-- Opciones de despliegue: servidor MCP del proyecto (wheel experimental `micromanager_pptx-0.2.0rc2-py3-none-any.whl`), ejecucion offline con `MICROMANAGER_HOME` y `HF_HUB_OFFLINE=1`. No es compatible con llama.cpp, vLLM, Ollama ni TGI.
-- Latencia y throughput: 6,82 ms para un lote de 96 ordenes y 161,61 ms para 96 llamadas individuales en el entorno de prueba citado.
+- VRAM estimada para inferencia: no disponible; con 824 parámetros el modelo es extremadamente pequeño y cabe en CPU.
+- GPU recomendadas: no aplica; el proyecto prioriza la ruta CPU JSON y la inferencia local.
+- Cabe en cualquier GPU consumer y en CPU sin requisitos especiales.
+- Opciones de despliegue: servidor MCP propio del proyecto MicroManager (instalable desde el wheel `micromanager_pptx-0.2.0rc3-py3-none-any.whl`), con ejecución vía `uvx`. No es compatible con llama.cpp, vLLM, Ollama ni TGI.
+- Latencia y throughput estimados: mediana de 6,82 ms por lote de 96 pedidos y 161,61 ms para 96 llamadas individuales en Windows ARM64 con Python 3.12.16.
+- Almacenamiento: un único archivo `classifier.gguf` más `Router.json`; el tamaño exacto no está disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria (clasificadores tabulares de politica para automatizacion de oficina con MCP).
+No disponible. No se han identificado en la información proporcionada modelos comparables de clasificación tabular empaquetados como GGUF personalizado con integración MCP.
+
+| Modelo | Parámetros | Contexto | Licencia | Compatibilidad |
+|---|---:|---|---|---|
+| MicroManager-XLSX-GGUF | 824 | No aplica | MIT | GGUF personalizado + MCP |
+| MicroManager-XLSX (variante principal) | No disponible | No aplica | MIT | Formatos múltiples (ONNX, LiteRT, GGUF) |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo experimental en previsualizacion (0.2.0rc2); la propia model card lo etiqueta como tal.
-- Sin adopcion publica: 0 descargas y 0 likes en el Hub.
-- No es un modelo de lenguaje: no tiene plantilla de chat ni compatibilidad con llama.cpp, y no sirve para generacion de texto ni razonamiento general.
-- Solo soporta ingles.
-- No puede recalcular hojas de calculo; exige suministrar importes y fechas verificados por separado.
-- Las proporciones del conjunto de prueba (64 Hold, 32 Clear) son disenadas y no estiman la frecuencia real de estos casos en un negocio.
-- La variante estable del proyecto (solo PowerPoint) no ofrece revision de politicas; esta funcionalidad requiere la version experimental.
-- Las mediciones de latencia dependen del hardware y del cliente, y excluyen partes del flujo (arranque, descargas, parseo, red, Office).
-- La licencia MIT permite uso comercial, pero el caracter experimental y la ausencia de validacion externa desaconsejan su uso en produccion sin pruebas propias.
+- Modelo experimental (preview 0.2.0rc3): la API y los formatos pueden cambiar sin aviso.
+- No es un modelo de lenguaje: no admite chat, generación de texto ni razonamiento abierto.
+- El archivo `classifier.gguf` es un tensor personalizado; no funciona con llama.cpp ni con lectores GGUF estándar.
+- El servidor MCP valida el hash del archivo antes de usarlo; un hash incorrecto impide la carga.
+- Los resultados publicados provienen de un conjunto sintético diseñado; sus proporciones no estiman la frecuencia real de esos casos en un negocio.
+- No recalcula fórmulas de hoja de cálculo: los importes y fechas deben suministrarse verificados por separado.
+- Capacidad multilingüe limitada al inglés.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí existe riesgo de clasificación errónea si los datos de entrada no están normalizados a enteros de céntimos.
+- La licencia MIT permite uso comercial, pero el estado experimental y la dependencia de un servidor MCP propio aconsejan validación adicional antes de producción.
+- La versión estable publicada solo cubre PowerPoint y no ofrece revisión de políticas; la funcionalidad XLSX depende de la versión preview.
+- Las mediciones de latencia dependen del hardware y del cliente; no son extrapolables a otros entornos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tablinum/MicroManager-XLSX-GGUF
-- Modelo padre (MicroManager-XLSX): https://huggingface.co/tablinum/MicroManager-XLSX
-- Archivo de pesos: https://huggingface.co/tablinum/MicroManager-XLSX-GGUF/resolve/main/classifier.gguf?download=true
-- Router: https://huggingface.co/tablinum/MicroManager-XLSX-GGUF/resolve/main/Router.json?download=true
+- Repositorio Hugging Face: https://huggingface.co/tablinum/MicroManager-XLSX-GGUF
+- Variante principal: https://huggingface.co/tablinum/MicroManager-XLSX
+- Pesos GGUF: https://huggingface.co/tablinum/MicroManager-XLSX-GGUF/resolve/main/classifier.gguf?download=true
+- Router.json: https://huggingface.co/tablinum/MicroManager-XLSX-GGUF/resolve/main/Router.json?download=true
 - ZIP de inicio: https://huggingface.co/tablinum/MicroManager-XLSX/resolve/main/MicroManager-XLSX.zip?download=true
-- Repositorio GitHub: https://github.com/chadstthomas-svg/MicroManager
-- Release MCP v0.2.0rc2: https://github.com/chadstthomas-svg/MicroManager/releases/tag/v0.2.0rc2
+- Instalación del MCP: https://github.com/chadstthomas-svg/MicroManager/releases/tag/v0.2.0rc3
 - Cookbook de Office: https://github.com/chadstthomas-svg/MicroManager/blob/main/docs/cookbook.md
-- Graficas: https://chadstthomas-svg.github.io/MicroManager/office.html#charts
-- Resultados brutos: https://huggingface.co/tablinum/MicroManager-XLSX/blob/main/Results.json
-- Script de reproduccion: https://github.com/chadstthomas-svg/MicroManager/blob/v0.2.0rc2/benchmarks/policy_cards.py
-- Configuracion Codex: https://github.com/chadstthomas-svg/MicroManager/blob/main/configs/preview.toml
-- Configuracion de cliente JSON: https://github.com/chadstthomas-svg/MicroManager/blob/main/configs/preview.json
+- Gráficas: https://chadstthomas-svg.github.io/MicroManager/office.html#charts
+- Mediciones brutas: https://huggingface.co/tablinum/MicroManager-XLSX/blob/main/Results.json
+- Script de reproducción: https://github.com/chadstthomas-svg/MicroManager/blob/v0.2.0rc3/benchmarks/policy_cards.py
+- Ejemplo de solicitud: https://huggingface.co/tablinum/MicroManager-XLSX/resolve/main/example.json
+- Configuración de Codex: https://github.com/chadstthomas-svg/MicroManager/blob/main/configs/preview.toml
+- Configuración de cliente JSON: https://github.com/chadstthomas-svg/MicroManager/blob/main/configs/preview.json

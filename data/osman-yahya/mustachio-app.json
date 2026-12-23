@@ -46,26 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "osman-yahya/mustachio-e2b · Hugging Face",
-      "url": "https://huggingface.co/osman-yahya/mustachio-e2b",
-      "snippet": "Text-only Gemma 4 E2B fine-tuned (LoRA) to call the 15 tools of the feast app in Gemma 4's native tool-call format. It handles …Read more"
-    },
-    {
-      "title": "osman-yahya (OSMAN YAHYA AKINCI) – Models - Hugging Face",
-      "url": "https://huggingface.co/osman-yahya/models",
-      "snippet": "osman-yahya's models1 Sort: Recently updated osman-yahya/mustachio-e2b Updated1 day ago• 10"
-    },
-    {
-      "title": "Mustachio (@mustachio.ai) • Instagram photos and videos",
-      "url": "https://www.instagram.com/mustachio.ai/",
-      "snippet": "0 Followers, 5 Following, 5 Posts - Mustachio (@mustachio.ai) on Instagram: \"I explain extremely obvious things with extreme …Read more"
-    },
-    {
-      "title": "GitHub - ActiveCampaign/mustachio: Lightweight, powerful, flavorful ...",
-      "url": "https://github.com/activecampaign/mustachio",
-      "snippet": "We think the model inference feature is compelling, because it allows for error detection, and faster debugging iterations when …Read more"
-    }
-  ]
+  "sources": []
 }

@@ -1,0 +1,62 @@
+{
+  "schema": 2,
+  "id": "MouseWurX/NemoChonk-Nano-95B-A7B-Preview-WickTrim-work",
+  "slug": "mousewurx-nemochonk-nano-95b-a7b-preview-wicktrim-work",
+  "author": "MouseWurX",
+  "url": "https://huggingface.co/MouseWurX/NemoChonk-Nano-95B-A7B-Preview-WickTrim-work",
+  "created_at": "2026-12-23T01:50:55.000Z",
+  "updated_at": "2026-12-23T01:50:55.000Z",
+  "license": "mistral-5-ecosystem-open-weight-license",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "nemochonk",
+    "moe",
+    "gguf",
+    "wicktrim",
+    "base_model:mistralai/NemoChonk-Nano-95B-A7B-Preview",
+    "base_model:quantized:mistralai/NemoChonk-Nano-95B-A7B-Preview",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": "mistralai/NemoChonk-Nano-95B-A7B-Preview",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "What Is a Token Generation Event (TGE) and Why It Matters in the …",
+      "url": "https://zugtimes.com/what-is-a-token-generation-event-tge-and-why-it-matters-in-the-crypto-world/",
+      "snippet": "Jun 20, 2025 · Learn what a Token Generation Event (TGE) is, how it works, its stages, formats, risks, and importance in launching …"
+    },
+    {
+      "title": "What Is TGE in Cryptocurrency? Complete 2026 Guide",
+      "url": "https://www.blockchainappfactory.com/blog/what-is-tge-in-cryptocurrency/",
+      "snippet": "Learn what TGE means in cryptocurrency, how Token Generation Events work, TGE vs ICO differences, launch steps, benefits, …"
+    },
+    {
+      "title": "How Does a TGE (Token Generation Event) Work in Crypto?",
+      "url": "https://www.bitrue.com/blog/how-does-token-generation-event-tge-work-in-crypto",
+      "snippet": "Aug 26, 2026 · A Token Generation Event, commonly called a TGE, is the process through which a crypto project creates and …"
+    }
+  ]
+}

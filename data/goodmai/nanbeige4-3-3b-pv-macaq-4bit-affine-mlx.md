@@ -2,83 +2,86 @@
 
 ## Resumen
 
-Nanbeige4.3-3B-PV-MACaQ-4bit-Affine-MLX es una cuantizacion de 4 bits del modelo Nanbeige/Nanbeige4.3-3B, publicada por el usuario goodmai y orientada especificamente a inferencia en hardware Apple Silicon mediante la libreria MLX. El checkpoint emplea la tecnica PV-MACaQ, una variante de cuantizacion desarrollada por el mismo autor dentro del proyecto basalt, con pesos de 4 bits tanto en capas densas como en expertos, agrupados en bloques de 64 con transformada de Hadamard de 64.
+Nanbeige4.3-3B-PV-MACaQ-4bit-Affine-MLX es una cuantizacion de 4 bits en formato MLX del modelo base Nanbeige/Nanbeige4.3-3B, publicada por el usuario goodmai. El checkpoint esta disenado especificamente para ejecutarse en Apple Silicon mediante el stack Basalt (Swift 6.4 / MLX), una herramienta que expone endpoints compatibles con OpenAI, Anthropic y MCP.
 
-El modelo base, Nanbeige4.3-3B, es un modelo de lenguaje de aproximadamente 4.170 millones de parametros segun los tensores en safetensors, desarrollado por Nanbeige. Esta version cuantizada reduce el peso del repositorio hasta 2,60 GB, lo que permite ejecutar el modelo en equipos Mac con memoria unificada de gama consumer, algo inviable con los pesos en precision completa.
+La relevancia de esta publicacion reside en su metodo de cuantizacion: PV-MACaQ con 4 bits para expertos y capas densas, `group_size=64` y `hadamard_block=64`, con un SQNR medio de 21,67 dB medido sobre 154 modulos PV-MACaQ. El checkpoint ocupa 2,60 GB en disco, lo que lo hace viable en equipos Mac con memoria unificada moderada.
 
-La relevancia de esta ficha radica en que documenta un checkpoint de cuantizacion muy especifico, con metricas de calidad declaradas (SQNR medio de 21,67 dB sobre 154 modulos PV-MACaQ) y una dependencia clara del ecosistema MLX. No se dispone de informacion publica sobre licencia, idiomas, contexto o benchmarks del modelo base en la informacion proporcionada.
+No obstante, la informacion disponible es muy limitada: no se documentan la arquitectura del modelo base, el contexto, los idiomas, la licencia ni los datos de entrenamiento. Esta ficha refleja unicamente lo verificable en la model card y los metadatos de Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base Nanbeige4.3-3B); cuantizacion MLX PV-MACaQ con group_size=64 y hadamard_block=64 |
-| Parametros totales | 4.170.510.336 |
+| Arquitectura | no disponible (modelo base Nanbeige4.3-3B; cuantizacion MLX con modulos PV-MACaQ) |
+| Parametros totales | no disponible (el nombre del modelo base sugiere 3B, sin verificar) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits en expertos y 4 bits en capas densas (group_size=64, hadamard_block=64) |
+| Tipos de cuantizacion | 4 bits (expertos y densas), `group_size=64`, `hadamard_block=64`, afin (Affine) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors en formato MLX (custom_code), tamano de repo 2,60 GB |
+| Licencia | no disponible (la model card indica que cada repositorio lleva su propia licencia de pesos) |
+| Formato de pesos | safetensors (MLX), 2,60 GB en el repositorio |
+| Libreria | mlx |
+| SQNR medio | 21,67 dB sobre 154 modulos PV-MACaQ |
+| Modelo base | Nanbeige/Nanbeige4.3-3B |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint es una conversion cuantizada del modelo Nanbeige4.3-3B mediante la tecnica PV-MACaQ, implementada en el proyecto goodmai/basalt para Apple Silicon. La cuantizacion aplica 4 bits a los pesos de expertos y de capas densas, con tamano de grupo 64 y bloques de Hadamard de 64, lo que distribuye el error de cuantizacion de forma mas uniforme. El autor reporta un SQNR medio de 21,67 dB medido sobre 154 modulos PV-MACaQ, metrica que indica la relacion senal-ruido de la cuantizacion y sirve como proxy de la fidelidad respecto al modelo original.
+No se dispone de informacion sobre la arquitectura del modelo base Nanbeige4.3-3B ni sobre su proceso de entrenamiento (tokens, composicion del dataset, RLHF/DPO). La model card unicamente describe el proceso de cuantizacion aplicado: PV-MACaQ en 4 bits para expertos y capas densas, con `group_size=64` y `hadamard_block=64`, lo que sugiere el uso de transformadas de Hadamard por bloques para reducir el error de cuantizacion.
 
-No se dispone de informacion sobre el proceso de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO) ni sobre innovaciones arquitectonicas mas alla de lo que sugiere el nombre del modelo base. La informacion disponible se limita a la capa de cuantizacion y al ecosistema de ejecucion (MLX, custom_code, safetensors).
+El resultado reportado es un SQNR medio de 21,67 dB evaluado sobre 154 modulos PV-MACaQ, y un tamano total de checkpoint de 2,60 GB. No se detalla el metodo de calibracion ni los datos utilizados para la cuantizacion.
 
 ## Capacidades
 
-- Generacion de texto: el modelo base es un modelo de lenguaje causal; esta version mantiene la funcionalidad de generacion tras la cuantizacion a 4 bits.
-- Razonamiento y codigo: no disponible de forma especifica en la informacion proporcionada.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Generacion de texto: no disponible (no se documentan capacidades especificas del modelo base).
+- Razonamiento, codigo y matematicas: no disponible.
+- Soporte de tool calling / function calling: no documentado en el modelo; el servidor Basalt expone endpoints compatibles con OpenAI y Anthropic, pero no se confirma que el modelo tenga entrenamiento especifico para tool calling.
+- Soporte de agentes y multi-step reasoning: no disponible.
 - Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
-- Ejecucion en Apple Silicon: capacidad destacada de este checkpoint, que funciona con la libreria MLX y el runtime basalt del autor.
+- Capacidades especiales (vision, audio, thinking mode): no disponible.
+- Integracion con MCP: el servidor Basalt soporta MCP (`basalt serve --mcp`), aunque esto es una capacidad del servidor, no del modelo.
 
 ## Casos de uso
 
-- Inferencia local en Mac: el checkpoint de 2,60 GB permite ejecutar un modelo de 4.170 millones de parametros en equipos Apple Silicon con memoria unificada, usando MLX como backend y sin necesidad de GPU dedicada.
-- Prototipado rapido en portatiles: desarrolladores que trabajan en macOS pueden probar prompts y flujos de generacion de texto sin depender de servicios en la nube, gracias al reducido tamano del checkpoint.
-- Evaluacion de tecnicas de cuantizacion: investigadores pueden comparar la calidad de PV-MACaQ frente a otras cuantizaciones (GGUF, AWQ, GPTQ) usando el SQNR reportado y pruebas cualitativas sobre el mismo modelo base.
-- Despliegue en entornos con memoria limitada: el peso de 2,60 GB encaja en configuraciones de 8 GB o 16 GB de memoria unificada, lo que habilita su uso en MacBook Air y Mac mini de gama base.
-- Generacion de texto offline: aplicaciones de escritorio o CLI que requieran procesamiento de lenguaje natural sin conexion pueden integrar este checkpoint mediante MLX.
-- Experimentacion con el ecosistema basalt: el checkpoint sirve como caso de prueba para el runtime goodmai/basalt y para validar la compatibilidad de custom_code con MLX.
+- Inferencia local en Mac Apple Silicon: el checkpoint esta pensado para ejecutarse con Basalt en equipos Mac, permitiendo servir el modelo sin GPU dedicada gracias al backend MLX y a un tamano de 2,60 GB.
+- Servidor local compatible con OpenAI: mediante `basalt serve --model ... --rest` se expone una API `/v1/*` que permite integrar el modelo en aplicaciones existentes que ya usan el formato OpenAI.
+- Integracion con clientes Anthropic: el endpoint `/v1/messages` permite conectar herramientas y SDKs disenados para la API de Anthropic sin cambiar el codigo cliente.
+- Orquestacion de agentes via MCP: el modo `basalt serve --mcp` habilita la exposicion del modelo como servidor MCP, util para integrarlo en flujos de agentes que consumen herramientas mediante dicho protocolo.
+- Prototipado y pruebas en portatil: al ocupar 2,60 GB, el modelo puede cargarse en Mac con memoria unificada moderada para experimentar con prompts y evaluar la calidad de la cuantizacion PV-MACaQ.
+- Evaluacion de metodos de cuantizacion: el SQNR de 21,67 dB sobre 154 modulos permite comparar PV-MACaQ frente a otras tecnicas de cuantizacion 4-bit en MLX sobre el mismo modelo base.
+- Despliegue en entornos con restricciones de red: al ejecutarse en local, evita el envio de datos a APIs externas, adecuado para entornos con requisitos de privacidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento es el SQNR medio de 21,67 dB reportado por el autor sobre 154 modulos PV-MACaQ, que mide la fidelidad de la cuantizacion, no la calidad de la tarea.
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento reportado es el SQNR medio de 21,67 dB sobre 154 modulos PV-MACaQ, que mide la fidelidad de la cuantizacion respecto al modelo original, no la calidad de las respuestas.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: aproximadamente 2,60 GB de pesos en disco; en memoria unificada se requiere espacio adicional para el estado de inferencia y la cache KV, por lo que se recomienda un minimo de 8 GB de memoria unificada.
-- GPU recomendadas: Apple Silicon (series M1, M2, M3, M4 y posteriores) con soporte MLX. No aplica a GPU NVIDIA o AMD en su forma actual, al estar empaquetado para MLX.
-- Cabe en consumer GPU: no en GPU dedicadas convencionales; si en Mac con memoria unificada de 8 GB o superior.
-- Opciones de despliegue: MLX (libreria nativa del checkpoint) y el runtime goodmai/basalt. No se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible.
+- VRAM/memoria unificada estimada: el checkpoint pesa 2,60 GB; se requiere memoria adicional para el runtime MLX, KV cache y overhead del servidor. No se proporcionan cifras oficiales.
+- GPU recomendadas: Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra) con MLX. No se mencionan GPU NVIDIA ni AMD.
+- Compatibilidad con GPU de consumo: si, en equipos Mac con memoria unificada suficiente para cargar 2,60 GB de pesos mas el overhead de inferencia. No se especifica el minimo exacto.
+- Opciones de despliegue: Basalt (v0.23.0) con `basalt serve`, que expone endpoints OpenAI (`/v1/*`), Anthropic (`/v1/messages`) y MCP (`--mcp`). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Plataforma |
-|---|---|---|---|---|---|
-| Nanbeige4.3-3B-PV-MACaQ-4bit-Affine-MLX (este) | 4.170 M | no disponible | 4 bits PV-MACaQ | no disponible | Apple Silicon (MLX) |
-| Nanbeige/Nanbeige4.3-3B (base) | ~4.170 M | no disponible | FP16/BF16 (original) | no disponible | Multiples backends |
-| Otras cuantizaciones del mismo base | ~4.170 M | no disponible | 4 bits GGUF/AWQ/GPTQ | no disponible | llama.cpp, vLLM, etc. |
-
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
+No se dispone de informacion suficiente para comparar este checkpoint con alternativas concretas. El modelo base Nanbeige/Nanbeige4.3-3B no aparece documentado en la informacion proporcionada, y no se conocen otros checkpoints MLX PV-MACaQ del mismo modelo base con datos publicados. No disponible.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 4 bits introduce perdida de calidad respecto al modelo base; el SQNR de 21,67 dB es un indicador de esa degradacion, que puede manifestarse en tareas sensibles a la precision.
-- El checkpoint esta empaquetado para MLX y depende de custom_code del proyecto basalt; no es portable directamente a otros runtimes sin conversion.
-- No se dispone de informacion sobre la licencia, lo que impide confirmar si el uso comercial esta permitido. Es necesario consultar el modelo base Nanbeige/Nanbeige4.3-3B y el repositorio del autor antes de usarlo en produccion.
-- No hay datos publicados sobre sesgos, alucinacion, idiomas soportados ni longitud de contexto del modelo base en la informacion disponible.
-- El modelo tiene 0 descargas y 0 likes en Hugging Face, lo que indica que no ha sido validado por la comunidad.
-- La fecha de creacion del repositorio (2026-12-11) es posterior a la fecha actual, lo que sugiere que los metadatos pueden ser inconsistentes o que el repositorio se ha programado o migrado; conviene verificar la integridad de los pesos antes de usarlos.
+- Informacion muy escasa: no se documentan arquitectura, contexto, idiomas, licencia ni datos de entrenamiento del modelo base.
+- Licencia no disponible: la model card advierte de que cada repositorio lleva su propia licencia de pesos; antes de uso comercial es imprescindible consultar la licencia del modelo base Nanbeige/Nanbeige4.3-3B.
+- Cuantizacion con perdida: el SQNR medio de 21,67 dB implica una degradacion respecto al modelo original; no se han publicado evaluaciones de calidad de generacion tras la cuantizacion.
+- Riesgo de alucinacion: no evaluado en la informacion disponible.
+- Sesgos: no documentados.
+- Restriccion de plataforma: el checkpoint esta en formato MLX y depende de Basalt; no es directamente utilizable en entornos NVIDIA ni con stacks como vLLM o llama.cpp.
+- Popularidad muy baja: 63 descargas y 0 likes en el momento de la consulta, sin validacion comunitaria.
+- Parametros sin verificar: Hugging Face advierte de que el recuento de parametros no esta verificado; el tamano "3B" procede del nombre del modelo base y no debe tomarse como dato confirmado.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/goodmai/Nanbeige4.3-3B-PV-MACaQ-4bit-Affine-MLX
+- Hugging Face: https://huggingface.co/goodmai/Nanbeige4.3-3B-PV-MACaQ-4bit-Affine-MLX
 - Modelo base: https://huggingface.co/Nanbeige/Nanbeige4.3-3B
-- Proyecto basalt (runtime MLX del autor): https://huggingface.co/goodmai/basalt
+- Basalt v0.23.0 (GitHub): https://github.com/goodmai/basalt/releases/tag/v0.23.0
+- Agent Index (llms.txt): https://bas-alt.vercel.app/llms.txt
+- ModelScope Index: https://www.modelscope.ai/models/goodmai/Basalt
+- 1-Click Launcher: https://goodmai-run-with-basalt.static.hf.space/

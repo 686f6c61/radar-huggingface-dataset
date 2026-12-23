@@ -2,105 +2,103 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-exl3-4.4bpw es una cuantización EXL3 publicada por el usuario Kaosfi sobre el modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview, un modelo de lenguaje de tipo Mixture-of-Experts (MoE) de Mistral AI. El nombre indica 95B de parámetros totales con aproximadamente 7B activos por token, y la cuantización emplea una mezcla de formatos: los expertos enrutados se mantienen en el MXFP4 nativo de Mistral (sin cambios) y el resto de componentes (atención, expertos compartidos, MLPs densos, cabeza LM) se cuantizan en EXL3 a 6.0 bpw, con embeddings en fp16. El resultado es un peso medio de aproximadamente 4.4 bits por parámetro y un tamaño de descarga de 55.8 GB frente a los 63.3 GB del original.
+NemoChonk-Nano-95B-A7B-exl3-4.4bpw es una cuantizacion EXL3 del modelo mistralai/NemoChonk-Nano-95B-A7B-Preview, publicada por el usuario Kaosfi. Se trata de un modelo de tipo Mixture-of-Experts (MoE) con aproximadamente 95B parametros totales y 7B activos por token, segun la nomenclatura del checkpoint base. La cuantizacion mantiene los expertos enrutados en el formato nativo MXFP4 de Mistral (sin modificar, ~95% de los pesos) y comprime el resto de componentes (attention, shared experts, MLPs densos, LM head) a EXL3 de 6.0 bpw, con embeddings en fp16, alcanzando una media de ~4.4 bpw y reduciendo el total descargable de 63.3 GB a 55.8 GB.
 
-La relevancia de esta ficha es doble: por un lado, documenta una cuantización de un modelo MoE grande que conserva los expertos en MXFP4 nativo, una estrategia poco común que reduce el coste de almacenamiento sin recalcular los pesos de los expertos; por otro, advierte de una limitación operativa importante: el repositorio está preparado para una build privada de exllamav3 y no carga tal cual en la versión pública de exllamav3 (incluida su rama de desarrollo), porque mantiene los nombres de tensor consolidados de Mistral y una configuración `NemoChonkForCausalLM` distinta de la que espera upstream (`NemoChonkForConditionalGeneration`).
+El modelo resuelve el problema de servir un MoE de gran tamano en hardware con VRAM limitada, manteniendo una calidad practicamente identica al original (perplejidad 6.377 frente a 6.371 en wikitext-2, KLD 0.0026 y 97.7% de acuerdo top-1). Incluye ademas un cabezal MTP (Multi-Token Prediction) para decodificacion especulativa y un encoder de vision cuantizado.
 
-El modelo incluye además componentes auxiliares: un indexador DSA en fp16, una cabeza MTP (multi-token prediction) en EXL3 6 bpw y un codificador de visión con adaptador en EXL3 6 bpw, aunque el autor indica que la visión aún no se ha probado en la build utilizada. La licencia es la Mistral 5 Ecosystem Open-Weight License, heredada del modelo base.
+Es relevante ahora porque demuestra que es posible reducir ~12% el peso de un MoE de 95B sin degradacion medible, aunque con una advertencia importante: el repo no carga en exllamav3 publico (ni en su rama dev) y requiere un build privado del autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE), con indexador DSA y cabeza MTP; el nombre del modelo indica 95B totales y ~7B activos |
-| Parametros totales | 95B (según el nombre del modelo; no verificado en la información proporcionada) |
-| Parametros activos | ~7B (según el nombre del modelo; no verificado en la información proporcionada) |
-| Longitud de contexto | No disponible en la información proporcionada; el autor reporta velocidad estable hasta 650-760k tokens de contexto, lo que sugiere soporte de contexto muy largo |
-| Tipos de cuantizacion | EXL3 (4.4 bpw medio): expertos enrutados en MXFP4 nativo sin cambios, resto en EXL3 6.0 bpw, cabeza LM en 6 bits, embeddings en fp16, indexador DSA en fp16, cabeza MTP en EXL3 6 bpw, codificador de visión en EXL3 6 bpw |
-| Idiomas soportados | No disponible |
-| Licencia | Mistral 5 Ecosystem Open-Weight License (other) |
-| Formato de pesos | safetensors (repositorio de 55.9 GB; descarga total reportada de 55.8 GB) |
+| Arquitectura | Transformer MoE (NemoChonkForCausalLM), con MTP draft head y vision encoder |
+| Parametros totales | ~95B (segun nomenclatura del modelo base; recuento sin verificar) |
+| Parametros activos | ~7B (segun nomenclatura del modelo base) |
+| Longitud de contexto | no disponible (el autor reporta pruebas hasta 650-760k tokens) |
+| Tipos de cuantizacion | EXL3 4.4 bpw (media), expertos enrutados MXFP4 nativo, resto EXL3 6.0 bpw, LM head 6 bits, embeddings fp16 |
+| Idiomas soportados | no disponible |
+| Licencia | mistral-5-ecosystem-open-weight-license (other) |
+| Formato de pesos | safetensors (EXL3) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de tipo Mixture-of-Experts con 95B de parámetros totales y aproximadamente 7B activos, según la nomenclatura del nombre. Incluye componentes específicos que se conservan en esta cuantización: expertos enrutados (que representan alrededor del 95% de los pesos), expertos compartidos, MLPs densos, un indexador DSA (probablemente "Deep Sparse Attention" o similar, no detallado en la información disponible) que se ejecuta en cada token en contextos largos, una cabeza MTP (multi-token prediction) para decodificación especulativa y un codificador de visión con adaptador. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO.
+El modelo base es un transformer de tipo Mixture-of-Experts con expertos enrutados almacenados en MXFP4 nativo. La cuantizacion de Kaosfi preserva los nombres de tensor consolidados de Mistral y genera un `config.json` a partir de `params.json` de Mistral (`NemoChonkForCausalLM`). Los componentes cuantizados a EXL3 6.0 bpw incluyen GDP, atencion, expertos compartidos y MLPs densos; el LM head usa 6 bits y los embeddings se mantienen en fp16. Adicionalmente, el repo incluye un `model-indexer.safetensors` en fp16 (DSA indexer), un `model-mtp.safetensors` en EXL3 6 bpw (cabezal MTP) y un `model-vision.safetensors` en EXL3 6 bpw (encoder de vision y adapter).
 
-La innovación técnica de esta publicación es la estrategia de cuantización híbrida: en lugar de recuantizar los expertos enrutados, se mantienen en el formato MXFP4 nativo de Mistral, que ya ocupa poco espacio, y se aplica EXL3 a 6.0 bpw al resto de componentes. Esto reduce el tamaño total de 63.3 GB a 55.8 GB (un 11.8% menos) con una degradación mínima: según el autor, la perplejidad en wikitext-2 pasa de 6.371 a 6.377, la KLD es de 0.0026 y la coincidencia top-1 es del 97.7%. Además, el indexador DSA y los embeddings se convierten de bf16 a fp16 para GPUs sin aritmética bf16 nativa (MI50/gfx906, V100, Apple M1); el autor afirma que la conversión es exacta para el 99.92% de los valores y que el resto cambia menos de 3e-8.
+La eleccion de fp16 en lugar de bf16 para el DSA indexer y los embeddings responde a que GPUs sin aritmetica bf16 nativa (MI50/gfx906, V100, Apple M1) ejecutan fp16 de forma nativa, y el indexer se ejecuta en cada token en contexto largo. La conversion es exacta para el 99.92% de los valores; el resto son menores que 6e-5 y cambian menos que 3e-8. No se dispone de informacion sobre datos de entrenamiento del modelo base (tokens, composicion, RLHF/DPO) en la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de texto conversacional (pipeline text-generation, etiqueta conversational).
-- Razonamiento y matemáticas: capacidades esperables de un modelo MoE de 95B, aunque no se han publicado benchmarks en la información disponible.
-- Generación de código: no confirmada explícitamente en la información proporcionada.
-- Capacidades multimodales: el repositorio incluye codificador de visión y adaptador en EXL3 6 bpw, pero el autor indica que la build utilizada es solo texto y que la visión aún no se ha ejecutado.
-- Decodificación especulativa: soportada mediante la cabeza MTP incluida (MTP-3 drafting en las pruebas de velocidad).
-- Contexto largo: el autor reporta rendimiento estable hasta 650-760k tokens de contexto, lo que indica soporte de ventanas muy extensas.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Modo de razonamiento (etiquetas think): no disponible en la información proporcionada.
+- Generacion de texto conversacional (pipeline text-generation).
+- Razonamiento y codigo: capacidades heredadas del modelo base, no detalladas en la informacion disponible.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y multi-step reasoning: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Decodificacion especulativa mediante cabezal MTP (MTP-3 drafting reportado por el autor).
+- Vision: incluye encoder de vision y adapter cuantizados, aunque el autor indica que no se ha probado aun (el build usado es solo texto).
+- Contexto largo: el autor reporta pruebas a 650-760k tokens.
 
 ## Casos de uso
 
-- Procesamiento de documentos extensos: con un contexto que el autor reporta operativo hasta 650-760k tokens, el modelo puede analizar libros completos, expedientes legales o bases de código extensas en una sola pasada, sin fragmentación ni pérdida de coherencia entre secciones.
-- Atención al cliente automatizada: un MoE de 95B con ~7B activos ofrece calidad de modelo grande con coste de inferencia de modelo mediano, adecuado para conversaciones multi-turno con historial largo y latencia controlada.
-- Generación de código en producción: aunque no se confirma tool calling, el tamaño y la arquitectura MoE lo hacen apto para asistencia de código y revisión de parches en pipelines de CI/CD, siempre que se valide el soporte de herramientas en el motor de inferencia elegido.
-- Despliegue en hardware de gama alta con VRAM limitada: la cuantización a 4.4 bpw permite cargar un modelo de 95B en configuraciones multi-GPU de 32 GB (el autor lo ejecuta en 2x MI50 32 GB + RX 7900 XTX), algo inviable con los pesos originales en bf16.
-- Investigación sobre cuantización híbrida: el repositorio sirve como referencia reproducible para estudiar el impacto de mantener expertos en MXFP4 nativo mientras se cuantiza el resto en EXL3, con métricas de perplejidad y KLD publicadas.
-- Evaluación de modelos MoE de contexto largo: la combinación de indexador DSA, cabeza MTP y ventana de cientos de miles de tokens permite estudiar el comportamiento de atención dispersa y decodificación especulativa en escenarios de recuperación de información a gran escala.
-- Prototipado de asistentes multimodales: el codificador de visión incluido (aunque no probado) permitiría, tras validación, tareas de descripción de imágenes y razonamiento visual en el mismo modelo.
+- Servicio de inferencia de un MoE de 95B en hardware con VRAM limitada: la cuantizacion a ~4.4 bpw permite cargar el modelo en configuraciones multi-GPU consumer (el autor lo ejecuta en 2x MI50 32 GB + RX 7900 XTX) manteniendo calidad practicamente identica al original.
+- Generacion de texto a largo contexto: el modelo mantiene throughput de ~95-145 tok/s a 650-760k tokens, adecuado para tareas de resumen de documentos extensos o analisis de repositorios completos.
+- Decodificacion especulativa con MTP: el cabezal MTP incluido permite acelerar la generacion en entornos donde el throughput es critico.
+- Investigacion sobre cuantizacion de MoE: el repo sirve como referencia de como combinar MXFP4 nativo en expertos con EXL3 en el resto de componentes sin degradacion medible.
+- Evaluacion de calidad de cuantizaciones: los datos de perplejidad, KLD y acuerdo top-1 publicados permiten comparar tecnicas de cuantizacion sobre el mismo modelo base.
+- Despliegue en GPUs sin bf16 nativo (MI50, V100, Apple M1): la conversion a fp16 del indexer y embeddings permite ejecutar el modelo en estas plataformas.
+- Vision (experimental): el encoder de vision cuantizado esta incluido, aunque el autor no lo ha probado; podria usarse en tareas multimodal una vez validado.
 
 ## Benchmarks y rendimiento
 
-El autor publica métricas de calidad de la cuantización frente a los pesos originales (mismo motor, wikitext-2 test, 64 x 2048 tokens):
+Calidad frente a los pesos originales (mismo motor; wikitext-2 test, 64 x 2048 tokens):
 
 | Metrica | Original | Esta cuantizacion |
 |---|---|---|
 | Perplejidad | 6.371 | 6.377 |
 | KLD | - | 0.0026 |
-| Coincidencia top-1 | - | 97.7% |
+| Acuerdo top-1 | - | 97.7% |
 
-Rendimiento de inferencia (build privada, 2x MI50 32 GB + RX 7900 XTX, single stream, MTP-3 drafting):
+Velocidad (build privado, 2x MI50 32 GB + RX 7900 XTX, single stream, MTP-3 drafting):
 
 | Metrica | Valor |
 |---|---|
-| Decode a contexto corto | ~75-120 tok/s |
-| Decode a contexto 650-760k | ~75-105 tok/s |
-| Prefill con prompt de 6k | ~1,500 tok/s |
-| Prefill con prompt de 17k | ~2,700 tok/s |
+| Decode (contexto corto) | ~95-170 tok/s |
+| Decode (650-760k contexto) | ~95-145 tok/s |
+| Prefill (prompt 6k) | ~1,900 tok/s |
+| Prefill (prompt 17k) | ~3,400 tok/s |
 
-No se han publicado resultados de benchmarks de capacidades (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 55.9 GB en disco; el autor lo ejecuta en 2x MI50 32 GB (64 GB) más una RX 7900 XTX, lo que sugiere que se necesita del orden de 56-64 GB de VRAM para cargar los pesos completos, más overhead de contexto KV.
-- GPU recomendadas: el autor lo prueba en AMD MI50 (gfx906) de 32 GB y RX 7900 XTX; por tamaño, encaja en configuraciones multi-GPU de 24-32 GB (por ejemplo, 3x RTX 4090 o 2x A100 40 GB) o en una sola GPU de 80 GB (A100/H100) si el overhead de contexto lo permite.
-- Cabe en consumer GPU: no en una sola GPU de consumo; sí en configuraciones multi-GPU de consumo (varias RTX 4090/3090) o en GPUs de workstation con 48 GB o más.
-- Opciones de despliegue: EXL3 mediante exllamav3, pero con la advertencia de que este repositorio no carga en la versión pública de exllamav3 (incluida la rama de desarrollo) y requiere una build privada o una adaptación de nombres de tensor y configuración. No hay soporte confirmado en vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: decode de ~75-120 tok/s a contexto corto y ~75-105 tok/s a 650-760k de contexto; prefill de ~1,500 tok/s con 6k de prompt y ~2,700 tok/s con 17k, en la configuración de hardware del autor.
+- VRAM estimada: no disponible de forma explicita; el repo pesa 55.8 GB en descarga (52.7 GB texto + 1.8 GB MTP + 1.3 GB vision), por lo que la inferencia requiere al menos ~56 GB de VRAM en el formato actual.
+- GPU recomendadas: el autor lo ejecuta en 2x MI50 32 GB + RX 7900 XTX (total 96 GB). No se reportan pruebas en A100, H100 ni RTX 4090.
+- Cabe en consumer GPU: no en una sola; requiere configuracion multi-GPU.
+- Opciones de despliegue: exllamav3, pero unicamente con el build privado del autor; no carga en exllamav3 publico ni en su rama dev. El autor sugiere que un agente de codigo IA podria adaptar el repo a exllamav3 publico remapeando nombres de tensor y config.
+- Latencia y throughput estimados: ~95-170 tok/s decode, ~1,900-3,400 tok/s prefill segun los datos del autor.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-exl3-4.4bpw | 95B totales / ~7B activos (según nombre) | Contexto largo reportado hasta 650-760k | Mistral 5 Ecosystem Open-Weight License | Hugging Face; requiere build privada de exllamav3 o adaptación |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview (original) | 95B totales / ~7B activos | No disponible | Mistral 5 Ecosystem Open-Weight License | Hugging Face; 63.3 GB |
-| Otras cuantizaciones EXL3 de modelos MoE de Mistral | No disponible | No disponible | Según modelo base | No disponible en la información proporcionada |
+| NemoChonk-Nano-95B-A7B-exl3-4.4bpw | ~95B totales / ~7B activos | no disponible (probado a 650-760k) | mistral-5-ecosystem-open-weight-license | HF, requiere build privado de exllamav3 |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview (original) | ~95B totales / ~7B activos | no disponible | mistral-5-ecosystem-open-weight-license | HF, 63.3 GB |
+| Otras cuantizaciones EXL3 del mismo base | ~95B totales / ~7B activos | no disponible | depende del cuantizador | no disponible |
 
-No se dispone de datos de benchmarks comparativos con modelos de la misma categoría en la información proporcionada.
+No se dispone de informacion sobre modelos comparables de otros autores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No carga en exllamav3 público: el autor advierte explícitamente de que el repositorio no funciona en la versión pública de exllamav3 ni en su rama de desarrollo; está hecho y probado solo en una build privada. Usarlo en producción exige adaptar nombres de tensor, configuración y, posiblemente, el almacenamiento MXFP4 de los expertos enrutados.
-- Visión no probada: el codificador de visión y el adaptador están incluidos en EXL3 6 bpw, pero la build utilizada es solo texto; el rendimiento multimodal no está validado.
-- Sesgos conocidos: no disponibles en la información proporcionada; al ser una cuantización del modelo base, hereda los sesgos de mistralai/NemoChonk-Nano-95B-A7B-Preview.
-- Riesgo de alucinación: no cuantificado en la información disponible; la degradación medida de la cuantización es pequeña (perplejidad 6.371 a 6.377, top-1 97.7%), pero no se han evaluado tareas de razonamiento o factualidad.
-- Limitaciones de contexto o idioma: no se especifican idiomas soportados; el contexto largo se infiere de las pruebas de velocidad hasta 650-760k tokens, pero no hay documentación oficial del límite.
-- Restricciones de licencia: Mistral 5 Ecosystem Open-Weight License, con términos específicos de uso comercial que deben revisarse en el archivo LICENSE.md incluido; no es una licencia permisiva estándar.
-- Caveat de producción: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y los parámetros totales/activos no están verificados; la información de tamaño se basa en el nombre del modelo y en las cifras del autor.
+- No carga en exllamav3 publico (incluida su rama dev): requiere un build privado del autor. El layout de tensores y config difiere del esperado por exllamav3 upstream (`NemoChonkForConditionalGeneration`, nombres HF-style).
+- El encoder de vision no ha sido probado: el build usado es solo texto.
+- Los parametros totales y activos provienen de la nomenclatura del modelo base y el recuento no esta verificado.
+- No se dispone de informacion sobre sesgos, riesgo de alucinacion, idiomas soportados ni datos de entrenamiento del modelo base.
+- Licencia: mistral-5-ecosystem-open-weight-license (other), con restricciones que deben consultarse en LICENSE.md antes de uso comercial.
+- El modelo base es una preview, lo que implica posible inestabilidad o cambios en versiones futuras.
+- La cuantizacion depende de un build privado no publico, lo que limita la reproducibilidad y el soporte en produccion.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Kaosfi/NemoChonk-Nano-95B-A7B-exl3-4.4bpw
+- Hugging Face: https://huggingface.co/Kaosfi/NemoChonk-Nano-95B-A7B-exl3-4.4bpw
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Licencia (incluida en el repositorio): LICENSE.md
+- Licencia: LICENSE.md incluido en el repo

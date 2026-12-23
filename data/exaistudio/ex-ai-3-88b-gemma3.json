@@ -5,7 +5,7 @@
   "author": "EXAiStudio",
   "url": "https://huggingface.co/EXAiStudio/EX-AI-3.88B-Gemma3",
   "created_at": "2026-10-22T10:03:32.000Z",
-  "updated_at": "2026-12-12T21:42:52.000Z",
+  "updated_at": "2026-12-22T20:15:28.000Z",
   "license": "gemma",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

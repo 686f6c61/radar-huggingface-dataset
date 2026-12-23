@@ -1,78 +1,87 @@
 # PrunaAI/P-Judge-Image-OSS
 
 ## Resumen
-P-Judge-Image-OSS es un modelo de evaluación multimodal desarrollado por PrunaAI, diseñado para actuar como juez (reward model) en tareas de generación y edición de imágenes. Se trata de un fine-tuning de Cloudflare/clef, un modelo base de la familia Qwen 3.5, con 27.356.728.560 parámetros totales y una ventana de contexto no disponible en la información proporcionada.
 
-El modelo resuelve el problema de evaluar automáticamente la calidad de imágenes generadas o editadas, lo que resulta útil en pipelines de Best-of-N sampling, filtrado de datos sintéticos y evaluación de sistemas de generación de imágenes. Su relevancia actual radica en la creciente necesidad de jueces multimodales fiables para alinear y seleccionar salidas de modelos generativos, especialmente en flujos de trabajo de edición de imágenes donde la evaluación automática es compleja.
+P-Judge-Image-OSS es un modelo de evaluacion multimodal (image-text-to-text) desarrollado por PrunaAI, afinado a partir del modelo base Cloudflare/clef. Su proposito es actuar como juez o reward model para tareas de edicion de imagenes: dada una imagen de entrada, una instruccion de edicion y una imagen candidata, el modelo puntua la calidad de la edicion resultante. Esto lo hace directamente util para tecnicas de best-of-N sampling, filtrado de datos de entrenamiento y evaluacion automatica de pipelines generativos de imagen.
 
-Al estar publicado bajo licencia Apache 2.0 y con pesos en formato safetensors compatibles con transformers, el modelo es accesible para investigación y producción, aunque su tamaño (55 GB en el repositorio) implica requisitos de hardware considerables.
+El modelo cuenta con aproximadamente 27.360 millones de parametros segun los metadatos del Hub, lo que lo situa en la categoria de modelos multimodales de gran tamano (cercanos a la familia Qwen 3.5, segun las etiquetas del repositorio). Se distribuye en formato safetensors bajo licencia Apache 2.0, con un repositorio de 55 GB, y esta etiquetado como compatible con endpoints de inferencia. Su relevancia actual radica en que cubre un nicho poco poblado: la evaluacion automatica y fiable de ediciones de imagen, un paso critico para escalar pipelines de generacion y para construir datasets de preferencias sin anotacion humana.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text), basada en Qwen 3.5 |
+| Arquitectura | no disponible (etiqueta qwen3_5; transformer multimodal image-text-to-text) |
 | Parametros totales | 27.356.728.560 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 |
+| Idiomas soportados | ingles (en) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
-El modelo se basa en Cloudflare/clef, un modelo de la familia Qwen 3.5 con arquitectura transformer multimodal capaz de procesar entradas de imagen y texto (pipeline image-text-to-text). P-Judge-Image-OSS es un fine-tuning de este modelo base orientado a tareas de evaluación y juicio de imágenes, con etiquetas que indican su uso como reward model y judge para evaluación y Best-of-N.
 
-No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO. La model card no proporciona detalles sobre innovaciones técnicas específicas como decodificación especulativa o atención lineal. El modelo está etiquetado como conversacional y compatible con endpoints, lo que sugiere que puede desplegarse en infraestructuras de inferencia estándar.
+La informacion disponible indica que P-Judge-Image-OSS es un finetune de Cloudflare/clef, con etiquetas que apuntan a la familia qwen3_5 y a un pipeline image-text-to-text. El modelo procesa conjuntamente texto e imagen, lo que es coherente con su funcion de juez: recibe la instruccion de edicion y las imagenes (original y candidata) y produce una evaluacion. No se han publicado en la informacion disponible detalles sobre el numero de tokens de entrenamiento, la composicion del dataset de afinado, ni si se emplearon tecnicas de RLHF o DPO.
+
+Tampoco se documentan innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal. El modelo esta etiquetado como reward-model y judge, lo que sugiere que el afinado se oriento a producir puntuaciones o juicios comparativos sobre calidad de edicion, pero los detalles del procedimiento de entrenamiento no estan disponibles.
 
 ## Capacidades
-- Evaluación de imágenes generadas o editadas como juez o reward model.
-- Procesamiento conjunto de imagen y texto (image-text-to-text).
-- Soporte para pipelines de Best-of-N sampling y selección de candidatos.
-- Capacidad conversacional (etiqueta "conversational").
-- Compatibilidad con endpoints de inferencia.
-- Capacidades multilingües limitadas al inglés (idioma declarado: en).
-- No se dispone de información sobre soporte de tool calling, function calling, agentes o razonamiento multi-paso.
-- No se dispone de información sobre modos especiales como thinking mode, visión adicional o audio.
+
+- Evaluacion multimodal de ediciones de imagen: compara imagen original, instruccion de edicion y resultado candidato.
+- Funcion de juez y reward model para best-of-N: permite puntuar multiples candidatos y seleccionar el mejor.
+- Razonamiento sobre instrucciones en lenguaje natural (solo en ingles).
+- Procesamiento de pares o conjuntos de imagenes junto con texto (pipeline image-text-to-text).
+- Soporte conversacional segun las etiquetas del repositorio.
+- Evaluacion automatica de pipelines de generacion y edicion de imagen.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision general fuera de la tarea de edicion, audio ni modo de razonamiento extendido (etiquetas think).
 
 ## Casos de uso
-- Evaluación automática de imágenes generadas: el modelo puede puntuar la calidad y fidelidad de imágenes producidas por modelos de difusión, integrándose en pipelines de control de calidad para filtrar salidas defectuosas antes de su publicación.
-- Best-of-N sampling en generación de imágenes: dado un conjunto de N candidatos generados para un mismo prompt, el modelo actúa como juez para seleccionar la mejor imagen, mejorando la calidad final sin intervención humana.
-- Filtrado de datos sintéticos para entrenamiento: en la construcción de datasets de imágenes, el modelo puede evaluar y descartar muestras de baja calidad o inconsistentes con el prompt, reduciendo el ruido en los datos de entrenamiento.
-- Evaluación de sistemas de edición de imágenes: el modelo puede comparar la imagen original con la editada y evaluar si la edición cumple la instrucción textual, útil para validar modelos de image editing en producción.
-- Benchmarking interno de modelos generativos: los equipos de investigación pueden usar el modelo como juez automático para comparar variantes de modelos de difusión o edición sin necesidad de anotación humana extensiva.
-- Alineación de modelos generativos: el modelo puede servir como reward model en bucles de RLHF o DPO para modelos de generación de imágenes, proporcionando señales de recompensa escalables.
-- Moderación y verificación de contenido visual: en plataformas que generan imágenes bajo demanda, el modelo puede evaluar si la salida cumple los criterios de calidad y coherencia antes de mostrarla al usuario.
+
+- Best-of-N en generacion de ediciones de imagen: se generan N candidatos para una instruccion de edicion y P-Judge puntua cada uno; se selecciona el de mayor puntuacion, mejorando la calidad percibida sin intervencion humana.
+- Filtrado de datos sinteticos: en la construccion de datasets de edicion de imagen, el modelo descarta candidatos de baja calidad antes de incorporarlos al conjunto de entrenamiento.
+- Evaluacion automatica de modelos de edicion: como metrica de referencia en benchmarks internos, sustituyendo o complementando evaluaciones humanas costosas.
+- Control de calidad en produccion: integrado como paso de validacion en un pipeline que genera variantes de una imagen (por ejemplo, retoque de producto) y rechaza resultados que no cumplen el umbral de puntuacion.
+- Generacion de datos de preferencias: comparar pares de ediciones para construir datasets de pares preferidos/no preferidos que alimenten tecnicas de alineamiento.
+- Investigacion en reward modeling multimodal: como base para experimentos de RLHF sobre modelos de edicion de imagen, usando sus puntuaciones como senal de recompensa.
+- A/B testing automatizado de prompts de edicion: evaluar sistematicamente como distintos prompts afectan a la calidad del resultado final.
 
 ## Benchmarks y rendimiento
+
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: con 27.356.728.560 parámetros en precisión completa (fp32) se requerirían aproximadamente 109 GB de VRAM; en bf16/fp16, alrededor de 55 GB; en cuantización de 8 bits, aproximadamente 27 GB; en 4 bits, alrededor de 14 GB. Estas estimaciones son orientativas y no están confirmadas en la información proporcionada.
-- GPU recomendadas: para precisión completa o bf16, se necesitan GPUs de centro de datos como A100 80GB, H100 80GB o múltiples GPUs. Para cuantización en 8 bits o 4 bits, podría caber en GPUs consumer de gama alta como RTX 4090 (24 GB) en 4 bits, aunque no hay confirmación oficial.
-- Si cabe en consumer GPU: posiblemente en RTX 4090 o similar con cuantización agresiva (4 bits), pero no disponible en la información proporcionada.
-- Opciones de despliegue: compatible con transformers y endpoints; no se especifican otras opciones como vLLM, llama.cpp, Ollama o TGI.
+
+- VRAM estimada para inferencia: con 27,36 mil millones de parametros, en precision completa (bf16/fp16) se requieren aproximadamente 55 GB de VRAM; en cuantizacion de 8 bits, alrededor de 28-30 GB; en 4 bits, aproximadamente 15-17 GB (estimaciones basadas en el tamano de parametros, no confirmadas por el autor).
+- GPU recomendadas: A100 80 GB o H100 para precision completa; A100 40 GB o L40S para 8 bits; RTX 4090 (24 GB) solo viable con cuantizacion agresiva de 4 bits.
+- Cabe en GPU consumer: si, en RTX 4090 o similar con cuantizacion de 4 bits, aunque con margen ajustado para el contexto y las imagenes de entrada.
+- Opciones de despliegue: transformers (libreria declarada), endpoints compatibles segun las etiquetas del Hub; vLLM, llama.cpp, Ollama o TGI no estan confirmados en la informacion disponible.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
-No se dispone de información sobre modelos comparables en la información proporcionada. No obstante, por categoría (reward model multimodal para evaluación de imágenes), podría compararse con otros jueces multimodales como CLIP-based reward models o modelos de evaluación de imágenes de la familia Qwen-VL, pero no se dispone de datos concretos para establecer una comparativa rigurosa.
+
+No se dispone de datos de benchmarks ni de comparativas publicadas en la informacion proporcionada. Como referencia estructural, el modelo se situa en la categoria de jueces multimodales de ~27B parametros afinados sobre modelos de la familia Qwen; no obstante, no se conocen alternativas concretas con datos verificables en la informacion disponible para establecer una comparativa numerica.
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| P-Judge-Image-OSS | 27.356.728.560 | no disponible | apache-2.0 | Hugging Face |
+| P-Judge-Image-OSS | 27,36B | no disponible | Apache 2.0 | Hugging Face (PrunaAI) |
 | Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-- Sesgos conocidos: no se dispone de información sobre sesgos específicos; al estar entrenado únicamente en inglés, puede tener un rendimiento inferior en otros idiomas.
-- Riesgo de alucinación: como modelo de evaluación, puede producir juicios inexactos o inconsistentes, especialmente en casos ambiguos o fuera de su dominio de entrenamiento.
-- Limitaciones de contexto o idioma: el modelo solo declara soporte para inglés; la longitud de contexto no está disponible, lo que limita la planificación de entradas largas.
-- Restricciones de licencia: licencia Apache 2.0, que permite uso comercial con atribución y sin restricciones copyleft, aunque se recomienda revisar los términos completos.
-- Caveats para producción: el tamaño del repositorio (55 GB) y los parámetros (27.3B) implican costes de inferencia elevados; no se dispone de información sobre cuantizaciones oficiales ni rendimiento en producción. La model card no proporciona detalles sobre el proceso de entrenamiento ni métricas de evaluación, lo que dificulta validar su fiabilidad como juez.
+
+- Solo soporta ingles; las instrucciones de edicion en otros idiomas pueden degradar la calidad del juicio.
+- Riesgo de alucinacion y de sesgo en las puntuaciones: al ser un reward model, puede favorecer estilos o resultados sobrerrepresentados en sus datos de afinado.
+- No se documentan sesgos conocidos ni evaluaciones de robustez en la informacion disponible.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base (Cloudflare/clef) puede tener condiciones adicionales que conviene verificar antes de desplegar en produccion.
+- El modelo esta disenado especificamente para evaluacion de edicion de imagen; usarlo fuera de ese dominio no esta respaldado por documentacion.
+- El repo ocupa 55 GB, lo que exige infraestructura de almacenamiento y descarga considerable.
+- No hay datos publicados de latencia, throughput ni requisitos de contexto, lo que dificulta el dimensionamiento en produccion.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/PrunaAI/P-Judge-Image-OSS
 - GitHub de PrunaAI: https://github.com/PrunaAI/pruna
 - Twitter/X de PrunaAI: https://twitter.com/PrunaAI
 - LinkedIn de PrunaAI: https://www.linkedin.com/company/pruna-ai
 - Discord de PrunaAI: https://discord.com/invite/JFQmtFKCjd
-- Dashboard de PrunaAI: https://dashboard.pruna.ai/login?utm_source=huggingface&utm_medium=org_card&utm_campaign=hf_traffic
+- Dashboard de PrunaAI: https://dashboard.pruna.ai/login
+- Modelo base: https://huggingface.co/Cloudflare/clef

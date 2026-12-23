@@ -2,100 +2,95 @@
 
 ## Resumen
 
-Qwen3.8-27B-DFlash2-QWP_4 es un paquete de pesos nativo del motor de inferencia Qwegn, desarrollado por el usuario qwegnai, que contiene un modelo borrador (drafter) de decodificacion especulativa de 1,92 mil millones de parametros disenado para acelerar la generacion del modelo objetivo Qwen3.8-27B. No es un modelo generativo autonomo: su funcion es proponer bloques de tokens que el modelo objetivo verifica, multiplicando la velocidad de decodificacion en Apple Silicon.
+`Qwen3.8-27B-DFlash2-QWP_4` es un modelo borrador (drafter) cuantizado en formato nativo QWP1 para decodificación especulativa, publicado por el usuario qwegnai sobre el modelo base `incoai/Qwen3.8-27B-DFlash2`. No es un modelo generativo independiente: se trata de un drafter DFlash 2 de difusión por bloques de 5 capas que propone tokens candidatos que el modelo objetivo `qwegnai/Qwen3.8-27B-QWP_4` verifica, acelerando la decodificación de forma bit-exacta.
 
-El paquete emplea una arquitectura DFlash 2 de 5 capas basada en difusion de bloques, con kernels convolucionales de atencion y MLP y un selector de candidatos. Los pesos se almacenan en el contenedor propio QWP1 con cuantizacion HQ4_G32_M5 (4 bits por peso con rotacion Walsh-Hadamard y escalas FP16), lo que reduce el tamano del paquete a 1,37 GiB. Segun el autor, cargado junto al objetivo Qwen3.8-27B-QWP_4 en un Apple M5 Max, eleva la decodificacion de 31,2 a 109,9 tok/s en modo CLI greedy y hasta 154,2 tok/s en streaming de servidor.
+Su relevancia radica en que ofrece un aumento medido del 22,7 % en throughput de decodificación emparejada (de 54,82 a 67,28 tok/s en contexto de 2K) con una huella de pesos 0,93 GiB menor que el par anterior HQ4_G32, todo sobre Apple Silicon con Metal 4. El paquete ocupa 1,27 GiB y se distribuye en el contenedor `QWP1` (`model.qwp` + `manifest.json`), no en safetensors ni GGUF.
 
-Es relevante porque ilustra una via practica de aceleracion de LLM en hardware de consumo Apple mediante decodificacion especulativa con un borrador pequeno y cuantizado, aunque su utilidad queda restringida al ecosistema Qwegn: el formato QWP1 no es compatible con safetensors, GGUF ni MLX.
+La cuantización aplicada es `Tile16_W4A8_G64` RTN en base estándar (INT4 afín, grupo de 64, `clip_search = false`), con 36 proyecciones `w4a8_g64` y 45 tensores en BF16.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DFlash 2 block-diffusion drafter de 5 capas con kernels convolucionales de atencion/MLP y selector de candidatos |
-| Parametros totales | 1,92 B |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | Borrador para un objetivo de 262K tokens; sin sidecar LSA propio |
-| Tipos de cuantizacion | HQ4_G32_M5 (4 bits, grupos de 32 con rotacion Walsh-Hadamard, escala y sesgo FP16) + BF16; 6,11 bits/parametro de media |
+| Arquitectura | DFlash 2 block-diffusion drafter (`DFlash2DraftModel`), 5 capas, 5120 hidden, 17408 intermediate, 32 Q / 8 KV GQA, vocabulario 248.320 |
+| Parametros totales | no disponible (el paquete pesa 1,27 GiB cuantizado) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | Borrador para un objetivo de 262.144 tokens (`--lsa-mode auto` ejecuta LSA en las 16 capas de atención completa del objetivo) |
+| Tipos de cuantizacion | `Tile16_W4A8_G64` RTN (INT4 afín, grupo 64, `clip_search = false`); 36 proyecciones `w4a8_g64` + 45 tensores BF16 |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | QWP1 (contenedor nativo de Qwegn; no compatible con safetensors, GGUF ni MLX) |
+| Licencia | Apache-2.0 (heredada de `incoai/Qwen3.8-27B-DFlash2`) |
+| Formato de pesos | QWP1 (`model.qwp` + `manifest.json`), 81 tensores, 1.361.955.339 bytes, SHA-256 `74671fba404949554b3e9a7263e9168a98ad32c8dbc9430f6471a9e2a995a94f` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un borrador de decodificacion especulativa de tipo block-diffusion: en lugar de generar token a token, propone bloques cortos de tokens cercanos a la posicion actual que el modelo objetivo Qwen3.8-27B verifica en paralelo. Consta de 5 capas con kernels convolucionales de atencion y MLP, mas un selector de candidatos que elige entre las propuestas generadas. El paquete deriva del modelo incoai/Qwen3.8-27B-DFlash2 (revision 015e795645c74b1a0eeef3b570031fb62e769bc5).
+El modelo es un drafter de difusión por bloques DFlash 2 de 5 capas con dimensión oculta de 5120, dimensión intermedia de 17408, atención GQA con 32 cabezas de consulta y 8 de clave/valor, y un vocabulario de 248.320 tokens. Su función es proponer bloques de tokens candidatos que el modelo objetivo `Qwen3.8-27B` valida en paralelo, de modo que la decodificación especulativa mantenga paridad greedy bit-exacta respecto a la decodificación serial del objetivo.
 
-La cuantizacion HQ4_G32_M5 aplica una transformada rapida de Walsh-Hadamard a cada grupo de 32 pesos para repartir valores atipicos antes de codificarlos en 4 bits, con escala y sesgo en FP16 (20 bytes por 32 pesos, 5 bits por peso). La rotacion se fusiona en los kernels GEMV/GEMM del motor, evitando buffers desempaquetados. El 89,9% de los parametros usa HQ4_G32_M5 y el 10,1% restante (codebooks del selector y proyecciones de los kernels convolucionales) permanece en BF16 por su impacto en la aceptacion del borrador. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
+La cuantización es pura en base estándar `Tile16_W4A8_G64` RTN, con cuantización afín INT4 por grupos de 64 y sin búsqueda de recorte (`clip_search = false`). El paquete combina 36 proyecciones cuantizadas `w4a8_g64` con 45 tensores en BF16 (códebooks selectores, kernels de convolución y normas). No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de borradores de tokens para decodificacion especulativa sobre el objetivo Qwen3.8-27B.
-- Propuesta de bloques de tokens verificables en paralelo por el modelo objetivo (block diffusion).
-- Seleccion de candidatos mediante codebooks dedicados en BF16.
-- Integracion con atencion Split-KV/NAX, cabeza de verificacion Metal 4 y modo de temperatura pura en GPU dentro de Qwegn.
-- No es un modelo de chat ni de instrucciones: no genera respuestas finales por si mismo.
-- Soporte multilingue: no disponible (heredado del objetivo, no documentado en esta ficha).
-- Tool calling, agentes y vision: no disponibles en el borrador.
+- Generación de borradores de tokens para decodificación especulativa emparejada con el objetivo `Qwen3.8-27B-QWP_4`.
+- Paridad greedy bit-exacta respecto a la decodificación serial del objetivo (hash `sha=f02cfbdbfe153899`), con 0 asignaciones en régimen estable y 0 fallos de PSO tras el congelado.
+- Soporte de ventana de borrador configurable (`--dflash-window 4`).
+- Compatibilidad con ventanas de contexto de hasta 262.144 tokens del objetivo mediante LSA en las 16 capas de atención completa.
+- Ejecución nativa en Metal 4 sobre Apple Silicon (M1–M6), con kernels INT8 NAX en chips Apple10 (M5 en adelante).
+- No es un modelo de chat ni de instrucciones: no genera respuestas por sí mismo, no hace tool calling ni razonamiento multi-paso de forma autónoma.
 
 ## Casos de uso
 
-- Aceleracion de inferencia local en Apple Silicon: cargar el borrador junto a Qwen3.8-27B-QWP_4 con `--dflash-draft-pack` y `--dflash-window 4` para pasar de 31,2 a 109,9 tok/s en decodificacion greedy CLI, reduciendo la latencia percibida en asistentes interactivos.
-- Servidores de streaming de baja latencia: el autor reporta 154,2 tok/s en modo servidor, adecuado para APIs locales que atienden peticiones concurrentes en un Mac con memoria unificada.
-- Prototipado de pipelines de decodificacion especulativa: sirve como caso de estudio reproducible de cuantizacion de borradores a 4 bits con rotacion Hadamard y verificacion en el objetivo.
-- Evaluacion de formatos de cuantizacion: permite comparar el impacto de HQ4_G32_M5 frente a BF16 en el consumo de ancho de banda de memoria (1,47 GB frente a 3,85 GB de barrido nominal de pesos).
-- Despliegue de codigo asistido en estaciones de trabajo Mac: con el objetivo y el borrador cargados, se pueden ejecutar tareas de generacion de codigo (el autor cita evaluaciones con 50 tareas HumanEval y 50 MBPP con razonamiento desactivado) sin GPU dedicada.
-- Investigacion sobre aceptacion especulativa: las metricas de aceptacion (tau=6,37 en greedy CLI, 6,19 tok/step con ventana 8) permiten estudiar el equilibrio entre tamano del borrador, ventana de propuesta y velocidad efectiva.
+- Aceleración de inferencia local en Mac: emparejado con `Qwen3.8-27B-QWP_4` en Qwegn v0.56.0+ sobre Apple Silicon, eleva la decodificación de 54,82 a 67,28 tok/s en contexto de 2K, lo que resulta adecuado para asistentes interactivos en equipos de escritorio con memoria unificada.
+- Despliegue con presupuesto de memoria ajustado: el paquete de 1,27 GiB se suma a los 17,47 GiB del objetivo, con una reducción de 0,93 GiB respecto al par HQ4_G32, útil en Macs de 32 o 64 GB de memoria unificada.
+- Servidores de código y generación larga: la ventana de 262.144 tokens del objetivo permite mantener contexto extenso mientras el drafter acelera la emisión de tokens en tareas de autocompletado o refactorización.
+- Pipelines de evaluación reproducible: la paridad bit-exacta con la decodificación serial permite usar el drafter en benchmarks sin alterar los resultados, siempre que se fije `T=0`.
+- Prototipado de técnicas de decodificación especulativa: sirve como referencia para medir ganancias de throughput y huella de memoria frente a otros formatos de cuantización del mismo drafter.
+- Integración en herramientas CLI de Qwegn: el flujo `qwg pull` + `qwg serve --dflash-draft-pack` permite incorporar el drafter a un servidor local existente sin cambiar el modelo objetivo.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en Apple M5 Max (Mac17,6, 128 GB de memoria unificada, GPU de 40 nucleos, 585 GB/s), macOS 26+, `llmprobe v0.6.16-v0.6.17`, `--kv-mode q4 --temperature 0`:
+Mediciones publicadas en la model card sobre Apple M5 Max (Mac17,6, CPU de 18 núcleos, GPU Apple10 NAX de 40 núcleos, 128 GB de memoria unificada, 585 GB/s DRAM, 950 GB/s SLC, macOS 26.2+), prueba A/B intercalada con `ctx2k`, `T=0`, KV `q4`, `--no-load-vision` y `allocs=0`:
 
-| Metrica | Resultado |
-|---|---|
-| Objetivo | qwegnai/Qwen3.8-27B-QWP_4 |
-| Prefill con borrador cargado | 832 tok/s (pico 869; 1.043 tok/s objetivo a 4K) |
-| TTFT en frio | 94 ms |
-| TTFT con cache caliente | 7-29,3 ms (2,23M-2,33M tok/s a 65,5K) |
-| Decodificacion serial del objetivo | 31,2 tok/s |
-| Decodificacion especulativa (DFlash 2) | 154,2 tok/s servidor; 109,9 tok/s CLI greedy (tau=6,37); 96,2 tok/s GPU T=1,0 |
-| Conformidad API v0.28.0 | 291/291 (100%) |
-| DFlash2 w=8 | 70,1 / 874,1 tok/s (spec 118,8 / 49,3; 6,19 tok/step; cache 173,1x, 1.904 a 11 ms; 9/9 QA Law 28) |
+| Metrica | Par previo HQ4_G32 | Par Tile16_W4A8_G64 (este paquete) | Ganancia |
+|---|---|---|---|
+| Throughput de decodificación emparejada (2K) | 54,82 tok/s | 67,28 tok/s | +22,7 % |
+| Delta de huella de pesos del objetivo | Línea base | -0,93 GiB | Menor huella UMA |
+| Paridad greedy frente al objetivo serial | — | Bit-exacta (`sha=f02cfbdbfe153899`) | 0 allocs estables, 0 fallos PSO |
 
-No se han publicado resultados de benchmarks de calidad estandar (MMLU, HumanEval, GSM8K) para el borrador en la informacion disponible; las cifras de HumanEval/MBPP citadas corresponden al objetivo y no se detallan puntuaciones.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: el paquete ocupa 1,37 GiB en disco; el barrido nominal de pesos del borrador es de 1,47 GB en HQ4_G32_M5 frente a 3,85 GB en BF16 (estimacion analitica, no medida).
-- GPU recomendadas: exclusivamente Apple Silicon con Metal 4 (el autor reporta pruebas en M5 Max con 128 GB de memoria unificada y GPU de 40 nucleos); no hay soporte para NVIDIA A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: si, en Macs con chip de la serie M y memoria unificada suficiente para el objetivo de 27B mas el borrador.
-- Opciones de despliegue: solo el motor Qwegn (v0.23.0+, recomendado v0.52.1+), mediante `qwg pull`, `qwg serve` y `--dflash-draft-pack`. No es compatible con vLLM, llama.cpp, Ollama, TGI ni MLX.
-- Latencia y throughput: TTFT en frio de 94 ms; decodificacion especulativa de 109,9 tok/s en CLI greedy y 154,2 tok/s en servidor; prefill de 832 tok/s con el borrador cargado.
+- Memoria unificada: 1,27 GiB para el drafter mapeado, junto a los 17,47 GiB del objetivo `Qwen3.8-27B-QWP_4` (total aproximado de 18,7 GiB, más KV cache).
+- Plataforma: exclusivamente Apple Silicon (M1–M6) con macOS 26.2+ recomendado; los chips Apple10 (M5 en adelante) ejecutan kernels INT8 NAX de Metal 4.
+- No es compatible con GPU NVIDIA ni con CUDA; no hay versión GGUF, safetensors ni MLX.
+- Software: Qwegn v0.56.0+ (build actual de `master` con kernels `Tile16_W4A8_G64`).
+- Despliegue: `qwg pull` y `qwg serve` con `--dflash-draft-pack`, `--kv-mode q4`, `--lsa-mode auto` y `--dflash-window 4`; descarga alternativa mediante `hf download`.
+- Throughput medido: 67,28 tok/s emparejados en M5 Max con contexto de 2K; la latencia no se publica de forma desglosada.
+- El equipo de referencia es de gama alta (M5 Max, 128 GB); en chips inferiores el rendimiento variará según chip, memoria y temperaturas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen3.8-27B-DFlash2-QWP_4 (este) | 1,92 B (borrador) | Borrador para objetivo de 262K | 109,9 tok/s CLI greedy, 154,2 tok/s servidor en M5 Max | Apache 2.0 | Solo Qwegn (formato QWP1) |
-| incoai/Qwen3.8-27B-DFlash2 | no disponible | no disponible | no disponible | no disponible | Hugging Face (modelo base) |
-| Borradores EAGLE/Medusa para Llama o Qwen | no disponible | no disponible | no disponible | no disponible | Formatos estandar (safetensors/GGUF) |
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| `qwegnai/Qwen3.8-27B-DFlash2-QWP_4` (este) | Drafter DFlash 2 cuantizado `Tile16_W4A8_G64` | no disponible (1,27 GiB) | 262.144 (objetivo) | 67,28 tok/s emparejados en M5 Max | Apache-2.0 | QWP1, solo Qwegn / Apple Silicon |
+| `qwegnai/Qwen3.8-27B-QWP_4` (par previo HQ4_G32) | Drafter DFlash 2 cuantizado HQ4_G32 | no disponible | 262.144 (objetivo) | 54,82 tok/s emparejados en M5 Max | Apache-2.0 | QWP1, solo Qwegn / Apple Silicon |
+| `incoai/Qwen3.8-27B-DFlash2` | Drafter DFlash 2 sin cuantizar (modelo base) | no disponible | 262.144 (objetivo) | no disponible | Apache-2.0 | Hugging Face (formato no especificado en la información) |
 
-No se dispone de datos suficientes para una comparativa cuantitativa con alternativas equivalentes; la diferencia principal verificable es la exclusividad del formato QWP1 y del motor Qwegn.
+No se dispone de datos de otros drafters comparables (por ejemplo, borradores EAGLE o Medusa) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El formato QWP1 solo carga en Qwegn; no se puede usar en safetensors, GGUF ni MLX, lo que limita su portabilidad.
-- No es un modelo autonomo: requiere el objetivo Qwen3.8-27B-QWP_4 y no produce respuestas por si mismo.
-- La aceptacion variacional puede alterar la salida respecto a la decodificacion greedy exacta, segun advierte el autor.
-- El borrador no tiene sidecar LSA; la atencion dispersa latente solo opera en las capas de atencion completa del objetivo, y no se reclama ningun resultado independiente del borrador a 1M de tokens.
-- Las cifras de velocidad son analiticas en parte (techos de ancho de banda) y no equivalen a tasas de salida medidas de extremo a extremo; los resultados varian con la carga y la temperatura.
-- No se reporta evaluacion emparejada de calidad/velocidad frente a BF16.
-- Sesgos, riesgo de alucinacion e idiomas soportados no estan documentados en la informacion disponible.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base y las dependencias del motor deben verificarse por separado.
-- El proyecto tiene 135 descargas y 0 likes; el ecosistema es pequeno y de un solo autor, con riesgo de mantenimiento.
+- No es un modelo autónomo: sin el objetivo `Qwen3.8-27B-QWP_4` emparejado no produce respuestas útiles.
+- Formato propietario QWP1: no se puede cargar en llama.cpp, vLLM, Ollama, TGI ni MLX; requiere Qwegn v0.56.0+.
+- Dependencia de plataforma: solo Apple Silicon con Metal 4; no hay soporte para CUDA ni para CPU x86.
+- Las mediciones proceden de un único equipo (M5 Max de 128 GB); el rendimiento en M1–M4 o en configuraciones de menor memoria no está documentado.
+- La paridad bit-exacta se ha verificado con `T=0`; el comportamiento con muestreo estocástico no se detalla.
+- No hay información sobre sesgos, riesgo de alucinación ni cobertura de idiomas del drafter; estos riesgos dependen del modelo objetivo.
+- El drafter no incluye sidecar LSA propio; el gráfico de escalado LSA de 64K a 1M corresponde a mediciones históricas del objetivo.
+- Licencia Apache-2.0 heredada del modelo base, con atribución a los autores originales; el uso comercial está permitido por licencia, pero condicionado a la disponibilidad del runtime Qwegn.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/qwegnai/Qwen3.8-27B-DFlash2-QWP_4
+- Modelo en Hugging Face: https://huggingface.co/qwegnai/Qwen3.8-27B-DFlash2-QWP_4
 - Modelo base: https://huggingface.co/incoai/Qwen3.8-27B-DFlash2
-- Motor Qwegn: https://github.com/qwegnai/qwegn
-- Objetivo relacionado: https://huggingface.co/qwegnai/Qwen3.8-27B-QWP_4
+- Modelo objetivo emparejado: https://huggingface.co/qwegnai/Qwen3.8-27B-QWP_4
+- Repositorio de Qwegn: https://github.com/qwegnai/qwegn

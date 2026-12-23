@@ -2,93 +2,96 @@
 
 ## Resumen
 
-`svyatoslavna/dele_model` es un modelo de clasificación de texto obtenido mediante fine-tuning de `distilbert/distilbert-base-multilingual-cased`, un transformer encoder destilado y multilingüe de la familia DistilBERT. Lo publica el usuario svyatoslavna en Hugging Face bajo licencia Apache 2.0 y está pensado para tareas de clasificación supervisada, presumiblemente relacionadas con el examen DELE de español (el nombre del repositorio sugiere ese dominio, aunque la model card no lo confirma).
+`dele_model` es un modelo de clasificación de texto obtenido mediante ajuste fino (fine-tuning) de `distilbert/distilbert-base-multilingual-cased`, publicado por el usuario svyatoslavna en Hugging Face. Se trata de un encoder transformer destilado de BERT multilingüe, con 135.326.210 parámetros, orientado a tareas de clasificación de secuencias y entrenado con la librería `transformers` y la API `Trainer`.
 
-El modelo cuenta con 135.326.210 parámetros (el tamaño nominal de DistilBERT multilingual base) y se distribuye en formato safetensors dentro de un repositorio de 3,8 GB. No es un modelo generativo: no produce texto libre, sino etiquetas de clase sobre una secuencia de entrada. Su relevancia es limitada fuera del caso de uso concreto para el que fue entrenado, dado que el autor no documenta el dataset, las etiquetas ni el esquema de clasificación.
+El modelo resuelve el problema genérico de clasificación de texto multilingüe, pero la model card no documenta qué tarea concreta ni qué etiquetas predice: el autor indica explícitamente "More information needed" en descripción, usos previstos y datos de entrenamiento. El conjunto de datos empleado es desconocido y el entrenamiento fue muy corto (2 épocas, 24 pasos totales con batch de 16), lo que sugiere un dataset de evaluación muy pequeño y resultados de accuracy 1.0 poco representativos.
 
-La información pública es muy escasa: la model card fue generada automáticamente por el Trainer de Hugging Face, contiene secciones sin completar ("More information needed") y no incluye resultados de benchmarks en el model-index. Cualquier evaluación externa debe hacerse con cautela.
+Su relevancia es limitada: cuenta con 59 descargas y 0 likes, y no tiene benchmarks publicados en el model-index. Es un artefacto experimental o de uso interno más que un modelo listo para producción, aunque su licencia Apache 2.0 y su base multilingüe permiten reutilizarlo como punto de partida.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (DistilBERT, 6 capas, destilado de BERT) |
+| Arquitectura | DistilBERT (transformer encoder destilado de BERT), `distilbert-base-multilingual-cased` |
 | Parametros totales | 135.326.210 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens (valor estándar de DistilBERT; no confirmado en la model card) |
-| Tipos de cuantizacion | no disponible (pesos safetensors en fp32/fp16 según el repo) |
+| Longitud de contexto | no disponible en la model card (la arquitectura DistilBERT base admite hasta 512 tokens) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantizacion dinamica de PyTorch y ONNX) |
 | Idiomas soportados | no disponible (el modelo base es multilingüe con vocabulario cased) |
-| Licencia | Apache 2.0 |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de DistilBERT: un transformer encoder de 6 capas con 768 dimensiones ocultas y 12 cabezas de atención, obtenido por destilación de conocimiento de BERT-base multilingual-cased. Sobre esa base se añade una cabeza de clasificación de secuencias (`AutoModelForSequenceClassification`) con el número de clases definido por el autor, que no se especifica en la documentación.
+El modelo parte de `distilbert/distilbert-base-multilingual-cased`, un encoder transformer de 6 capas obtenido por destilación de conocimiento de BERT multilingüe. La tarea de ajuste es `text-classification`, con una cabeza de clasificación sobre el token `[CLS]`. El repo ocupa 3.8 GB, lo que incluye los pesos en safetensors y artefactos del entrenador.
 
-El fine-tuning se realizó con el Trainer de Hugging Face usando los siguientes hiperparámetros: learning rate 2e-5, batch size de entrenamiento y evaluación de 16, semilla 42, optimizador AdamW fused con betas (0,9; 0,999) y epsilon 1e-8, scheduler lineal y 2 épocas. El conjunto de entrenamiento tenía un tamaño muy reducido: 24 pasos totales con batch 16 implican aproximadamente 192 ejemplos de entrenamiento. La evolución reportada es de loss 0,4395 y accuracy 0,9792 en la época 1, y loss 0,2847 y accuracy 1,0 en la época 2. No se documenta el dataset, su composición, el número de clases ni si hubo validación independiente.
+El entrenamiento se realizó con `Trainer` de Transformers 5.24.1 sobre PyTorch 2.14.1+cu130, con `learning_rate=2e-05`, `train_batch_size=16`, `eval_batch_size=16`, semilla 42, optimizador AdamW fused (betas 0.9/0.999, epsilon 1e-08), scheduler lineal y 2 épocas. El número total de pasos fue 24 (12 por época), lo que implica un dataset de entrenamiento de aproximadamente 192 ejemplos. No se documenta el dataset, la composición de las clases, ni si hubo técnicas de regularización o aumento de datos. No se menciona RLHF, DPO ni ninguna innovación técnica adicional.
 
 ## Capacidades
 
-- Clasificación de texto por secuencia (pipeline `text-classification`).
-- Inferencia multilingüe potencial, heredada del tokenizador y vocabulario cased de DistilBERT multilingual.
-- No soporta generación de texto, razonamiento, código, matemáticas ni visión.
-- No soporta tool calling, function calling ni uso como agente.
-- No dispone de modo de razonamiento ni etiquetas think.
-- Compatible con Text Embeddings Inference y endpoints de Hugging Face según los tags del repositorio.
+- Clasificación de texto (pipeline `text-classification`), con etiquetas no documentadas en la model card.
+- Codificación de secuencias multilingües gracias al tokenizador cased del modelo base.
+- Extracción de embeddings de frases mediante la salida del encoder, si se usa sin la cabeza de clasificación.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso ni modo de pensamiento.
+- No se documentan capacidades de visión, audio ni generación de texto libre.
+- No se documenta el número de clases ni el esquema de etiquetas del clasificador.
 
 ## Casos de uso
 
-- Clasificación de nivel o categoría en exámenes de español (DELE): si el modelo fue entrenado con etiquetas de nivel (A1-C2) o de tarea, podría usarse para etiquetar automáticamente respuestas o redacciones de candidatos, siempre que se valide contra un conjunto independiente.
-- Filtrado y enrutado de textos en pipelines de datos: con 135 M de parámetros y contexto de 512 tokens, es adecuado para clasificar grandes volúmenes de documentos cortos en un servidor CPU o una GPU modesta.
-- Moderación o triaje de contenido en español: como clasificador binario o multiclase sobre fragmentos cortos, puede integrarse en un pipeline previo a un modelo generativo para descartar entradas irrelevantes.
-- Anotación asistida en proyectos de investigación: para preetiquetar corpus y reducir el trabajo manual, con revisión humana posterior dado el riesgo de sobreajuste.
-- Servicio de inferencia ligero con Text Embeddings Inference: el tag `text-embeddings-inference` indica compatibilidad con el servidor de TEI, útil para desplegar clasificación de baja latencia en contenedores.
-- Prototipado docente o de evaluación interna: por su tamaño reducido y licencia Apache 2.0, sirve como ejemplo reproducible de fine-tuning de DistilBERT en un entorno formativo.
+- Clasificación de reseñas o comentarios en varios idiomas: el modelo puede etiquetar textos cortos en el pipeline `text-classification`, aprovechando el tokenizador multilingüe del base. Requiere verificar primero qué etiquetas produce, ya que no están documentadas.
+- Filtrado de contenido en pipelines de moderación: al ser un encoder pequeño (135M parámetros), puede ejecutarse en CPU con baja latencia para prefiltrar mensajes antes de un modelo mayor.
+- Enrutamiento de tickets de soporte: si el autor documenta las clases, el modelo podría asignar categorías a incidencias en distintos idiomas; hoy no es posible confirmar el esquema de salida.
+- Detección de spam o fraude en formularios: la arquitectura DistilBERT es adecuada para clasificación binaria de textos cortos con coste computacional bajo.
+- Punto de partida para fine-tuning propio: al estar bajo Apache 2.0 y sobre un base multilingüe conocido, sirve como inicialización para tareas de clasificación con datos propios.
+- Extracción de embeddings para búsqueda semántica: usando la salida del encoder sin la cabeza de clasificación, se pueden generar representaciones vectoriales para indexar documentos multilingües.
+- Evaluación académica de técnicas de ajuste fino: el historial de entrenamiento (2 épocas, 24 pasos, accuracy 1.0) es un ejemplo de sobreajuste en dataset pequeño que puede usarse como caso de estudio.
 
 ## Benchmarks y rendimiento
 
-El model-index del autor está vacío (`results: []`). Los únicos datos reportados son los de la model card durante el entrenamiento:
+El model-index del autor está vacío (`results: []`), por lo que no hay benchmarks oficiales publicados. La model card reporta métricas del conjunto de evaluación durante el entrenamiento:
 
-| Metrica | Valor | Epoca |
-|---|---|---|
-| Validation loss | 0,4395 | 1 |
-| Accuracy | 0,9792 | 1 |
-| Validation loss | 0,2847 | 2 |
-| Accuracy | 1,0 | 2 |
+| Metrica | Valor (epoca 2, paso 24) |
+|---|---|
+| Validation loss | 0.2833 |
+| Accuracy | 1.0 |
+| Precision (valid) | 1.0 |
+| Recall (valid) | 1.0 |
+| F1 (valid) | 1.0 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, GLUE, etc.) en la información disponible. La accuracy de 1,0 debe interpretarse con cautela: con ~192 ejemplos de entrenamiento y sin documentar el conjunto de evaluación, es compatible con un conjunto de validación muy pequeño o con fuga de datos.
+Estos valores corresponden a un conjunto de evaluación no documentado y a un entrenamiento de solo 24 pasos; no deben interpretarse como rendimiento generalizable. No se han publicado resultados de benchmarks estándar (MMLU, GLUE, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 540 MB para los pesos (135 M × 4 bytes) más overhead de activaciones; en fp16 alrededor de 270 MB.
-- Cabe holgadamente en cualquier GPU consumer, incluidas GTX 1650, RTX 3060, RTX 4090, así como en CPU.
-- GPU recomendadas para producción de alto throughput: T4, L4, A10G o A100; para lotes pequeños basta CPU con AVX2.
-- Opciones de despliegue: `transformers` con `pipeline("text-classification")`, Text Embeddings Inference (tag `text-embeddings-inference`), ONNX Runtime y servidores de inferencia compatibles con endpoints de Hugging Face.
-- Latencia y throughput estimados: no disponibles en la documentación; para un modelo de 135 M en GPU moderna se espera del orden de milisegundos por secuencia corta, pero no hay mediciones publicadas.
+- VRAM estimada: aproximadamente 270 MB en fp32 (135M parámetros × 4 bytes) y unos 135 MB en fp16/bf16, más overhead de activaciones para secuencias de hasta 512 tokens.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; funciona sin problema en RTX 3060, RTX 4090, A100 o H100.
+- Cabe en GPU de consumo y en CPU: es un modelo pequeño que puede ejecutarse en portátiles sin GPU dedicada.
+- Opciones de despliegue: `transformers` (pipeline `text-classification`), Text Embeddings Inference (el tag `text-embeddings-inference` está presente), ONNX Runtime, y exportación a llama.cpp no aplica porque no es un modelo generativo GGUF.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; por tamaño, se espera del orden de milisegundos por lote en GPU y decenas de milisegundos en CPU.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| svyatoslavna/dele_model | 135 M | 512 (estándar DistilBERT) | Clasificación de texto | Apache 2.0 | Hugging Face |
-| distilbert/distilbert-base-multilingual-cased | 135 M | 512 | Modelo base multilingüe | Apache 2.0 | Hugging Face |
-| bert-base-multilingual-cased | 178 M | 512 | Modelo base multilingüe | Apache 2.0 | Hugging Face |
-| xlm-roberta-base | 278 M | 512 | Modelo base multilingüe | MIT | Hugging Face |
+| `svyatoslavna/dele_model` | 135.326.210 | no disponible (base hasta 512) | Clasificacion de texto | Apache 2.0 | Hugging Face, 59 descargas |
+| `distilbert/distilbert-base-multilingual-cased` | ~135M | 512 tokens | Encoder multilingue (base) | Apache 2.0 | Hugging Face, ampliamente usado |
+| `bert-base-multilingual-cased` | ~178M | 512 tokens | Encoder multilingue (base) | Apache 2.0 | Hugging Face, muy usado |
+| `xlm-roberta-base` | ~278M | 512 tokens | Encoder multilingue (base) | MIT | Hugging Face, muy usado |
 
-La comparación se limita a modelos base de la misma familia, ya que no se conocen alternativas públicas específicas para clasificación de exámenes DELE. Frente a `distilbert-base-multilingual-cased`, este modelo añade una cabeza de clasificación entrenada, pero carece de documentación sobre el dominio y las etiquetas. `bert-base-multilingual-cased` y `xlm-roberta-base` ofrecen mejor rendimiento base en tareas multilingües según la literatura, a cambio de mayor tamaño.
+El modelo es una fina capa de ajuste sobre DistilBERT multilingüe; frente a los base, solo añade una cabeza de clasificación entrenada con datos desconocidos y métricas no verificables. No se dispone de comparativas de rendimiento con alternativas ajustadas a la misma tarea porque la tarea no está documentada.
 
 ## Limitaciones y advertencias
 
-- Dataset de entrenamiento no documentado: se desconoce el dominio exacto, el número de clases, el idioma de las etiquetas y la procedencia de los datos.
-- Tamaño de entrenamiento muy reducido (~192 ejemplos, 24 pasos): alto riesgo de sobreajuste y de que la accuracy de 1,0 no se generalice.
-- Sin conjunto de evaluación independiente ni benchmarks publicados; no hay evidencia de rendimiento fuera del conjunto de validación del propio autor.
-- Riesgo de sesgos heredados de DistilBERT multilingual y del corpus de fine-tuning, no evaluados.
-- Contexto limitado a 512 tokens: no apta para documentos largos sin troceado previo.
-- No es un modelo generativo: no debe usarse para tareas de generación, razonamiento o agentes.
-- Licencia Apache 2.0 permite uso comercial, pero la ausencia de documentación sobre el dataset de entrenamiento puede plantear dudas sobre la procedencia de los datos.
-- El repositorio ocupa 3,8 GB, muy por encima de lo esperado para 135 M de parámetros, lo que sugiere artefactos de entrenamiento (checkpoints, optimizer states) incluidos; conviene revisar el contenido antes de desplegar.
+- La model card no documenta la tarea, las etiquetas ni el dataset: no es posible saber qué clasifica el modelo sin inspeccionar el config y el tokenizer.
+- Accuracy 1.0, precision 1.0, recall 1.0 y F1 1.0 en un entrenamiento de 24 pasos indican sobreajuste o un conjunto de evaluación trivial; no son métricas fiables.
+- Riesgo alto de alucinación de etiquetas o de clasificaciones incorrectas fuera de la distribución de entrenamiento.
+- Sesgos desconocidos: al no documentarse el dataset, no se pueden evaluar sesgos de género, idioma o dominio.
+- Idiomas: el base es multilingüe, pero no se especifica en qué idiomas se entrenó la cabeza de clasificación.
+- Licencia Apache 2.0 permite uso comercial, pero la falta de documentación hace recomendable no desplegarlo en producción sin validación propia.
+- El repo de 3.8 GB es desproporcionado para un modelo de 135M parámetros; conviene revisar qué artefactos adicionales contiene antes de descargarlo.
+- No hay soporte documentado de generación, tool calling ni agentes; no debe usarse para tareas conversacionales.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/svyatoslavna/dele_model
 - Modelo base: https://huggingface.co/distilbert/distilbert-base-multilingual-cased
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información proporcionada.

@@ -2,92 +2,95 @@
 
 ## Resumen
 
-SZL-Ouroboros-Auditor-1.7B (nombre de visualización "Taripaq Ouroboros-Auditor-1.7B") es un adaptador LoRA/QLoRA publicado por SZL Holdings sobre el modelo base Qwen/Qwen3-1.7B. Se distribuye como repositorio PEFT (no como pesos completos) y está orientado a tareas de auditoría y evaluación dentro de la campaña interna "W28T9 resurrection" de la organización. Su nombre en quechua, "Taripaq", significa examinador o juez, lo que refleja el propósito declarado del adaptador.
+SZL-Ouroboros-Auditor-1.7B es un adaptador LoRA (rsLoRA, rango 8, alpha 16) publicado por SZL Holdings sobre el modelo base Qwen/Qwen3-1.7B, entrenado en QLoRA de 4 bits con el conjunto de datos propietario SZLHOLDINGS/verticals-sft-v1. No es un modelo completo, sino un adaptador PEFT que debe cargarse junto al modelo base para su uso; el repositorio tiene un tamano de 0,0 GB, coherente con un artefacto de adaptador y no con pesos completos.
 
-El entrenamiento se realizó con QLoRA en configuración rsLoRA (r=8, alpha=16) sobre las proyecciones q/k/v/o y gate/up/down, usando el dataset SZLHOLDINGS/verticals-sft-v1 (161 filas, 120 pasos, 5,74 épocas) en una NVIDIA RTX A6000. El modelo está pensado para generación de texto conversacional en el contexto de las herramientas de auditoría de SZL Holdings.
+El adaptador se presenta como parte de la campana interna "W28T9 resurrection" de SZL Holdings, con la etiqueta de familia "Taripaq · line F · F-auditor" y el nombre visible "Taripaq Ouroboros-Auditor-1.7B". El entrenamiento se realizo en una NVIDIA RTX A6000 (49140 MiB) durante 120 pasos, con una perdida de entrenamiento medida de 1,5379 y 161 filas de datos, lo que indica un ajuste muy acotado y de nicho.
 
-Su relevancia es limitada fuera de ese ecosistema: se trata de un adaptador pequeño, con métricas de evaluación muy reducidas (3 aciertos sobre 6 sondas) y sin datos publicados sobre idiomas, benchmarks estándar ni despliegue en producción. Resulta útil como ejemplo reproducible de un pipeline QLoRA con recibos de entrenamiento verificables, más que como modelo de propósito general.
+Su relevancia es limitada y de naturaleza experimental: la propia model card declara el estado como "MEASURED" y aclara explicitamente que no esta desplegado y que la finalizacion del entrenamiento no constituye aprobacion para despliegue. La evaluacion registrada es una bateria interna de 6 sondas con 3 aciertos, sin resultados de benchmarks publicos estandar.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3) con adaptador LoRA/rsLoRA acoplado |
-| Parámetros totales | 1,7B (modelo base Qwen3-1.7B; el adaptador añade un conjunto reducido de parámetros LoRA con r=8) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la información proporcionada (el entrenamiento usó max_seq 1536) |
-| Tipos de cuantización | Carga del base en 4 bits durante el entrenamiento (QLoRA); el adaptador se distribuye en safetensors |
+| Arquitectura | Adaptador LoRA (rsLoRA) sobre transformer Qwen/Qwen3-1.7B; rango 8, alpha 16, aplicado a q/k/v/o y gate/up/down |
+| Parametros totales | No disponible para el adaptador; el modelo base Qwen3-1.7B tiene 1,7B |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la model card; max_seq de entrenamiento 1536 |
+| Tipos de cuantizacion | Entrenado con QLoRA de 4 bits; cuantizaciones de inferencia no disponibles |
 | Idiomas soportados | No disponibles |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT; requiere cargar el base Qwen/Qwen3-1.7B) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (PEFT / LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador de bajo rango (LoRA con rsLoRA, r=8, alpha=16, semilla 20260721) aplicado sobre las proyecciones de atención q/k/v/o y las proyecciones MLP gate/up/down del transformer Qwen3-1.7B. El base se cargó en precisión de 4 bits (QLoRA) durante el ajuste. El dataset de instrucciones SZLHOLDINGS/verticals-sft-v1 contiene 161 filas; el entrenamiento se ejecutó durante 120 pasos con learning rate 1e-4, batch efectivo 2x4, longitud máxima de secuencia 1536 y 5,74 épocas, con una pérdida final registrada de 1,53795 en 131,6 segundos sobre una NVIDIA RTX A6000.
+El modelo es un adaptador PEFT de tipo LoRA en variante rsLoRA, con rango 8 y alpha 16, insertado en las proyecciones de atencion q/k/v/o y en las proyecciones del bloque feed-forward gate/up/down del transformer Qwen3-1.7B. El entrenamiento se realizo con QLoRA (carga del base en 4 bits), semilla 20260721, durante 120 pasos, con tasa de aprendizaje 1e-4, batch efectivo 2x4 y longitud maxima de secuencia 1536.
 
-No se documenta en la información disponible el uso de RLHF, DPO ni otras etapas de alineación posteriores al SFT. Tampoco se describen innovaciones técnicas propias más allá de la configuración QLoRA/rsLoRA estándar. El repositorio incluye recibos de entrenamiento (training_receipt.json y training_receipt.unsloth.json) que verifican las métricas declaradas.
+Los datos provienen de SZLHOLDINGS/verticals-sft-v1 (fichero train.jsonl, sha256 78212631b3c072b3...), con 161 filas y 5,74 epocas completadas. La perdida de entrenamiento medida fue 1,53795 y el tiempo de ejecucion 131,6 segundos en una RTX A6000. No se documenta RLHF, DPO ni tecnicas de decodificacion especulativa; el alcance del ajuste es un SFT muy pequeno sobre un dominio vertical no especificado.
 
 ## Capacidades
 
-- Generación de texto conversacional en el estilo del modelo base Qwen3-1.7B.
-- Auditoría y evaluación de respuestas dentro del conjunto de sondas "estate battery" (3 preguntas respondibles y 3 no respondibles).
-- Razonamiento básico y respuesta a instrucciones heredados del base Qwen3.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada (dependerá del base Qwen3).
-- Soporte de agentes y razonamiento multi-paso: no documentado para este adaptador.
-- Capacidades multilingües: no disponibles.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles en la información proporcionada.
+- Generacion de texto conversacional, segun el pipeline declarado (text-generation, conversational).
+- Herencia de las capacidades del base Qwen3-1.7B, incluidas etiquetas think del modelo base; el adaptador no documenta cambios sobre ellas.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponibles (el campo de idiomas no esta cumplimentado).
+- Capacidades especiales (vision, audio): no disponibles.
+- Funcion declarada de "auditor" dentro de la familia Taripaq/F-auditor, sin especificacion tecnica de la tarea.
 
 ## Casos de uso
 
-- Auditoría de respuestas en pipelines internos de SZL Holdings: el adaptador está entrenado específicamente para distinguir preguntas respondibles de no respondibles en el conjunto "estate battery", por lo que puede integrarse como filtro de calidad en flujos de generación.
-- Evaluación reproducible de adaptadores QLoRA: el repositorio incluye recibos de entrenamiento y evaluación con hashes verificables, útil como plantilla para experimentos de ajuste fino con trazabilidad.
-- Clasificación de consultas como respondibles o no respondibles: el formato de sondas del conjunto de evaluación sugiere su uso como discriminador binario en sistemas de enrutamiento de preguntas.
-- Prototipado rápido de asistentes conversacionales sobre Qwen3-1.7B: al ser un adaptador PEFT, se puede cargar sobre el base en una GPU de gama media para experimentar con estilos de respuesta específicos.
-- Investigación sobre técnicas rsLoRA: el adaptador documenta una configuración concreta (r=8, alpha=16, seed fija) que puede servir como referencia reproducible en estudios comparativos de LoRA.
-- Base para ajustes incrementales: al estar separado del modelo base, permite aplicar el adaptador y continuar el ajuste con nuevos datos sin redistribuir los pesos completos.
+- Evaluacion de adaptadores PEFT: el repositorio sirve como ejemplo reproducible de un flujo QLoRA con recibos de entrenamiento (training_receipt.json) para auditar trazabilidad de experimentos.
+- Prototipado de asistentes de dominio vertical: al ser un adaptador sobre Qwen3-1.7B, puede cargarse en entornos de investigacion para probar comportamiento conversacional especializado sin desplegar un modelo completo nuevo.
+- Experimentacion academica con rsLoRA: permite estudiar el efecto de rango 8 y alpha 16 en tareas de SFT con pocos datos (161 filas).
+- Validacion de pipelines de auditoria de modelos: los ficheros de recibos y la bateria de sondas internas pueden reutilizarse como plantilla para verificar afirmaciones de model cards.
+- Integracion en entornos de bajo consumo: al combinarse con el base de 1,7B, puede ejecutarse en GPU de consumo para pruebas de concepto, siempre que se acepte el estado no desplegado.
+- Base para ajustes posteriores: el adaptador puede servir como punto de partida para experimentos de continuacion de entrenamiento en el mismo dominio vertical.
 
 ## Benchmarks y rendimiento
 
-| Conjunto de evaluación | Resultado | Pérdida | Filas | Tiempo de ejecución |
-|---|---|---|---|---|
-| Estate battery (3 respondibles + 3 no respondibles) | 3/6 | 1,53795 | 16 | No disponible |
+| Conjunto de evaluacion | Resultado | Notas |
+|---|---|---|
+| Estate battery (6 sondas internas) | 3/6 (pass=3, n=6) | Medido en NVIDIA RTX A6000; 3 sondas respondibles |
+| Perdida de entrenamiento | 1,53795 | 120 pasos, 161 filas, 5,74 epocas |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el base Qwen3-1.7B en fp16 ocupa aproximadamente 3,4 GB; en 4 bits, en torno a 1,2 GB. El adaptador LoRA añade una cantidad mínima de memoria (decenas de MB).
-- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para el base en cuantización de 4 bits; RTX 3060, RTX 4060, RTX 4090 o superiores son suficientes.
-- Cabe en GPU de consumo: sí, en tarjetas con 6 GB o más de VRAM (por ejemplo, RTX 3060 6 GB, RTX 4060 8 GB) usando cuantización de 4 bits.
-- Opciones de despliegue: el adaptador se carga con la librería PEFT sobre el base; para servir el modelo combinado se puede usar vLLM, TGI o llama.cpp tras fusionar el adaptador con el base. No se documenta compatibilidad directa con Ollama.
-- Latencia y throughput estimados: no disponibles. El entrenamiento se ejecutó en 131,6 s sobre RTX A6000, pero no hay datos de inferencia.
+- VRAM estimada para inferencia: no disponible para el adaptador; el base Qwen3-1.7B en 4 bits requiere aproximadamente 1-2 GB y en fp16 en torno a 3,5-4 GB, segun estimaciones habituales no confirmadas en la ficha.
+- GPU recomendadas: el entrenamiento se realizo en NVIDIA RTX A6000 (49140 MiB); para inferencia no se documentan GPU recomendadas.
+- GPU de consumo: por el tamano del base (1,7B), es probable que quepa en GPU de consumo con cuantizacion, pero no hay datos confirmados en la informacion proporcionada.
+- Opciones de despliegue: la libreria declarada es peft; no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| SZL-Ouroboros-Auditor-1.7B | 1,7B + adaptador LoRA r=8 | No disponible | Apache 2.0 | Hugging Face (PEFT, 147 descargas) |
-| Qwen/Qwen3-1.7B (base) | 1,7B | No disponible | Apache 2.0 | Hugging Face |
-| Adaptadores LoRA genéricos sobre Qwen3-1.7B | Variable | Depende del base | Variable | Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SZL-Ouroboros-Auditor-1.7B | Adaptador sobre 1,7B | No disponible (max_seq 1536 en entrenamiento) | 3/6 en bateria interna; sin benchmarks publicos | apache-2.0 | Hugging Face (185 descargas) |
+| Qwen/Qwen3-1.7B (base) | 1,7B | No disponible en esta ficha | No disponible en esta ficha | No disponible en esta ficha | Hugging Face |
+| Otros adaptadores LoRA sobre Qwen3-1.7B | Variable | Variable | No disponible | Variable | Hugging Face |
 
-El adaptador no presenta ventajas documentadas frente al base Qwen3-1.7B en benchmarks públicos; su única especialización declarada es el conjunto "estate battery", con un resultado de 3/6 que no permite comparaciones concluyentes con alternativas.
+No se dispone de datos suficientes para una comparativa cuantitativa con alternativas concretas; los modelos comparables se indican de forma generica.
 
 ## Limitaciones y advertencias
 
-- El modelo no está desplegado en producción según la propia model card ("Not deployed; training completion is not deployment approval").
-- Evaluación muy reducida: solo 6 sondas (3 respondibles y 3 no respondibles) con 3 aciertos, insuficiente para validar robustez.
-- Sesgos conocidos: no disponibles en la información proporcionada; hereda los del base Qwen3-1.7B.
-- Riesgo de alucinación: no evaluado específicamente; al ser un adaptador sobre un modelo de 1,7B, el riesgo es comparable al del base.
-- Limitaciones de contexto e idioma: no documentadas; el entrenamiento usó max_seq 1536, lo que no garantiza el contexto efectivo del base.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo base Qwen3-1.7B (también Apache 2.0 según la información disponible).
-- El repositorio tiene tamaño 0,0 GB y solo contiene el adaptador; es imprescindible descargar el base para su uso.
-- El campo "publication_eligible" aparece como UNKNOWN en la model card, lo que indica que la propia organización no ha confirmado su elegibilidad para publicación externa.
+- Estado declarado como MEASURED y no desplegado: la propia model card indica que la finalizacion del entrenamiento no constituye aprobacion para despliegue.
+- Entrenamiento muy acotado: 161 filas y 120 pasos, con una bateria de evaluacion de solo 6 sondas y 3 aciertos; el riesgo de sobreajuste y de comportamiento fragil fuera del dominio es alto.
+- Sesgos conocidos: no documentados.
+- Riesgo de alucinacion: no evaluado en la informacion proporcionada.
+- Limitaciones de contexto e idioma: la longitud de contexto de inferencia y los idiomas soportados no estan documentados.
+- Restricciones de licencia: apache-2.0, sin restricciones comerciales adicionales documentadas, pero el uso en produccion no esta respaldado por evaluaciones publicas.
+- Caveat de produccion: al ser un adaptador PEFT, requiere cargar el base Qwen3-1.7B y la libreria peft; el tamano del repo (0,0 GB) confirma que no contiene pesos completos.
+- Nomenclatura y trazabilidad: el nombre visible (Taripaq) es solo de presentacion y el identificador del repositorio no ha cambiado; la campana interna W28T9 no tiene documentacion publica adicional en la informacion disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/SZLHOLDINGS/SZL-Ouroboros-Auditor-1.7B
 - Repositorio fuente: https://github.com/szl-holdings/ouroboros
-- Organización en Hugging Face: https://huggingface.co/SZLHOLDINGS
+- Organizacion en Hugging Face: https://huggingface.co/SZLHOLDINGS
+- GitHub de la organizacion: https://github.com/szl-holdings
 - Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
 - Dataset: https://huggingface.co/datasets/SZLHOLDINGS/verticals-sft-v1
-- Repositorio de la organización: https://github.com/szl-holdings
+- Recibos de entrenamiento: https://huggingface.co/SZLHOLDINGS/SZL-Ouroboros-Auditor-1.7B/blob/369b01dab90c7285383815284180b67c66845459/training_receipt.json
+- Evaluacion interna: https://huggingface.co/SZLHOLDINGS/SZL-Ouroboros-Auditor-1.7B/blob/369b01dab90c7285383815284180b67c66845459/evaluations/estate-battery-6probe.json

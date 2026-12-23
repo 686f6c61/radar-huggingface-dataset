@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "AyedaOk/darktable-sam3",
+  "slug": "ayedaok-darktable-sam3",
+  "author": "AyedaOk",
+  "url": "https://huggingface.co/AyedaOk/darktable-sam3",
+  "created_at": "2026-06-20T04:27:44.000Z",
+  "updated_at": "2026-12-23T01:48:15.000Z",
+  "license": "sam-license",
+  "license_family": "unknown",
+  "pipeline_tag": "image-segmentation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "darktable",
+    "onnx",
+    "sam3",
+    "image-segmentation",
+    "en",
+    "arxiv:2511.16719",
+    "base_model:facebook/sam3",
+    "base_model:finetune:facebook/sam3",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 2,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 2154286868,
+  "storage_human": "2.2 GB",
+  "context_length": null,
+  "base_model": "facebook/sam3",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

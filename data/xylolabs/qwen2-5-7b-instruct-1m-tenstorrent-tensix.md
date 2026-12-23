@@ -2,105 +2,105 @@
 
 ## Resumen
 
-Xylolabs/Qwen2.5-7B-Instruct-1M-Tenstorrent-Tensix es una cuantizacion de Qwen2.5-7B-Instruct-1M, el modelo instructivo de 7.000 millones de parametros de Alibaba Qwen con ventana de contexto extendida a 1 millon de tokens, adaptada especificamente para su ejecucion en aceleradores Tenstorrent Tensix (Blackhole y Wormhole) mediante el stack tt-metal/ttnn. El trabajo lo firma Xylolabs, un proyecto comunitario independiente no afiliado a Tenstorrent Inc., y publica los pesos en formato de tiles Tensix empaquetados.
+Qwen2.5-7B-Instruct-1M-Tenstorrent-Tensix es una version cuantizada del modelo Qwen/Qwen2.5-7B-Instruct-1M, publicada por Xylolabs y empaquetada especificamente para aceleradores Tenstorrent Tensix (NPUs Blackhole y Wormhole). El modelo base es un transformer decoder-only de 7.000 millones de parametros con una ventana de contexto extendida a 1 millon de tokens, orientado a generacion de texto e instrucciones en ingles.
 
-El modelo resuelve un problema muy concreto: llevar un LLM de 7B con contexto de 1M a hardware de inferencia no-GPU con presupuesto de memoria reducido, aplicando cuantizacion en bloque de punto flotante (block floating point, BFP) con los formatos nativos bfloat4_b y bfloat8_b del Tensix. Se ofrecen dos variantes empaquetadas: BFP4 (MLP en bfloat4_b, atencion en bfloat8_b, resto en bf16, 6,269 GB) y BFP8 (atencion y MLP en bfloat8_b, resto en bf16, 9,121 GB), con divergencias medidas frente a BF16 de 0,03451 y 0,00154 en KL medio respectivamente.
+La aportacion principal de esta variante es el formato de pesos: tiles empaquetados de 32x32 en block floating point (bfloat4_b y bfloat8_b) que se cargan mediante el runtime `tensix-runner` o se desempaquetan a BF16 con `tensix-bfp-gptq`. Se ofrecen dos carpetas: BFP4 (6,269 GB empaquetados, KL medio de 0,03451 frente a BF16) y BFP8 (9,121 GB, KL medio de 0,00154), lo que permite elegir entre eficiencia de memoria y fidelidad numerica.
 
-Es relevante para desarrolladores que evaluan despliegues de LLM en silicio alternativo a NVIDIA/AMD: demuestra un pipeline completo de cuantizacion post-entrenamiento orientado a la disposicion de memoria de un NPU concreto (tiles Tensix), con herramientas de ejecucion y desempaquetado publicadas. La licencia es Apache 2.0, heredada del modelo base.
+Es relevante ahora porque demuestra que un modelo de 7B con contexto de 1M puede ejecutarse en hardware NPU no convencional con consumo medido de 75,9 W en un solo chip Blackhole p300c y 59,07 tok/s en decodificacion, una alternativa de bajo consumo frente a GPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen2.5), cuantizado en tiles Tensix |
-| Parametros totales | 7.000 millones (modelo base Qwen2.5-7B-Instruct-1M) |
+| Arquitectura | Transformer decoder-only (modelo base Qwen2.5-7B-Instruct-1M) |
+| Parametros totales | 7B (modelo base) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 1.000.000 tokens (heredada del modelo base) |
-| Tipos de cuantizacion | bfloat4_b, bfloat8_b (block floating point), bf16 para capas residuales |
-| Idiomas soportados | en (etiqueta de la model card; el modelo base Qwen2.5 soporta multiples idiomas) |
+| Longitud de contexto | 1M tokens (modelo base) |
+| Tipos de cuantizacion | Block floating point: bfloat4_b (MLP), bfloat8_b (atencion), resto BF16; carpetas bfp4-packed y bfp8-packed |
+| Idiomas soportados | en (etiqueta oficial); la evaluacion KL incluye texto en ingles y coreano |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Tiles Tensix empaquetados (tensix_pack.json, quant4.json); safetensors en el repo |
-| Tamano del repo | 13,2 GB |
-| Variante BFP4 | 6,269 GB empaquetado; KL medio 0,03451 frente a BF16 |
-| Variante BFP8 | 9,121 GB empaquetado; KL medio 0,00154 frente a BF16 |
-| Hardware objetivo | Tenstorrent Tensix (Blackhole, Wormhole) via tt-metal/ttnn |
-| Herramienta de ejecucion | tensix-runner (commit e4361257 o superior) |
-| Herramienta de cuantizacion/desempaquetado | tensix-bfp-gptq |
+| Formato de pesos | safetensors empaquetados en tiles 32x32 (`tensix_pack.json`, `quant4.json`); desempaquetable a BF16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen2.5-7B-Instruct-1M es un transformer denso de 7.000 millones de parametros entrenado por Alibaba Qwen, con ajuste instructivo y una ventana de contexto extendida a 1 millon de tokens mediante tecnicas de escalado de contexto (RoPE con factores de escala y entrenamiento en secuencias largas). Los detalles exactos de composicion del dataset, numero de tokens de entrenamiento y si hubo RLHF/DPO no se especifican en la informacion proporcionada; corresponden al modelo base y no a esta cuantizacion.
+El modelo base Qwen2.5-7B-Instruct-1M es un transformer decoder-only de 7B parametros afinado para instrucciones, con extension de contexto hasta 1 millon de tokens. Sobre ese checkpoint, Xylolabs aplica una cuantizacion post-entrenamiento a block floating point orientada a los kernels Tensix: los pesos se organizan en tiles de 32x32 y se cuantizan con formatos bfloat4_b y bfloat8_b segun el modulo.
 
-La contribucion de Xylolabs es exclusivamente de cuantizacion post-entrenamiento: aplica block floating point con formatos nativos del Tensix (bfloat4_b, bfloat8_b) usando un procedimiento tipo GPTQ (el repo se llama tensix-bfp-gptq). La asignacion de precision es selectiva: en BFP4, las capas MLP van en bfloat4_b, la atencion en bfloat8_b y el resto en bf16; en BFP8, atencion y MLP van en bfloat8_b y el resto en bf16. Los pesos se almacenan como tiles Tensix empaquetados para que el runtime tt-metal/ttnn los cargue directamente sin reordenaciones costosas. La calidad de la cuantizacion se evalua con divergencia KL media frente a BF16 sobre 16.184 posiciones de texto en ingles y coreano (WikiText-2 test y Wikipedia en coreano).
+En la carpeta BFP4, las capas MLP usan bfloat4_b, la atencion usa bfloat8_b y el resto de pesos permanece en BF16. En BFP8, tanto atencion como MLP usan bfloat8_b y el resto queda en BF16. La fidelidad se mide con divergencia KL frente al modelo BF16 sobre 16.184 posiciones de texto en ingles y coreano (WikiText-2 test y Wikipedia en coreano): 0,03451 para BFP4 y 0,00154 para BFP8. El runtime `tensix-runner` (v0.2.0 o superior) implementa Dual-Chunk Attention para manejar el contexto largo.
 
 ## Capacidades
 
-- Generacion de texto en ingles con calidad cercana al modelo base en BFP8 y degradacion moderada en BFP4.
-- Razonamiento multi-paso y seguimiento de instrucciones, heredados de Qwen2.5-7B-Instruct.
-- Generacion de codigo y matematicas, segun las capacidades del modelo base Qwen2.5-7B-Instruct.
-- Contexto largo de hasta 1 millon de tokens, apto para resumen y recuperacion sobre documentos extensos.
-- Soporte de tool calling / function calling segun el formato de chat de Qwen2.5-Instruct (no se documenta en la model card de la cuantizacion).
-- Capacidades multilingues del modelo base (Qwen2.5 cubre decenas de idiomas), aunque la model card etiqueta solo "en".
-- No se documentan capacidades de vision, audio ni modo de razonamiento explicito en la informacion disponible.
+- Generacion de texto e instrucciones en ingles, heredadas del checkpoint Instruct base.
+- Ventana de contexto de 1M tokens en el modelo base, adecuada para documentos largos.
+- Razonamiento multi-turno y seguimiento de instrucciones (variante Instruct).
+- Capacidad de codigo y matematicas heredada de Qwen2.5-7B-Instruct (no se documentan benchmarks especificos en esta ficha).
+- Ejecucion en NPUs Tenstorrent Tensix mediante `tensix-runner`, con modo trazado y modo eager (coincidencia exacta greedy 32/32 entre eager y trazado).
+- Desempaquetado a BF16 mediante `tensix-bfp-gptq` para uso fuera del runtime Tensix.
+- No se documenta soporte de tool calling, agentes, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Inferencia en aceleradores Tenstorrent: despliegue de un LLM instructivo de 7B en placas Blackhole o Wormhole usando tensix-runner, aprovechando los formatos BFP nativos para reducir el uso de memoria del NPU.
-- Procesamiento de documentos largos: analisis, resumen y preguntas sobre contratos, informes o bases de codigo de cientos de miles de tokens gracias a la ventana de 1M del modelo base.
-- Asistentes de codigo en entornos con hardware no-GPU: generacion y explicacion de codigo en pipelines internos donde se prefiere silicio Tenstorrent por consumo o disponibilidad.
-- Evaluacion de cuantizacion en produccion: uso de las dos variantes (BFP4 y BFP8) para medir el compromiso entre huella de memoria (6,3 GB frente a 9,1 GB) y fidelidad (KL 0,0345 frente a 0,0015) antes de fijar una configuracion.
-- Chatbot de atencion al cliente con contexto acumulado: conversaciones multi-turno con historial extenso, aprovechando el contexto de 1M y el ajuste instructivo del base.
-- Investigacion en cuantizacion BFP: referencia reproducible para estudiar el impacto de bfloat4_b y bfloat8_b en capas MLP y de atencion, con metricas KL publicadas sobre ingles y coreano.
-- Generacion aumentada por recuperacion (RAG) sobre corpus grandes: insercion de muchos fragmentos recuperados en un unico prompt sin truncar.
+- Inferencia de bajo consumo en servidores con NPU Tenstorrent: el modelo BFP4 corre en un solo chip Blackhole p300c con 75,9 W de consumo de placa y 59,07 tok/s en `tg128`, util para despliegues donde la eficiencia energetica es prioritaria.
+- Procesamiento de documentos muy largos: el contexto de 1M tokens del modelo base permite resumir o consultar contratos, informes o libros completos en una sola pasada sin troceado.
+- Escalado horizontal en QuietBox 2: con dos chips se alcanzan 7.087,96 tok/s en prefill (`pp512`) y 77,72 tok/s en decodificacion, adecuado para servir varios usuarios concurrentes en un nodo.
+- Prototipado en hardware abierto: `tensix-runner` v0.2.0 o superior carga las carpetas empaquetadas directamente, lo que simplifica experimentar con modelos de 7B en plataformas Tensix.
+- Evaluacion comparativa de cuantizacion: las dos carpetas (BFP4 y BFP8) permiten medir el compromiso entre memoria (6,269 GB frente a 9,121 GB) y fidelidad (KL 0,03451 frente a 0,00154) en tareas reales.
+- Integracion en pipelines de generacion de texto en ingles: el checkpoint Instruct base sirve para resumen, redaccion y respuesta a preguntas, siempre que el entorno de ejecucion sea compatible con el formato empaquetado o se desempaquete a BF16.
 
 ## Benchmarks y rendimiento
 
-La model card publica unicamente metricas de fidelidad de cuantizacion (divergencia KL media frente a BF16 sobre 16.184 posiciones de WikiText-2 test y Wikipedia en coreano):
+Rendimiento medido en un chip Tenstorrent Blackhole p300c (QuietBox 2, `tensix-runner` de 2026-12-21, decodificacion trazada de usuario unico, mediana de 3 ejecuciones):
 
-| Variante | Formatos | Tamano empaquetado (GB) | KL medio vs BF16 |
-|---|---|---|---|
-| Xylolabs BFP4 | MLP bfloat4_b; atencion bfloat8_b; resto bf16 | 6,269 | 0,03451 |
-| Xylolabs BFP8 | Atencion y MLP bfloat8_b; resto bf16 | 9,121 | 0,00154 |
+| Carpeta | Chips | pp512 (tok/s) | tg128 d0 (tok/s) | tg128 d4096 (tok/s) | tg512 (tok/s) | Potencia de placa | Energia |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `bfp4-packed/` | 1 | 4.309,19 | 59,07 | 54,72 | 59,61 | 75,9 W | 1,273 J/tok |
+| `bfp4-packed/` | 2 | 7.087,96 | 77,72 | 70,91 | - | - | - |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card remite a un archivo BENCHMARKS.md del repositorio para comparativas adicionales, no incluido en los datos proporcionados.
+Fidelidad numerica frente a BF16 (KL medio sobre 16.184 posiciones de ingles y coreano):
+
+| Carpeta | Tamano empaquetado (GB) | KL medio a BF16 |
+|---|---:|---:|
+| `bfp4-packed/` | 6,269 | 0,03451 |
+| `bfp8-packed/` | 9,121 | 0,00154 |
+
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: NPUs Tenstorrent Tensix (Blackhole y Wormhole); no es un modelo para GPU NVIDIA/AMD en su formato empaquetado.
-- Huella de memoria: 6,269 GB para BFP4 y 9,121 GB para BFP8 en pesos empaquetados, mas memoria de activaciones y KV cache; con contexto de 1M tokens la KV cache domina el consumo y no se documenta su tamano.
-- No cabe en GPU de consumo en formato Tensix; para GPU habria que desempaquetar a BF16 con tensix-bfp-gptq y usar el modelo base Qwen2.5-7B-Instruct-1M (aproximadamente 15 GB en BF16, o menos con cuantizaciones GGUF del base).
-- Opciones de despliegue: tensix-runner (commit e4361257 o superior) sobre tt-metal/ttnn; tt-forge aparece como tag del repo.
-- Desempaquetado a BF16: python -m tensix_bfp.packed unpack con tensix-bfp-gptq.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Hardware objetivo: NPUs Tenstorrent Tensix (Blackhole p300c; la model card menciona tambien Wormhole como marca registrada, aunque las mediciones son en Blackhole).
+- Memoria: los pesos empaquetados ocupan 6,269 GB (BFP4) o 9,121 GB (BFP8); el repo completo suma 13,2 GB.
+- Rendimiento en un chip Blackhole p300c: 4.309,19 tok/s en `pp512` y 59,07 tok/s en `tg128` con BFP4.
+- Rendimiento en dos chips: 7.087,96 tok/s en `pp512` y 77,72 tok/s en `tg128` con BFP4.
+- Consumo: 75,9 W de placa y 1,273 J/tok en un chip con BFP4.
+- Despliegue: `tensix-runner` v0.2.0 o superior (Dual-Chunk Attention); descarga con `hf download` incluyendo `bfp4-packed/*`.
+- Desempaquetado a BF16: `tensix-bfp-gptq`.
+- No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, ni requisitos de VRAM en GPU consumer.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / hardware | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Plataforma | Notas |
 |---|---|---|---|---|---|
-| Xylolabs/Qwen2.5-7B-Instruct-1M-Tenstorrent-Tensix (BFP4/BFP8) | 7B | 1M | Tiles Tensix (bfloat4_b/bfloat8_b); NPU Tenstorrent | Apache 2.0 | Hugging Face, 112 descargas |
-| Qwen/Qwen2.5-7B-Instruct-1M (base) | 7B | 1M | safetensors BF16; GPU/CPU | Apache 2.0 | Hugging Face, ampliamente usado |
-| Qwen2.5-7B-Instruct (sin 1M) | 7B | 128K | safetensors, GGUF; GPU/CPU | Apache 2.0 | Hugging Face |
-| Cuantizaciones GGUF de Qwen2.5-7B-Instruct-1M (p. ej. Q4_K_M) | 7B | 1M | GGUF; llama.cpp en CPU/GPU | Apache 2.0 | Comunidad |
+| Xylolabs/Qwen2.5-7B-Instruct-1M-Tenstorrent-Tensix | 7B | 1M | Apache 2.0 | Tenstorrent Tensix (BFP4/BFP8) | 6,269-9,121 GB empaquetados; 59,07 tok/s en 1 chip Blackhole p300c |
+| Qwen/Qwen2.5-7B-Instruct-1M | 7B | 1M | Apache 2.0 | GPU/CPU (BF16) | Modelo base sin cuantizar; referencia de fidelidad (KL 0) |
+| Qwen2.5-7B-Instruct (sin 1M) | 7B | 128K (segun version estandar) | Apache 2.0 | GPU/CPU | Mismo tamano, contexto menor; no disponible en la informacion proporcionada para esta ficha |
 
-La diferencia clave frente a las alternativas es el backend: esta cuantizacion solo es directamente ejecutable en NPUs Tenstorrent, mientras que el base y las GGUF cubren GPU y CPU. En fidelidad, BFP8 (KL 0,00154) es practicamente indistinguible de BF16; BFP4 (KL 0,03451) sacrifica mas calidad a cambio de un 31 % menos de memoria empaquetada.
+No se dispone de datos de benchmarks de calidad para comparar directamente con alternativas; la unica comparacion cuantitativa documentada es la divergencia KL frente al modelo base BF16.
 
 ## Limitaciones y advertencias
 
-- Dependencia de hardware: los pesos empaquetados solo se cargan con tensix-runner sobre Tensix; no son utilizables directamente en vLLM, llama.cpp, Ollama o TGI.
-- Requiere una version minima concreta de tensix-runner (e4361257 o superior); versiones anteriores pueden no interpretar los tiles.
-- La variante BFP4 introduce una divergencia KL de 0,03451 frente a BF16, que puede degradar tareas sensibles a precision (matematicas, codigo, hechos raros); BFP8 es la opcion conservadora.
-- La metrica KL se midio solo sobre 16.184 posiciones de ingles y coreano; no hay evaluacion de tareas ni de contextos cercanos a 1M tokens.
-- La model card etiqueta el idioma como "en" aunque el base es multilingue; el soporte real de otros idiomas tras la cuantizacion no esta verificado.
-- Riesgo de alucinacion inherente al modelo base Qwen2.5-7B-Instruct, no mitigado por la cuantizacion.
-- Proyecto comunitario independiente: no esta afiliado, respaldado ni patrocinado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.
-- Licencia Apache 2.0 con cambios documentados en NOTICE; el uso comercial esta permitido, pero conviene revisar el NOTICE por si impone atribuciones adicionales.
-- Con 112 descargas y 0 likes, el modelo tiene muy poca validacion comunitaria; conviene probarlo en el caso de uso concreto antes de adoptarlo en produccion.
-- El contexto de 1M tokens implica un consumo de KV cache muy elevado que no se cuantifica en la informacion disponible; el presupuesto de memoria del NPU puede limitar la longitud efectiva.
+- Idioma: la etiqueta oficial es solo `en`; la evaluacion KL incluye coreano, pero no se garantiza calidad multilingue en produccion.
+- Fidelidad numerica: BFP4 introduce una divergencia KL media de 0,03451 frente a BF16, que puede degradar tareas sensibles a precision; BFP8 reduce el KL a 0,00154 a costa de mayor memoria.
+- Riesgo de alucinacion: heredado del modelo base Qwen2.5-7B-Instruct-1M; no se documentan mitigaciones adicionales.
+- Sesgos: no se documentan analisis de sesgo en la informacion disponible.
+- Licencia: Apache 2.0 permite uso comercial, pero el proyecto es una iniciativa comunitaria independiente no afiliada a Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas registradas de Tenstorrent Inc.
+- Dependencia de runtime: requiere `tensix-runner` v0.2.0 o superior para cargar los pesos empaquetados; fuera de Tensix es necesario desempaquetar a BF16 con `tensix-bfp-gptq`.
+- Sin soporte documentado de tool calling, agentes, vision ni audio en esta variante.
+- No se han publicado benchmarks de calidad estandar (MMLU, HumanEval, GSM8K) para esta cuantizacion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/Qwen2.5-7B-Instruct-1M-Tenstorrent-Tensix
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct-1M
-- Repositorio tensix-runner: https://github.com/XylolabsInc/tensix-runner
-- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Benchmarks del autor: https://huggingface.co/Xylolabs/Qwen2.5-7B-Instruct-1M-Tenstorrent-Tensix/blob/main/BENCHMARKS.md
+- Guia de ejecucion (Model Zoo): https://modelzoo.xylolabs.com/m/qwen2.5-7b-instruct-1m-tenstorrent-tensix/
+- Runtime tensix-runner: https://github.com/XylolabsInc/tensix-runner
+- Herramienta tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Benchmarks detallados: https://huggingface.co/Xylolabs/Qwen2.5-7B-Instruct-1M-Tenstorrent-Tensix/blob/main/BENCHMARKS.md

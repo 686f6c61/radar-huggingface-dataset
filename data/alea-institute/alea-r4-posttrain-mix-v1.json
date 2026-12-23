@@ -1,0 +1,71 @@
+{
+  "schema": 2,
+  "id": "alea-institute/alea-r4-posttrain-mix-v1",
+  "slug": "alea-institute-alea-r4-posttrain-mix-v1",
+  "author": "alea-institute",
+  "url": "https://huggingface.co/alea-institute/alea-r4-posttrain-mix-v1",
+  "created_at": "2026-12-23T02:50:53.000Z",
+  "updated_at": "2026-12-23T02:55:03.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "qwen3_moe",
+    "dataset:alea-institute/alea-posttrain-mix-v1",
+    "base_model:alea-institute/alea-r4-3B-A0.7B-Base-ckpts",
+    "base_model:finetune:alea-institute/alea-r4-3B-A0.7B-Base-ckpts",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 3357500672,
+  "parameters_human": "3.36B",
+  "storage_bytes": 13347320128,
+  "storage_human": "13.3 GB",
+  "context_length": null,
+  "base_model": "alea-institute/alea-r4-3B-A0.7B-Base-ckpts",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "tables de bureau, mobilier de collectivité - Alea",
+      "url": "https://www.aleaoffice.com/fr/",
+      "snippet": "Depuis 1972, Alea est une entreprise de mobilier de bureau spécialisée dans les solutions design pour l’ameublement contract 100% …Read more"
+    },
+    {
+      "title": "MathALÉA – Exercices de maths interactifs, automatismes et annales",
+      "url": "https://www.mathalea.fr/alea/",
+      "snippet": "Nov 7, 2026 · Des milliers d'exercices corrigés à données aléatoires pour tout le collège et le lycée, des annales de brevet et de …Read more"
+    },
+    {
+      "title": "Office furniture: office tables, contract furniture | Alea",
+      "url": "https://www.aleaoffice.com/en/",
+      "snippet": "Since 1972 Alea has been an office furniture company focused on contract design solutions 100% made in Italy."
+    },
+    {
+      "title": "Aléa · Dofus roguelite, client custom 3.0 et monde ouvert",
+      "url": "https://aleaonline.com/",
+      "snippet": "Client custom 3.0. Monde ouvert. Dofus roguelite. Jouable dans le navigateur, sur mobile, Windows et macOS."
+    },
+    {
+      "title": "Award-winning casino aggregator & game API integration - Alea",
+      "url": "https://www.alea.com/en/",
+      "snippet": "Mar 15, 2016 · Alea Play provides a one-stop modern solution for all casinos. Go further into your markets and unlock player …Read more"
+    }
+  ]
+}

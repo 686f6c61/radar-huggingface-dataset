@@ -2,106 +2,121 @@
 
 ## Resumen
 
-Krama Khmer ASR es un modelo de reconocimiento automático del habla (ASR) especializado en jemer (camboyano), desarrollado por el usuario Nukthean y publicado bajo licencia Apache-2.0. Se construye sobre la torre de audio de `google/embeddinggemma-2` y añade un lector CTC bidireccional con RoPE y un decodificador causal de 3 capas que actúa como rescorer, con un total de 345.000.672 parámetros. Su objetivo es ofrecer transcripción de voz a texto en jemer de alta precisión en entornos offline, tanto en CPU como en GPU y navegador.
+Krama Khmer ASR v3 (`krama-asr-khmer`) es un modelo de reconocimiento automático del habla (ASR) para jemer, desarrollado por el usuario Nukthean y publicado bajo licencia Apache 2.0. Se trata de un ajuste fino de `google/embeddinggemma-2` (el encoder de audio del modelo base) al que se añaden un lector CTC bidireccional de 6 capas con RoPE y un decodificador causal de jemer de 3 capas, sumando 345 millones de parámetros totales y un vocabulario de 4.096 tokens.
 
-El modelo se entrena sobre un corpus propio de 1.568,77 horas repartidas en 8 dominios (DDD, NXKMER, Slang, FLEURS, iAny, OpenSLR-42, MPWT y GRKPP), con controles estrictos de fuga de datos mediante hablantes congelados y prompts reservados. Emplea un vocabulario de 3.072 clústeres ortográficos jemer y decodificación conjunta CTC más beam-5 con rescoring neuronal.
+El modelo resuelve la transcripción de voz en jemer en entornos con recursos limitados: está pensado para inferencia offline en CPU, GPU y navegador, con variantes en PyTorch (SafeTensors en `bfloat16`) y ONNX con cuantización dinámica INT8. Fue entrenado sobre 1.744 horas de audio en jemer procedente de corpus públicos y propios, depurados y deduplicados.
 
-Es relevante porque cubre un idioma con pocos recursos ASR de calidad, ofrece un CER macro del 3,33 % en un benchmark limpio de 5 dominios y dispone de variantes ONNX INT8 y una demo en navegador, lo que facilita su despliegue en producción sin dependencia de PyTorch.
+Su relevancia actual radica en que el jemer es un idioma con pocos recursos ASR de calidad y con muy poca cobertura en modelos multilingües generalistas. Krama v3 ofrece CER por debajo del 6 % en cuatro conjuntos de test públicos, incluyendo hablantes no vistos, y lo hace con un tamaño de repositorio de 1,4 GB y soporte de ejecución en navegador mediante WASM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder-decoder híbrido: torre de audio Conformer de 12 capas (embeddinggemma-2) + adaptador 1536→512 + lector CTC bidireccional RoPE de 6 capas + decodificador causal de 3 capas con cross-attention (rescorer) |
-| Parametros totales | 345.000.672 (343,4 M únicos; 345,0 M sin atar en `model.safetensors`) |
+| Arquitectura | Encoder de audio de `google/embeddinggemma-2` + lector CTC bidireccional de 6 capas con RoPE + decodificador causal de jemer de 3 capas (encoder-decoder con CTC) |
+| Parametros totales | 347.097.824 (aproximadamente 345 M) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Pesos en bfloat16 (SafeTensors); variante ONNX con INT8 dinámico (358,3 MiB) |
-| Idiomas soportados | Jemer (km) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | SafeTensors (bfloat16, 658,2 MiB); ONNX INT8 dinámico en repositorio separado |
+| Longitud de contexto | No disponible como ventana de tokens; el audio de más de 25 s se divide automáticamente en valles de silencio y se recompone |
+| Tipos de cuantizacion | `bfloat16` en SafeTensors (repo principal); INT8 dinámico en la variante ONNX |
+| Idiomas soportados | Jemer (`km`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | SafeTensors (PyTorch, `bfloat16`); ONNX (INT8 dinámico) en repositorio separado |
+| Tamano del repositorio | 1,4 GB (pesos PyTorch de 662 MB; ONNX de 366 MB) |
+| Vocabulario | 4.096 tokens de jemer |
+| Pipeline | `automatic-speech-recognition` |
 
 ## Arquitectura y entrenamiento
 
-El modelo combina la torre de audio de `google/embeddinggemma-2` (Conformer de 12 capas, con las 9 capas superiores descongeladas en las fases Stage 2B/3) con un adaptador `Gemma4MultimodalEmbedder` que proyecta de 1536 a 512 dimensiones. Sobre esa representación opera un lector CTC de 6 capas con self-attention bidireccional y RoPE (`d_model=512`, 8 cabezas, `d_ff=2048`), con taps InterCTC en las capas 2 y 4, y una cabeza de salida CTC con cuello de botella SwiGLU de 2 capas (512→1024→3072). El decodificador es un transformer causal de 3 capas (`d_model=512`, 8 cabezas) con cross-attention a la capa 6 del lector, preentrenado durante 45.000 pasos sobre 573.689 frases jemer y posteriormente integrado en un esquema de replay de modelo de lenguaje.
+El modelo parte del encoder de audio de `google/embeddinggemma-2` y le añade dos componentes: un lector CTC bidireccional de 6 capas con codificación posicional rotatoria (RoPE) y un decodificador causal de jemer de 3 capas. El resultado es una arquitectura híbrida encoder-decoder que combina decodificación CTC con re-scoring mediante el decodificador, lo que permite tres modos de decodificación: `joint` (por defecto, CTC paso a paso más decodificador de 3 capas), `beam5` (búsqueda por haz con re-scoring) y `greedy` (el más rápido).
 
-El entrenamiento se realizó en varias fases: una Phase 0 de preentrenamiento de texto (45.000 pasos), una Stage 2A con replay de LM, y una Stage 2B con warm-restart SWA (Cycle-2) hasta un total de 75.000 pasos. Se incorporó robustez frente a ancho de banda y ganancia de micrófono, y se aplicaron guardas estrictas contra fuga de datos: 8 hablantes de evaluación congelados (686 clips de iAny) y 52 prompts duplicados de NXKMER excluidos de los conjuntos de entrenamiento. El corpus cubre 1.568,77 horas con una cobertura ortográfica del 99,99411 % de clústeres (0 `<unk>`, sin espacios en las transcripciones).
+El entrenamiento se realizó sobre 1.744 horas de audio en jemer, construidas a partir de un corpus propio depurado y deduplicado (`Nukthean/krama-asr-khmer-corpus`) que integra Digital Divide Data Khmer Speech, NTQAI NXKMER-TTS-450, Google FLEURS `km_kh`, sengtha iAny Khmer Voice, OpenSLR 42, seanghay MPWT y GRKPP Speech, además de unas 200 horas de audio conversacional y con cambio de código. Se aplicó aumento de datos con ruido MUSAN y respuestas a impulso de sala de OpenSLR. La model card no detalla si hubo etapas de RLHF o DPO ni el número exacto de tokens de audio procesados.
+
+Una innovación destacable es el tratamiento de audio largo: los segmentos de más de 25 segundos se dividen automáticamente en valles de silencio y se recomponen de forma limpia, lo que evita truncamientos en grabaciones largas sin necesidad de un mecanismo de atención de contexto extendido.
 
 ## Capacidades
 
-- Transcripción de voz a texto en jemer (camboyano) con salida en clústeres ortográficos jemer.
-- Decodificación greedy CTC o beam-5 con rescoring mediante decodificador neuronal conjunto.
-- Inferencia offline en CPU, GPU y navegador (variante ONNX con `onnxruntime-web` WASM).
-- Robustez frente a variaciones de ancho de banda y ganancia de micrófono.
-- Procesamiento de audio en WAV, FLAC y MP3 a cualquier frecuencia de muestreo.
-- Generalización a hablantes no vistos (2,69 % CER en 8 hablantes iAny no vistos).
-- Cobertura de 8 dominios de habla (conversacional, lectura, noticias, etc.).
-- API autónoma de un solo archivo (`krama_asr.py`) con `load_model` y `transcribe`.
-- No se documentan capacidades de tool calling, agentes, visión ni audio más allá de ASR.
+- Transcripción de voz a texto en jemer (`km`) con salida en escritura jemer.
+- Tres modos de decodificación configurables (`joint`, `beam5`, `greedy`) que permiten intercambiar precisión por velocidad.
+- Procesamiento de audio largo mediante segmentación automática en valles de silencio y recompuesto posterior.
+- Inferencia offline en CPU, GPU y navegador (WASM), sin dependencia de servicios en la nube.
+- Ejecución sin PyTorch mediante la variante ONNX con cuantización INT8 dinámica.
+- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio de salida ni modo de pensamiento. El modelo es exclusivamente ASR.
 
 ## Casos de uso
 
-- Subtitulado automático de contenido audiovisual en jemer: el modelo transcribe audio de vídeo o pódcast con beam-5 y rescoring neuronal, adecuado para generar subtítulos con un CER bajo en dominios limpios (3,33 % macro).
-- Transcripción de reuniones y entrevistas: gracias a su robustez ante ganancia y ancho de banda de micrófono, puede procesar grabaciones de calidad variable sin preprocesado intensivo.
-- Digitalización de archivos orales: permite convertir grabaciones históricas o de campo en texto jemer para archivos y bibliotecas, con inferencia offline en CPU mediante la variante ONNX INT8.
-- Asistentes de voz en aplicaciones móviles o web: la demo en navegador con `onnxruntime-web` WASM permite transcripción en el cliente sin instalar dependencias, útil para interfaces de voz ligeras.
-- Atención al cliente en jemer: integración en pipelines de transcripción de llamadas para análisis de calidad y búsqueda de texto, con despliegue en servidores sin GPU mediante ONNX.
-- Investigación lingüística y creación de corpus: el vocabulario de 3.072 clústeres y la salida sin espacios facilitan la anotación y el análisis morfológico del jemer.
-- Fine-tuning específico de dominio: al estar en SafeTensors y PyTorch con licencia Apache-2.0, se puede reentrenar sobre jerga sectorial (legal, médico) partiendo del checkpoint publicado.
+- Transcripción de reuniones y entrevistas en jemer: el modelo divide automáticamente el audio de más de 25 segundos en valles de silencio, por lo que puede procesar grabaciones largas sin truncar y con CER en torno al 3-5 % en condiciones limpias.
+- Subtitulado y accesibilidad de contenido audiovisual en jemer: con modos `beam5` o `greedy` a 17-19 veces tiempo real en CPU, es viable generar subtítulos de forma offline para vídeos y podcasts sin infraestructura GPU.
+- Atención al cliente y centros de llamadas: la variante ONNX INT8 de 366 MB permite desplegar transcripción en servidores CPU sin GPU, lo que reduce costes en entornos donde el jemer es el idioma principal.
+- Aplicaciones web sin instalación: la demo en Space estático con WASM (~340 MB en caché) permite ofrecer transcripción en el navegador del usuario, útil para herramientas de dictado o formularios por voz.
+- Investigación lingüística y corpus ASR: al ser Apache 2.0 y estar entrenado sobre corpus públicos documentados, sirve como base para fine-tuning en dominios específicos (médico, legal, agrícola) o para generar transcripciones de referencia.
+- Sistemas de dictado offline en dispositivos: el tamaño de 662 MB en `bfloat16` y 366 MB en INT8 lo hace apto para portátiles y equipos de gama media sin GPU dedicada.
+- Evaluación comparativa de ASR de bajos recursos: los cuatro conjuntos de test públicos (DDD, NXKMER, FLEURS, iAny) permiten reproducir la evaluación y comparar con otros sistemas de jemer.
 
 ## Benchmarks y rendimiento
 
-| Conjunto de evaluación | Métrica | Valor |
-|---|---|---|
-| FLEURS km_KH (755 clips) | Beam-5 CER (%) | 6,32 |
-| DDD test (300 clips) | Beam-5 CER (%) | 3,58 |
-| iAny unseen (160 clips) | Beam-5 CER (%) | 2,69 |
-| 5-Domain Clean (975 clips) | Beam-5 Macro CER (%) | 3,33 |
+Resultados declarados por el autor en la model card (CER en %, menor es mejor; `verified: false` en el model-index):
 
-Los resultados son declarados por el autor y no están verificados de forma independiente. El modelo reporta además un 51,4 % de coincidencia exacta en el benchmark de 5 dominios y un CER macro del 3,34 % para la variante ONNX INT8 con Beam-5, con 0,188 s por clip en modo greedy sobre un Intel Core i5-13400F.
+| Modelo | DDD | NXKMER | FLEURS (no visto) | iAny (no visto) |
+|---|---:|---:|---:|---:|
+| Krama v3 (`joint`, por defecto) | 2,76 | 4,02 | 5,19 | 2,51 |
+| Krama v3 (`beam5`, rápido) | 3,70 | 4,13 | 6,18 | 2,82 |
+| Krama v3 (`greedy`, más rápido) | 4,34 | 4,40 | 6,53 | 2,92 |
+| Krama v2 (`beam5`) | 3,20 | 4,12 | 6,12 | 2,69 |
+| Sota-ASR-Khmer v4b (`beam5`) | 2,08 | 4,35 | 5,64 | 2,28 |
+
+El model-index oficial recoge además un CER macro conjunto del 3,62 % sobre el conjunto `4-Public-Domain Clean` (765 clips) del corpus `Nukthean/krama-asr-khmer-corpus`.
+
+Velocidad declarada en CPU por modo de decodificación:
+
+| Modo | Velocidad (CPU) | CER FLEURS |
+|---|---:|---:|
+| `joint` (por defecto) | ~9× tiempo real | 5,19 % |
+| `beam5` | ~17× tiempo real | 6,18 % |
+| `greedy` | ~19× tiempo real | 6,53 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos en bfloat16 ocupan 658,2 MiB; al cargarse se convierten a float32, por lo que se recomienda al menos 2-3 GB de VRAM/RAM para el modelo y buffers de audio.
-- GPU recomendadas: cualquier GPU con soporte bfloat16 o float32; no se especifican modelos concretos, pero una RTX 4090 o A100 ofrecerán latencias muy bajas. El modelo es lo bastante pequeño para GPUs de gama media.
-- Cabe en GPU de consumo: sí, en cualquier GPU con al menos 2-3 GB de memoria (GTX 1650, RTX 3050, etc.).
-- Despliegue: PyTorch con `torch>=2.6`, `transformers>=5.22`, `safetensors>=0.8.0`, `soundfile`, `soxr` y `huggingface_hub`; variante ONNX con `onnxruntime` (sin PyTorch); demo en navegador con `onnxruntime-web` WASM; CLI y app web autoalojable en el repositorio de GitHub.
-- Latencia y throughput: 0,188 s por clip en modo greedy con ONNX INT8 sobre Intel Core i5-13400F; la variante ONNX es 1,76× más rápida que PyTorch en CPU. No se documentan cifras de throughput en GPU.
+- VRAM estimada para inferencia: aproximadamente 1,5-2 GB en `bfloat16` para los 662 MB de pesos más activaciones y buffers de audio; en la variante ONNX INT8 el peso es de 366 MB y la huella en RAM ronda 0,5-1 GB.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente; se puede ejecutar en RTX 3060, RTX 4090, A100 o H100 sin problemas, aunque el modelo no está optimizado para GPUs de gran escala.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer con 4 GB o más de VRAM, y también en CPU sin GPU.
+- Opciones de despliegue: PyTorch con `transformers` y `safetensors` (repo principal), `onnxruntime` con la variante ONNX INT8, navegador mediante WASM en el Space de demostración, y la CLI y aplicación web offline del repositorio de GitHub `NukThean/krama-asr-khmer`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no son adecuados para un modelo ASR de este tipo.
+- Latencia y throughput estimados: en CPU, entre 9 y 19 veces tiempo real según el modo de decodificación (según el autor). No se publican cifras de throughput en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | CER jemer | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / audio | CER medio en test públicos | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Krama Khmer ASR | 345 M | No disponible | 3,33 % macro (5 dominios) | Apache-2.0 | Hugging Face, ONNX, demo web |
-| Whisper (variantes multilingües) | 39 M–1,55 B | 30 s de audio | No disponible para jemer en esta ficha | MIT | Amplia |
-| Modelos ASR específicos de jemer | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Krama Khmer ASR v3 | 345 M | Segmentación automática >25 s | 2,51-5,19 % (según conjunto) | Apache 2.0 | Hugging Face (PyTorch, ONNX), Space WASM, GitHub |
+| Krama Khmer ASR v2 | No disponible | No disponible | 2,69-6,12 % | No disponible | Hugging Face |
+| Sota-ASR-Khmer v4b | No disponible | No disponible | 2,28-5,64 % | No disponible | No disponible |
+| Modelos ASR multilingües generalistas (p. ej. Whisper) | No disponible en la informacion proporcionada | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos comparativos verificados con otros modelos ASR de jemer en la información proporcionada. Whisper se incluye como referencia genérica de ASR multilingüe, pero no se han publicado cifras de CER en jemer en esta ficha.
+La comparativa se limita a los modelos incluidos en la model card del autor. No se dispone de datos de benchmarks de modelos ASR multilingües generalistas sobre jemer en la información proporcionada, por lo que no se incluyen en la tabla.
 
 ## Limitaciones y advertencias
 
-- Solo soporta jemer (km); no se documentan otros idiomas.
-- Los benchmarks son declarados por el autor y no han sido verificados de forma independiente.
-- Riesgo de alucinación y errores en audio con ruido, acentos no representados o dominios alejados del corpus de entrenamiento.
-- La longitud de contexto de audio no está documentada; se desconoce el límite máximo de duración por clip.
-- Sesgos potenciales derivados de la composición del corpus (8 dominios y hablantes concretos); puede rendir peor en variedades dialectales o registros no cubiertos.
-- Licencia Apache-2.0 permite uso comercial, pero se recomienda validar el rendimiento en el dominio objetivo antes de producción.
-- La variante ONNX INT8 presenta una ligera degradación (3,34 % frente a 3,33 % macro CER) y está limitada a decodificación greedy y beam-5.
-- Requiere Python >= 3.11 y versiones específicas de dependencias (`torch>=2.6`, `transformers>=5.22`), lo que puede complicar la integración en entornos legacy.
+- El modelo está entrenado exclusivamente en jemer (`km`); no soporta otros idiomas ni cambio de código fuera del jemer, aunque el corpus de entrenamiento incluyó audio con cambio de código.
+- Los resultados de benchmarks están declarados por el autor con `verified: false` en el model-index; no han sido verificados de forma independiente.
+- El modelo es un sistema ASR y no un modelo generativo general: no tiene capacidades de razonamiento, tool calling ni agentes, y no debe usarse para tareas fuera de la transcripción de voz.
+- Riesgo de alucinación y errores de transcripción en audio con ruido, acento marcado, habla solapada o vocabulario técnico no representado en el corpus de entrenamiento.
+- La segmentación automática de audio de más de 25 s depende de la detección de valles de silencio; en grabaciones con ruido continuo o música de fondo puede degradar la calidad de la transcripción.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base `google/embeddinggemma-2` puede tener sus propios términos de uso que conviene revisar antes de desplegar en producción.
+- La variante ONNX INT8 introduce una pérdida de precisión adicional respecto a la versión `bfloat16`; no se han publicado métricas específicas de CER para la versión cuantizada.
+- No se documentan sesgos específicos del modelo en la información disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Nukthean/krama-asr-khmer
 - Variante ONNX: https://huggingface.co/Nukthean/krama-asr-khmer-onnx
-- Demo en navegador: https://huggingface.co/spaces/Nukthean/krama-asr-khmer-demo
-- Repositorio GitHub: https://github.com/NukThean/krama-asr-khmer
+- Demo en navegador (Space): https://huggingface.co/spaces/Nukthean/krama-asr-khmer-demo
+- Repositorio en GitHub: https://github.com/NukThean/krama-asr-khmer
 - Modelo base: https://huggingface.co/google/embeddinggemma-2
 - Corpus de entrenamiento: https://huggingface.co/datasets/Nukthean/krama-asr-khmer-corpus
-- Dataset DDD: https://huggingface.co/datasets/Digital-Divide-Data/khmer-speech-dataset
-- Dataset NXKMER: https://huggingface.co/datasets/NTQAI/nxkmer-tts-450
-- FLEURS: https://huggingface.co/datasets/google/fleurs
-- FLEURS jemer limpio: https://huggingface.co/datasets/Nukthean/fleurs-khmer-cleaned
-- iAny Khmer Voice: https://huggingface.co/datasets/sengtha/iany-khmer-voice
-- Khmer GRKPP Speech: https://huggingface.co/datasets/seanghay/khmer_grkpp_speech
-- Khmer MPWT Speech: https://huggingface.co/datasets/seanghay/khmer_mpwt_speech
-- OpenSLR-42 jemer limpio: https://huggingface.co/datasets/Nukthean/openslr42-khmer-cleaned
+- Digital Divide Data Khmer Speech: https://huggingface.co/datasets/Digital-Divide-Data/khmer-speech-dataset
+- NTQAI NXKMER-TTS-450: https://huggingface.co/datasets/NTQAI/nxkmer-tts-450
+- Google FLEURS: https://huggingface.co/datasets/google/fleurs
+- sengtha iAny Khmer Voice: https://huggingface.co/datasets/sengtha/iany-khmer-voice
+- seanghay MPWT Speech: https://huggingface.co/datasets/seanghay/khmer_mpwt_speech
+- seanghay GRKPP Speech: https://huggingface.co/datasets/seanghay/khmer_grkpp_speech
+- OpenSLR 42 Khmer: https://www.openslr.org/42/
+- MUSAN (aumento de ruido): https://www.openslr.org/17/
+- OpenSLR RIRs (respuestas a impulso de sala): https://www.openslr.org/28/

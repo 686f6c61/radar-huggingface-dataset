@@ -2,117 +2,125 @@
 
 ## Resumen
 
-OpenInline/Qwen2.5-Coder-1.5B-Rust-FIM-BF16 es un ajuste fino (fine-tuning) del modelo Qwen2.5-Coder-1.5B de Alibaba, especializado en generacion de codigo Rust mediante la tarea de fill-in-the-middle (FIM), es decir, completar codigo insertando el fragmento que falta entre un prefijo y un sufijo dados. Lo desarrolla OpenInline, un proyecto que mantiene una extension de VS Code y un conjunto de herramientas para autocompletado de codigo en local, y lo publica como checkpoint BF16 autonomo con el adaptador LoRA ya fusionado en FP32 y redondeado una sola vez a BF16.
+OpenInline/Qwen2.5-Coder-1.5B-Rust-FIM-BF16 es un modelo de generación de código especializado en Rust para tareas de *fill-in-the-middle* (FIM), desarrollado por OpenInline como un ajuste fino del modelo base Qwen/Qwen2.5-Coder-1.5B. El modelo integra un adaptador LoRA entrenado sobre el modelo base, fusionado en FP32 y redondeado a BF16, por lo que se distribuye como un checkpoint autónomo que no requiere adaptadores separados. Su propósito es servir como motor de autocompletado de código en el editor (extensión de VS Code OpenInline), con peticiones de FIM procesadas localmente sin depender de servicios en la nube.
 
-El modelo resuelve un problema muy concreto: la autocompletacion de codigo Rust de baja latencia en el editor, sin depender de servicios en la nube. Con 1.543.714.304 parametros (aproximadamente 1,5B) y un tamano de repositorio de 3,1 GB, esta pensado para ejecutarse en hardware modesto, incluidos equipos de escritorio con GPU consumer o Apple Silicon. La relevancia actual reside en que ofrece una alternativa local, con licencia Apache 2.0, a los asistentes de codigo propietarios para un lenguaje con poca cobertura en modelos pequenos especializados.
+Con 1.543.714.304 parámetros (aproximadamente 1,5B) y un tamaño de repositorio de 3,1 GB, el modelo está pensado para ejecutarse en hardware de consumo. La arquitectura subyacente es Qwen2 (transformer causal decoder-only) y el modelo se publica bajo licencia Apache 2.0. Es relevante ahora porque demuestra un flujo de trabajo de especialización vertical: un modelo pequeño generalista de código, ajustado con datos FIM propios (dataset OpenInline/OpenInline-FIM) para una tarea concreta y un lenguaje concreto, con variantes cuantizadas (LoRA, MLX 8-bit, MLX 4-bit y GGUF) para distintos entornos de despliegue.
 
-La ficha se basa en la model card del autor y en los metadatos del Hub; no se dispone de informacion sobre el dataset de entrenamiento, la longitud de contexto efectiva ni los idiomas soportados mas alla de lo indicado.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2ForCausalLM, familia Qwen2) |
-| Parametros totales | 1.543.714.304 (aproximadamente 1,5B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | BF16 (este repo); el autor publica ademas variantes MLX-8bit, MLX-4bit y GGUF; LoRA en FP32 |
-| Idiomas soportados | No disponible (modelo orientado a codigo Rust; el modelo base Qwen2.5-Coder es multilingue en codigo, pero la model card no lo detalla) |
+| Arquitectura | Qwen2 (transformer causal decoder-only) |
+| Parámetros totales | 1.543.714.304 (~1,5B) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | BF16 (checkpoint principal); variantes MLX 8-bit, MLX 4-bit y GGUF publicadas por el autor |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (un unico `model.safetensors` de 3,09 GB); existen variantes GGUF y MLX en repos separados |
+| Formato de pesos | safetensors (BF16); variantes GGUF y MLX disponibles |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de la familia Qwen2, cargado con `Qwen2ForCausalLM`. Sobre el checkpoint base Qwen2.5-Coder-1.5B se aplico un ajuste fino con LoRA orientado a la tarea de fill-in-the-middle en Rust, usando el dataset OpenInline/OpenInline-FIM. El checkpoint publicado fusiona el adaptador LoRA en precision FP32 y redondea el resultado una unica vez a BF16, lo que evita la perdida de precision de fusionar directamente en BF16 y elimina la necesidad de cargar un adaptador separado.
+El modelo parte de Qwen/Qwen2.5-Coder-1.5B, un transformer causal decoder-only de la familia Qwen2. Sobre esa base se ha aplicado un ajuste fino con LoRA orientado a tareas de *fill-in-the-middle* en Rust, entrenado con el dataset OpenInline/OpenInline-FIM. El adaptador resultante se ha fusionado en precisión FP32 con los pesos base y posteriormente se ha redondeado una sola vez a BF16, de modo que el checkpoint final es un modelo autónomo sin adaptadores externos.
 
-La inferencia se realiza con los marcadores FIM nativos de Qwen: el prompt se construye con `<|fim_prefix|>`, `<|fim_suffix|>` y `<|fim_middle|>`, y el modelo genera el fragmento intermedio. No se ha publicado informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal. El autor indica que la seleccion de checkpoints se hizo sobre un panel de desarrollo con una sola semilla de entrenamiento.
+El entrenamiento se centra en la tarea FIM: el modelo recibe código Rust antes y después de la posición del cursor mediante los marcadores nativos de Qwen (`<|fim_prefix|>`, `<|fim_suffix|>` y `<|fim_middle|>`) y genera la inserción intermedia. La model card indica que el modelo debe usarse con prompts FIM sin formato de chat y a través de endpoints `/v1/completions`. No se han publicado detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de codigo Rust en modo fill-in-the-middle: completa expresiones, sentencias y bloques entre un prefijo y un sufijo dados.
-- Autocompletado inline para editores: disenado para integrarse en el flujo de VS Code mediante la extension OpenInline y un servidor local compatible con `/v1/completions`.
-- Detencion controlada: el modelo aprende a no generar nada cuando falta informacion (stops apropiados), con 17 de 432 casos de "missing information stops" frente a 0 del modelo base en el panel de evaluacion del autor.
-- Edicion parcial y de sufijo: cubre tareas de edicion de codigo existente, con 94 de 192 aciertos frente a 79 del base.
-- Razonamiento sobre hechos soportados en el contexto: 225 de 864 aciertos frente a 138 del base.
-- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
-- Capacidades multilingues: no disponibles en la informacion proporcionada; el ajuste esta orientado a Rust.
+- Generación de código Rust en modo *fill-in-the-middle*: completa fragmentos de código entre un prefijo y un sufijo proporcionados con marcadores FIM nativos.
+- Autocompletado inline para editores: diseñado específicamente para la extensión de VS Code OpenInline, con soporte de filtros de edición del editor.
+- Generación de texto y código conversacional: los tags del modelo incluyen `conversational` y `text-generation`, si bien el uso recomendado es FIM sin formato de chat.
+- Finalización de expresiones y fragmentos cortos: el ejemplo de la model card muestra la generación de `' b'` para completar una suma de dos argumentos.
+- Compatibilidad con text-generation-inference y endpoints compatibles con la API de OpenAI.
+- Capacidades multilingües: no disponibles (no se documenta el conjunto de idiomas soportados).
+- No se documenta soporte de tool calling, agentes, visión, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Autocompletado en VS Code para proyectos Rust: el modelo se sirve en local con un servidor compatible que acepte prompts FIM sin formato de chat, y la extension OpenInline lo conecta al endpoint `/v1` con la plantilla `qwen`. Es adecuado porque el modelo esta entrenado especificamente para insertar codigo entre prefijo y sufijo con baja latencia.
-- Asistente de codigo sin conexion en entornos restringidos: al ejecutarse en local con 3,09 GB de pesos, permite completar codigo en maquinas sin acceso a Internet o con requisitos de confidencialidad, sin suscripciones ni servicios en la nube.
-- Generacion de tests unitarios y aserciones: el modelo puede completar funciones de test a partir de la firma y el contexto; el autor advierte de que conviene verificar las expectativas de los tests contra evidencia independiente, porque el modelo a veces genera aserciones que pasan por construccion.
-- Completado de expresiones y bucles en refactorizaciones: dado un bloque Rust con un hueco, el modelo rellena la expresion intermedia (por ejemplo, el cuerpo de una funcion o la condicion de un `match`), lo que acelera tareas repetitivas de edicion.
-- Integracion en pipelines de revision de codigo: mediante llamadas al endpoint `/v1/completions` con prompts FIM, se pueden generar sugerencias de parche para fragmentos concretos y pasarlas por los tests del proyecto antes de aplicarlas.
-- Prototipado educativo de Rust: en entornos de aprendizaje, el modelo sugiere la linea que falta en ejercicios guiados, siempre que el usuario revise el resultado, dado el riesgo documentado de sugerencias incorrectas en rotaciones de bits y manejo de errores.
-- Servicio de completado en Apple Silicon: las variantes MLX-8bit y MLX-4bit permiten desplegar el modelo en Mac con el runtime oMLX, con latencia inferior a 250 ms en el panel del autor (OQS-250 = 54,3).
+- Autocompletado de código Rust en VS Code: el modelo se conecta a un servidor local compatible con `/v1/completions` y la extensión OpenInline lo usa para sugerir inserciones inline mientras se escribe, manteniendo las peticiones en la máquina del desarrollador.
+- Asistencia de edición en proyectos Rust locales: al ejecutarse en hardware de consumo con variantes cuantizadas (GGUF, MLX 4-bit), permite autocompletado sin conexión a servicios en la nube ni suscripciones.
+- Relleno de bloques de código entre dos fragmentos existentes: el formato FIM permite completar el cuerpo de funciones o expresiones a partir del prefijo y sufijo, útil en refactorizaciones guiadas por cursor.
+- Integración en pipelines de edición automatizada: el modelo puede servirse con text-generation-inference o servidores compatibles y consumirse desde herramientas internas que envíen prompts FIM con marcadores de Qwen.
+- Prototipado de asistentes de código especializados en un lenguaje: sirve como referencia para equipos que quieran replicar el flujo LoRA + fusión + cuantización para otros lenguajes o dominios.
+- Evaluación de modelos pequeños de código en entornos con recursos limitados: con 1,5B de parámetros y BF16 de 3,09 GB, es adecuado para pruebas de calidad de autocompletado en estaciones de trabajo sin GPU de datacenter.
+- Generación de tests o fragmentos cortos de Rust bajo demanda: aunque no es su tarea principal, el modelo puede completar fragmentos breves de código Rust con prompts FIM bien formados.
 
 ## Benchmarks y rendimiento
 
-El autor publica dos conjuntos de resultados propios. El primero es una comprobacion de 720 prompts por build con filtros del editor OpenInline, ejecutada con MLX y precision equivalente; cuenta inserciones exactas visibles y paradas correctas:
+La model card publica dos conjuntos de resultados propios del autor, no benchmarks estándar (MMLU, HumanEval, GSM8K no aparecen).
+
+Checks de este download (720 prompts por build, filtros del editor OpenInline, MLX con precisión equivalente):
 
 | Run | Natural /240 | Supported facts /160 | Intact stops /240 | Missing stops /80 |
 |---|---:|---:|---:|---:|
 | Base | 30 | 102 | 125 | 0 |
 | BF16 | 43 | 117 | 185 | 0 |
 
-El autor senala que el decodificador en streaming de MLX omitio a veces un espacio inicial; al preservarlo en los mismos tokens generados, los aciertos exactos naturales pasaron de 43 a 77 de 240. La tabla reporta el stream original.
+Nota de la model card: el decodificador MLX usado en streaming omitió a veces un espacio inicial; una repetición separada que preservaba ese espacio cambió los aciertos exactos naturales de 43 a 77 de 240.
 
-El segundo es la comparativa de desarrollo con MLX 8-bit sobre 2.256 casos Rust puntuados, con la metrica OpenInline Quality Score v0.1 (OQS, de 0 a 100, donde OQS-250 exige decision correcta en menos de 250 ms), ejecutada en un Mac Studio con OpenInline 0.11.0 y oMLX 0.8.5, una peticion a la vez y cache desactivada:
+Comparativa de desarrollo (1.5B MLX 8-bit, 2.256 casos Rust puntuados, OQS de 0 a 100; OQS-250 exige decisión correcta en menos de 250 ms):
 
-| Model | OQS | OQS-250 |
+| Modelo | OQS | OQS-250 |
 |---|---:|---:|
-| Qwen2.5-Coder Base | 42,9 | 42,9 |
-| Rust v0.1.0 | 54,3 | 54,3 |
+| Qwen2.5-Coder Base | 42.9 | 42.9 |
+| Rust v0.1.0 | 54.3 | 54.3 |
 
-Desglose de tareas del panel (Qwen Base frente a v0.1.0): Functional /160: 111 frente a 132; Natural exact /512: 135 frente a 194; Supported facts /864: 138 frente a 225; Edits /192: 79 frente a 94; Missing information stops /432: 0 frente a 17; Intact stops /96: 66 frente a 86. Los pesos del OQS son 35% tests funcionales, 25% coincidencia exacta natural, 15% hechos soportados, 15% ediciones parciales y de sufijo, y 10% silencio apropiado. Los intervalos de confianza se calculan con 10.000 remuestreos pareados por cluster de los mismos casos. El autor advierte de que una sola semilla de entrenamiento y un conjunto fijo de tareas limitan la generalizacion.
+Resultados por tarea (parcial, según la model card):
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Medida | Qwen Base | v0.1.0 |
+|---|---:|---:|
+| Functional /160 | 111 | 132 |
+| Natural exact /512 | 135 | 194 |
+| Supported facts /864 | (no disponible en el extracto) | (no disponible en el extracto) |
+
+Condiciones de medida: OpenInline 0.11.0 y oMLX 0.8.5 en un Mac Studio, una petición cada vez y caché desactivada. La model card advierte que los checkpoints se seleccionaron sobre este panel de desarrollo y que una sola semilla de entrenamiento y un conjunto fijo de tareas limitan la generalización.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 3,1 GB solo para pesos, mas memoria para el contexto y la cache KV; el repo ocupa 3,1 GB en disco.
-- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para BF16 con contexto moderado; en el panel del autor se ejecuto en un Mac Studio con MLX. No se especifican modelos concretos como A100, H100 o RTX 4090 en la model card.
-- Cabe en GPU consumer: si, con 8 GB de VRAM o mas en BF16; las variantes MLX-4bit y GGUF reducen aun mas el requisito, aunque no se publican cifras exactas de VRAM para esas variantes.
-- Opciones de despliegue: transformers con `Qwen2ForCausalLM` y safetensors; servidor local compatible con el contrato de OpenInline (`/v1/completions` con prompts FIM sin formato de chat); variantes GGUF para llama.cpp u Ollama; variantes MLX para Apple Silicon con oMLX; el tag `text-generation-inference` y `endpoints_compatible` aparece en los metadatos del Hub.
-- Latencia y throughput: en el panel del autor, OQS-250 = 54,3 indica que las decisiones correctas se completan en menos de 250 ms en un Mac Studio, una peticion a la vez con cache desactivada. No se publican cifras de throughput en tokens por segundo.
+- VRAM estimada para inferencia en BF16: aproximadamente 3,1 GB solo de pesos, más overhead de activaciones y KV cache; en la práctica, unos 4-5 GB en BF16.
+- Variantes cuantizadas publicadas por el autor: MLX 8-bit (menor huella, alrededor de la mitad) y MLX 4-bit (aún menor), además de GGUF para llama.cpp/Ollama.
+- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para BF16; las variantes 8-bit y 4-bit permiten ejecución en GPUs de consumo como RTX 3060/4060 o superiores.
+- Cabe en GPU de consumo: sí, en BF16 en GPUs con 6-8 GB o más, y con más margen en las variantes cuantizadas.
+- Opciones de despliegue: transformers (ejemplo oficial con `Qwen2ForCausalLM`), text-generation-inference (tag `text-generation-inference`), servidores compatibles con `/v1/completions` (contrato de API de OpenInline), llama.cpp/Ollama mediante la variante GGUF y MLX en Apple Silicon mediante las variantes MLX.
+- Latencia y throughput: no se publican cifras de throughput; la model card indica que la métrica OQS-250 se cumplió con un umbral de 250 ms por decisión en un Mac Studio con oMLX, una petición cada vez.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en Rust FIM | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Enfoque | Disponibilidad |
 |---|---|---|---|---|---|
-| OpenInline/Qwen2.5-Coder-1.5B-Rust-FIM-BF16 | 1,54B | No disponible | OQS 54,3 (panel del autor) | Apache 2.0 | Hugging Face, variantes BF16, MLX-8bit, MLX-4bit, GGUF y LoRA |
-| Qwen/Qwen2.5-Coder-1.5B (base) | 1,54B | No disponible | OQS 42,9 (mismo panel) | Apache 2.0 | Hugging Face |
-| Modelos de autocompletado Rust de mayor tamano (por ejemplo, variantes de 7B de la familia Qwen2.5-Coder) | No disponible | No disponible | No disponible | Apache 2.0 en la familia Qwen2.5-Coder | Hugging Face |
+| OpenInline/Qwen2.5-Coder-1.5B-Rust-FIM-BF16 | ~1,5B | no disponible | Apache 2.0 | FIM especializado en Rust | Hugging Face (BF16, LoRA, MLX 8/4-bit, GGUF) |
+| Qwen/Qwen2.5-Coder-1.5B (base) | ~1,5B | no disponible | Apache 2.0 | Código generalista multilingüe | Hugging Face |
+| OpenInline/Qwen2.5-Coder-1.5B-Rust-FIM-LoRA | ~1,5B | no disponible | Apache 2.0 | Mismo ajuste, distribuido como adaptador LoRA | Hugging Face |
+| OpenInline/Qwen2.5-Coder-1.5B-Rust-FIM-GGUF | ~1,5B | no disponible | Apache 2.0 | Mismo ajuste en formato GGUF | Hugging Face |
 
-La comparativa se limita al modelo base y a la familia Qwen2.5-Coder, unicos datos presentes en la informacion proporcionada. No hay resultados publicados frente a otros modelos especializados en Rust FIM.
+Frente al modelo base, el ajuste Rust FIM mejora el OQS de 42,9 a 54,3 en la comparativa de desarrollo del autor (2.256 casos Rust, MLX 8-bit). Las variantes LoRA, MLX y GGUF son el mismo ajuste en distintos formatos de despliegue, no modelos alternativos.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinacion en codigo: el autor advierte de que el modelo a menudo ofrece codigo cuando falta un valor requerido; en pruebas adicionales, algunas sugerencias sustituyeron una rotacion de bits por un desplazamiento o se tragaron errores en lugar de propagarlos.
-- Tests enganosos: una expresion repetida puede hacer que una asercion pase independientemente de la correccion; hay que verificar las expectativas de los tests contra evidencia independiente y ejecutar las pruebas.
-- Ediciones cerca de codigo existente: conviene revisar manualmente los cambios propuestos junto a codigo ya presente.
-- Espacio inicial e indentacion: el decodificador en streaming de MLX usado en las comprobaciones omitio a veces un espacio inicial; el autor recomienda comprobar la indentacion con el runtime propio.
-- Generalizacion limitada: los resultados del panel se obtuvieron con una sola semilla de entrenamiento y un conjunto fijo de tareas, y algunos propietarios de codigo fuente del panel tambien estan representados en el entrenamiento.
-- Contexto e idiomas: no se documenta la longitud de contexto efectiva ni el soporte multilingue; el ajuste esta orientado a Rust.
-- Licencia: Apache 2.0 permite uso comercial, pero no se documentan restricciones adicionales ni terminos de uso aceptable especificos del autor.
-- Uso en produccion: el modelo esta pensado para autocompletado asistido con revision humana; no se recomienda aplicarlo de forma automatica sin pasar tests y revision.
-- El modelo no incluye adaptador separado: el checkpoint BF16 ya lo lleva fusionado; si se necesita el adaptador, existe el repo LoRA del autor.
+- El modelo a menudo propone código cuando falta un valor requerido; la model card recomienda verificar las expectativas de los tests contra evidencia independiente.
+- Una expresión repetida puede hacer que una aserción pase independientemente de su corrección; hay que revisar las ediciones cerca de código existente y ejecutar los tests.
+- En pruebas adicionales, algunas sugerencias sustituyeron una rotación de bits por un desplazamiento o se tragaron errores en lugar de propagarlos.
+- El decodificador MLX en streaming usado en las comprobaciones omitió a veces un espacio inicial; hay que verificar la indentación con el runtime propio.
+- Los resultados de evaluación se obtuvieron con una sola semilla de entrenamiento, un conjunto fijo de tareas y checkpoints seleccionados sobre el panel de desarrollo; la generalización es limitada.
+- El uso previsto es FIM con marcadores nativos de Qwen y sin formato de chat; usar plantillas de chat puede degradar el comportamiento.
+- No se documentan idiomas soportados ni longitud de contexto; no asumir capacidades multilingües ni ventanas largas.
+- No se documenta soporte de tool calling, agentes ni modo de razonamiento.
+- Licencia Apache 2.0: permite uso comercial con las obligaciones habituales de atribución y aviso de licencia.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Rust-FIM-BF16
-- Checksums del checkpoint: https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Rust-FIM-BF16/blob/main/SHA256SUMS
-- Variante LoRA: https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Rust-FIM-LoRA/tree/v0.1.0
-- Variante MLX-8bit: https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Rust-FIM-MLX-8bit/tree/v0.1.0
-- Variante MLX-4bit: https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Rust-FIM-MLX-4bit/tree/v0.1.0
-- Variante GGUF: https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Rust-FIM-GGUF/tree/v0.1.0
+- Hugging Face (BF16): https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Rust-FIM-BF16
+- Checksums SHA256: https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Rust-FIM-BF16/blob/main/SHA256SUMS
+- Variante LoRA: https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Rust-FIM-LoRA
+- Variante MLX-8bit: https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Rust-FIM-MLX-8bit
+- Variante MLX-4bit: https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Rust-FIM-MLX-4bit
+- Variante GGUF: https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Rust-FIM-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B
 - Dataset de entrenamiento: https://huggingface.co/datasets/OpenInline/OpenInline-FIM
-- Documentacion de OpenInline: https://docs.openinline.dev/
-- Contrato de API de servidores compatibles: https://docs.openinline.dev/providers/compatible/#api-contract
-- Guia de inicio con VS Code: https://docs.openinline.dev/getting-started/
-- Configuracion de lenguajes adicionales: https://docs.openinline.dev/configuration/languages/
-- Repositorio GitHub de OpenInline: https://github.com/OpenInline/OpenInline
-- Documento de evaluacion OQS v0.1: https://github.com/OpenInline/training/blob/773b9c1f09379879b29e418204706fb2be6daf05/docs/evaluation/oqs.md
-- Extension en VS Code Marketplace: https://marketplace.visualstudio.com/items?itemName=nick-rose-gh.openinline
+- Documentación de OpenInline: https://docs.openinline.dev/
+- Contrato de API de proveedores compatibles: https://docs.openinline.dev/providers/compatible/#api-contract
+- Guía de inicio de OpenInline: https://docs.openinline.dev/getting-started/
+- Configuración de lenguajes adicionales: https://docs.openinline.dev/configuration/languages/
+- Repositorio GitHub: https://github.com/OpenInline/OpenInline
+- Documentación de OQS v0.1: https://github.com/OpenInline/training/blob/773b9c1f09379879b29e418204706fb2be6daf05/docs/evaluation/oqs.md
+- Extensión de VS Code: https://marketplace.visualstudio.com/items?itemName=nick-rose-gh.openinline

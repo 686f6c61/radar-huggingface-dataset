@@ -2,122 +2,115 @@
 
 ## Resumen
 
-Affine-I-9B es un modelo de 9.409.813.744 parámetros (aproximadamente 9,4B) desarrollado de forma abierta por los mineros de Affine, la subred 120 de Bittensor, un mercado descentralizado donde cada actualización del modelo debe superar al modelo vigente en tareas retenidas antes de ser aceptada. El modelo parte de XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B y se especializa en programación agéntica, uso de terminal, razonamiento matemático de competición y contexto largo, con una ventana de 128K tokens.
+Affine-I-9B es un modelo multimodal de tipo image-text-to-text de 9.409.813.744 parámetros, desarrollado por el colectivo affine-sn120 en el marco de Affine, la subred 120 de Bittensor. Se trata de un ajuste fino (finetune) del modelo base XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B, entrenado de forma abierta mediante un esquema de competición en el que cada actualización debe superar al modelo vigente en tareas reservadas antes de ser aceptada. El modelo se publica bajo licencia MIT y con pesos en formato safetensors para la librería transformers.
 
-Su relevancia actual radica en que combina un tamaño de 9B (desplegable en hardware de consumo con cuantización) con resultados que superan a Qwen3.5-9B en SWE-bench Verified (70,1 frente a 50,5), Terminal-Bench 2.1 (60,2 frente a 26,1) y RULER a 128K (96,4 frente a 77,5). Además, introduce un comportamiento de "parada temprana" del razonamiento: solo agota el presupuesto de thinking en el 2,4% de las respuestas de LiveCodeBench, frente al 25,5% de Qwen3.5-9B.
+Su propuesta diferencial es el rendimiento en tareas agénticas de programación y en contexto largo: según la model card, alcanza un 70,1 % en SWE-bench Verified y un 60,2 % en Terminal-Bench 2.1, con una ventana de contexto de hasta 128K tokens en la que la puntuación de RULER se mantiene entre 96 y 97,5. Además, el modelo emplea presupuesto de razonamiento de forma selectiva (solo el 2,4 % de las respuestas de LiveCodeBench agotan el presupuesto de pensamiento), lo que reduce respuestas truncadas en producción.
 
-El pipeline declarado en el Hub es image-text-to-text, aunque la model card no documenta capacidades de visión ni detalles de la torre multimodal; la información disponible se centra en texto, código y agentes.
+Es relevante ahora porque combina un tamaño de 9B —desplegable en hardware de consumo— con capacidades de agente de terminal y parcheo de código que tradicionalmente requieren modelos mucho mayores, y lo hace con licencia permisiva y un proceso de entrenamiento verificable y abierto.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.5 / MiMo-V2.6-Distill-Qwen-9B); detalles internos no disponibles |
-| Parámetros totales | 9.409.813.744 (9,4B) |
-| Parámetros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | 128K tokens (evaluado con RULER hasta 128K) |
-| Tipos de cuantización | No disponible en la model card; pesos en safetensors (tamaño del repo: 18,8 GB) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer (hereda la del modelo base Qwen; detalles internos no disponibles) |
+| Parámetros totales | 9.409.813.744 |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 128K tokens (según la model card) |
+| Tipos de cuantización | no disponible (el repo contiene safetensors; no se listan cuantizaciones GGUF/AWQ/GPTQ) |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (librería: transformers) |
+| Formato de pesos | safetensors (repo de 18,8 GB) |
+| Pipeline | image-text-to-text |
+| Modelo base | XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B |
+| Librería | transformers |
 
 ## Arquitectura y entrenamiento
 
-La información disponible indica que Affine-I-9B es un fine-tune de XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B, un modelo de la familia Qwen3.5 de 9B parámetros. El entrenamiento se realizó de forma abierta en Bittensor Subnet 120 (Affine), con un mecanismo de selección donde cada actualización debe superar al modelo actual en tareas held-out antes de ser aceptada. No se detallan en la model card el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
+La información disponible no detalla la arquitectura interna más allá de que se trata de un transformer multimodal de 9.409.813.744 parámetros derivado de XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B, con pipeline image-text-to-text, lo que implica soporte de entrada de imagen y texto. No se especifican el número de capas, la dimensión de los estados ocultos, el mecanismo de atención ni si emplea alguna variante de atención lineal o decodificación especulativa.
 
-La innovación técnica destacable es el control del presupuesto de razonamiento: el modelo "deja de pensar cuando tiene la respuesta", con una tasa de agotamiento del presupuesto de thinking del 2,4% en LiveCodeBench y por debajo del 0,4% en RULER a todas las longitudes, frente a tasas del 14-28% en los modelos base. Esto se traduce en menos respuestas truncadas y mejor rendimiento efectivo en tareas de contexto largo. Los benchmarks se ejecutaron con thinking activado, plantilla de chat propia de cada modelo, vLLM 0.35 y muestreo T 0,6 / top_p 0,95 / top_k 20 salvo indicación contraria.
+El entrenamiento se realizó de forma abierta en la subred 120 de Bittensor (Affine), con un mecanismo de validación en el que cada actualización candidata debe superar al modelo actual en tareas reservadas antes de ser aceptada. No se dispone del número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La model card destaca como innovación técnica el control del presupuesto de razonamiento: el modelo decide cuándo detener el pensamiento, con solo un 2,4 % de respuestas que agotan el presupuesto en LiveCodeBench frente al 25,5 % de Qwen3.5-9B y el 28,0 % de MiMo-V2.6-Distill-Qwen-9B.
 
 ## Capacidades
 
-- Generación de texto y razonamiento complejo, con modo thinking y parada temprana cuando el modelo considera que ha resuelto la tarea.
-- Programación agéntica: generación de parches funcionales, resolución de issues en repositorios reales (SWE-bench Verified 70,1) y tareas de ingeniería de software de mayor alcance (SWE-bench Pro V2 84,9).
-- Uso de terminal y agentes multi-paso: Terminal-Bench 2.1 con 60,2, JobBench 23,96, con soporte para sesiones largas (límites de 4 horas y 250 pasos en las evaluaciones).
-- Tool calling / function calling: evaluado en τ²-bench (airline 86,5, retail 86,4, telecom 92,8) y BFCL-V4 no-search 46,8.
-- Contexto largo de 128K tokens con degradación mínima: RULER 96,4 a 128K, LongBench v2 57,1, AA-LCR v1.1 74,3.
-- Matemáticas de competición: AIME 2026 90,8, HMMT Nov 2025 83,8, HMMT Feb 2025 80,4, BeyondAIME 65,3, MATH-500 98,2 (con límite de salida de 64K).
-- Escritura y conversación: Arena-Hard v2.0 creative writing 51,1, hard prompts 35,3, WritingBench 8,59.
+- Generación de texto y razonamiento de propósito general, con modo de pensamiento (etiquetas think) que el modelo gestiona de forma adaptativa.
+- Programación agéntica: escritura de parches funcionales, resolución de incidencias en repositorios y conducción de terminal durante sesiones prolongadas.
+- Contexto largo de hasta 128K tokens con degradación mínima según la model card (RULER 96–97,5 de 4K a 128K).
+- Razonamiento matemático de competición: AIME 2026 (90,8), HMMT Nov 2025 (83,8), HMMT Feb 2025 (80,4), BeyondAIME (65,3) y MATH-500 (98,2).
+- Capacidad multimodal de entrada image-text-to-text (pipeline declarado), aunque la model card no detalla tareas de visión concretas.
+- Soporte de tool calling y function calling, evidenciado por los benchmarks de la categoría "Tool use" de la model card.
+- Capacidades de agente y razonamiento multi-paso, con benchmarks específicos de Terminal-Bench 2.1, JobBench y DeepSWE 1.1.
+- Escritura creativa y de prompts difíciles: Arena-Hard v2.0 creative writing 51,1, hard prompts 35,3 y WritingBench 8,59.
 - Capacidades multilingües: no disponibles en la información proporcionada.
-- Capacidades de visión: el pipeline del Hub es image-text-to-text, pero la model card no documenta ni evalúa visión; no disponible.
 
 ## Casos de uso
 
-- Resolución automática de issues en repositorios: el modelo puede recibir un issue y el código del repositorio, navegar el árbol de ficheros, ejecutar tests y generar un parche válido. Su SWE-bench Verified de 70,1 con mini-swe-agent y contexto de 128K lo hace adecuado para pipelines de mantenimiento de código.
-- Agentes de terminal autónomos: con Terminal-Bench 2.1 de 60,2 y soporte de sesiones de hasta 4 horas, puede operar shells, instalar dependencias, depurar fallos y completar tareas de administración de sistemas en entornos aislados.
-- Asistente de programación en IDE o CI/CD: integrado vía tool calling (τ²-bench 86-93) para consultar APIs, ejecutar comandos y aplicar cambios, con la ventaja de que rara vez agota el presupuesto de razonamiento (2,4% en LiveCodeBench), lo que reduce latencia y respuestas truncadas.
-- Análisis de documentos largos: con RULER de 96,4 a 128K y LongBench v2 de 57,1, es adecuado para resumir contratos, revisar expedientes o extraer información de bases de código extensas sin perder el hilo.
-- Razonamiento matemático y científico: AIME 2026 de 90,8 y GPQA Diamond de 81,4 permiten usarlo como tutor o verificador en problemas de competición y preguntas de nivel posgrado, con límite de salida de 64K para cadenas de razonamiento largas.
-- Generación de contenido y copywriting técnico: Arena-Hard v2.0 creative writing de 51,1 (el doble que Qwen3.5-9B) y WritingBench de 8,59 lo hacen viable para redacción de documentación, blogs técnicos y respuestas de soporte.
-- Evaluación de agentes en entornos simulados: JobBench de 23,96 y τ²-bench lo sitúan como candidato para prototipos de agentes de atención al cliente o back-office con herramientas, aunque con cautela en dominios donde Qwen3.5-9B obtiene mejores resultados (retail y telecom en τ²-bench).
+- Resolución automática de incidencias en repositorios: con un 70,1 % en SWE-bench Verified, el modelo puede recibir un issue y un checkout del repositorio, generar un parche y validarlo contra la suite de tests. Su tamaño de 9B permite ejecutarlo en una GPU de consumo o en una instancia pequeña de cloud.
+- Agente de terminal autónomo: Terminal-Bench 2.1 de 60,2 indica que puede encadenar comandos de shell, interpretar salidas y corregir errores durante sesiones largas, útil para tareas de administración de sistemas, migraciones o depuración de entornos.
+- Asistente de programación con contexto de repositorio completo: la ventana de 128K con RULER estable permite cargar varios ficheros y el historial de conversación sin perder el hilo, adecuado para integraciones en IDE o pipelines de revisión de código.
+- Automatización de CI/CD con tool calling: el soporte de function calling permite que el modelo invoque herramientas de build, ejecute tests y decida el siguiente paso en un pipeline, reduciendo la intervención manual en tareas de mantenimiento.
+- Tutoría y resolución de problemas matemáticos de nivel competitivo: los resultados en AIME, HMMT y MATH-500 lo hacen apto para generar explicaciones paso a paso y verificar soluciones en plataformas educativas.
+- Generación de contenido técnico y creativo: WritingBench 8,59 y Arena-Hard v2.0 creative writing 51,1 permiten usarlo para redacción de documentación, artículos técnicos y prompts complejos con calidad comparable a modelos de mayor tamaño.
+- Análisis de documentos e imágenes combinados: el pipeline image-text-to-text habilita casos como extracción de información de capturas de pantalla, diagramas o documentación escaneada junto con texto, aunque la model card no detalla el rendimiento en visión.
 
 ## Benchmarks y rendimiento
 
-| Dominio | Benchmark | Affine-I-9B | Qwen3.5-9B | MiMo-V2.6-Distill-Qwen-9B |
-|---|---|---|---|---|
-| Ingeniería de software | SWE-bench Verified | 70,1 | 50,5 | 40,7 |
-| | SWE-bench Pro V2 | 84,9 | 40,0 | 74,9 |
-| | DeepSWE 1.1 | 3,24 | 0,00 | 0,88 |
-| | NL2Repo-Bench | 27,64 | 19,06 | 22,61 |
-| Agéntico / terminal | Terminal-Bench 2.1 | 60,2 | 26,1 | 38,7 |
-| | JobBench | 23,96 | 5,32 | 17,54 |
-| Tool use | τ²-bench airline / retail / telecom | 86,5 / 86,4 / 92,8 | 81,5 / 89,3 / 98,7 | 88,0 / 86,6 / 95,4 |
-| | BFCL-V4 (non-search) | 46,8 | 62,6 | 41,8 |
-| Programación | LiveCodeBench v6 (25.02–25.05) | 54,0 | 52,3 | 27,9 |
-| | LiveCodeBench v6 (full) | 69,1 | 66,9 | 39,7 |
-| Matemáticas (64K salida) | AIME 2026 | 90,8 | 85,8 | 59,2 |
-| | HMMT Feb 2025 | 80,4 | 78,8 | 52,9 |
-| | HMMT Nov 2025 | 83,8 | 80,4 | 54,6 |
-| | BeyondAIME | 65,3 | 62,4 | 36,4 |
-| | MATH-500 | 98,2 | 97,6 | 95,4 |
-| Conocimiento | MMLU-Redux | 90,2 | 90,5 | 85,5 |
-| | MMLU-Pro | 81,0 | 81,0 | 69,2 |
-| | GPQA Diamond | 81,4 | 81,5 | 50,9 |
-| | SuperGPQA | 58,7 | 58,2 | 44,8 |
-| | HLE (sin herramientas) | 16,48 | 10,52 | 3,28 |
-| Contexto largo | RULER 4K / 8K / 16K | 97,5 / 97,4 / 97,5 | 88,4 / 85,8 / 85,1 | 91,4 / 90,8 / 87,6 |
-| | RULER 32K / 64K / 128K | 97,2 / 97,0 / 96,4 | 83,1 / 80,9 / 77,5 | 83,7 / 83,0 / 82,4 |
-| | LongBench v2 | 57,1 | 49,7 | 45,9 |
-| | AA-LCR v1.1 | 74,3 | 66,0 | 46,8 |
-| Chat y escritura | Arena-Hard v2.0 hard / creative | 35,3 / 51,1 | 26,9 / 24,4 | 14,6 / 14,6 |
-| | WritingBench | 8,59 | 7,48 | 7,28 |
-| | MultiChallenge | 36,8 | 49,4 | 23,6 |
-| Instrucciones | IFEval prompt-strict / loose | 84,5 / 87,8 | 91,8 / 94,3 | 68,5 / 72,5 |
-| | IFBench prompt-strict | 49,8 | 64,8 | 26,2 |
+Resultados publicados en la model card (comparados con Qwen3.5-9B y MiMo-V2.6-Distill-Qwen-9B):
 
-Notas de evaluación: todos los modelos con thinking activado, plantilla de chat propia, vLLM 0.35, T 0,6 / top_p 0,95 / top_k 20 salvo indicación. SWE-bench Verified con mini-swe-agent 2.4.6, 128K de contexto, 250 pasos, harness oficial 4.1.0, cada tarea puntuada dos veces y contada como resuelta solo si ambas ejecuciones pasan (489 tareas). SWE-bench Pro V2 con 642 tareas y wrapper de Claude Code; el autor advierte que las instrucciones V2 especifican interfaces y que gran parte de la diferencia con Qwen3.5-9B se hereda del modelo base (40,0 → 74,9 → 84,9). Los benchmarks agénticos usaron Claude Code 2.1.126 con 128K de contexto y 32K de salida por turno. Las matemáticas emplean un límite de salida de 65.536 tokens y T 1,0.
+| Benchmark | Affine-I-9B | Qwen3.5-9B | MiMo-V2.6-Distill-Qwen-9B |
+|---|---|---|---|
+| SWE-bench Verified | 70,1 | 50,5 | 40,7 |
+| DeepSWE 1.1 | 3,24 | 0,00 | 0,88 |
+| NL2Repo-Bench | 27,64 | 19,06 | 22,61 |
+| Terminal-Bench 2.1 | 60,2 | 26,1 | 38,7 |
+| JobBench | 23,96 | 5,32 | 17,54 |
+| LiveCodeBench v6 | 69,1 | no disponible | no disponible |
+| HLE | 16,5 | no disponible | no disponible |
+| AIME 2026 | 90,8 | no disponible | no disponible |
+| HMMT Nov 2025 | 83,8 | no disponible | no disponible |
+| HMMT Feb 2025 | 80,4 | no disponible | no disponible |
+| BeyondAIME | 65,3 | no disponible | no disponible |
+| MATH-500 | 98,2 | no disponible | no disponible |
+| Media de los cuatro sets de competición | 74,6 | 71,5 | 45,5 |
+| RULER (4K–128K) | 96–97,5 | 88,4–77,5 | no disponible |
+| AA-LCR | 74,3 | no disponible | no disponible |
+| LongBench v2 | 57,1 | no disponible | no disponible |
+| Arena-Hard v2.0 creative writing | 51,1 | no disponible (la card indica 2× Qwen3.5-9B) | no disponible |
+| Arena-Hard v2.0 hard prompts | 35,3 | no disponible | no disponible |
+| WritingBench | 8,59 | no disponible | no disponible |
+
+La model card también reporta que Affine-I-9B agota el presupuesto de pensamiento en solo el 2,4 % de las respuestas de LiveCodeBench (frente al 25,5 % de Qwen3.5-9B y el 28,0 % de MiMo-V2.6-Distill-Qwen-9B) y que en RULER se mantiene por debajo del 0,4 % en todas las longitudes, mientras los modelos base suben hasta el 21 % y el 14 % a 128K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: alrededor de 19 GB de pesos, más overhead de activaciones y KV cache; se recomienda GPU de 24 GB o superior para contexto corto y de 40-80 GB para contexto de 128K.
-- Cuantización a 8 bits: aproximadamente 10 GB de pesos; cuantización a 4 bits: aproximadamente 5-6 GB, lo que permite ejecución en GPUs de consumo como RTX 4090 (24 GB) o RTX 3090 (24 GB) con contexto reducido.
-- GPU recomendadas para producción con contexto largo: A100 80 GB, H100 80 GB o H200; para desarrollo y pruebas, RTX 4090 o RTX 6000 Ada.
-- Opciones de despliegue: el modelo está en formato transformers/safetensors y se evaluó con vLLM 0.35; no se documenta disponibilidad de GGUF ni de integración con llama.cpp u Ollama en la información proporcionada.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: con pesos en safetensors de 18,8 GB (probablemente bf16/fp16), se necesitan aproximadamente 19–22 GB de VRAM para cargar el modelo completo sin cuantizar, más el espacio para la caché KV, que crece con la longitud de contexto.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX A6000 para contexto completo de 128K. En GPUs de consumo, una RTX 4090 (24 GB) permite cargar el modelo en bf16 con contexto moderado, y una RTX 3090 (24 GB) es similar.
+- Cabe en GPU de consumo: sí, en RTX 4090/3090 con cuantización o contexto reducido; con cuantizaciones de 8 bits o 4 bits (no publicadas en el repo) cabría en GPUs de 16 GB como la RTX 4080.
+- Opciones de despliegue: transformers (librería declarada), vLLM, TGI y llama.cpp/Ollama si se generan conversiones GGUF; el tag endpoints_compatible sugiere compatibilidad con endpoints de inferencia estándar.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | SWE-bench Verified | RULER 128K | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Affine-I-9B | 9,4B | 128K | 70,1 | 96,4 | MIT | Hugging Face (affine-sn120/Affine-I-9B) |
-| Qwen3.5-9B | 9B (aprox.) | No disponible | 50,5 | 77,5 | No disponible | No disponible en la información |
-| MiMo-V2.6-Distill-Qwen-9B | 9B (aprox.) | No disponible | 40,7 | 82,4 | No disponible | Hugging Face (XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B) |
+| Modelo | Parámetros | Contexto | SWE-bench Verified | Terminal-Bench 2.1 | Licencia |
+|---|---|---|---|---|---|
+| Affine-I-9B | 9,41B | 128K | 70,1 | 60,2 | MIT |
+| Qwen3.5-9B | ~9B (no confirmado) | no disponible | 50,5 | 26,1 | no disponible |
+| MiMo-V2.6-Distill-Qwen-9B | ~9B (no confirmado) | no disponible | 40,7 | 38,7 | no disponible |
 
-Affine-I-9B supera a ambos comparables en SWE-bench Verified, Terminal-Bench 2.1, LiveCodeBench v6, matemáticas de competición y contexto largo. Qwen3.5-9B mantiene ventaja en τ²-bench retail y telecom, BFCL-V4, MultiChallenge, IFEval e IFBench, lo que sugiere que Affine-I-9B prioriza tareas agénticas y de razonamiento sobre el seguimiento estricto de instrucciones y el diálogo multi-turno. No se dispone de datos de contexto ni licencia de los modelos comparables en la información proporcionada.
+Affine-I-9B supera a sus dos comparables directos en todos los benchmarks publicados de programación y agentes, con una ventaja de +19,6 puntos en SWE-bench Verified sobre Qwen3.5-9B y +29,1 sobre su propio modelo base. En matemáticas de competición, la media de los cuatro sets es 74,6 frente a 71,5 de Qwen3.5-9B y 45,5 de MiMo-V2.6-Distill-Qwen-9B. No se dispone de datos de contexto ni de licencia de los modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la información proporcionada; al ser un fine-tune de un modelo base de 9B, hereda los sesgos de este, pero no se documentan.
-- Riesgo de alucinación: no se han publicado evaluaciones específicas de factualidad; HLE sin herramientas de 16,48 y MMLU-Redux de 90,2 indican un conocimiento sólido pero no eliminan el riesgo en dominios especializados.
-- Seguimiento de instrucciones y conversación multi-turno: rendimiento inferior a Qwen3.5-9B en IFEval (84,5 frente a 91,8), IFBench (49,8 frente a 64,8) y MultiChallenge (36,8 frente a 49,4), lo que puede afectar a asistentes conversacionales con instrucciones estrictas.
-- Tool calling: BFCL-V4 no-search de 46,8, por debajo de Qwen3.5-9B (62,6), y τ²-bench retail y telecom también inferiores; conviene validar el comportamiento de llamadas a herramientas antes de producción.
-- Idiomas: no se documenta el soporte multilingüe; no asumir cobertura fuera del inglés sin evaluación propia.
-- Contexto: aunque RULER se mantiene en 96,4 a 128K, el modelo puede seguir degradándose en tareas distintas de las evaluadas; el límite de salida de 64K en matemáticas es una restricción práctica a considerar.
-- Licencia MIT: permite uso comercial sin restricciones, pero el modelo base MiMo-V2.6-Distill-Qwen-9B podría tener condiciones propias no reflejadas en la model card; conviene revisar la licencia del modelo base.
-- Caveat de evaluación: el autor advierte que SWE-bench Pro V2 da puntuaciones altas para todos los modelos porque las instrucciones especifican interfaces, y que parte de la mejora frente a Qwen3.5-9B se hereda del modelo base. Las puntuaciones de benchmarks agénticos dependen del agente empleado (Claude Code 2.1.126) y de los límites de contexto y pasos.
-- Repositorio recién creado (0 descargas, 0 likes): no hay evidencia de comunidad ni de mantenimiento continuado.
+- Sesgos conocidos: no se documentan en la model card; al ser un modelo entrenado mediante competición abierta en Bittensor, no hay información sobre la composición del dataset ni sobre sesgos demográficos o culturales.
+- Riesgo de alucinación: no se reportan tasas de alucinación; como modelo de 9B, cabe esperar alucinaciones en tareas de conocimiento factual, aunque los benchmarks de razonamiento y código son sólidos.
+- Limitaciones de contexto o idioma: la ventana de 128K está respaldada por RULER, pero no se especifican los idiomas soportados; la model card está en inglés y no hay evidencia de rendimiento en castellano.
+- Restricciones de licencia: licencia MIT, permisiva para uso comercial, modificación y redistribución, con la obligación de incluir el aviso de copyright.
+- Caveats para producción: los benchmarks se midieron "con los mismos agentes y límites" que los modelos comparados, pero no se detalla la configuración exacta; el repo no incluye cuantizaciones oficiales, por lo que habrá que generarlas; el modelo es un finetune de un modelo base de terceros (XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B), cuyas condiciones de licencia conviene verificar; el número de descargas (157) y likes (6) es bajo, lo que implica poca validación comunitaria independiente.
+- Capacidad multimodal: el pipeline declarado es image-text-to-text, pero la model card no publica benchmarks de visión, por lo que el rendimiento en tareas de imagen es desconocido.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/affine-sn120/Affine-I-9B
+- Affine (proyecto): https://affine.io/
 - Modelo base: https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B
-- Affine (Bittensor Subnet 120): https://affine.io/
-- Servicio de benchmarks de Affine: https://affine.io/public/benchmark
+- Bittensor Subnet 120: no disponible (no se proporciona enlace directo en la información)
+- Resultados de búsqueda web: los enlaces encontrados corresponden a AFFiNE (affine.pro, github.com/toeverything/AFFiNE) y a la entrada "Affine" de Wikipedia, que no guardan relación con este modelo y no se incluyen como referencias del mismo.

@@ -2,82 +2,93 @@
 
 ## Resumen
 
-Stanza para naija (pcm) es el paquete de modelos linguisticos que el proyecto Stanza de la Universidad de Stanford publica para el pidgin nigeriano (naija). Stanza es una coleccion de herramientas de analisis linguistico que cubre desde la tokenizacion hasta el analisis sintactico y el reconocimiento de entidades, y este repositorio contiene los pesos especificos para el pipeline de naija en la version 1.16.0.
+Stanza para Naija (código de idioma `pcm`) es el paquete de modelos de análisis lingüístico que la Universidad de Stanford publica dentro del proyecto Stanza para el pidgin nigeriano. No es un modelo generativo: es un conjunto de modelos de etiquetado de tokens y análisis sintáctico (tokenización, lematización, POS tagging, dependencias y NER, según los componentes incluidos en el paquete) entrenados específicamente para este idioma de bajos recursos.
 
-El modelo se distribuye como un pipeline completo de procesamiento del lenguaje natural (NLP) y no como un modelo generativo: la etiqueta `token-classification` de Hugging Face refleja que el artefacto principal es un etiquetador de secuencias, aunque el paquete incluye tambien tokenizador, lematizador, etiquetador POS, parser de dependencias y reconocimiento de entidades. Esta pensado para integrarse en la libreria `stanza` y procesar texto en naija con anotaciones linguisticas completas.
+El repositorio corresponde a la versión 1.16.0 del pipeline de Stanza y se distribuye bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales. Su relevancia radica en que cubre un idioma con muy poca cobertura en herramientas NLP estándar, y lo hace dentro de una librería con API uniforme para más de 70 idiomas, de modo que se puede integrar en pipelines multilingües sin cambiar de framework.
 
-Su relevancia es acotada pero clara: el pidgin nigeriano es una lengua con millones de hablantes y pocos recursos NLP de calidad. Stanza ofrece una via estandarizada, con licencia Apache 2.0, para incorporar analisis morfosintactico y NER en aplicaciones que trabajen con este idioma. El repositorio ocupa 2,1 GB y esta pensado para ejecutarse sobre CPU o GPU mediante la libreria Stanza.
+El tamaño del repositorio (2,3 GB) refleja que agrupa varios modelos y recursos del pipeline, no un único checkpoint. La información disponible no detalla la arquitectura interna de cada componente ni los datos de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline Stanza (tokenizador, etiquetador POS, lematizador, parser de dependencias y NER basados en redes neuronales; no se detalla la arquitectura interna en la model card) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos distribuidos en el formato nativo de Stanza) |
-| Idiomas soportados | pcm (pidgin nigeriano, naija) |
-| Licencia | apache-2.0 |
-| Formato de pesos | formato nativo de Stanza (paquete `.pt` cargado por la libreria `stanza`); no disponible como safetensors o GGUF |
+| Arquitectura | No disponible (pipeline de modelos neuronales de Stanza; la model card no detalla la arquitectura de cada componente) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible (modelos de etiquetado a nivel de frase/oración) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Naija / pidgin nigeriano (`pcm`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Pesos de Stanza (checkpoints `.pt` gestionados por la librería Stanza); no se distribuye en safetensors ni GGUF |
+| Libreria | stanza |
+| Tarea (pipeline) | token-classification |
+| Version | 1.16.0 (tag `v1.16.0`) |
+| Tamano del repositorio | 2,3 GB |
+| Descargas / likes | 130 descargas, 1 like |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna ni los datos de entrenamiento. Stanza es un toolkit que combina componentes neuronales para tokenizacion, etiquetado morfosintactico, lematizacion, analisis de dependencias y reconocimiento de entidades; cada componente se entrena de forma supervisada sobre corpus anotados. El repositorio corresponde a la version 1.16.0 del modelo y fue generado automaticamente mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`.
+La model card no proporciona detalles sobre la arquitectura concreta de los componentes incluidos para `pcm`. Stanza, como framework, combina tradicionalmente modelos neuronales (redes recurrentes y, en versiones recientes, transformers) para tokenización, etiquetado morfosintáctico, análisis de dependencias y reconocimiento de entidades, entrenados sobre treebanks y corpus anotados. Para este paquete en concreto no se indica qué componentes están presentes ni qué corpus se utilizaron.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del corpus, el uso de RLHF/DPO ni innovaciones tecnicas especificas para este idioma. Tampoco se documentan detalles sobre el preentrenamiento de los embeddings subyacentes.
+Tampoco se documentan el número de tokens de entrenamiento, la composición del dataset, ni si hubo ajuste fino con datos adicionales o técnicas de regularización específicas. El repositorio se genera automáticamente mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`, y la model card indica que fue actualizada el 2026-12-20. Cualquier afirmación sobre innovaciones técnicas (decodificación especulativa, atención lineal, etc.) no está respaldada por la información disponible.
 
 ## Capacidades
 
-- Tokenizacion de texto en naija (segmentacion en palabras y frases).
-- Etiquetado morfosintactico (POS tagging) adaptado al pidgin nigeriano.
-- Lematizacion de tokens.
-- Analisis sintactico de dependencias (dependency parsing).
-- Reconocimiento de entidades nombradas (NER).
-- Procesamiento por lotes y sobre GPU o CPU mediante la libreria Stanza.
-- No incluye generacion de texto, razonamiento, codigo, matematicas ni vision.
-- No soporta tool calling ni function calling.
-- No esta disenado para agentes ni razonamiento multi-paso.
-- Capacidad multilingue limitada a pcm; no cubre otros idiomas.
+- Análisis lingüístico de texto en Naija (pidgin nigeriano) mediante el pipeline de Stanza.
+- Etiquetado de tokens (token-classification), tarea declarada en los metadatos del repositorio.
+- Procesamiento dentro de la API unificada de Stanza, que permite encadenar tokenización, POS tagging, lematización, dependencias y NER cuando los componentes correspondientes están incluidos en el paquete.
+- Integración con el resto de idiomas de Stanza en un mismo pipeline multilingüe.
+- No es un modelo generativo: no produce texto libre, no hace razonamiento, no genera código ni matemáticas.
+- No se documenta soporte de tool calling, function calling ni comportamiento de agentes.
+- No se documenta modo de razonamiento ni etiquetas think.
+- No se documentan capacidades de visión ni audio.
 
 ## Casos de uso
 
-- Analisis linguistico de corpus en naija: anotar textos con POS, lemas y dependencias para estudios sociolinguisticos o construccion de treebanks.
-- Extraccion de entidades en noticias o redes sociales en pidgin nigeriano: identificar personas, organizaciones y lugares en contenido informal.
-- Preprocesamiento para busqueda y recuperacion: normalizar y lematizar texto en naija antes de indexarlo en un motor de busqueda.
-- Enriquecimiento de datasets para entrenamiento: generar anotaciones automaticas que luego se revisan manualmente para crear corpus etiquetados.
-- Moderacion de contenido asistida: usar NER y analisis sintactico para detectar menciones a entidades sensibles en plataformas que operan en Nigeria.
-- Investigacion en linguistica computacional de lenguas de bajos recursos: comparar el rendimiento del pipeline con otros recursos disponibles para pcm.
-- Integracion en pipelines de NLP multilingue: incorporar el naija como idioma adicional en un sistema que ya usa Stanza para otras lenguas.
+- Análisis de redes sociales en pidgin nigeriano: extracción de entidades y etiquetado gramatical de publicaciones para monitorización de opinión o detección de temas, aprovechando que Stanza ofrece una API estable para texto ruidoso y de longitud variable.
+- Procesamiento de reseñas y comentarios de usuarios en plataformas nigerianas: el pipeline permite segmentar y anotar morfosintácticamente el texto antes de alimentar clasificadores de sentimiento entrenados aparte.
+- Construcción de corpus anotados: uso del modelo como etiquetador automático para preanotar texto en `pcm` y acelerar la creación de datasets supervisados para otras tareas.
+- Búsqueda y recuperación de información multilingüe: normalización y lematización de consultas en pidgin dentro de un sistema que ya use Stanza para otros idiomas, manteniendo un único framework.
+- Investigación lingüística computacional sobre variedades del inglés criollo: obtención de anotaciones POS y sintácticas para estudios comparativos entre `pcm` y otros idiomas de la familia.
+- Integración en pipelines de análisis documental en organismos o empresas que operan en Nigeria: extracción de nombres de personas, organizaciones y lugares en documentos mixtos inglés-pidgin, siempre que los componentes NER estén incluidos en el paquete.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card de este repositorio no incluye métricas de precisión, F1 ni comparaciones con otros sistemas para `pcm`.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el paquete ocupa 2,1 GB en disco y el consumo en memoria depende de los componentes cargados.
-- GPU recomendadas: cualquier GPU con suficiente memoria para cargar los modelos de Stanza; no se especifican modelos concretos.
-- Cabe en GPU de consumo: probablemente si, dado el tamano del paquete, aunque no hay datos oficiales.
-- Opciones de despliegue: libreria `stanza` (Python); no es compatible con vLLM, llama.cpp, Ollama ni TGI al no ser un modelo generativo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 2,3 GB en disco, pero no se desglosa el tamaño de cada componente ni su huella en memoria en tiempo de ejecución.
+- GPU recomendadas: no disponibles en la documentación. Stanza puede ejecutarse en CPU y en GPU; para un pipeline de etiquetado de este tipo una GPU consumer es normalmente suficiente, pero no hay datos oficiales que lo confirmen para este paquete.
+- Cabe en GPU consumer: previsiblemente sí, dado que Stanza está diseñado para inferencia ligera, aunque no se proporciona una cifra concreta.
+- Opciones de despliegue: librería Stanza (Python) con backend PyTorch. No se distribuyen pesos en GGUF ni safetensors, por lo que no hay soporte directo documentado en llama.cpp, Ollama, vLLM o TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables especificos para el pipeline linguistico completo en naija.
+| Modelo | Idioma | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| `stanfordnlp/stanza-pcm` | Naija (`pcm`) | Token classification / pipeline lingüístico | Apache 2.0 | Hugging Face, librería Stanza |
+| `stanfordnlp/stanza-en` | Inglés (`en`) | Pipeline lingüístico | Apache 2.0 | Hugging Face, librería Stanza |
+| Otros paquetes Stanza por idioma | Según idioma | Pipeline lingüístico | Apache 2.0 | Hugging Face, librería Stanza |
+| Modelos NER multilingües tipo XLM-R | Multilingüe | Token classification | Variable | Hugging Face |
+
+No se dispone de datos de rendimiento comparativo entre `stanza-pcm` y alternativas para pidgin nigeriano; la comparación se limita a idioma, tarea y licencia. No se identifican en la información proporcionada modelos directamente comparables entrenados específicamente para `pcm` con métricas publicadas.
 
 ## Limitaciones y advertencias
 
-- Solo cubre el idioma pcm; no es util para otros idiomas.
-- Al ser un pipeline de anotacion, no genera texto ni responde a instrucciones.
-- La calidad depende de los corpus de entrenamiento, que no se documentan; puede haber sesgos derivados de la fuente de los datos.
-- Riesgo de errores en la anotacion de entidades y dependencias, especialmente en texto informal o con code-switching.
-- No se especifican limitaciones de longitud de contexto; el rendimiento puede degradarse en documentos muy largos.
-- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones de los corpus subyacentes si se redistribuyen los pesos.
-- La model card fue generada automaticamente y no incluye informacion detallada sobre el entrenamiento.
+- Cobertura limitada de un idioma de bajos recursos: el rendimiento en pidgin nigeriano puede ser inferior al de idiomas con más datos anotados, y no hay métricas publicadas que lo cuantifiquen.
+- Riesgo de errores de etiquetado en texto informal, con ortografía variable y mezcla de inglés y pidgin, habitual en este idioma.
+- No es un modelo generativo: no debe usarse para tareas de generación, razonamiento, código o matemáticas.
+- La model card no detalla qué componentes (POS, dependencias, NER, lematización) están incluidos en el paquete; conviene verificar el pipeline real antes de asumir capacidades.
+- Licencia Apache 2.0: permite uso comercial y modificación, con obligación de conservar avisos de licencia y atribución.
+- Repositorio de 2,3 GB: el coste de descarga y almacenamiento es considerable para un único idioma.
+- Los repositorios de Stanza se regeneran automáticamente; la versión 1.16.0 puede cambiar de contenido en actualizaciones posteriores, por lo que conviene fijar la versión en producción.
+- No se documentan sesgos específicos ni evaluaciones de robustez para este paquete.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/stanfordnlp/stanza-pcm)
-- [Sitio web de Stanza](https://stanfordnlp.github.io/stanza)
-- [Repositorio GitHub de Stanza](https://github.com/stanfordnlp/stanza)
+- Hugging Face: https://huggingface.co/stanfordnlp/stanza-pcm
+- Web oficial de Stanza: https://stanfordnlp.github.io/stanza
+- Repositorio GitHub de Stanza: https://github.com/stanfordnlp/stanza
+- Repositorio de generación de modelos para Hugging Face: https://github.com/stanfordnlp/huggingface-models

@@ -2,108 +2,112 @@
 
 ## Resumen
 
-Qwen3.8-27B-Gizlang-NV4 es un paquete preconvertido del modelo Qwen/Qwen3.8-27B (27B parametros, denso) distribuido por el usuario gizai en el formato propietario gizstack, en variante FP4 con vision y decodificacion especulativa DFlash 2 integrada. No es un checkpoint estandar: combina los pesos NVFP4 calibrados con NVIDIA ModelOpt (nvidia/Qwen3.8-27B-NVFP4) con el drafter de incoai/Qwen3.8-27B-DFlash2, y solo puede cargarse con el motor `@giz/llm` de GizStack (binario cerrado y gratuito), no con vLLM, Transformers ni llama.cpp.
+Qwen3.8-27B-Gizlang-NV4 es un paquete multimodal preconvertido del modelo denso Qwen/Qwen3.8-27B, publicado por el usuario gizai en Hugging Face bajo licencia Apache-2.0. Combina la arquitectura híbrida DeltaNet con una torre de visión nativa y conserva los pesos NVFP4 calibrados con NVIDIA ModelOpt procedentes de nvidia/Qwen3.8-27B-NVFP4, además de incorporar el borrador de bloques DFlash2 de 5 capas de incoai/Qwen3.8-27B-DFlash2 para decodificación especulativa.
 
-Su relevancia practica es que demuestra inferencia W4A4 completa (pesos, activaciones y cache KV en NVFP4) sobre una unica RTX 5090 de 32 GB, alcanzando cifras declaradas de ~350 tok/s en decodificacion monostream, 14.595 tok/s de prefill y 742.176 posiciones KV compartidas (8 slots x 262K de contexto). El modelo base es multimodal (image-text-to-text) con arquitectura DeltaNet, y el paquete anade soporte de video, tool calling, MCP y APIs compatibles con OpenAI y Anthropic.
+El modelo está empaquetado en el formato de safetensors propio de Vok (`quant_method: gizstack`) y no es cargable directamente con transformers, vLLM, SGLang ni llama.cpp: requiere el runtime `vok >= 0.4.6`. Su relevancia actual radica en que permite ejecutar un modelo de 27B en cuantización W4A4 con caché KV NVFP4 en una única GPU de 32 GB (RTX 5090 verificada) y en GPUs de 24 GB con caché KV de 4 bits, con soporte de contexto hasta 262.144 tokens en un solo dispositivo y 1M mediante sharding multi-GPU.
 
-El repo ocupa 19,5 GB, tiene licencia Apache-2.0 y declara 16.118.562.816 parametros en los metadatos del Hub. Es una opcion interesante para despliegue local de alta eficiencia en hardware Blackwell, pero con una dependencia fuerte de un runtime propietario y un ecosistema muy joven.
+El repositorio ocupa 19,5 GB (19,55 GB según la model card) y los metadatos del Hub registran 16.118.562.816 parámetros en los pesos completos. El pipeline declarado es image-text-to-text y los idiomas soportados son inglés, chino, coreano, japonés y multilingüe.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso con DeltaNet (segun tags del repo); multimodal image-text-to-text |
-| Parametros totales | 16.118.562.816 (metadatos del Hub; el nombre comercial indica 27B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | Hasta 262.144 tokens por slot en configuracion NVFP4 (8 slots simultaneos); 32.768 en configuraciones con KV de 4 bits |
-| Tipos de cuantizacion | NVFP4 (W4A4) para pesos y activaciones; cache KV en NVFP4 o 2/4 bits (`--kv nv4`, `--kv 4`, `--kv 2`); tag de 8-bit en el repo |
-| Idiomas soportados | Ingles, chino, coreano, japones y multilingue |
-| Licencia | Apache-2.0 (pesos); el motor de inferencia `@giz/llm` es binario cerrado bajo GizStack Inference Free License |
-| Formato de pesos | gizstack (formato propietario, rama `fp4` como `main`); no compatible con safetensors estandar, GGUF, NVFP4 nativo ni FP8 |
+| Arquitectura | Transformer híbrido DeltaNet denso con torre de visión nativa |
+| Parametros totales | 16.118.562.816 (según metadatos del Hub); el modelo base se denomina 27B |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 262.144 tokens en una RTX 5090 con `--kv nv4`; 32.768 en 24 GB con `--kv 4`; hasta 1.048.576 con sharding multi-GPU |
+| Tipos de cuantizacion | NVFP4 calibrado con ModelOpt (E2M1 + micro-escalas E4M3) en lineales y cabeza; borrador DFlash-2 en Q4; caché KV configurable con `--kv nv4\|4\|8\|16` |
+| Idiomas soportados | Inglés, chino, coreano, japonés, multilingüe |
+| Licencia | Apache-2.0 (pesos, borrador, toolchain y `@vok/llm`) |
+| Formato de pesos | Safetensors con layout Vok (`quant_method: gizstack`); no compatible con transformers, vLLM, SGLang ni llama.cpp |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-27B es un transformer denso con mecanismos DeltaNet, orientado a tareas de vision-lenguaje (pipeline image-text-to-text). Este paquete no reentrena el modelo: parte de los pesos NVFP4 calibrados por NVIDIA con ModelOpt y los empaqueta en gizstack junto con un drafter DFlash 2 de 5 capas procedente de incoai/Qwen3.8-27B-DFlash2. La innovacion tecnica principal es mantener pesos, activaciones y cache KV en NVFP4 de extremo a extremo (W4A4 con atencion QK·PV en Tensor Cores NVFP4), lo que reduce drasticamente el ancho de banda de memoria y permite sostener contextos muy largos en 32 GB de VRAM.
+El modelo base Qwen3.8-27B emplea una arquitectura híbrida DeltaNet densa con torre de visión nativa, según la model card. Esta ficha no reproduce el proceso de entrenamiento del modelo base: la información disponible no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
-La decodificacion especulativa con DFlash 2 acelera la generacion en funcion de la tasa de aceptacion del drafter: el autor reporta hasta 1.279 tok/s en ediciones repetitivas, 135-157 tok/s en prosa de alta entropia y ~60 tok/s con `--drafts 0` (sin drafter). No se dispone de datos sobre el numero de tokens de entrenamiento, composicion del dataset ni si el modelo base uso RLHF o DPO.
+La innovación destacable de este paquete es la combinación de cuantización NVFP4 calibrada por NVIDIA ModelOpt (pesos, activaciones W4A4 y caché KV en FP4 sobre Blackwell `sm_120`/`sm_121`) con un borrador de bloques DFlash-2 de 5 capas para decodificación especulativa (`--draft block`, activado por defecto; se desactiva con `--drafts 0`). La model card indica que la verificación especulativa preserva la distribución del modelo objetivo. El paquete también incluye `visual.safetensors`, cargado bajo demanda, que puede desactivarse con `--no-vision` para uso solo de texto.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en modo thinking (etiquetas think), con modo de razonamiento reportado en `/v1/models`.
-- Generacion de codigo y matematicas (el autor cita pruebas de reasoning/coding en su suite de prompts).
-- Vision-lenguaje: entrada de imagenes (pipeline image-text-to-text) y, desde la v0.2.2, entrada de video a traves de las APIs OpenAI y Anthropic.
-- Tool calling / function calling, con reporte de capacidades en `/v1/models` (`vision`, `video`, `tool_calling`, `reasoning`).
-- Soporte de agentes y razonamiento multi-paso mediante MCP y APIs compatibles con OpenAI y Anthropic.
-- Multilingue: ingles, chino, coreano, japones y otros idiomas.
-- Contexto largo: hasta 262.144 tokens por slot con 8 slots concurrentes en una RTX 5090.
-- Opcion `--script-guard` para evitar mezcla de alfabetos entre idiomas sin degradar el drafting.
+- Generación de texto y razonamiento, con modo de razonamiento citado en la model card (etiquetas think) y suite de evaluación de razonamiento y código.
+- Generación de código y matemáticas: la model card reporta ~350 tok/s en decodificación para cargas de código y matemáticas en `c1`.
+- Capacidades de visión: pipeline image-text-to-text con torre de visión nativa incluida en el paquete.
+- Decodificación especulativa integrada mediante el borrador DFlash-2 de 5 capas, con aceleración variable según el tipo de carga (hasta 1.279 tok/s en edición de contexto).
+- Compatibilidad de API: endpoints OpenAI (`/v1/chat/completions`, `/v1/responses`, `/v1/completions`), Anthropic nativo (`/v1/messages`, con `vok connect claude` para Claude Code) y MCP (`/mcp`).
+- Gestión de VRAM: `POST /v1/sleep` y `/v1/wake` en Linux CUDA, y `/api/models/unload` en cualquier sistema operativo.
+- Capacidades multilingües en inglés, chino, coreano y japonés.
+- No se menciona soporte de tool calling ni de audio en la información disponible.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: con 262K tokens de contexto por slot y 8 slots concurrentes en una sola GPU, el modelo puede gestionar conversaciones multi-turno largas con historial extenso y documentos adjuntos sin perder contexto.
-- Asistencia de codigo en produccion: el soporte de tool calling y APIs compatibles con OpenAI/Anthropic permite integrarlo en pipelines de CI/CD y editores, con ~350 tok/s de decodificacion que reducen la latencia percibida en autocompletado y refactorizacion.
-- Analisis de documentos e imagenes: al ser multimodal image-text-to-text, sirve para extraer informacion de capturas, formularios o graficos dentro de flujos de back office.
-- Procesamiento de video: la entrada de video anadida en la v0.2.2 habilita resumen y busqueda semantica sobre clips en despliegues locales.
-- Agentes autonomos con MCP: el soporte de MCP y razonamiento multi-paso permite orquestar herramientas externas (bases de datos, APIs) en tareas de varias etapas.
-- Despliegue local de alta eficiencia en una RTX 5090: para equipos que necesitan un 27B denso con contexto muy largo sin servidores H100/H200, el paquete ofrece 742.176 posiciones KV y ~350 tok/s en un unico consumidor.
-- Razonamiento y matematicas en modo thinking: util para tareas de analisis que requieren cadenas de razonamiento largas y verificables, con la opcion de desactivar el drafter si se prioriza determinismo.
+- Atención al cliente automatizada: con 262.144 tokens de contexto en una RTX 5090 y 8 slots concurrentes, el modelo puede mantener conversaciones multi-turno largas con historial extenso; el endpoint OpenAI `/v1/chat/completions` facilita la integración.
+- Generación de código en producción: la model card reporta ~350 tok/s en decodificación para código y matemáticas en `c1`, y la compatibilidad con Anthropic `/v1/messages` permite conectarlo a Claude Code mediante `vok connect claude`.
+- Agentes integrados mediante MCP: el endpoint `/mcp` habilita la exposición de herramientas a clientes compatibles con Model Context Protocol, aunque la información disponible no detalla el soporte de function calling del modelo.
+- Análisis de documentos e imágenes: el pipeline image-text-to-text y la torre de visión permiten procesar entradas imagen-texto; la ventana de 262K tokens admite documentos extensos en una sola petición.
+- Procesamiento de contexto largo con sharding: con `--device gpu:0,1 --context 1048576 --kv nv4` se puede servir hasta 1M de tokens, útil para análisis de corpus o recuperación sobre documentos muy largos.
+- Edición de contexto en pipelines de código: la model card reporta 1.279 tok/s en régimen de edición de contexto, lo que resulta adecuado para tareas de reescritura o parcheo de fragmentos de código.
+- Servicio multiusuario en una sola GPU: con `--slots 8` y una piscina KV compartida de 742.176 posiciones NVFP4, se pueden atender 8 conversaciones concurrentes con ~191–235 tok/s por chat (mediana medida en 8 flujos).
+- Despliegue en hardware de 24 GB: con `--slots 4 --context 32768 --kv 4` el modelo cabe en una RTX 4090, lo que permite entornos de desarrollo o prototipado en GPU de consumo.
 
 ## Benchmarks y rendimiento
 
-El autor publica mediciones de rendimiento de inferencia (no benchmarks academicos como MMLU o HumanEval):
+Mediciones de la model card en 1× NVIDIA RTX 5090 (32 GB, `sm_120`) con `--slots 8 --context 262144 --kv nv4`, `temperature=0`, suite de 8 prompts de razonamiento y código y needle-in-a-haystack al 50% de profundidad:
 
-| Metrica | Gizlang (1x RTX 5090, 32 GB) | SGLang (1x H200, 141 GB, BF16, drafter DFlash 2 externo) |
-|---|---:|---:|
-| Decodificacion monostream (c1) | 349-353 tok/s (reasoning/code, TTFT 17 ms) | 184-236 tok/s |
-| Concurrencia 8x (c8) | 191-235 tok/s por chat (~1.768 tok/s agregado) | 1.090-1.368 tok/s total |
-| Prefill (8K / 32K / 128K) | 14.595 / 13.097 (2,5 s) / 9.097 tok/s (14,4 s) | No disponible |
-| Capacidad KV en VRAM | 742.176 posiciones NVFP4 (8 slots x 262K) | 141 GB HBM3e |
-| Huella de runtime | Binario unico + plugins (`@giz/llm`, 0 Python) | Python + PyTorch + CUDA |
+| Medición | Resultado | Detalles |
+|---|---:|---|
+| Prefill 1K | 14.184 tok/s | 1.078 tokens en 75 ms |
+| Prefill 4K / 8K / 16K | 14.460 / 14.595 / 14.146 tok/s | Paso de 2.048 filas |
+| Prefill 32K | 13.097 tok/s | Primer token en 2,5 s |
+| Prefill 128K | 9.097 tok/s | 131K tokens en 14,4 s |
+| Decode `c1` (razonamiento y código, 3 ejecuciones) | 349 / 352 / 353 tok/s | Primer token en 17 ms |
+| Decode `c8` (8 chats concurrentes, 3 ejecuciones) | 191 / 221 / 235 tok/s por chat | Mediana por chat (~1.768 tok/s en suma) |
+| Decode por régimen (`c1`) | Sin borrador: ~60 · Prosa aleatoria: 135–157 · Código/matemáticas: ~350 · Edición de contexto: 1.279 tok/s | La verificación especulativa preserva la distribución objetivo |
+| Capacidad de la piscina KV compartida | 742.176 posiciones | 8 slots compartiendo una piscina (689.856 posiciones con 12 slots) |
 
-Metodologia declarada: RTX 5090 dedicada (`sm_120`, `--slots 8 --context 262144 --kv nv4`), pesos gizstack NVFP4 de 17,41 GB, `temperature=0`, suite de 8 prompts de reasoning/coding y needle-in-a-haystack al 50% de profundidad. La fila de H200 se cita de la model card de incoai/Qwen3.8-27B-DFlash2 y no es directamente comparable (BF16 frente a NVFP4, distinta GPU y muestreo).
-
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+La model card incluye además una tabla de precisión comparando NVFP4 W4A4 con `--exact` (activaciones FP32 y KV FP16) en un corpus en inglés, con métricas de divergencia KL y acuerdo top-1; el fragmento disponible se corta en la primera fila y no permite reproducir los valores completos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~17,41 GB solo de pesos NVFP4; el repo completo ocupa 19,5 GB. Con cache KV NVFP4 y 8 slots de 262K se ajusta en 32 GB (RTX 5090).
-- GPU recomendadas: NVIDIA RTX 5090 (32 GB, sm_120) o B200/Blackwell para Tensor Cores FP4 nativos y KV NVFP4; RTX 4090 (24 GB, sm_89) funciona con KV de 4 bits y contexto de 32K (4 slots); AMD ROCm/HIP (por ejemplo Strix Halo Radeon 8060S con 32+ GiB UMA) con KV de 4 bits y `--drafts 3`.
-- Cabe en GPU de consumo: si, en RTX 5090 (32 GB) y RTX 4090 (24 GB con configuracion reducida de contexto y KV).
-- Opciones de despliegue: exclusivamente `giz serve` / `giz ai chat` mediante `@gizai/cli` (npm) o instalacion directa del binario `gizlang` en Linux, macOS y Windows. No es compatible con vLLM, Transformers, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: TTFT de 17 ms y 349-353 tok/s monostream en RTX 5090 segun el autor; 191-235 tok/s por chat con 8 concurrentes; prefill de 14.595 tok/s a 8K.
+- VRAM mínima: 24 GB con caché KV de 4 bits (`--kv 4`); 32 GB verificados en RTX 5090 con caché KV NVFP4.
+- GPU recomendadas y verificadas: RTX 5090 de 32 GB (Blackwell, `sm_120`, verificada con núcleos tensoriales FP4 nativos); RTX 4090 de 24 GB (recomendada, en vista previa, con descompresión FP4 en kernel); AMD ROCm/HIP con 32+ GiB de memoria unificada (recomendada, en vista previa); multi-GPU para contexto de 1M mediante sharding de pipeline.
+- Cabe en GPU de consumo: sí, en RTX 5090 (verificado) y RTX 4090 (recomendado en vista previa).
+- Opciones de despliegue: exclusivamente el runtime `vok >= 0.4.6` (Apache-2.0) mediante `vok serve`, `vok pull` o `vok chat`. No es cargable con vLLM, SGLang, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: primer token en 17 ms en `c1` y 2,5 s con 32K de contexto; prefill de 9.097 tok/s a 128K; decodificación de 349–353 tok/s en `c1` y 191–235 tok/s por chat en `c8`.
+- El repositorio ocupa 19,55 GB de descarga (17,41 GB de modelo, 1,21 GB de borrador DFlash-2, 921,5 MB de visión y 9,16 MB de tokenizer y configuraciones).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Runtime |
 |---|---|---|---|---|---|
-| gizai/Qwen3.8-27B-Gizlang-NV4 | 16,1B (metadatos; 27B nominal) | 262K por slot (8 slots) | ~350 tok/s c1, 14.595 tok/s prefill en RTX 5090 | Apache-2.0 (pesos); runtime cerrado | Solo GizStack (`@giz/llm`) |
-| Qwen/Qwen3.8-27B (base) | 27B denso | No disponible | No disponible | Apache-2.0 | Hugging Face, ecosistema estandar |
-| nvidia/Qwen3.8-27B-NVFP4 | 27B denso | No disponible | No disponible | No disponible | Requiere runtime compatible NVFP4 (vLLM/TensorRT-LLM) |
-| incoai/Qwen3.8-27B-DFlash2 | 27B + drafter | No disponible | 184-236 tok/s c1 en H200 BF16 | No disponible | Hugging Face, SGLang |
+| Qwen3.8-27B-Gizlang-NV4 (este) | 16.118.562.816 en pesos; base 27B | 262.144 en 32 GB; 1M con sharding | NVFP4 W4A4 + KV NVFP4 | Apache-2.0 | Solo `vok >= 0.4.6` |
+| Qwen/Qwen3.8-27B (base) | 27B (denominación) | No disponible | Original | No disponible en la información | Ecosistema estándar (transformers, vLLM, etc.) |
+| nvidia/Qwen3.8-27B-NVFP4 | Base 27B | No disponible | NVFP4 calibrado con ModelOpt | No disponible en la información | No disponible en la información |
+| incoai/Qwen3.8-27B-DFlash2 | Borrador de 5 capas | No disponible | Q4 | No disponible en la información | No disponible en la información |
 
-La ventaja diferencial del paquete gizstack es el rendimiento en una GPU de consumo y el contexto efectivo de 742K posiciones KV; la desventaja es la dependencia de un runtime propietario y la ausencia de benchmarks academicos publicados.
+Los tres modelos base citados son los predecesores directos del paquete; la información disponible no incluye benchmarks comparativos entre ellos ni con alternativas de otros fabricantes.
 
 ## Limitaciones y advertencias
 
-- Dependencia de runtime propietario: `@giz/llm` es un binario cerrado bajo GizStack Inference Free License; el compilador, runtime, kernel IR y CLI son abiertos, pero el motor de inferencia no. No se puede cargar en vLLM, Transformers, llama.cpp ni Ollama.
-- Licencia: los pesos son Apache-2.0, pero el uso comercial del motor de inferencia esta sujeto a los terminos de GizStack Inference Free License, que deben revisarse antes de produccion.
-- Alucinaciones: no hay benchmarks publicados que cuantifiquen la tasa de alucinacion; el modo thinking y la decodificacion especulativa pueden introducir variabilidad.
-- Sesgos: no se documentan evaluaciones de sesgo ni de seguridad en la informacion disponible.
-- Idiomas: cobertura declarada de ingles, chino, coreano, japones y multilingue; el espanol no aparece listado explicitamente, aunque el tag "multilingual" sugiere soporte parcial.
-- Contexto: la ventana de 262K por slot depende de la configuracion de KV (NVFP4 en RTX 5090, 4 bits en RTX 4090 con 32K); reducir `--kv` o el numero de slots reduce la capacidad.
-- Madurez del ecosistema: el proyecto esta en versiones 0.1.x-0.2.x con cambios frecuentes (video, script-guard, KV de 2 bits); conviene fijar version y verificar compatibilidad de GPU antes de desplegar.
-- Rendimiento variable: la decodificacion especulativa depende de la tasa de aceptacion del drafter (135-157 tok/s en prosa de alta entropia, ~60 tok/s sin drafter), por lo que las cifras de ~350 tok/s no son universales.
+- Compatibilidad restringida: el formato Vok (`quant_method: gizstack`) no se carga con transformers, vLLM, SGLang ni llama.cpp; requiere `vok >= 0.4.6`, lo que limita su integración en pilas de despliegue estándar.
+- Cuantización agresiva: el modelo usa W4A4 con activaciones y caché KV en FP4; la model card reporta métricas de divergencia KL frente a `--exact`, por lo que puede haber degradación de calidad respecto al modelo en precisión completa.
+- Idiomas: la model card declara inglés, chino, coreano, japonés y multilingüe; no se detalla el rendimiento en castellano.
+- Riesgo de alucinación: no se han publicado evaluaciones de factualidad ni de tasas de alucinación en la información disponible.
+- Sesgos: no se documentan sesgos conocidos en la información proporcionada.
+- Licencia: Apache-2.0 permite uso comercial, pero la licencia del modelo base Qwen/Qwen3.8-27B no se detalla en la información disponible y conviene verificarla antes de producción.
+- Soporte de tool calling y function calling: no se menciona en la información disponible; el endpoint MCP existe, pero no se especifica si el modelo emite llamadas a herramientas de forma nativa.
+- Los datos de rendimiento proceden de una suite interna de 8 prompts y no de VokBench; la propia model card recomienda reproducirlos en el hardware propio con `vokbench run`.
+- El paquete se publica bajo el espacio `gizai` (205 descargas, 0 likes), mientras que la model card referencia el espacio `vok-sh/Qwen3.8-27B-Vok-NV4`; conviene confirmar qué repositorio es el canónico antes de desplegar.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/gizai/Qwen3.8-27B-Gizlang-NV4
-- Rama fp4: https://huggingface.co/gizai/Qwen3.8-27B-Gizlang-NV4/tree/fp4
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
 - Pesos NVFP4 de NVIDIA: https://huggingface.co/nvidia/Qwen3.8-27B-NVFP4
-- Drafter DFlash 2: https://huggingface.co/incoai/Qwen3.8-27B-DFlash2
-- Documentacion de formatos gizstack: https://gizstack.com/docs/platform/llm-formats
-- Licencia del motor de inferencia: https://gizstack.com/license#gizstack-inference
-- Repositorio gizlang: https://github.com/gizai/gizlang
-- Changelog: https://gizstack.com/changelog
-- GizBench: https://bench.gizstack.com
-- Modelo hermano: https://huggingface.co/gizai/Qwen4-35B-A3B-Gizlang-NV4
+- Borrador DFlash2: https://huggingface.co/incoai/Qwen3.8-27B-DFlash2
+- Repositorio referenciado en la model card: https://huggingface.co/vok-sh/Qwen3.8-27B-Vok-NV4
+- Documentación del formato Vok: https://vok.sh/docs/platform/llm-formats#the-vok-weights-format
+- Instalación de Vok: https://vok.sh/install
+- Paquetes de Vok: https://vok.sh/packages
+- Releases de Vok en GitHub: https://github.com/vok-sh/vok/releases/latest
+- GizAI (resultado de búsqueda web): https://www.giz.ai/ai-video-generator/
+- GIZAI.COM (resultado de búsqueda web): https://www.gizai.com/

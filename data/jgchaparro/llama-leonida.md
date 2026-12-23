@@ -2,111 +2,104 @@
 
 ## Resumen
 
-Leonida es un modelo de traducción bidireccional entre griego moderno y tsakonio, una lengua helénica en peligro crítico de desaparición que se habla en la península del Peloponeso y que desciende en gran medida del dórico laconio antiguo. Lo desarrolla jgchaparro en el marco del proyecto Tsakonian Digital, y se construye mediante un ajuste fino supervisado seguido de aprendizaje por refuerzo (GRPO) sobre el modelo base ilsp/Llama-Krikri-8B-Instruct-v1.5, una adaptación al griego de Llama 3.1 8B realizada por el ILSP (Athena Research Center) con vocabulario griego ampliado.
+Leonida es un modelo de traduccion automatica bidireccional entre griego moderno y tsaconio, una lengua helenica en peligro critico de desaparicion segun la UNESCO, hablada en el Peloponeso oriental y descendiente en gran medida del dorico laconio antiguo. Lo desarrolla jgchaparro en el marco del proyecto Tsakonian Digital, y se distribuye como pesos completos en 16 bits resultantes de fusionar un adaptador LoRA (actualizacion 250 de GRPO) sobre el modelo base `ilsp/Llama-Krikri-8B-Instruct-v1.5`, un Llama 3.1 8B con preentrenamiento continuado en griego por el ILSP (Athena Research Center).
 
-El modelo resuelve un problema muy concreto: la traducción automática de una lengua de bajos recursos para la que no existen sistemas comerciales. Con 8.202.227.712 parámetros y un único modelo que cubre ambas direcciones de traducción, Leonida alcanza chrF++ de 83,8 y BLEU de 71,3 en el benchmark interno Bench V2.2, y chrF++ de 71,4 y BLEU de 53,3 en el benchmark más exigente Bench V3. Es relevante ahora porque demuestra que un ajuste fino relativamente contenido (19.004 pares de frases más una fase de RL con 2.132 pares adicionales) sobre un modelo abierto de 8B puede producir traducciones de calidad en una lengua con poquísimos datos digitales.
+El modelo resuelve un problema de recursos muy escasos: la traduccion entre una lengua con millones de hablantes y otra con un numero reducido de hablantes y ortografia propia (Kostakis, con diacriticos combinantes). Con 8.202.227.712 parametros, el entrenamiento combina un ajuste supervisado sobre 17.541 pares de frases (usados en ambas direcciones, 35.082 ejemplos) y una segunda fase de aprendizaje por refuerzo con GRPO sobre 2.033 pares adicionales no vistos en la fase anterior.
 
-La arquitectura subyacente es un transformer decoder-only tipo Llama 3.1, con la licencia Llama 3.1 heredada del modelo base. El modelo se distribuye en tres formatos: pesos completos en 16 bits (safetensors), archivos GGUF cuantizados (Q8_0, Q5_K_M, Q4_K_M) y un adaptador LoRA sobre el modelo base.
+Su relevancia actual radica en que demuestra que un modelo de 8B puede alcanzar chrF++ 84,80 y BLEU 73,12 en un dominio de traduccion de muy bajos recursos usando exclusivamente datos abiertos, y en que el ecosistema asociado incluye variantes destiladas (NLLB-200 1.3B), versiones con vocabulario adaptado al tsaconio y conversiones a GGUF para ejecucion local.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama 3.1 8B, adaptado al griego por ILSP como Llama-Krikri) |
+| Arquitectura | Transformer decoder-only (Llama 3.1 8B, base `ilsp/Llama-Krikri-8B-Instruct-v1.5`) |
 | Parametros totales | 8.202.227.712 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible (el entrenamiento uso secuencias de 768 tokens como maximo) |
-| Tipos de cuantizacion | 16 bits (bf16, pesos completos); GGUF Q8_0, Q5_K_M, Q4_K_M |
-| Idiomas soportados | griego moderno (el) y tsakonio; etiqueta de idioma declarada: el |
-| Licencia | llama3.1 (Llama 3.1 Community License) |
-| Formato de pesos | safetensors (modelo fusionado 16-bit); GGUF; adaptador LoRA |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (el entrenamiento uso longitud maxima de secuencia de 768 tokens) |
+| Tipos de cuantizacion | Pesos completos en 16 bits (bf16) en el repo principal; GGUF Q8_0 en `Llama-Leonida-GGUF` |
+| Idiomas soportados | Griego moderno y tsaconio (codigo `el` en metadatos) |
+| Licencia | Llama 3.1 |
+| Formato de pesos | safetensors (transformers); GGUF en el repo derivado |
+| Tamano del repositorio | 16,4 GB |
+| Pipeline | translation |
+| Biblioteca | transformers |
 
 ## Arquitectura y entrenamiento
 
-Leonida parte de ilsp/Llama-Krikri-8B-Instruct-v1.5, un Llama 3.1 8B adaptado al griego por el ILSP con entrenamiento adicional en griego y un vocabulario griego extendido. El ajuste se realizó con Unsloth mediante LoRA en bf16 con rango 64, alpha 64, aplicado a las capas de atención y MLP. La optimización usó tasa de aprendizaje 0,0002 con decaimiento coseno y 3 % de warmup, AdamW de 8 bits, batch efectivo de 16, longitud máxima de secuencia de 768 tokens y hasta 3 épocas (7.128 pasos), calculando la pérdida solo sobre la respuesta del modelo.
+El modelo parte de `ilsp/Llama-Krikri-8B-Instruct-v1.5`, un Llama 3.1 8B con preentrenamiento continuado en griego realizado por el ILSP. Sobre esa base se aplico un adaptador LoRA en bf16 con Unsloth, de rango 64 y alpha 64, sin dropout, sobre todas las proyecciones de atencion y MLP. La optimizacion de la primera fase (SFT) uso AdamW de 8 bits, tasa de aprendizaje 0,0002, decaimiento coseno, 3 % de warm-up, weight decay 0,01, batch efectivo de 16, longitud maxima de secuencia de 768 y hasta 3 epocas (6.579 pasos), con semilla 3407. La perdida cubre unicamente la respuesta. La seleccion de checkpoint se hizo cada 750 pasos evaluando chrF++ greedy sobre 400 traducciones de validacion (200 pares en ambas direcciones).
 
-El entrenamiento tuvo dos fases. La primera fue un ajuste fino supervisado sobre 19.004 pares de frases tsakonio-griego, cada uno usado en ambas direcciones (38.008 ejemplos), procedentes principalmente del sitio tsakonika.online de Panos Marneris y de otras fuentes abiertas. La selección de checkpoint se hizo cada 750 pasos evaluando 400 ejemplos de validación con chrF++, y el mejor checkpoint alcanzó chrF++ de 80,78 en validación. La segunda fase aplicó Group Relative Policy Optimization (pérdida Dr. GRPO, sin término KL) continuando el adaptador de la fase 1, sobre 2.132 pares adicionales (4.045 prompts en ambas direcciones) que la primera fase nunca vio. Para cada prompt se muestrearon 8 traducciones a temperatura 0,9, con una recompensa compuesta por mitad chrF++ de frase y mitad (1 − TER), más una bonificación por coincidencia exacta y penalizaciones automáticas por errores de puntuación, números, mayúsculas y diacríticos. Se realizaron 400 actualizaciones de 16 prompts con tasa de aprendizaje 0,00001, y el adaptador publicado corresponde a la actualización 350, con chrF++ de validación de 81,30.
+La segunda fase emplea aprendizaje por refuerzo con GRPO (perdida Dr. GRPO de TRL, sin termino KL), continuando desde el adaptador de SFT. Para cada prompt se muestrean 8 traducciones con temperatura 0,9. La recompensa combina mitad chrF++ de frase, mitad (1 - TER), mas 0,2 por coincidencia exacta, con penalizaciones por defectos que la referencia no comparte (errores del alignment-linter, circunflejo incorrecto en τσ̑, repeticiones). Se asignan 0 puntos a salidas vacias, copias de la fuente, texto de plantilla de chat, longitudes muy distintas o respuestas truncadas. La optimizacion usa tasa de aprendizaje 0,00001, 5 % de warm-up, 16 prompts por actualizacion y 400 actualizaciones, con seleccion de checkpoint por chrF++ de validacion cada 50 actualizaciones.
 
-Una particularidad técnica destacable es la dependencia de la ortografía Kostakis del tsakonio, con diacríticos combinantes (τσ̑, σ̌, κ̔, ν̇, λ̣, ν̂, α̈). Los textos en otras ortografías se convirtieron y revisaron durante la preparación de los datos, y el modelo rinde peor con grafías alternativas.
+Los datos de entrenamiento provienen exclusivamente de fuentes abiertas: `tsakonika.online`, el sitio web de Panos Marneris, y publicaciones de Michael Deffner. Los textos de Marneris se convirtieron a la ortografia Kostakis y se revisaron. Los pares de validacion y benchmark estan separados y no se usaron en ninguna de las dos fases; se descarto cualquier par de entrenamiento cuyos dos lados coincidieran con un par de validacion o benchmark tras pasar a minusculas y eliminar puntuacion y espacios.
 
 ## Capacidades
 
-- Traducción bidireccional griego moderno ↔ tsakonio con un único modelo.
-- Salida limitada a la traducción, sin explicaciones ni texto adicional, cuando se usa el prompt recomendado.
-- Manejo de la ortografía Kostakis del tsakonio, incluidos diacríticos combinantes.
-- Generación determinista recomendada (do_sample=False) para traducción.
-- Capacidades heredadas del modelo base Llama-Krikri 8B Instruct (comprensión y generación de griego), aunque el ajuste está orientado a traducción.
-- Soporte de tool calling y function calling: no documentado para este modelo.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingües: limitadas a griego y tsakonio en la práctica.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Traduccion bidireccional griego moderno a tsaconio y tsaconio a griego moderno con un unico modelo.
+- Lectura y escritura de la ortografia Kostakis del tsaconio, con diacriticos combinantes (τσ̑, σ̌, κ̔, ν̇, λ̣, ν̂, α̈).
+- Generacion de texto restringida a la traduccion: el modelo responde unicamente con la traduccion cuando se usa la plantilla de chat de Llama 3.1 con el prompt indicado.
+- Decodificacion greedy (determinista) como modo de uso recomendado en la model card.
+- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo thinking.
+- Capacidades multilingues limitadas a griego y tsaconio; el texto en otras ortografias del tsaconio traduce peor.
 
 ## Casos de uso
 
-- Digitalización y traducción de archivos de tsakonio: el modelo puede procesar textos escritos en ortografía Kostakis y devolver su equivalente en griego moderno, lo que facilita la catalogación y el estudio de materiales históricos y etnográficos.
-- Herramientas de aprendizaje del tsakonio: integrado en una aplicación de estudio, permite a hablantes de griego moderno obtener traducciones de referencia y comparar con sus propias producciones, apoyándose en la calidad medida en Bench V2.2 (chrF++ 83,8).
-- Preservación lingüística y corpus paralelos: el modelo puede generar borradores de traducción que después se revisan manualmente para ampliar corpus alineados, dado que su entrenamiento partió de solo 19.004 pares y cada nuevo par revisado alimenta futuras iteraciones.
-- Investigación en lenguas de bajos recursos: sirve como caso de estudio reproducible de ajuste fino más GRPO sobre un modelo de 8B con datos escasos, con checkpoints y métricas de validación documentados.
-- Traducción asistida en publicaciones y materiales divulgativos: para revistas, museos o asociaciones culturales que quieran publicar textos bilingües griego-tsakonio con revisión humana posterior.
-- Despliegue local sin conexión: la variante GGUF Q4_K_M cabe en un portátil, lo que permite usar el traductor en entornos con conectividad limitada o en trabajo de campo con comunidades hablantes.
-- Normalización de grafías: al convertir textos en otras ortografías a la Kostakis, puede apoyar la consolidación de criterios ortográficos en la documentación del tsakonio.
+- Digitalizacion y traduccion de corpus historicos: el modelo puede traducir textos de Deffner y Marneris del tsaconio al griego moderno para alimentar bases de datos linguisticas y estudios academicos, aprovechando que fue entrenado con esas mismas fuentes abiertas y en la ortografia Kostakis.
+- Herramientas de aprendizaje del tsaconio: una aplicacion educativa puede ofrecer traduccion instantanea griego-tsaconio para hablantes y estudiantes, con la ventaja de que el modelo emite solo la traduccion sin texto adicional.
+- Preservacion de lenguas en peligro: proyectos de documentacion como Tsakonian Digital pueden usar el modelo para generar versiones en griego moderno de materiales en tsaconio y facilitar su difusion.
+- Traduccion asistida en publicaciones comunitarias: articulos, avisos o materiales divulgativos escritos en griego moderno pueden convertirse a tsaconio para su publicacion en medios locales, dado el chrF++ de 84,80 en el benchmark TDB.
+- Integracion en pipelines de traduccion automatica: al ser compatible con transformers y text-generation-inference, puede desplegarse como endpoint de traduccion dentro de una arquitectura mayor que gestione deteccion de idioma y preprocesado de la ortografia.
+- Ejecucion local en equipos sin GPU de gran capacidad: mediante la variante GGUF Q8_0 (`Llama-Leonida-GGUF`) se puede usar en llama.cpp, Ollama o LM Studio para traduccion en escritorio, o recurrir a las variantes destiladas (NLLB-200 1.3B, Leonida Micro, Leonida D6) en hardware mas limitado.
+- Investigacion en traduccion de bajos recursos: el modelo y sus variantes sirven como linea base reproducible para experimentos de SFT + GRPO en lenguas con pocos datos, con datos y recetas de entrenamiento documentados.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | chrF++ | BLEU | TER |
-|---|---|---|---|
-| Bench V2.2 | 83,8 | 71,3 | 16,7 |
-| Bench V3 | 71,4 | 53,3 | 29,4 |
+| Benchmark | Metrica | Resultado |
+|---|---|---|
+| TDB (greedy) | chrF++ | 84,80 [83,34; 86,23] |
+| TDB (greedy) | BLEU | 73,12 |
+| TDB (greedy) | TER | 15,51 |
 
-Evolución durante la fase de GRPO (validación, 400 ejemplos):
-
-| Actualización | chrF++ validación | TER | Tsakonio → griego chrF++ | Griego → tsakonio chrF++ |
-|---|---|---|---|---|
-| 0 (fase 1) | 80,78 | 20,23 | 81,31 | 80,29 |
-| 50 | 80,92 | 20,20 | 81,56 | 80,32 |
-| 100 | 80,95 | 20,12 | 81,50 | 80,44 |
-| 150 | 81,12 | 19,91 | 81,67 | 80,60 |
-| 200 | 81,23 | 19,76 | 81,76 | 80,74 |
-| 350 (publicado) | 81,30 | no disponible | no disponible | no disponible |
-
-No se han publicado comparaciones con otros sistemas de traducción para tsakonio en la información disponible.
+No se han publicado en la informacion disponible resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) ni comparaciones numericas con modelos alternativos.
 
 ## Requisitos de hardware
 
-- Pesos completos en bf16: aproximadamente 16,4 GB de VRAM o memoria unificada; requiere GPU con al menos 24 GB (RTX 3090, RTX 4090, A100, H100) o ejecución con device_map="auto" repartiendo entre GPU y CPU.
-- GGUF Q8_0: en torno a 8-9 GB; cabe en GPUs consumer de 12 GB o más.
-- GGUF Q5_K_M: en torno a 5,5-6 GB; apto para GPUs de 8 GB.
-- GGUF Q4_K_M: en torno a 4,5-5 GB; según el autor, se ejecuta en un portátil.
-- Despliegue: transformers para los pesos completos; llama.cpp, Ollama y LM Studio para los GGUF; el adaptador LoRA requiere cargar ilsp/Llama-Krikri-8B-Instruct-v1.5 y aplicar el adaptador.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: los pesos completos en 16 bits ocupan aproximadamente 16,4 GB, por lo que se necesita una GPU con al menos 16-24 GB de VRAM para cargar el modelo en bf16 con margen para el contexto.
+- GPU recomendadas: A100 40/80 GB, H100 o GPU de consumo de gama alta con 24 GB (RTX 3090, RTX 4090) para los pesos en 16 bits; para GPUs con menos VRAM, usar la variante GGUF Q8_0 o las variantes destiladas.
+- Cabe en GPU de consumo: si, en RTX 3090/4090 con pesos bf16; en GPUs con 8-12 GB es preferible la conversion GGUF o Leonida Distilled/Micro/D6.
+- Opciones de despliegue: transformers (repo principal), llama.cpp, Ollama y LM Studio (via `Llama-Leonida-GGUF`), text-generation-inference (el repo esta marcado como `endpoints_compatible`).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Leonida | 8,2B | no disponible | Traducción griego ↔ tsakonio | llama3.1 | Hugging Face (safetensors, GGUF, LoRA) |
-| ilsp/Llama-Krikri-8B-Instruct-v1.5 | 8B | no disponible | LLM general en griego | no disponible en la información | Hugging Face |
-| Llama 3.1 8B Instruct | 8B | 128K (según la familia Llama 3.1) | LLM general multilingüe | llama3.1 | Hugging Face |
+| Llama-Leonida | 8.202.227.712 | No disponible | chrF++ 84,80 / BLEU 73,12 / TER 15,51 en TDB | Llama 3.1 | Hugging Face (pesos 16 bits, LoRA, GGUF) |
+| Leonida-Distilled | NLLB-200 1.3B | No disponible | No disponible | No disponible | Hugging Face |
+| Leonida-Micro | NLLB-200 1.3B con vocabulario adaptado al tsaconio | No disponible | No disponible | No disponible | Hugging Face |
+| Leonida-D6 | Leonida Micro con decoder de 6 capas | No disponible | No disponible | No disponible | Hugging Face |
 
-No se conocen otros sistemas públicos de traducción automática para tsakonio en la información disponible, por lo que la comparación directa de calidad en esta tarea no es posible.
+No se dispone de datos de benchmarks de modelos externos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo solo traduce entre griego moderno y tsakonio; no es un traductor general ni un asistente conversacional.
-- Rinde peor con textos en ortografías del tsakonio distintas de la Kostakis.
-- Entrenado con un corpus pequeño (19.004 pares más 2.132 pares de RL), lo que limita la cobertura de vocabulario, registros y dominios; es probable que falle en terminología especializada o construcciones poco representadas.
-- Riesgo de alucinación y de traducciones plausibles pero incorrectas, especialmente fuera del dominio de los datos de entrenamiento; se recomienda revisión humana en usos críticos.
-- Las métricas publicadas (chrF++ 83,8 en Bench V2.2 frente a 71,4 en Bench V3) muestran una variación notable según el conjunto de evaluación, lo que sugiere sensibilidad a la distribución de los datos.
-- Licencia Llama 3.1: el uso comercial está sujeto a los términos de la Llama 3.1 Community License, incluida la política de uso aceptable y los requisitos de atribución; conviene revisarlos antes de un despliegue en producción.
-- El modelo no documenta soporte de tool calling, agentes ni otras capacidades del modelo base que puedan haberse degradado con el ajuste.
-- La información sobre longitud de contexto efectiva y sobre latencia/throughput no está disponible.
+- El modelo solo traduce correctamente texto en tsaconio escrito en la ortografia Kostakis; otras ortografias producen traducciones de menor calidad.
+- El uso requiere seguir estrictamente la plantilla de chat de Llama 3.1 y el prompt documentado (system y user); desviarse puede degradar la salida.
+- Riesgo de alucinacion y de salidas defectuosas: la propia receta de GRPO penaliza errores de alignment-linter, circunflejos incorrectos, repeticiones, copias de la fuente y truncamientos, lo que indica que estos fallos pueden aparecer en inferencia.
+- Cobertura limitada a griego y tsaconio; no esta pensado para otros idiomas ni para tareas generales de generacion de texto.
+- La licencia Llama 3.1 impone restricciones de uso comercial y obligaciones de atribucion; es necesario revisar sus terminos antes de un despliegue en produccion.
+- El modelo se entreno con datos de fuentes abiertas de un dominio muy concreto (textos de Marneris y Deffner), por lo que su rendimiento fuera de ese registro linguistico no esta garantizado.
+- El repositorio principal contiene pesos completos de 16,4 GB; el despliegue en entornos con VRAM limitada exige usar las variantes GGUF o destiladas.
+- Existen repositorios de una version anterior (`Llama-Leonida-1`, `-1-lora`, `-1-GGUF`) que no corresponden al modelo del paper; hay que asegurarse de usar los repositorios correctos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jgchaparro/Llama-Leonida
-- GGUF: https://huggingface.co/jgchaparro/Llama-Leonida-GGUF
 - Adaptador LoRA: https://huggingface.co/jgchaparro/Llama-Leonida-lora
+- Version GGUF Q8_0: https://huggingface.co/jgchaparro/Llama-Leonida-GGUF
+- Leonida Distilled: https://huggingface.co/jgchaparro/Leonida-Distilled
+- Leonida Micro: https://huggingface.co/jgchaparro/Leonida-Micro
+- Leonida D6: https://huggingface.co/jgchaparro/Leonida-D6
 - Modelo base: https://huggingface.co/ilsp/Llama-Krikri-8B-Instruct-v1.5
 - Proyecto Tsakonian Digital: https://tsakoniandigital.com
-- Fuente principal de datos (Panos Marneris): https://tsakonika.online
+- Fuente de textos en tsaconio: https://tsakonika.online
 - Unsloth: https://github.com/unslothai/unsloth

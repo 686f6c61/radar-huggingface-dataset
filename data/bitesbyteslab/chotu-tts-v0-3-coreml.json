@@ -46,8 +46,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "bitsbyteslab/Chotu-TTS-v0.3-CoreML",
+  "renamed_at": "2026-12-23T02:47:03.909Z",
   "benchmarks": [],
   "sources": []
 }

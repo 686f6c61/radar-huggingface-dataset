@@ -2,94 +2,89 @@
 
 ## Resumen
 
-`otisberg/qwen3.8-27B-jcodeSFT-v1` es un modelo de lenguaje multimodal (imagen-texto-a-texto) publicado por el usuario otisberg en Hugging Face, obtenido mediante ajuste fino supervisado (SFT) sobre el checkpoint intermedio `otisberg/qwen3.8-27B-jcodeCPT-v2`. La nomenclatura del repositorio sugiere una cadena de entrenamiento en dos fases —preentrenamiento continuado (CPT) seguido de SFT— orientada a tareas de codigo, aunque la model card no detalla la composicion del dataset ni el procedimiento exacto.
+`otisberg/qwen3.8-27B-jcodeSFT-v1` es un ajuste fino (SFT) del modelo Qwen3.8-27B de 27.781.427.952 parametros, especializado en el lenguaje de programacion J (JSoftware). Lo desarrolla el usuario otisberg y se distribuye en precision BF16 (16 bits) con licencia Apache 2.0. El modelo parte de un checkpoint intermedio de preentrenamiento continuado (`otisberg/qwen3.8-27B-jcodeCPT-v2`) y se ha entrenado con 1.747 pares de pregunta-respuesta sobre J, verificados contra J 9.8.
 
-El modelo declara la arquitectura `qwen3_5` en sus etiquetas y cuenta con 27.781.427.952 parametros (aproximadamente 27,8 mil millones) almacenados en formato safetensors, con un repositorio de 55,6 GB. Esta pensado para generacion de texto e inferencia multimodal, es compatible con Text Generation Inference y se distribuye bajo licencia Apache 2.0, lo que facilita su uso comercial.
+Su relevancia radica en que el lenguaje J es un nicho muy pequeno dentro de los datos de entrenamiento de los LLM generalistas: es un lenguaje array-based, tacit, con una notacion muy compacta y semantica de rango/forma poco intuitiva. Este modelo cubre esa carencia combinando documentacion de la wiki de JSoftware, repositorios fuente de J y soluciones de Rosetta Code y Exercism. Ademas, la model card recomienda conectar un interprete `jconsole` en vivo mediante tool calling o MCP para verificar resultados de rango y forma.
 
-Su relevancia es limitada pero practica: se trata de un ajuste comunitario sin descargas ni validacion publica en el momento de la consulta, por lo que debe evaluarse como un checkpoint experimental mas que como un modelo de referencia. Resulta interesante para quien necesite un modelo de ~27B con capacidad de vision y quiera comparar el efecto de un SFT especifico sobre una base Qwen.
+La arquitectura es hibrida: incluye 48 capas GatedDeltaNet, 16 capas de atencion completa y 64 capas FFN, segun la configuracion de entrenamiento descrita. El contexto de entrenamiento fue de 4096 tokens.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | qwen3_5 (transformer multimodal, segun etiquetas del Hub) |
-| Parametros totales | 27.781.427.952 (~27,8B) |
+| Arquitectura | Hibrida: 48 capas GatedDeltaNet, 16 capas de atencion completa, 64 capas FFN (familia Qwen3.8) |
+| Parametros totales | 27.781.427.952 (~27,8 B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; cuantizaciones GGUF/AWQ no confirmadas) |
+| Longitud de contexto | 4096 tokens en entrenamiento (max_seq_length); contexto nativo del modelo base no disponible |
+| Tipos de cuantizacion | BF16 (pesos publicados); GGUF UD-Q4_K_XL, Q8_0 y Q4_K_M en el repo GGUF del autor |
 | Idiomas soportados | en (ingles) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
-| Pipeline | image-text-to-text |
-| Libreria | transformers |
-| Modelo base | otisberg/qwen3.8-27B-jcodeCPT-v2 |
-| Tamano del repositorio | 55,6 GB |
-| Descargas / likes | 0 / 0 |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (repo de 55,6 GB); GGUF en repo separado |
 
 ## Arquitectura y entrenamiento
 
-La model card es minima y no describe la arquitectura interna mas alla de la etiqueta `qwen3_5` y del pipeline `image-text-to-text`, lo que implica un modelo de lenguaje con modulo de vision para entrada de imagenes y generacion de texto. El nombre del checkpoint base (`jcodeCPT`) sugiere una fase de preentrenamiento continuado sobre datos de codigo, seguida de una fase de SFT (`jcodeSFT`) que da lugar a esta version.
+El modelo es un transformer hibrido de la familia Qwen3.8 con mezcla de capas GatedDeltaNet (atencion lineal con estado recurrente) y capas de atencion completa, mas 64 capas FFN. El entrenamiento se hizo en dos etapas. La etapa 1 fue preentrenamiento continuado (CPT) sobre `otisberg/j_cpt_noarchive`, con 11.570 filas que cubren la documentacion de la wiki de JSoftware y repositorios fuente de J; se ejecutaron 706 pasos durante 2 epocas, con perdida de entrenamiento de 1,1184 y perdida de validacion de 1,2914. El resultado fue el checkpoint BF16 fusionado `otisberg/qwen3.8-27B-jcodeCPT-v2`.
 
-El entrenamiento se realizo, segun la propia model card, con Unsloth y la libreria TRL de Hugging Face, lo que indica un flujo de fine-tuning eficiente en memoria (posiblemente con LoRA o tecnicas de ahorro de VRAM, aunque no se especifica el metodo). No se publican datos sobre numero de tokens de entrenamiento, composicion del dataset, uso de RLHF/DPO, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. Toda esta informacion debe considerarse no disponible.
+La etapa 2 fue SFT con LoRA en BF16 (`load_in_4bit=False`, r=16, alpha=16, max_seq_length=4096, batch size 2, grad accum 4, LR coseno 2e-4, 3 % de warmup, 5 % de split de validacion) mediante Unsloth y TRL sobre una A100 de 80 GB. Se adaptaron las 48 capas GatedDeltaNet, las 16 capas de atencion completa y las 64 capas FFN. El dataset `otisberg/j_sft_merged` contiene 1.747 pares unicos de Q&A sobre J: 993 de JPhrases, 623 de JforC y 131 de soluciones de Rosetta Code y Exercism, verificados contra J 9.8 (`jconsole`). El checkpoint final se fusiono desde `checkpoint-400`, que obtuvo la menor perdida de validacion (0,8430; perdida de entrenamiento 0,6097) antes de que la validacion empeorara en el paso 450 (0,8815).
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, con formato de chat (`conversational` en las etiquetas).
-- Procesamiento de imagenes junto a texto (pipeline `image-text-to-text`), lo que permite tareas de descripcion, respuesta visual a preguntas o extraccion de informacion de capturas y diagramas.
-- Ajuste orientado a codigo segun la nomenclatura del checkpoint (`jcode`), aunque sin evaluacion publicada que lo confirme.
-- Compatibilidad con Text Generation Inference y endpoints compatibles, lo que habilita despliegue como API.
-- Soporte de tool calling / function calling: no disponible (no se documenta).
-- Soporte de agentes y razonamiento multi-paso: no disponible (no se documenta).
-- Capacidades multilingues: limitadas al ingles declarado.
-- Modo thinking, audio u otras capacidades especiales: no disponible.
+- Generacion de texto y conversacion en ingles.
+- Generacion, explicacion y depuracion de codigo en el lenguaje J, incluidas expresiones tacit.
+- Razonamiento sobre semantica de rango y forma de J, apoyado en datos verificados con `jconsole`.
+- Soporte de tool calling / function calling: la model card recomienda conectar un interprete `jconsole` en vivo mediante herramienta o servidor MCP para ejecutar y verificar resultados.
+- Capacidad multimodal declarada en el pipeline del Hub (`image-text-to-text`), aunque la model card no describe tareas de vision ni el entrenamiento cubre vision.
+- Compatible con text-generation-inference y transformers.
+- No se documentan modo de razonamiento explicito, soporte de audio ni capacidades de agentes multi-paso mas alla del uso de herramientas.
 
 ## Casos de uso
 
-- Asistente de codigo en IDE: el modelo puede integrarse en extensiones tipo Continue o Cline para autocompletado y explicacion de fragmentos, aprovechando su ajuste SFT sobre una base orientada a codigo; requiere validacion previa porque no hay benchmarks publicados.
-- Revision de capturas y diagramas tecnicos: al aceptar entrada de imagen, puede describir diagramas de arquitectura, leer mensajes de error en pantalla o extraer texto de capturas en flujos de soporte interno.
-- Generacion de documentacion a partir de imagenes: util para convertir diagramas de flujo o esquemas en texto estructurado (Markdown, tablas) en pipelines de documentacion.
-- Chat conversacional en ingles para prototipos: su formato conversacional y compatibilidad con TGI permiten montar una API de chat multi-turno en entornos de desarrollo, siempre que se gestione la ventana de contexto (no documentada) en el servidor.
-- Evaluacion comparativa de tecnicas de SFT: investigadores pueden usar este checkpoint frente a su base `jcodeCPT-v2` para medir el impacto del ajuste supervisado en tareas de codigo y vision.
-- Base para fine-tuning posterior: al estar bajo Apache 2.0 y en safetensors, sirve como punto de partida para ajustes especificos de dominio con Unsloth o TRL, reutilizando el flujo con el que fue entrenado.
-- Extraccion de informacion de formularios e imagenes en back-office: combinando entrada visual y generacion de texto estructurado, puede alimentar pipelines de digitalizacion de documentos en ingles.
+- Asistencia en programacion J: el modelo genera expresiones tacit y explicaciones de verbos y adverbios de J, aprovechando el CPT sobre la wiki de JSoftware y el SFT sobre JPhrases y JforC.
+- Verificacion de codigo J en produccion: conectando un `jconsole` via tool calling o MCP, el modelo puede ejecutar la expresion generada y comprobar rango y forma antes de devolverla, reduciendo errores semanticos tipicos de J.
+- Migracion de soluciones de Rosetta Code y Exercism: el modelo conoce 131 soluciones verificadas de esos corpus y puede adaptarlas a nuevos enunciados.
+- Tutoria y documentacion tecnica: explicar la notacion compacta de J a desarrolladores que vienen de lenguajes imperativos, con ejemplos extraidos de JforC.
+- Generacion de tests para expresiones J: a partir de la semantica de rango/forma, proponer casos de prueba y comprobarlos con el interprete.
+- Integracion en pipelines de CI para repositorios J: revision de expresiones tacit y deteccion de errores de forma antes del merge.
+- Chat conversacional en ingles sobre tematica J: el modelo esta etiquetado como conversational y entrenado con pares Q&A, por lo que sirve para consultas multi-turno sobre el lenguaje.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta perdidas de entrenamiento y validacion (CPT: train 1,1184 / val 1,2914; SFT: train 0,6097 / val 0,8430 en checkpoint-400).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16/FP16: aproximadamente 56 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica se recomienda un nodo con 80 GB o repartir entre varias GPU.
-- Cuantizacion a 8 bits: ~28 GB de pesos, viable en una A100 40 GB o H100 80 GB con margen.
-- Cuantizacion a 4 bits: ~14-16 GB de pesos, lo que permite ejecucion en una RTX 4090 (24 GB) o similar, siempre que exista una conversion GGUF/AWQ (no publicada en el repositorio).
-- GPU recomendadas: H100 80 GB, A100 80 GB o A100 40 GB con cuantizacion; para consumer, RTX 4090 24 GB solo con cuantizacion agresiva y contexto reducido.
-- Opciones de despliegue: Text Generation Inference (etiqueta oficial), transformers con accelerate, y potencialmente vLLM o llama.cpp si se generan cuantizaciones, aunque no estan confirmadas por el autor.
-- Latencia y throughput: no disponible; no hay mediciones publicadas.
+- VRAM estimada para inferencia en BF16: aproximadamente 55,6 GB de pesos, por lo que se necesita una GPU de 80 GB (A100 80 GB, H100 80 GB) o repartir entre varias GPU.
+- Con cuantizacion GGUF Q4_K_M o UD-Q4_K_XL el peso baja a unos 16-18 GB, lo que permite ejecucion en una RTX 4090 (24 GB) o similar; Q8_0 ronda los 28-30 GB y no cabe en consumer de 24 GB.
+- GPU recomendadas: A100 80 GB o H100 80 GB para BF16; RTX 4090, RTX 3090 o A6000 para cuantizaciones Q4.
+- Opciones de despliegue: transformers, vLLM y text-generation-inference para BF16; llama.cpp u Ollama con los GGUF publicados en `otisberg/qwen3.8-27B-jcodeSFT-v1-GGUF`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| otisberg/qwen3.8-27B-jcodeSFT-v1 | ~27,8B | no disponible | Apache 2.0 | SFT comunitario sobre base jcodeCPT-v2, multimodal, sin benchmarks |
-| otisberg/qwen3.8-27B-jcodeCPT-v2 | ~27,8B (base) | no disponible | Apache 2.0 | Checkpoint base de preentrenamiento continuado; referencia directa para comparar el SFT |
-| Modelos Qwen de ~27-32B de la familia oficial | ~27-32B | no disponible en esta ficha | variable segun variante | Alternativa de referencia de la misma familia; no se dispone de datos verificados aqui |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| otisberg/qwen3.8-27B-jcodeSFT-v1 | 27,8 B | 4096 en entrenamiento | Lenguaje J (SFT) | Apache 2.0 | Hugging Face, BF16 y GGUF |
+| otisberg/qwen3.8-27B-jcodeCPT-v2 | 27,8 B | no disponible | Lenguaje J (solo CPT) | Apache 2.0 | Hugging Face |
+| Qwen3.8-27B (base, via unsloth) | 27 B | no disponible | Generalista | Apache 2.0 (heredada) | Hugging Face |
 
-No se dispone de informacion suficiente para comparar rendimiento numerico con alternativas de la misma categoria; la comparativa se limita a parametros, licencia y disponibilidad.
+No se dispone de datos de benchmarks para comparar el rendimiento frente a estas alternativas.
 
 ## Limitaciones y advertencias
 
-- Modelo sin descargas ni validacion publica: no hay evidencia externa de calidad ni de que el ajuste SFT haya mejorado respecto a la base.
-- Riesgo de alucinacion: al no existir benchmarks ni evaluaciones de seguridad, el comportamiento en dominios sensibles es desconocido.
-- Idioma: solo se declara ingles; el rendimiento en castellano no esta garantizado.
-- Longitud de contexto no documentada: puede provocar fallos o degradacion en conversaciones largas si se asume una ventana mayor de la real.
-- Capacidades de vision y tool calling no verificadas: las etiquetas indican multimodalidad, pero no hay ejemplos ni pruebas publicadas.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones de los datos de entrenamiento de la base Qwen original, que no se detallan en la model card.
-- Repositorio de 55,6 GB: la descarga y el almacenamiento requieren infraestructura considerable; no se ofrecen versiones cuantizadas.
-- Model card practicamente vacia: sin informacion sobre dataset, tokens de entrenamiento ni hiperparametros, la reproducibilidad es baja.
+- El modelo solo declara soporte de ingles; no hay evidencia de capacidades multilingues.
+- El SFT se hizo con 1.747 pares, un volumen pequeno: el riesgo de sobreajuste al corpus de J y de alucinacion en expresiones J no verificadas es alto, por lo que se recomienda validar con `jconsole`.
+- La ventana de contexto usada en entrenamiento es de 4096 tokens; el contexto nativo del modelo base no se documenta y puede degradarse fuera de ese rango.
+- El pipeline del Hub indica `image-text-to-text`, pero la model card no describe entrenamiento ni evaluacion de vision; no debe asumirse capacidad multimodal fiable.
+- El modelo se publica como checkpoint fusionado BF16 de 55,6 GB; el despliegue en consumer exige cuantizacion GGUF.
+- La licencia Apache 2.0 se hereda del modelo base; conviene revisar las condiciones del modelo Qwen3.8 original antes de uso comercial.
+- El modelo tiene 116 descargas y 0 likes en el momento de la consulta: no hay validacion comunitaria ni evaluaciones independientes publicadas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/otisberg/qwen3.8-27B-jcodeSFT-v1
-- Modelo base: https://huggingface.co/otisberg/qwen3.8-27B-jcodeCPT-v2
-- Unsloth (framework de entrenamiento citado): https://github.com/unslothai/unsloth
-- TRL de Hugging Face (libreria citada): https://github.com/huggingface/trl
+- Modelo en Hugging Face: https://huggingface.co/otisberg/qwen3.8-27B-jcodeSFT-v1
+- Versiones GGUF: https://huggingface.co/otisberg/qwen3.8-27B-jcodeSFT-v1-GGUF
+- Modelo base de etapa 1 (CPT): https://huggingface.co/otisberg/qwen3.8-27B-jcodeCPT-v2
+- Dataset SFT: https://huggingface.co/datasets/otisberg/j_sft_merged
+- Dataset CPT: https://huggingface.co/datasets/otisberg/j_cpt_noarchive
+- Modelo base original: https://huggingface.co/unsloth/Qwen3.8-27B
+- Sitio de JSoftware: https://www.jsoftware.com/

@@ -50,6 +50,25 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Sentiment analysis",
+      "dataset": "AfriSenti (Swahili)",
+      "metric": "Weighted F1",
+      "value": 0.6117
+    },
+    {
+      "task": "Sentiment analysis",
+      "dataset": "AfriSenti (Swahili)",
+      "metric": "Macro F1",
+      "value": 0.5655
+    },
+    {
+      "task": "Sentiment analysis",
+      "dataset": "AfriSenti (Swahili)",
+      "metric": null,
+      "value": 0.6163
+    }
+  ],
   "sources": []
 }

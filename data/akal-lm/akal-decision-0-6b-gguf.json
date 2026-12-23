@@ -1,0 +1,72 @@
+{
+  "schema": 2,
+  "id": "akal-lm/Akal-Decision-0.6B-GGUF",
+  "slug": "akal-lm-akal-decision-0-6b-gguf",
+  "author": "akal-lm",
+  "url": "https://huggingface.co/akal-lm/Akal-Decision-0.6B-GGUF",
+  "created_at": "2026-12-19T22:55:40.000Z",
+  "updated_at": "2026-12-22T23:42:07.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "qwen3",
+    "llama.cpp",
+    "llama-cpp",
+    "unsloth",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 596049920,
+  "parameters_human": "596.0M",
+  "storage_bytes": 1594888448,
+  "storage_human": "1.6 GB",
+  "context_length": 40960,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Spiruline Bio Française Artisanale | Akal - Producteur en Normandie",
+      "url": "https://akal-spiruline.com/",
+      "snippet": "Découvrez la spiruline bio française Akal, cultivée artisanalement en Normandie. Superaliment naturel, écologique et éthique pour …Read more"
+    },
+    {
+      "title": "Akal España | Akal",
+      "url": "https://www.akal.com/",
+      "snippet": "Más Información Condiciones de compra Contacta con nosotros Manuscritos Noticias y Eventos 19-09-2024 Ediciones Akal instala …Read more"
+    },
+    {
+      "title": "Spiruline - AKAL",
+      "url": "https://akal-spiruline.com/categorie-produit/racine/tous-nos-produits/spiruline/",
+      "snippet": "La Spiruline naturelle AKAL est un joyau de bien-être naturel et BIOlogique. Notre Spiruline française est produite dans notre éco …Read more"
+    },
+    {
+      "title": "AKAL - Restaurant (@akal.restaurant) • Instagram photos and videos",
+      "url": "https://www.instagram.com/akal.restaurant/",
+      "snippet": "23K Followers, 7 Following, 67 Posts - AKAL - Restaurant (@akal.restaurant) on Instagram: \"Bouskoura - Cité du cheval 🕛 De 9h à …Read more"
+    },
+    {
+      "title": "Akal — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Akal",
+      "snippet": "Akal peut désigner : Akal, une maison d'édition espagnole. Akal, nom employé dans le sikhisme ; Akal Murati, prière sikhe ; Akal …Read more"
+    }
+  ]
+}

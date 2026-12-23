@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Tema_Q-X10-Thinking-GGUF",
+  "slug": "mradermacher-tema_q-x10-thinking-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Tema_Q-X10-Thinking-GGUF",
+  "created_at": "2026-12-22T22:17:24.000Z",
+  "updated_at": "2026-12-22T22:26:51.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 31577940288,
+  "parameters_human": "31.58B",
+  "storage_bytes": 21920551200,
+  "storage_human": "21.9 GB",
+  "context_length": 1048576,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

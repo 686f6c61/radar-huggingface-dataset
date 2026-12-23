@@ -1,0 +1,47 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Fractured-Light-26B-A4B-Version-B-GGUF",
+  "slug": "mradermacher-fractured-light-26b-a4b-version-b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Fractured-Light-26B-A4B-Version-B-GGUF",
+  "created_at": "2026-12-23T01:28:50.000Z",
+  "updated_at": "2026-12-23T01:47:21.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 25971339550,
+  "parameters_human": "25.97B",
+  "storage_bytes": 26705015168,
+  "storage_human": "26.7 GB",
+  "context_length": 262144,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Alumni Spotlight: Catrina Mack Cook turned her passion into ... - LinkedIn",
+      "url": "https://www.linkedin.com/posts/craven-community-college_alumni-spotlight-catrina-mack-cook-turned-activity-7402723445781921793-_GNs",
+      "snippet": "She is now the owner of her own in-home daycare and is pursuing her bachelor's degree."
+    }
+  ]
+}

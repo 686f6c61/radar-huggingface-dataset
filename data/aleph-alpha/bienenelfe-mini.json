@@ -26,10 +26,11 @@
     "arxiv:2512.11614",
     "arxiv:2601.17858",
     "license:apache-2.0",
+    "eval-results",
     "fp8",
     "region:us"
   ],
-  "likes": 188,
+  "likes": 190,
   "downloads_30d": 4904,
   "trending_score": 25,
   "parameters": 11924513024,

@@ -2,99 +2,91 @@
 
 ## Resumen
 
-RAIW Factual AI Text Humanizer E4B MLX 4-bit (`gemma4-e4b-v11-2-dpo`) es una cuantizacion de 4 bits en formato MLX del modelo `wiltodelta/raiw-text-rewriter-4b`, a su vez derivado de `google/gemma-4-E4B-it` bajo licencia Apache-2.0. El modelo esta especializado en reescribir texto generado por IA para eliminar marcas estilisticas detectables ("humanizar" texto) manteniendo la fidelidad factual del contenido original, con enfasis declarado en preservar cifras y entidades exactas.
+`wiltodelta/raiw-text-rewriter-4b-mlx-4bit` es una cuantizacion MLX de 4 bits del modelo `wiltodelta/raiw-text-rewriter-4b`, un rewriter de texto orientado a la reescritura de borradores generados por IA para reducir marcas estilisticas reconocibles ("humanizer"). El modelo base deriva de `google/gemma-4-E4B-it` (licencia Apache-2.0) y el checkpoint afinado se identifica como `gemma4-e4b-v11-2-dpo`, lo que indica un ajuste fino con DPO sobre la variante instruct de Gemma 4 de 4B parametros.
 
-La cuantizacion usa `q_bits=4` y `q_group_size=64`, con un peso total de 3.94 GiB, lo que permite ejecutarlo en Macs con Apple Silicon de 8 GB o mas de memoria unificada mediante la libreria MLX. Soporta nueve idiomas (ingles, ruso, aleman, frances, espanol, portugues, chino, japones y coreano) y se distribuye como parte del ecosistema `remove-ai-watermarks`, una herramienta de linea de comandos para procesar documentos.
+La cuantizacion emplea `q_bits=4` y `q_group_size=64` en el framework MLX de Apple, con un peso total de 3,94 GiB, pensada para ejecutarse en Macs con Apple Silicon y 8 GB de memoria unificada. Soporta nueve idiomas (ingles, ruso, aleman, frances, espanol, portugues, chino, japones y coreano) y se distribuye como libreria MLX con pesos en safetensors.
 
-Su relevancia radica en que cubre una tarea muy concreta (reescritura estilistica con preservacion factual) con una huella de memoria muy reducida, lo que lo hace util en flujos locales de edicion de texto en portatiles Apple sin GPU dedicada.
+Su relevancia actual radica en que cubre una tarea especializada y poco servida por modelos generalistas: reescribir texto manteniendo fidelidad factual y numerica mientras elimina patrones estilisticos asociados a generacion automatica, con una huella de memoria lo bastante reducida para portatiles consumer.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (base `google/gemma-4-E4B-it`, familia Gemma 4) |
-| Parametros totales | No disponible (el autor no publica el recuento; el tag indica "4b" en el nombre) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 4-bit MLX (`q_bits=4`, `q_group_size=64`) |
+| Arquitectura | Transformer (derivado de Gemma 4 E4B-it) |
+| Parametros totales | 4B (segun nombre del modelo; recuento de parametros sin verificar) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | MLX 4-bit (`q_bits=4`, `q_group_size=64`), 3,94 GiB |
 | Idiomas soportados | en, ru, de, fr, es, pt, zh, ja, ko |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (MLX); existe variante GGUF para Ollama y llama.cpp |
+| Formato de pesos | safetensors (formato MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es `google/gemma-4-E4B-it`, un transformer de la familia Gemma 4 en su variante instruct. Sobre esa base, el autor aplica un ajuste especifico denominado `gemma4-e4b-v11-2-dpo`, que segun la nomenclatura emplea DPO (Direct Preference Optimization) para alinear las reescrituras hacia un estilo menos detectable como generado por IA. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases adicionales de RLHF o SFT.
+El modelo es una cuantizacion MLX de 4 bits del checkpoint `wiltodelta/raiw-text-rewriter-4b`, que a su vez parte de `google/gemma-4-E4B-it` (Apache-2.0). El identificador del checkpoint (`gemma4-e4b-v11-2-dpo`) indica una version 11.2 afinada mediante DPO (Direct Preference Optimization) sobre la base instruct de Gemma 4 E4B. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni detalles de la fase de RLHF/DPO.
 
-La cuantizacion se realiza con la libreria MLX de Apple, con 4 bits por peso y tamano de grupo 64, lo que reduce el espacio de almacenamiento a 3.94 GiB. El autor reporta que esta cuantizacion conserva metricas del modelo original: `0.998` de NLI bidireccional en idiomas no ingleses, `0.077` en el benchmark Desklib AI y `18/18` de coincidencia exacta de cifras en modo API. No se describe ninguna innovacion arquitectonica adicional (decodificacion especulativa, atencion lineal, etc.) en la informacion proporcionada.
+La cuantizacion se realiza con la libreria MLX de Apple empleando 4 bits por peso y tamano de grupo 64, lo que reduce el peso a 3,94 GiB. El modelo se distribuye con la etiqueta `gemma4` y la libreria `mlx`, orientado a ejecucion nativa en Apple Silicon. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion y reescritura de texto en nueve idiomas (en, ru, de, fr, es, pt, zh, ja, ko).
-- Humanizacion de texto generado por IA: elimina marcas estilisticas detectables y reduce la probabilidad de ser clasificado como texto automatico.
-- Preservacion factual: el autor enfatiza la retencion exacta de cifras y entidades, con una metrica reportada de `18/18` en modo API.
-- Traduccion y reescritura bidireccional entre idiomas segun la metrica NLI no inglesa (`0.998`).
-- Modo conversacional (`pipeline_tag: text-generation`, tag `conversational`).
-- Integracion en la CLI `remove-ai-watermarks` mediante el backend `mlx`.
-- No se documentan capacidades de vision, audio, tool calling ni agentes en la informacion disponible.
+- Reescritura de texto generado por IA para reducir marcas estilisticas reconocibles ("humanizer").
+- Preservacion de fidelidad factual y numerica en la reescritura (fechas, cifras, porcentajes y entidades).
+- Generacion de texto conversacional en modo text-generation.
+- Capacidad multilingue en nueve idiomas: en, ru, de, fr, es, pt, zh, ja, ko.
+- Integracion con la CLI `remove-ai-watermarks` mediante backend MLX (`--rewriter-backend mlx`).
+- No se documenta soporte de tool calling, function calling, agentes, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Edicion local de documentos en Mac: la CLI `remove-ai-watermarks text invisible draft.md -o clean.md --rewriter-backend mlx --rewriter-model wiltodelta/raiw-text-rewriter-4b-mlx-4bit` permite reescribir borradores completos sin salir del portatil, aprovechando que el modelo cabe en 8 GB de memoria unificada.
-- Publicacion de articulos y blogs: reescritura de textos redactados con asistencia de IA para reducir la senal estilistica detectable antes de publicar, manteniendo cifras, nombres y referencias intactas.
-- Traduccion con reescritura: para contenidos multilingues (es, fr, de, pt, zh, ja, ko, ru), el modelo puede reformular texto traducido para que suene natural en el idioma destino, aprovechando la metrica NLI bidireccional reportada.
-- Preparacion de documentacion tecnica: reescritura de manuales o notas generadas por IA preservando valores numericos (puertos, versiones, parametros), donde la metrica `18/18` de coincidencia exacta de cifras es relevante.
-- Flujos de correo y comunicacion interna: reformulacion de borradores generados por asistentes para que se integren en la voz de la organizacion, ejecutandose en local sin enviar contenido sensible a la nube.
-- Prototipado de pipelines de humanizacion: el modelo sirve como referencia compacta para evaluar la tarea frente al modelo `bf16` completo (`wiltodelta/raiw-text-rewriter-4b`) o al flagship de 12B, midiendo el coste de la cuantizacion a 4 bits.
+- Limpieza de borradores generados por IA en publicaciones: el modelo reescribe un texto manteniendo fechas, cifras y entidades, util para reducir patrones estilisticos detectables antes de publicar.
+- Normalizacion de textos en pipelines editoriales: integrado via `remove-ai-watermarks text invisible draft.md -o clean.md --rewriter-backend mlx`, permite procesar borradores en local sin enviar contenido a servicios externos.
+- Procesamiento local en Mac con 8 GB de RAM: su peso de 3,94 GiB y la etiqueta `apple-silicon` lo hacen adecuado para portatiles con memoria unificada reducida.
+- Reescritura multilingue de contenidos: al cubrir nueve idiomas, sirve para homogeneizar el estilo de textos en espanol, ingles, aleman, frances, portugues, ruso, chino, japones y coreano.
+- Evaluacion comparativa de humanizadores: el autor publica un leaderboard interactivo (`ai-text-humanizer-leaderboard`) donde se puede comparar este 4B frente al 12B y otras variantes.
+- Integracion en flujos de revision de documentos: la CLI permite automatizar la reescritura de borradores en pipelines de CI o scripts locales antes de una revision humana.
+- Despliegue en Ollama o llama.cpp: existe una variante GGUF (`raiw-text-rewriter-4b-GGUF`) y una imagen en Ollama (`ollama.com/wiltodelta/ai-text-humanizer:4b`) para entornos no Apple.
 
 ## Benchmarks y rendimiento
 
-El autor reporta las siguientes metricas en la model card para esta cuantizacion MLX 4-bit:
-
-| Metrica | Valor |
-|---|---|
-| NLI bidireccional no ingles | 0.998 |
-| Desklib AI | 0.077 |
-| Coincidencia exacta de cifras (modo API) | 18/18 |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. No se ofrecen comparaciones numericas con otros modelos en la model card.
+No se han publicado resultados de benchmarks numericos (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El autor referencia un dataset de evaluacion (`wiltodelta/ai-text-humanizer-bench`) y un leaderboard interactivo, pero no se incluyen cifras en la model card proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: 3.94 GiB de pesos en 4 bits; con overhead de inferencia, el autor indica que cabe "comodamente" en Macs con Apple Silicon de 8 GB o mas de memoria unificada.
-- GPU recomendadas: Apple Silicon (serie M). No se mencionan GPU NVIDIA ni AMD; el formato MLX es exclusivo de Apple.
-- Cabe en GPU de consumo: si, en cualquier Mac con Apple Silicon y 8 GB+ de memoria unificada.
-- Opciones de despliegue: libreria MLX (`pip install "remove-ai-watermarks[text-mlx]"`); para Ollama y llama.cpp existe la variante GGUF `wiltodelta/raiw-text-rewriter-4b-GGUF` y la imagen `ollama.com/wiltodelta/ai-text-humanizer:4b`.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/memoria estimada: 3,94 GiB de pesos en cuantizacion MLX 4-bit (`q_bits=4`, `q_group_size=64`); el repo ocupa 6,6 GB.
+- GPU recomendadas: Apple Silicon (etiqueta `apple-silicon`); el autor indica que en un Mac de 8 GB se empiece con esta variante 4-bit y un borrador corto.
+- Cabe en GPU consumer: si, en Macs con Apple Silicon y 8 GB de memoria unificada como minimo segun el autor.
+- Opciones de despliegue: MLX (libreria nativa), CLI `remove-ai-watermarks[text-mlx]`, GGUF para Ollama y llama.cpp, y variante 12B MLX 4-bit (6,27 GiB) como alternativa de mayor tamano.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `wiltodelta/raiw-text-rewriter-4b-mlx-4bit` (este) | No disponible (tag "4b") | No disponible | MLX safetensors 4-bit, 3.94 GiB | Apache-2.0 | Especializado en humanizacion, 9 idiomas |
-| `wiltodelta/raiw-text-rewriter-4b` | No disponible (tag "4b") | No disponible | bf16 | Apache-2.0 | Version completa sin cuantizar; referencia de calidad |
-| `wiltodelta/raiw-text-rewriter-12b-mlx-4bit` | No disponible (tag "12b") | No disponible | MLX safetensors 4-bit, 6.27 GiB | Apache-2.0 | Flagship del mismo autor, requiere mas memoria |
-| `google/gemma-4-E4B-it` | No disponible | No disponible | safetensors | Apache-2.0 | Base instruct generalista sin ajuste de humanizacion |
+| `wiltodelta/raiw-text-rewriter-4b-mlx-4bit` | 4B | no disponible | MLX 4-bit (3,94 GiB) | Apache-2.0 | Hugging Face, Ollama, GGUF |
+| `wiltodelta/raiw-text-rewriter-4b` | 4B | no disponible | bf16 | Apache-2.0 | Hugging Face |
+| `wiltodelta/raiw-text-rewriter-12b-mlx-4bit` | 12B | no disponible | MLX 4-bit (6,27 GiB) | Apache-2.0 | Hugging Face |
+| `google/gemma-4-E4B-it` | 4B | no disponible | bf16 | Apache-2.0 | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos entre estos modelos en la informacion proporcionada, por lo que la comparativa se limita a tamano, formato y licencia.
+La comparativa se limita a variantes del mismo autor y al modelo base, ya que no se dispone de datos de rendimiento ni de contexto para contrastar con otros humanizadores.
 
 ## Limitaciones y advertencias
 
-- El alcance del recuento de parametros no esta verificado; no se debe inferir el tamano real del modelo a partir del tag "4b" del nombre.
-- La cuantizacion a 4 bits introduce perdida de precision frente al modelo `bf16`; el autor no publica la diferencia exacta de calidad entre ambas versiones.
-- La metrica Desklib AI reportada (`0.077`) es muy baja y no se acompana de una explicacion del rango o la direccion de la escala, por lo que no es interpretable de forma aislada.
-- El modelo esta orientado a una tarea muy especifica (humanizacion de texto); su rendimiento en tareas generales de razonamiento, codigo o matematicas no esta documentado.
-- El formato MLX solo es ejecutable en Apple Silicon; para otros entornos hay que usar la variante GGUF.
-- La reescritura de texto para "eliminar marcas de IA" puede entrar en conflicto con politicas editoriales o academicas sobre el uso de contenido generado; el usuario debe verificar la normativa aplicable.
-- Riesgo de alucinacion y sesgos: no se documentan evaluaciones de sesgo ni tasas de alucinacion en la informacion disponible.
-- Licencia Apache-2.0: permite uso comercial, pero el modelo base `google/gemma-4-E4B-it` tiene su propia licencia que debe respetarse adicionalmente.
+- Riesgo de alucinacion y perdida de fidelidad: el propio autor advierte de que "either model can make mistakes" y que la reescritura debe verificar que se mantienen fechas, cifras y entidades; cambiar el significado aunque coincidan los numeros es un fallo posible.
+- La reescritura puede alterar matices semanticos (por ejemplo, convertir una accion futura en pasada), por lo que requiere revision humana en contextos criticos.
+- Sesgos conocidos: no se documentan en la informacion disponible.
+- Limitaciones de contexto: la longitud de contexto no esta especificada.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el modelo base es Gemma 4 y conviene verificar las condiciones de la licencia de Gemma si se redistribuye.
+- Dependencia de plataforma: la variante MLX requiere macOS en Apple Silicon con Python 3.11-3.14; para otros entornos debe usarse la variante GGUF o bf16.
+- El recuento de parametros no esta verificado (nota de Hugging Face), por lo que el tamano de 4B proviene del nombre del modelo.
+- Uso etico: la tarea de "eliminar marcas de IA" puede entrar en conflicto con politicas de transparencia o normativas sobre contenido generado; conviene evaluar su uso en produccion.
 
 ## Enlaces
 
-- Hugging Face (este modelo): https://huggingface.co/wiltodelta/raiw-text-rewriter-4b-mlx-4bit
-- Modelo base bf16: https://huggingface.co/wiltodelta/raiw-text-rewriter-4b
+- Modelo en Hugging Face: https://huggingface.co/wiltodelta/raiw-text-rewriter-4b-mlx-4bit
+- Modelo base (bf16): https://huggingface.co/wiltodelta/raiw-text-rewriter-4b
 - Variante GGUF: https://huggingface.co/wiltodelta/raiw-text-rewriter-4b-GGUF
-- Flagship 12B MLX 4-bit: https://huggingface.co/wiltodelta/raiw-text-rewriter-12b-mlx-4bit
-- Leaderboard y demo: https://huggingface.co/spaces/wiltodelta/ai-text-humanizer-leaderboard
-- Demo interactiva: https://huggingface.co/spaces/wiltodelta/ai-text-humanizer
+- Variante 12B MLX 4-bit: https://huggingface.co/wiltodelta/raiw-text-rewriter-12b-mlx-4bit
+- Leaderboard interactivo: https://huggingface.co/spaces/wiltodelta/ai-text-humanizer-leaderboard
+- Demo: https://huggingface.co/spaces/wiltodelta/ai-text-humanizer
 - Ollama: https://ollama.com/wiltodelta/ai-text-humanizer:4b
-- Dataset de benchmark: https://huggingface.co/datasets/wiltodelta/ai-text-humanizer-bench
+- Dataset de evaluacion: https://huggingface.co/datasets/wiltodelta/ai-text-humanizer-bench

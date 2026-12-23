@@ -1,97 +1,99 @@
 # gizai/Qwen3-VL-32B-L50-Gizlang-Q4
 
 ## Resumen
-Qwen3-VL-32B-L50-Gizlang-Q4 es un paquete cuantizado y preconvertido del modelo multimodal Qwen/Qwen3-VL-32B-Instruct, publicado por el usuario gizai bajo licencia Apache-2.0. Se trata de un text encoder multimodal disenado para actuar como servidor compartido de condicionamiento de texto e imagen en pipelines de generacion de video e imagen (concretamente MiniMax-H3 y MiniMax-H3-Image). Incluye las primeras 50 capas del transformer en bloques GGUF Q4_K/Q6_K junto con una torre de vision de 356 MB, ocupando 14,96 GB frente a los aproximadamente 66 GB del checkpoint BF16 original (4,4 veces menor).
 
-El modelo no es un checkpoint estandar: utiliza el formato propietario gizstack y requiere los motores de inferencia `@giz/llm` y `@giz/ai-media` de GizStack, que no cargan en vLLM, Transformers ni llama.cpp. Su relevancia radica en que permite servir un encoder multimodal de gran tamano en GPUs de consumo (hasta 8 GB de VRAM) sin duplicar el encoder entre GPUs, con benchmarks nativos que reportan aceleraciones de entre 1,5 y 4,75 veces frente a baselines como ComfyUI o WanGP.
+Qwen3-VL-32B-L50-Gizlang-Q4 es una conversión cuantizada en formato Vok del modelo multimodal Qwen/Qwen3-VL-32B-Instruct, publicada por el usuario gizai. No es un modelo generativo de chat, sino un codificador de condicionamiento (feature-extraction encoder) truncado a 50 capas, pensado para servir como backend de embeddings a pipelines de generación de vídeo e imagen (MiniMax-H3 y MiniMax-H3-Image) a través de una API HTTP compatible con `POST /v1/embeddings`.
+
+La conversión reduce el checkpoint original en BF16 (~66 GB) a 14,96 GB (13,93 GiB) mediante cuantización por bloques GGUF `q4_k`/`q6_k` en el formato de pesos Vok (`quant_method: gizstack` en el `config.json` publicado), conservando el vision tower nativo de 356,3 MB. El objetivo declarado es que un único proceso compartido de encoder pueda atender tanto generación de vídeo como edición multi-referencia de imagen con caché SHA-256 de imágenes de referencia en RAM del host.
+
+Su relevancia práctica es acotada pero específica: permite ejecutar el encoder de condicionamiento de Qwen3-VL-32B en GPU de consumo de 16 GB (o incluso 8 GB con streaming desde RAM), algo inviable con el BF16 original. La contrapartida es una compatibilidad muy restringida: requiere el runtime Vok (>= 0.4.6) y no es cargable directamente en transformers, vLLM, llama.cpp, diffusers ni ComfyUI.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (Qwen3-VL), 50 primeras capas convertidas a bloques GGUF Q4_K/Q6_K + torre de vision de 356 MB |
-| Parametros totales | No disponible (el modelo base se denomina 32B, pero el recuento de parametros del repo no esta verificado) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer multimodal (Qwen3-VL) truncado a 50 capas, con vision tower nativo de 356,3 MB |
+| Parametros totales | No disponible (el repo indica que el recuento de parametros no esta verificado; el modelo base se denomina 32B) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K / Q6_K (bloques GGUF), formato gizstack; rama `q4_k` como `main` |
+| Tipos de cuantizacion | `q4_k` / `q6_k` (bloques GGUF Q4_K/Q6_K en layout Vok); etiqueta adicional `8-bit` en los tags del repo |
 | Idiomas soportados | en, zh, ko, ja, multilingual |
 | Licencia | Apache-2.0 |
-| Formato de pesos | gizstack (no compatible con safetensors estandar, GGUF, NVFP4 ni FP8) |
+| Formato de pesos | Safetensors con layout Vok (`quant_method: gizstack`; `vok convert` escribe `vok`) |
 
 ## Arquitectura y entrenamiento
-El modelo deriva de Qwen/Qwen3-VL-32B-Instruct, un transformer multimodal con torre de vision. La conversion realizada por gizai mantiene las primeras 50 capas del transformer en cuantizacion Q4_K/Q6_K (bloques GGUF) y conserva una torre de vision de 356 MB, reduciendo el peso total a 14,96 GB. El paquete se distribuye como ramas de formato en el repositorio (`q4_k` en `main`), de modo que `hf download` descarga por defecto la variante `q4_k`.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo base. La innovacion tecnica destacable es el formato gizstack: un compilador y runtime nativos (sin Python, sin PyTorch, sin CUDA toolkit) que compilan transformers de difusion, VAEs, flujo optico y encoders multimodales en un mismo motor con gestion automatica de memoria, incluyendo streaming en GPUs de 8 GB. El compilador, runtime, IR de kernels GPU y CLI son open source en github.com/gizai/gizlang; los motores de inferencia `@giz/llm` y `@giz/ai-media` son binarios cerrados gratuitos bajo la GizStack Inference Free License.
+El modelo deriva de Qwen/Qwen3-VL-32B-Instruct, un modelo multimodal de la familia Qwen3-VL de Alibaba. Esta publicación no reentrena ni ajusta el modelo: aplica cuantización por bloques `q4_k`/`q6_k` sobre las capas 0-49 del transformer e integra el vision encoder nativo de 356,3 MB, todo ello reempaquetado en el formato de pesos Vok. El resultado ocupa 14,96 GB (14,60 GB de capas + 356,3 MB de vision encoder + 7,04 MB de tokenizer y configuraciones), frente a los ~66 GB del checkpoint BF16 original, una reducción de 4,4×.
+
+La innovación técnica relevante no está en el modelo en sí, sino en el pipeline de despliegue: el encoder se sirve mediante `vok serve --text`, expone una API de embeddings con caché SHA-256 en RAM del host para imágenes de referencia y admite streaming de pesos desde RAM del sistema para operar con 8 GB de VRAM. El modelo está truncado a las 50 capas de condicionamiento que requieren los pipelines H3; no es un LLM de chat autónomo. No se han publicado detalles sobre datos de entrenamiento, número de tokens, composición del dataset ni procesos de RLHF/DPO, ya que la publicación es una conversión de un modelo existente.
 
 ## Capacidades
-- Extraccion de caracteristicas y embeddings multimodales (pipeline `feature-extraction`), con endpoint compatible con OpenAI `POST /v1/embeddings`.
-- Condicionamiento de texto e imagen para generacion de video (MiniMax-H3) y generacion/edicion de imagen multi-referencia (MiniMax-H3-Image, hasta 16 imagenes de referencia).
-- Procesamiento de imagen mediante torre de vision, con cache de embeddings de imagen de referencia por SHA-256 en RAM del host.
-- Soporte multilingue: ingles, chino, coreano, japones y otros idiomas.
-- Servidor compartido de condicionamiento: un unico encoder atiende simultaneamente pipelines de video e imagen.
-- Ejecucion nativa sin Python, PyTorch, ComfyUI ni CUDA toolkit, con cero telemetria y cero login.
-- No se documentan capacidades de generacion de texto libre, tool calling ni razonamiento agente en la informacion disponible.
+
+- Extracción de features y generación de embeddings multimodales (texto e imagen) para condicionamiento de modelos de difusión.
+- Codificación de prompts de texto para generación de vídeo con audio (pipeline MiniMax-H3).
+- Codificación de hasta 16 imágenes de referencia para edición multi-referencia de imagen (pipeline MiniMax-H3-Image).
+- Servicio de embeddings vía HTTP (`POST /v1/embeddings`) con caché SHA-256 de imágenes de referencia en RAM del host.
+- Soporte multilingüe declarado: inglés, chino, coreano, japonés y multilingüe.
+- No soporta generación de texto conversacional, tool calling, razonamiento multi-paso ni modo thinking: el modelo está truncado a 50 capas y su rol es exclusivamente de encoder.
 
 ## Casos de uso
-- Servidor compartido de text encoder para pipelines de video e imagen: un unico proceso en el puerto 8091 atiende tanto `h3` (video) como `h3-image` (imagen/edicion), evitando duplicar un encoder de 66 GB entre GPUs.
-- Generacion de video en GPUs de consumo: con MiniMax-H3 en una RTX 4070 Ti SUPER (16 GB) se reportan 31,5 s para 832x480, 124 frames y 6 pasos, frente a 85 s del baseline WanGP (2,70 veces mas rapido).
-- Generacion de video en portatiles con 8 GB de VRAM: MiniMax-H3 completa 113,7 s en caliente (125,2 s en frio) en una RTX 4060 Laptop, donde el baseline fallaba por OOM en trabajos consecutivos.
-- Edicion de imagen multi-referencia: H3-Image con hasta 16 imagenes de referencia usa el encoder compartido para condicionar la generacion; en FLUX.3 [klein] multi-ref se reportan 4,25 s (1 ref) y 6,86 s (2 refs) en RTX 4080 SUPER frente a 6,63 s y 11,77 s de ComfyUI.
-- Aceleracion de text encoding en pipelines de difusion: en FLUX.3 [klein] a 1024x1024 el text encoder tarda 0,04 s frente a 0,19 s de ComfyUI (4,75 veces mas rapido).
-- Despliegue en entornos sin stack Python/PyTorch: equipos que quieran evitar dependencias de CUDA toolkit o ComfyUI pueden servir el encoder con el CLI `giz` en Linux, macOS o Windows.
-- Cache de referencias visuales: pipelines que reutilizan imagenes de referencia pueden aprovechar la cache SHA-256 en RAM para evitar recalcular embeddings.
+
+- Generación de vídeo texto-a-vídeo con audio: el encoder codifica el prompt y lo entrega al pipeline MiniMax-H3; con 14,96 GB de pesos cabe en una RTX 4070 Ti SUPER de 16 GB y produce un clip de 832×480 y 124 frames en 31,5 s según los datos del autor.
+- Edición de imagen multi-referencia: el encoder procesa hasta 16 imágenes de referencia y el prompt de edición para MiniMax-H3-Image, aprovechando la caché SHA-256 en RAM para evitar recodificar referencias repetidas entre peticiones.
+- Servicio compartido de condicionamiento en producción: un único proceso `vok serve --text` atiende simultáneamente los pipelines `h3` y `h3-image` en el puerto 8091, reduciendo el consumo de VRAM frente a mantener dos encoders separados.
+- Despliegue en hardware de gama media: con streaming desde RAM del host (32 GB recomendados) el encoder opera en GPUs de 8 GB como una RTX 4060 Laptop, donde el pipeline completo tarda 113,7 s en caliente para el mismo clip de 832×480 y 124 frames.
+- Investigación en pipelines de difusión: permite sustituir el encoder BF16 de 66 GB por una versión cuantizada de 14,96 GB para experimentar con condicionamiento multimodal en entornos con VRAM limitada.
+- Integración en herramientas propias de generación multimedia: la API de embeddings HTTP permite conectar el encoder a cualquier orquestador que hable el protocolo de embeddings de Vok, sin necesidad de cargar el modelo en Python.
 
 ## Benchmarks y rendimiento
-Los datos publicados corresponden a benchmarks del stack Gizlang ejecutando pipelines completos (no al encoder aislado en todos los casos):
 
-| Modelo / carga | Hardware | Gizlang | Baseline | Mejora |
-|---|---|---:|---:|---|
-| MiniMax-H3 (video + audio), 832x480, 124 frames, 6 pasos | RTX 4070 Ti SUPER (16 GB) | 31,5 s | WanGP: 85 s | 2,70x |
-| MiniMax-H3 (video + audio), 832x480, 124 frames, 6 pasos | RTX 4060 Laptop (8 GB) | 113,7 s (caliente) / 125,2 s (frio) | OOM en baseline | Ejecucion estable en 8 GB |
-| FastH3 Omni (Ref2VA), 832x480, 107 frames, 1 ref, 8 pasos | RTX 4090 / RTX 4070 Ti SUPER | 18,9 s / 29,3 s | — | — |
-| LTX-2.5 Distilled (video + audio), 832x480, 97 frames | RTX 4070 Ti SUPER / RTX 4060 | 16,9-17,3 s / 43-47 s | — | — |
-| FLUX.3 [klein] (imagen), 1024x1024, 16 pasos | RTX 4080 SUPER (16 GB) | 0,04 s TE / 1,95 s (cache) / 2,33 s (INT4) | ComfyUI: 0,19 s TE / 3,31 s | 4,75x TE / 1,70x generacion |
-| FLUX.3 [klein] multi-ref, 1248x832 | RTX 4080 SUPER (16 GB) | 4,25 s (1 ref) / 6,86 s (2 refs) | ComfyUI: 6,63 s / 11,77 s | 1,56x / 1,72x |
-| Z-Image Turbo, 1024x1024, 8 pasos | RTX 4060 Laptop (8 GB) | 9,0-9,5 s (caliente) | — | — |
-| Krea 2 Turbo, 1024x1024, 8 pasos (SVDQuant W4A4) | RTX 4060 Laptop (8 GB) | 15-17 s (caliente) | — | — |
-| Ming-Image 0.2 Design, 1024x1024, 12 pasos | GPU NVIDIA 8 GB+ | 3 s TE en frio | — | — |
+Los únicos datos publicados son tiempos end-to-end del pipeline completo con este encoder, medidos por el autor en Linux con CUDA:
 
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+| Pipeline | Carga | Hardware | Vok (`@vok/ai-media`) | Baseline (misma GPU) | Notas |
+|---|---|---|---|---|---|
+| MiniMax-H3 (vídeo + audio) | 832×480, 124 frames, 6 pasos (W4A8 + Turbo LoRA) | RTX 4070 Ti SUPER (16 GB) | 31,5 s (4,29 s/paso, 5,73 s VAE) | WanGP: 85 s (10,8 s/paso, ~13 s VAE) | 2,70× más rápido (mediana 40,5 s en frío) |
+| MiniMax-H3 (vídeo + audio) | 832×480, 124 frames, 6 pasos | RTX 4060 Laptop (8 GB) | 113,7 s en caliente (125,2 s en frío) | OOM antes del streaming | Streaming automático en 8 GB de VRAM |
+
+No se han publicado benchmarks de calidad del propio encoder (similitud coseno de embeddings ni PSNR de salida frente al BF16 de Qwen3-VL-32B-Instruct), ni latencias aisladas de codificación de prompt o imagen.
 
 ## Requisitos de hardware
-- Peso del paquete: 14,96 GB en disco (rama `q4_k`).
-- VRAM para inferencia: el stack reporta ejecucion limpia en GPUs de 8 GB mediante streaming automatico de capas; no se especifica la VRAM minima exacta del encoder aislado.
-- GPUs probadas en los benchmarks: RTX 4060 Laptop (8 GB), RTX 4070 Ti SUPER (16 GB), RTX 4080 SUPER (16 GB) y RTX 4090.
-- Despliegue: exclusivamente mediante GizStack (`giz serve`, motores `@giz/llm` y `@giz/ai-media`). No es compatible con vLLM, Transformers, llama.cpp ni TGI.
-- Instalacion: `npm install -g @gizai/cli` o binario directo mediante `curl -fsSL https://gizstack.com/install | sh -s -- --profile ai` (Linux x64 y macOS); PowerShell en Windows.
-- Latencia y throughput: el text encoder en FLUX.3 [klein] tarda 0,04 s en RTX 4080 SUPER; en Ming-Image 0.2 Design el arranque en frio del TE es de 3 s con streaming de capas INT4/INT8. No se publica throughput en tokens por segundo.
+
+- VRAM recomendada: 16 GB para servir el encoder residente en GPU.
+- VRAM mínima: 8 GB con streaming de pesos desde RAM del host (se recomiendan 32 GB de RAM del sistema).
+- GPU verificadas: RTX 4070 Ti SUPER (16 GB) y RTX 4060 Laptop (8 GB) en Linux x86-64 con CUDA (Blackwell y Ada).
+- Plataformas: Linux x86-64 (glibc 2.27+) es la única verificada; Linux ARM64, Alpine/musl, macOS Apple Silicon e Intel y Windows x64 están en estado preview o parcial, sin pipelines de encoder probados.
+- Despliegue: exclusivamente mediante el runtime Vok >= 0.4.6 (`vok serve --text`, plugins `@vok/llm` y `@vok/ai-media`). No es compatible con vLLM, llama.cpp, Ollama, TGI, transformers, diffusers ni ComfyUI.
+- Throughput: en el pipeline completo, 4,29 s por paso en RTX 4070 Ti SUPER para 832×480 y 124 frames; no hay cifras aisladas del encoder.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3-VL-32B-L50-Gizlang-Q4 (este) | No disponible (base 32B) | No disponible | gizstack / GizStack | Apache-2.0 | HF, 124 descargas |
-| Qwen/Qwen3-VL-32B-Instruct (base) | 32B | No disponible | safetensors / Transformers, vLLM | Apache-2.0 | HF oficial |
-| Qwen3-VL-4B (encoder usado por FLUX.3 y Krea 2 Turbo) | 4B | No disponible | safetensors / Transformers | Apache-2.0 | HF oficial |
+| Qwen3-VL-32B-L50-Gizlang-Q4 (este) | No disponible (base 32B, truncado a 50 capas) | No disponible | Safetensors layout Vok, `q4_k`/`q6_k`, 14,96 GB | Apache-2.0 | Solo runtime Vok |
+| Qwen/Qwen3-VL-32B-Instruct (base) | 32B | No disponible en la informacion | BF16 safetensors, ~66 GB | Apache-2.0 | transformers, vLLM y ecosistema estándar |
+| Qwen3-VL-32B-L50-Vok-Q4 (upstream de la conversion) | No disponible | No disponible | Safetensors layout Vok, `q4_k`/`q6_k` | Apache-2.0 | Solo runtime Vok |
 
-El modelo base ofrece compatibilidad con el ecosistema estandar (Transformers, vLLM) a cambio de un checkpoint de aproximadamente 66 GB en BF16; este paquete reduce el peso a 14,96 GB pero queda atado al runtime propietario GizStack. El Qwen3-VL-4B es una alternativa mucho mas ligera para condicionamiento de imagen, aunque con menor capacidad representacional.
+La comparativa con alternativas de la misma categoría (encoders de condicionamiento para difusión) no está disponible en la información proporcionada. Frente al modelo base, la diferencia clave es el tamaño (14,96 GB frente a ~66 GB) y la compatibilidad (Vok frente al ecosistema estándar), a costa de truncar el modelo a 50 capas y perder la capacidad de chat.
 
 ## Limitaciones y advertencias
-- No es un checkpoint estandar: vLLM, Transformers y llama.cpp no pueden cargarlo; requiere el stack GizStack.
-- Los motores de inferencia `@giz/llm` y `@giz/ai-media` son binarios cerrados (aunque gratuitos) bajo la GizStack Inference Free License; el compilador y el runtime son open source.
-- Solo se incluyen las primeras 50 capas del transformer, por lo que el modelo no es utilizable como LLM generativo completo; esta pensado exclusivamente como text encoder.
-- No se dispone de datos sobre sesgos, tasas de alucinacion ni evaluaciones de seguridad del modelo base en la informacion proporcionada.
-- Los pesos downstream de los modelos de difusion (MiniMax-H3, FLUX.3, etc.) se descargan por separado y estan sujetos a sus propias licencias y terminos territoriales.
-- La licencia Apache-2.0 del paquete no exime de las restricciones de los modelos de generacion con los que se combine.
-- El recuento de parametros no esta verificado y el tamano del repo (15,0 GB) no debe usarse para inferir VRAM de forma directa.
+
+- No es un LLM de chat: está truncado a las 50 capas de condicionamiento de los pipelines H3 y solo sirve como encoder de features.
+- Compatibilidad muy restringida: no se puede cargar en transformers, vLLM, llama.cpp, diffusers ni ComfyUI; requiere Vok >= 0.4.6.
+- No se ha publicado la fidelidad de la cuantización: no hay similitud coseno de embeddings ni PSNR de salida frente al BF16 de Qwen3-VL-32B-Instruct.
+- El recuento de parámetros del repo no está verificado; no se deben inferir tamaños de pesos ni VRAM a partir de él.
+- El alcance contiene solo el encoder Apache-2.0 de Qwen3-VL-32B; los pesos de difusión de MiniMax-H3 y MiniMax-H3-Image se descargan por separado bajo sus propias licencias y términos territoriales.
+- El `config.json` publicado indica `quant_method: gizstack`, mientras que una conversión nueva con `vok convert` escribe `vok`; hay que tenerlo en cuenta al validar compatibilidad.
+- Soporte de plataformas limitado: solo Linux x86-64 con CUDA está verificado; macOS, Windows y ARM64 están en preview sin probar en este encoder.
+- Riesgo de alucinación y sesgos: no evaluados en la información disponible; al ser un encoder de condicionamiento, el riesgo se traslada a los pipelines de difusión aguas abajo.
 
 ## Enlaces
-- Repositorio Hugging Face: https://huggingface.co/gizai/Qwen3-VL-32B-L50-Gizlang-Q4
-- Rama de formato `q4_k`: https://huggingface.co/gizai/Qwen3-VL-32B-L50-Gizlang-Q4/tree/q4_k
+
+- Hugging Face: https://huggingface.co/gizai/Qwen3-VL-32B-L50-Gizlang-Q4
 - Modelo base: https://huggingface.co/Qwen/Qwen3-VL-32B-Instruct
-- Documentacion del formato gizstack: https://gizstack.com/docs/platform/llm-formats#gizstack-the-gizstack-weights-format
-- Licencia de inferencia GizStack: https://gizstack.com/license#gizstack-inference
-- Repositorio gizlang: https://github.com/gizai/gizlang
-- Plataforma giz.ai: https://giz.ai
-- Paquete relacionado Ming-Image-0.2-Design-Text-GizStack: https://huggingface.co/gizai/Ming-Image-0.2-Design-Text-GizStack
-- Instalador: https://gizstack.com/install
+- Rama `q4_k` del upstream: https://huggingface.co/vok-sh/Qwen3-VL-32B-L50-Vok-Q4/tree/q4_k
+- Documentación del formato Vok: https://vok.sh/docs/platform/llm-formats#the-vok-weights-format
+- Instalación de Vok: https://vok.sh/install
+- Releases de Vok: https://github.com/vok-sh/vok/releases/latest
+- Paquetes de Vok: https://vok.sh/packages
+- GizAI (sitio del autor): https://www.giz.ai/ai-video-generator/
+- GIZAI.COM: https://www.gizai.com/

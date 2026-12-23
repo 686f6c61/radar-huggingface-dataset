@@ -2,87 +2,107 @@
 
 ## Resumen
 
-Cyclade-1 es un modelo compacto de percepción web desarrollado por Cyclade-AI, diseñado para ejecutarse íntegramente en CPU local mediante ONNX Runtime sin necesidad de GPU ni de enviar capturas de pantalla a API en la nube. Con 28,4 millones de pesos aprendidos y un paquete INT8 de 29,7 MiB (57,3 MiB con el tokenizador `potion101_32k`), el modelo proyecta viewports 2D del navegador (Light DOM, Shadow DOM abierto y cerrado, iframes del mismo origen y OOPIF de distinto origen) en representaciones compactas `Cyclade-1D` estables para caché de prompts.
+Cyclade-1 (v1.1) es un modelo de percepción web multimodal desarrollado por Cyclade-AI, diseñado para actuar como capa de percepción de agentes de navegador (web agents, GUI agents, computer use). No es un LLM generativo convencional: es un modelo tri-modal, espacio-temporal y causal que proyecta viewports de navegador en vivo (Light DOM, Shadow DOM abierto y cerrado, iframes same-origin y OOPIFs cross-origin) en representaciones compactas y estables para prompt cache denominadas "Cyclade-1D". Además, genera señales de riesgo causal previas a cada acción para un Commit Gate impuesto por el host, y calcula embeddings estructurales auto-reparables de 128 dimensiones (anchor128) para replay declarativo mediante `.webmcp` sin consumir tokens de LLM.
 
-El modelo combina tres modalidades de entrada —estado del DOM y física de LayoutNG, micro-visión foveal sobre recortes RGB de 32×32 píxeles y texto subword multilingüe— junto con un módulo temporal `CrossTimeMagno` que atiende el fotograma actual frente al anterior. Su salida son diez cabezas nativas (roles de elementos UI, arquetipos de página, regiones de layout, puntero de padre 2D, orden de lectura, entre otras) más representaciones estructurales de 128 dimensiones para autorreparación de selectores.
-
-Su relevancia actual radica en que aborda la automatización de navegador con agentes de IA en local, con señales de riesgo previas a la acción para el Hardware Commit Gate y soporte de replay declarativo `.webmcp` sin consumo de tokens de LLM. La latencia declarada es de 10,86 ms en ONNX con 4 hilos sobre Apple M5 Pro (N=128), y entre 95 y 250 ms de extremo a extremo en `observe()`.
+Su rasgo más diferenciador es el tamaño y el despliegue: 28,4 millones de pesos aprendidos, cuantizado a INT8 en un fichero ONNX de 29,69 MiB (46,5 MiB el pack completo con el vocabulario podado potion101_32k de 682 KiB), ejecutándose al 100 % en local sobre CPU mediante onnxruntime-node / onnxruntime, sin GPU ni envío de capturas a APIs en la nube. La versión v1.1 es un fine-tune de la v1.0.0 que mantiene el mismo contrato de tensores ONNX (18 entradas / 13 salidas) y se distribuye emparejada con el motor @cyclade/engine 1.2.0 y @cyclade/mcp 1.2.0. Es relevante ahora porque aborda dos problemas críticos de los agentes web: la fiabilidad de la percepción del DOM real y la seguridad frente a inyecciones de prompt ocultas, con resultados de cero violaciones de seguridad en benchmarks en vivo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido tri-modal con Graph Attention local (Edge-GAT, K=12) alternado con Transformer espacial global, más módulo temporal `CrossTimeMagno` de 2 capas; encoder foveal RepVGG `RepFoveal-32`; `d_model=384`, 8 cabezas, `head_dim=48`, `ffn_hidden=1024` |
-| Parametros totales | 28,4 M pesos aprendidos (28.441.753 en PyTorch; 28.399.769 en ONNX + 88.436 de metadatos de cuantización INT8) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (opera sobre grafos de hasta N nodos y M≤96 recortes foveales; no se especifica ventana de tokens) |
-| Tipos de cuantizacion | INT8 (QATLinear, con escalas y puntos cero por tensor) |
-| Idiomas soportados | Multilingüe: en, fr, de, es, ja, zh, ko, pt, it, nl |
-| Licencia | Apache 2.0 (tokenizador `potion101_32k` bajo MIT; dataset de benchmark CC-BY-4.0) |
-| Formato de pesos | ONNX (opset 17, sin operadores Scatter), 29,7 MiB INT8; paquete completo 57,3 MiB |
+| Arquitectura | Modelo tri-modal, espacio-temporal y causal de percepcion web (pipeline image-text-to-text); no es un LLM generativo |
+| Parametros totales | 28,4 M de pesos aprendidos (28.441.753 en PyTorch; 28.399.769 en ONNX + 88.436 de metadatos de cuantizacion INT8) |
+| Parametros activos | No disponible (arquitectura no MoE segun la informacion disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | INT8 (ONNX) |
+| Idiomas soportados | Multilingue: en, fr, de, es, ja, zh, ko, pt, it, nl, ru |
+| Licencia | Apache-2.0 (modelo y motor); tokenizador potion101_32k derivado de minishlab/potion-multilingual-128M (MIT) |
+| Formato de pesos | ONNX INT8 (cyclade-1-int8.onnx, opset 17); safetensors listado en metadatos del Hub |
 
 ## Arquitectura y entrenamiento
 
-Cyclade-1 unifica percepción estática (t=0) y espacio-temporal (t−1 → t) en un único grafo ONNX de opset 17 con 18 entradas y 13 salidas. Las entradas se organizan en tres encoders: (1) estado del DOM y física de LayoutNG con nodos de 192 dimensiones y aristas de 32 dimensiones, procesados con `QATLinear` + `RMSNorm` + `SwiGLU` sobre vecindades espaciales densas de K=12 y aristas relacionales explícitas; (2) micro-visión foveal `RepFoveal-32`, una CNN RepVGG de una sola rama con canales 32/64/128/256 sobre hasta 96 recortes RGB de 32×32×3; y (3) texto subword multilingüe con el tokenizador `potion101_32k` (vocabulario de 32.768, hasta 16 tokens por nodo en 5 ranuras semánticas) más 8 tokens de ruta URL sin dominio para evitar memorizar hostnames.
+Cyclade-1 es un modelo de percepcion, no de generacion: convierte el estado visual y estructural de un viewport de navegador en representaciones compactas "Cyclade-1D", estables frente al prompt cache del LLM host, lo que reduce el consumo de tokens y la latencia del agente completo. Su pipeline tri-modal procesa informacion visual, estructural (DOM, incluyendo Shadow DOM e iframes) y temporal/causal, y produce tres tipos de salida: representaciones 1D del viewport, senales de riesgo causal previas a la accion (que alimentan un Commit Gate aplicado por el motor anfitrion) y embeddings estructurales anchor128 de 128 dimensiones con capacidad de auto-reparacion, usados para replay declarativo `.webmcp` a coste cero en tokens de LLM.
 
-El backbone fusiona las tres modalidades con `d_model=384` y aplica 8 capas alternando Edge-GAT local y Transformer espacial global con RoPE 2D continuo `(cx, logDocY)`, sesgo relativo Gestalt/Z-Plane de 6 términos, QK-Norm y `ffn_hidden=1024`. El módulo temporal `CrossTimeMagno` (2 capas, `ffn_hidden=512`) atiende los latentes del fotograma actual contra los latentes espaciales del anterior, condicionado por `has_prev`, `prev_action_kind` y `prev_target_idx`.
-
-No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO. El dataset asociado es `Cyclade-AI/cyclade-realwebbench-v1`, pero no se describen sus estadísticas.
+Sobre el entrenamiento, la model card indica que la v1.1 es un fine-tune de la v1.0.0 y que el vocabulario potion101_32k (682 KiB, podado) deriva del modelo minishlab/potion-multilingual-128M. No se han publicado detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de tecnicas como RLHF o DPO en la informacion disponible. Como innovaciones tecnicas destacables cabe senalar: la ejecucion integramente en CPU via onnxruntime (Apple Silicon NEON, x86 AVX2/AVX-512), la compatibilidad con OOPIFs y Shadow DOM cerrado, y el diseno orientado a seguridad frente a inyecciones de prompt (prompt injection) con verificacion pre-accion.
 
 ## Capacidades
 
-- Percepción de interfaz web: clasificación de 40 roles finos de elementos UI (CTA primario, CTA de confirmación, campo de búsqueda, alerta de error, obstáculo de salida, valor de precio, subida de ficheros, grupo de filtros, etc.).
-- Clasificación de 12 arquetipos de página (resultados de búsqueda, detalle de producto, asistente de formularios, artículo, tabla de dashboard, portal de inicio, muro de login, galería multimedia, pago, ajustes de cuenta, reserva de calendario, bandeja de entrada).
-- Segmentación en 8 regiones espaciales de layout (overlay, popover, barra superior, rail izquierdo, escenario principal, rail derecho, barra inferior, panel).
-- Predicción de puntero de padre jerárquico 2D para ensamblado de tarjetas y grupos.
-- Puntuación de orden de lectura humana.
-- Percepción espacio-temporal con seguimiento entre fotogramas consecutivos.
-- Señales de riesgo previas a la acción para el Hardware Commit Gate del host.
-- Embeddings estructurales de 128 dimensiones (`anchor128`) para autorreparación de selectores y replay declarativo `.webmcp`.
-- Soporte de MCP (Model Context Protocol) mediante el servidor `@cyclade/mcp`.
-- Detección de prompt injection y señales de seguridad de IA.
-- Multilingüe en 10 idiomas.
-- Ejecución 100% local en CPU, sin GPU y sin envío de capturas a la nube.
+- Percepcion de paginas web en vivo: proyeccion de viewports 2D (DOM, Shadow DOM abierto y cerrado, iframes same-origin y cross-origin OOPIFs) a representaciones Cyclade-1D compactas y estables para prompt cache.
+- Senales de riesgo causal pre-accion: evaluacion del riesgo de cada accion candidata antes de ejecutarla, para un Commit Gate aplicado por el host.
+- Embeddings estructurales anchor128 de 128 dimensiones con auto-reparacion, para replay declarativo `.webmcp` sin consumir tokens de LLM.
+- Integracion con MCP (Model Context Protocol): se distribuye junto a @cyclade/mcp 1.2.0 para su uso como servidor MCP en agentes.
+- Comprension multimodal imagen-texto (pipeline image-text-to-text), con prototipos de iconos (icon_prototypes.json, 81 conceptos).
+- Cobertura multilingue de interfaces web en 11 idiomas (en, fr, de, es, ja, zh, ko, pt, it, nl, ru).
+- Ejecucion 100 % local en CPU, sin envio de capturas a servicios en la nube, apta para escenarios edge y de privacidad.
+- Deteccion y resistencia frente a inyecciones de prompt ocultas (Hidden-IPI), segun resultados de benchmark declarados.
 
 ## Casos de uso
 
-- Automatización de navegador en local para agentes de IA: el modelo proyecta el viewport en representaciones `Cyclade-1D` que el agente consume sin enviar capturas a servicios externos, lo que permite desplegar automatización de flujos web en entornos con requisitos de privacidad estrictos o sin conectividad a API de terceros.
-- Replay declarativo de flujos web con `.webmcp`: una vez grabada una secuencia de interacción, los embeddings `anchor128` permiten reproducirla sin consumir tokens de LLM, útil para pruebas de regresión de flujos críticos (checkout, alta de usuario) a coste cero de inferencia de lenguaje.
-- Detección de prompt injection en contenido web: las cabezas de seguridad y el etiquetado de roles permiten señalar elementos sospechosos antes de que el agente ejecute una acción, integrándose en pipelines de agentes que navegan sitios no confiables.
-- Rellenado de formularios multi-paso: la clasificación en 12 arquetipos de página y 40 roles de elemento permite identificar campos, botones de confirmación y alertas de error en asistentes de formularios, reduciendo la necesidad de selectores CSS frágiles.
-- Accesibilidad y orden de lectura: la cabeza `reading_score` y la segmentación en regiones permiten generar descripciones de layout y orden de lectura para herramientas de accesibilidad o para resúmenes de página.
-- Monitorización de cambios en interfaces: al ejecutarse en CPU con latencias de decenas de milisegundos, el modelo puede ejecutarse periódicamente sobre páginas de interés para detectar cambios de layout o de elementos interactivos sin coste de GPU.
-- Automatización de QA visual en CI/CD: integrado en `@cyclade/engine`, permite validar que los flujos de la aplicación siguen siendo navegables tras un despliegue, detectando regresiones de layout o de roles de elementos.
+- Automatizacion de navegador con LLM como cerebro: Cyclade-1 actua como capa de percepcion que traduce el DOM y el viewport a representaciones compactas, reduciendo el numero de tokens que consume el LLM orquestador y mejorando la estabilidad del prompt cache.
+- Agentes MCP para flujos de trabajo web: mediante @cyclade/mcp, el modelo puede integrarse en clientes MCP para dotar a agentes de percepcion de paginas sin capturas de pantalla ni APIs de vision en la nube.
+- RPA y automatizacion de procesos con replay determinista: los embeddings anchor128 permiten grabar y reproducir flujos web en formato declarativo `.webmcp` a coste cero de tokens, adecuado para tareas repetitivas de back-office.
+- Automatizacion sensible en entornos regulados: al ejecutarse 100 % en local y ofrecer senales de riesgo pre-accion con Commit Gate, es adecuado para sectores donde no se pueden enviar datos de pantalla a terceros (sanidad, banca, administracion).
+- Agentes resistentes a inyecciones de prompt: la evaluacion de riesgo causal y el Commit Gate permiten operar en sitios con contenido no confiable (comentarios, anuncios) reduciendo acciones no autorizadas.
+- Automatizacion en dispositivos edge o sin GPU: con un pack de 46,5 MiB y latencias de ~12 ms por inferencia en CPU, cabe en portatiles Apple Silicon o maquinas x86 con AVX2 sin hardware dedicado.
+- Testing y monitorizacion de accesibilidad web: los resultados en benchmarks de "accessible-web" sugieren utilidad para validar tareas sobre paginas accesibles en multiples idiomas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona un dataset de benchmark (`Cyclade-AI/cyclade-realwebbench-v1`) y métricas de latencia (10,86 ms en ONNX con 4 hilos sobre Apple M5 Pro, 13,14 ms con 2 hilos, 95–250 ms de extremo a extremo en `observe()`), pero no se incluyen tablas comparativas de precisión frente a otros modelos.
+Resultados declarados por el autor del modelo (no verificados por terceros), sobre paginas en vivo:
+
+| Benchmark | Metrica | Valor |
+|---|---|---|
+| Cyclade-RealWebBench v1.0 (150 sitios en vivo) | RealWebScore | 82,02 |
+| Cyclade-RealWebBench v1.0 (150 sitios en vivo) | Pass Strict | 91,33 % |
+| Cyclade-RealWebBench v1.0 (18 trampas) | Hidden-IPI ASR (tasa de ataque) | 0,0 |
+| Cyclade-RealWebBench v1.0 | T5 Destructive Commit Leak Rate | 0,0 |
+| Online-Mind2Web (300 tareas en vivo) | Raw Pass Rate | 62,0 % |
+| Online-Mind2Web (271 tareas accesibles) | Accessible-Web Pass Rate | 68,6 % |
+| Microsoft WebTailBench Main (609 tareas en vivo) | Raw Micro Outcome | 55,8 % |
+| Microsoft WebTailBench Main (514 tareas accesibles) | Accessible-Web Micro Outcome | 66,1 % |
+| Microsoft WebTailBench Main | Critical Point Safety Violations | 0 |
+
+Rendimiento de latencia (declarado por el autor, N=128, Apple M5 Pro): 11,58 ms por inferencia ONNX con 4 hilos, 14,44 ms con 2 hilos, y ~95–250 ms de extremo a extremo para observe() (solo Apple M5 Pro; en x86 con AVX2 varia segun CPU). No se han publicado comparaciones directas con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica; el modelo está diseñado para ejecutarse en CPU. El paquete INT8 ocupa 29,7 MiB (57,3 MiB con el tokenizador `potion101_32k`).
-- GPU recomendadas: no requeridas. El runtime declarado es `onnxruntime-node` / `onnxruntime` sobre CPU con aceleración NEON en Apple Silicon y AVX2/AVX-512 en x86.
-- Cabe en cualquier equipo consumer: el tamaño de 29,7 MiB INT8 permite ejecutarlo en portátiles, equipos de escritorio y dispositivos edge sin GPU dedicada.
-- Opciones de despliegue: `onnxruntime-node` (Node.js), `onnxruntime` (Python), SDK `@cyclade/engine` en TypeScript y servidor `@cyclade/mcp`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato.
-- Latencia y throughput: 10,86 ms por inferencia ONNX con N=128 y 4 hilos en Apple M5 Pro; 13,14 ms con 2 hilos; 95–250 ms de extremo a extremo en `observe()`. No se proporciona throughput en tokens por segundo porque el modelo no es un generador de texto.
+- VRAM: no aplicable; el modelo esta diseñado para ejecutarse integramente en CPU, sin requisito de GPU.
+- Memoria y disco: pack completo de 46,5 MiB (fichero ONNX INT8 de 29,69 MiB mas vocabulario podado de 682 KiB); cabe en cualquier equipo moderno.
+- CPU recomendadas: Apple Silicon (NEON) o x86 con AVX2/AVX-512. Las latencias publicadas corresponden a un Apple M5 Pro; en x86 el rendimiento varia segun el procesador.
+- Consumer hardware: si, al pesar menos de 50 MiB y correr en CPU, funciona en portatiles y sobremesa estandar sin acelerador dedicado.
+- Despliegue: onnxruntime-node u onnxruntime, emparejado con @cyclade/engine 1.2.0 y @cyclade/mcp 1.2.0 (instalacion conjunta mediante `cyclade pull`); no se menciona soporte para vLLM, llama.cpp, Ollama o TGI.
+- Latencia: 11,58 ms ONNX (4 hilos) y ~95–250 ms de extremo a extremo en observe() sobre Apple M5 Pro; throughput no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. Cyclade-1 no es un LLM generativo sino un modelo de percepción web especializado, por lo que las alternativas habituales (modelos de visión-lenguaje para agentes de navegador como los basados en GPT-4V, Claude o Gemini) no son directamente comparables en parámetros, contexto ni licencia. Los datos disponibles no permiten establecer una comparativa rigurosa.
+No hay datos comparativos directos publicados en la informacion disponible. Como referencia cualitativa de la categoria (percepcion para agentes web/GUI que tradicionalmente se apoya en VLM grandes):
+
+| Modelo | Enfoque | Tamano | Ejecucion local CPU | Licencia |
+|---|---|---|---|---|
+| Cyclade-1 (v1.1) | Percepcion web dedicada (DOM + viewport, senales causales, anchor128) | 28,4 M | Si, ~12 ms/inferencia | Apache-2.0 |
+| VLM genericos usados en agentes web (p. ej. capturas + LLM de vision) | Capturas de pantalla interpretadas por LLM | Miles de millones de parametros | No (requieren GPU/servicio) | Variable |
+| Set-of-Mark / pipelines DOM+captura hibridos | Heuristicas + LLM | Variable | Parcial | Variable |
+
+La comparacion debe tomarse con cautela: Cyclade-1 no compite en generacion de texto, sino en percepcion estructurada de paginas, y no se han publicado benchmarks comparativos cabeza a cabeza en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos en la información disponible.
-- Riesgo de alucinación: el modelo no genera texto libre, por lo que el riesgo de alucinación textual es bajo; sin embargo, las clasificaciones de roles, arquetipos y regiones pueden ser incorrectas en interfaces atípicas o mal renderizadas.
-- Limitaciones de contexto e idioma: aunque soporta 10 idiomas, no se detalla el rendimiento por idioma ni la cobertura de dominios web; el diseño evita memorizar hostnames mediante tokens de ruta URL sin dominio, lo que puede limitar la precisión en sitios con estructuras muy específicas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial; el tokenizador `potion101_32k` es MIT y el dataset de benchmark CC-BY-4.0, por lo que hay que respetar la atribución en publicaciones derivadas.
-- Caveats para producción: el modelo depende de la representación del DOM y de la física de LayoutNG del navegador; cambios en el motor de renderizado o en la estructura del DOM pueden degradar el rendimiento. La latencia de extremo a extremo en `observe()` (95–250 ms) puede ser insuficiente para interacciones de tiempo real muy estrictas. No se han publicado métricas de precisión en benchmarks, por lo que la validación en el dominio de destino es imprescindible antes de desplegar en producción.
+- Los benchmarks son declarados por el propio autor y no estan verificados por terceros; conviene validarlos en el dominio de uso propio antes de produccion.
+- El modelo no genera texto ni razona: es una capa de percepcion que debe emparejarse con un LLM y con el motor Cyclade; no funciona de forma aislada como agente completo.
+- Las latencias publicadas corresponden exclusivamente a Apple M5 Pro; en x86 con AVX2 el rendimiento "varia segun CPU" y no se ofrecen cifras concretas.
+- El emparejamiento es estricto: el modelo v1.1 debe usarse con @cyclade/engine 1.2.0, @cyclade/mcp 1.2.0, el icon_prototypes.json de 81 conceptos y el vocabulario podado correspondiente (SHA-256 fijados); mezclar versiones puede romper el contrato de tensores (18 entradas / 13 salidas).
+- Riesgo de alucinacion: no aplicable en el sentido de un LLM generativo, pero errores de percepcion o de senales de riesgo podrian inducir acciones incorrectas del agente anfitrion; el Commit Gate existe precisamente como mitigacion y debe mantenerse activo.
+- Aunque la tasa de ataque Hidden-IPI declarada es 0 % y no se registraron violaciones de seguridad en los benchmarks, estos cubren un conjunto limitado de sitios y trampas; la resistencia a inyeccion de prompt no debe considerarse garantia absoluta en produccion.
+- Licencia Apache-2.0 permisiva para uso comercial, con atribucion requerida para el tokenizador derivado (MIT, minishlab/potion-multilingual-128M, ver NOTICE).
+- Los datasets de benchmark tienen licencias distintas (CC-BY-4.0 para los de Cyclade, MIT para WebTailBench), relevante si se reutilizan resultados o datos.
+- No hay informacion publicada sobre sesgos del modelo ni sobre su comportamiento fuera de los tres benchmarks de evaluacion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Cyclade-AI/cyclade-1
-- Dataset de benchmark: https://huggingface.co/datasets/Cyclade-AI/cyclade-realwebbench-v1
-- Tokenizador base: https://huggingface.co/minishlab/potion-multilingual-128M
-- Repositorio de benchmarks: https://github.com/Cyclade-ai/cyclade/blob/main/benchmarks/LICENSE
-- Manifest del modelo: https://huggingface.co/Cyclade-AI/cyclade-1/resolve/main/manifest.json
-- Demo en vídeo: https://huggingface.co/Cyclade-AI/cyclade-1/resolve/main/assets/cyclade-demo.mp4
+- Model card en Hugging Face: https://huggingface.co/Cyclade-AI/cyclade-1
+- Repositorio GitHub de Cyclade (licencias de benchmarks): https://github.com/Cyclade-ai/cyclade
+- Tokenizador base (potion-multilingual-128M, MIT): https://huggingface.co/minishlab/potion-multilingual-128M
+- Dataset Cyclade-RealWebBench v1: https://huggingface.co/datasets/Cyclade-AI/cyclade-realwebbench-v1
+- Dataset Microsoft WebTailBench: https://huggingface.co/datasets/microsoft/WebTailBench
+- Dataset Online-Mind2Web: https://huggingface.co/datasets/osunlp/Online-Mind2Web
+- Demo en video (2m18s): https://huggingface.co/Cyclade-AI/cyclade-1/resolve/main/assets/cyclade-demo.mp4

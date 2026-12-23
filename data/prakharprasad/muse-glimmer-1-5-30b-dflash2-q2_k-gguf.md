@@ -2,113 +2,118 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-DFlash2-Q2_K es una cuantización mixta de 2 bits del borrador (*drafter*) DFlash-2 asociado al modelo Muse-Glimmer-1.5-30B, publicada por el usuario prakharprasad sobre el repositorio base de Unsloth. No es un modelo generativo completo, sino un modelo auxiliar de decodificación especulativa que propone tokens candidatos para que el modelo objetivo (Muse-Glimmer-1.5-30B en formato GGUF) los verifique, acelerando la inferencia sin pérdida matemática de calidad.
+Muse-Glimmer-1.5-30B-DFlash2-Q2_K-GGUF es una cuantizacion mixta de precision (Q2_K_S-MIX, calibrada con imatrix) de un modelo borrador (*draft model*) para decodificacion especulativa DFlash-2 sobre el modelo objetivo Muse-Glimmer-1.5-30B. Lo publica el usuario prakharprasad en Hugging Face, partiendo del GGUF oficial de unsloth (Muse-Glimmer-1.5-30B-GGUF), y esta pensado para acelerar la inferencia del modelo grande sin degradar la calidad final, ya que el modelo objetivo verifica cada token propuesto mediante muestreo por rechazo.
 
-El interés de esta variante concreta es de optimización de memoria: mantiene en BF16 los 13 tensores de proyección de selectores y convolución, cuantiza `fc.weight` a Q4_K y comprime el resto a Q2_K, lo que reduce el peso del borrador a 1.360,12 MiB (1.347,64 MiB de tensores, 4,08 BPW) frente a los 1.784,23 MiB del borrador oficial Q4_K_M. Según el autor, ese ahorro de 436,6 MiB permite ampliar la caché KV del modelo objetivo en una única RTX 4090 de 24 GB desde 864K hasta 928K tokens (950.272) con cuantización Q8_0/Q8_0 y sin descarga a CPU.
+Su relevancia practica es de gestion de memoria: el borrador ocupa 887,47 MiB en GGUF, un 49,4 % del Q4_K_M oficial y un 30,9 % del Q8_0, lo que libera 909 MiB frente a Q4_K_M y 1,93 GiB frente a Q8_0. Con ese margen, una unica RTX 4090 de 24 GB puede mantener las 13 capas de KV global en Q8_0 dentro de la VRAM con una ventana de hasta 1M de tokens (1.048.576), en lugar de desbordar capas por PCIe.
 
-El modelo base es Muse-Glimmer-1.5-30B, atribuido en los agradecimientos a Meta Superintelligence Labs, con formato GGUF y arquitectura de decodificación especulativa DFlash-2 (Inco AI y Z-Lab). La licencia declarada es Apache 2.0.
+No es un modelo autonomo: requiere Muse-Glimmer-1.5-30B como modelo objetivo. Los metadatos del Hub declaran 2.772.159.744 parametros de pesos y un tamano de repositorio de 1,9 GB, con licencia Apache 2.0 y pipeline de text-generation.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Borrador de decodificación especulativa DFlash-2 sobre transformer; cuantización mixta GGUF |
-| Parametros totales | 2.772.159.744 (metadatos del Hub para este repo) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No aplica al borrador; el contexto lo fija el modelo objetivo (probado hasta 950.272 tokens con caché KV) |
-| Tipos de cuantizacion | Q2_K mixto: Q2_K en FFN/atención, Q3_K/Q4_K por defecto de `llama-quantize`, `fc.weight` en Q4_K, 13 tensores de selector/convolución en BF16 (4,08 BPW) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer con modulo borrador DFlash-2 (decodificacion especulativa); 5 capas con sliding_window = 2048 |
+| Parametros totales | 2.772.159.744 (metadatos del Hub) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | Hasta 1.048.576 tokens (1M) en Strata 0.2.38; 1.015.808 (992K) en llama.cpp b13517; contexto de borrador limitado por sliding window de 2048 |
+| Tipos de cuantizacion | Q2_K_S-MIX (mezcla de precision calibrada con imatrix, con componentes IQ2_XXS y Q2_K_S); comparado con Q4_K_M y Q8_0 del modelo objetivo |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp), 1.360,12 MiB totales / 1.347,64 MiB de tensores |
+| Formato de pesos | GGUF (llama.cpp); archivo dflash-Muse-Glimmer-1.5-30B-Q2_K_S-MIX.gguf de 887,47 MiB |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un borrador de decodificación especulativa DFlash-2, no un modelo entrenado desde cero. La decodificación especulativa con muestreo por rechazo es matemáticamente sin pérdida: el borrador propone hasta 7 tokens candidatos (`--spec-draft-n-max 7`) y el modelo objetivo Muse-Glimmer-1.5-30B verifica cada uno, de modo que la salida final coincide con la del objetivo.
+El artefacto es un borrador DFlash-2 de 5 capas, todas con ventana deslizante de 2048 tokens, disenado para proponer secuencias de tokens que el modelo objetivo Muse-Glimmer-1.5-30B valida despues. La verificacion se hace por muestreo por rechazo, de modo que el resultado es sin perdida (*lossless*): el modelo objetivo acepta o descarta cada token propuesto. El borrador se distribuye en una cuantizacion mixta Q2_K_S-MIX calibrada con imatrix, que combina componentes IQ2_XXS y Q2_K_S para reducir el peso del archivo a 887,47 MiB.
 
-La cuantización se realizó en una sola pasada desde `dflash-Muse-Glimmer-1.5-30B-BF16.gguf` (derivado de `unsloth/Muse-Glimmer-1.5-30B-GGUF`) con `llama-quantize Q2_K` y reglas `--tensor-type` específicas: `fc.weight=q4_K` y BF16 para `selector_hidden.weight`, `selector_predecessor.weight`, `selector_successor.weight`, `attn_conv_proj.weight` y `ffn_conv_proj.weight`. No se proporcionan datos de entrenamiento, número de tokens, composición del dataset ni si hubo RLHF o DPO, porque el autor no entrena el modelo, solo lo cuantiza.
+La integracion se ha verificado en dos motores: strata-glimmer 0.1.90 (Strata 0.2.38) y llama.cpp b13517 (commit 075e6c75d9). En Strata, la herramienta convierte los tensores selector_predecessor y selector_successor de Q8_0 a BF16 al cargar, para alinear el diseño del selector con esta cuantizacion. El borrador usa KV en f16 sin coste adicional frente a q4_0, porque las 5 capas DFlash-2 comparten sliding_window = 2048. No se dispone de datos sobre el entrenamiento del modelo base (tokens, composicion del dataset, RLHF/DPO), ya que la informacion proporcionada solo cubre el borrador cuantizado.
 
 ## Capacidades
 
-- Generación de borradores de tokens para decodificación especulativa con el modelo objetivo Muse-Glimmer-1.5-30B en llama.cpp (`--spec-type draft-dflash2`).
-- Verificación sin pérdida: al ser un borrador, no altera la distribución de salida del modelo objetivo.
-- Soporte de contextos muy largos en el objetivo: probado con 128K, 256K y 512K tokens, y con arranque hasta 950.272 tokens (928K) en una RTX 4090.
-- Compatibilidad con `llama-server` y la API de endpoints compatible de Hugging Face (`endpoints_compatible`).
-- Compatibilidad con modo de razonamiento del objetivo (`--reasoning-effort xhigh` en el quickstart) y plantilla Jinja (`--jinja`).
-- No dispone de capacidades propias de visión, audio, tool calling ni agentes: esas funciones residen en el modelo objetivo, no en el borrador.
+- Generacion de texto acelerada mediante decodificacion especulativa DFlash-2, con verificacion sin perdida por parte del modelo objetivo.
+- Reduccion de huella de memoria: 887,47 MiB frente a 2.867 MiB del borrador Q8_0, lo que permite mantener el KV global completo en VRAM.
+- Soporte de contexto largo: hasta 1M de tokens en Strata 0.2.38 y 992K en llama.cpp b13517 sobre una RTX 4090 de 24 GB.
+- Soporte de edicion de codigo con sufijo (--suffix) en Strata, con 290,40 t/s medidos a 992K.
+- Compatibilidad con endpoints (tag endpoints_compatible) y pipeline de text-generation.
+- No es un modelo conversacional autonomo: no genera respuestas por si mismo, solo propone tokens para el modelo objetivo.
+- Capacidades multilingues, vision, audio y tool calling: no disponibles en la informacion proporcionada (dependen del modelo objetivo).
 
 ## Casos de uso
 
-- Aceleración de inferencia de Muse-Glimmer-1.5-30B en una única RTX 4090: el borrador Q2_K reduce el consumo de VRAM frente a Q4_K_M y permite mantener decodificación especulativa activa con el objetivo en UD-Q4_K_XL; el autor reporta 127,3 t/s en `code512` frente a 130,6 t/s con Q4_K_M (diferencia del 2,5 %).
-- Servicio de chat de contexto largo (128K–256K tokens): con 128K tokens de entrada el autor mide 183,3 t/s de decodificación con este borrador frente a 207,7 t/s con Q4_K_M; útil para asistentes de documentos extensos donde el cuello de botella es la prefill y no la decodificación.
-- Maximización de la ventana de contexto en VRAM limitada: con `-c 950272` el borrador Q2_K cabe en 23.804 MiB de VRAM usada en una RTX 4090 con 304 MiB libres, frente a los 864K tokens que permite el Q4_K_M.
-- Evaluación de configuraciones de decodificación especulativa: útil para investigadores que comparan tasas de aceptación del borrador (`da/dn`) entre cuantizaciones; el autor reporta 66,7 %–77,0 % de aceptación en 128K y 59,1 % en 512K.
-- Despliegue en llama.cpp con `--parallel 1` y caché KV en Q8_0/Q8_0: escenario de un único usuario con prompts de cientos de miles de tokens, donde el ahorro de 436,6 MiB de VRAM es crítico.
-- Reproducción de benchmarks de decodificación especulativa con `llama.cpp` b13517 o superior, usando los flags documentados en el quickstart del autor.
+- Aceleracion de inferencia en produccion con contexto largo: desplegar Muse-Glimmer-1.5-30B en una unica RTX 4090 con ventana de 1M tokens usando este borrador, que libera 909 MiB frente a Q4_K_M y permite mantener las 13 capas de KV global en VRAM (0 MiB en host).
+- Analisis de repositorios de codigo completos: con 191.871 tokens de contexto en un codebase C++ real, el borrador Q2_K_S-MIX alcanza 157,35 t/s de decodificacion con 5,57 tokens por paso y 31,24 % de aceptacion (1.680/5.378), frente a 131,19 t/s del borrador en modo greedy.
+- Edicion de codigo asistida con sufijo: en Strata, la tarea Code Edit (--suffix) rinde 290,40 t/s a 992K, adecuada para herramientas de autocompletado y refactorizacion sobre ficheros extensos.
+- Recuperacion de informacion en ventanas de casi un millon de tokens: a 969.178 tokens con chunk=1024, la prueba de retrieval supero tanto la comprobacion de numero de seccion como la de checksum hexadecimal (True/True), con 713 MiB de VRAM y 56.933 MiB de RAM libres.
+- Servidores de chat multi-turno con contexto masivo: el despliegue con llama-server (--parallel 1, -c 1015808, KV q8_0) permite atender conversaciones con historial de cientos de miles de tokens en hardware de consumo.
+- Evaluacion comparativa de cuantizaciones: el artefacto sirve como referencia para medir el impacto de un borrador de 887 MiB frente a Q8_0 (2.867 MiB) en prefill y decode, con metricas publicadas de aceptacion, tokens por paso y milisegundos por paso.
+- Integracion en pipelines de CI/CD de pruebas de rendimiento: las configuraciones verificadas (strata-glimmer 0.1.90 y llama.cpp b13517) permiten reproducir benchmarks de 192K y 969K de forma automatizada.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en una RTX 4090 de 24 GB con objetivo `Muse-Glimmer-1.5-30B-UD-Q4_K_XL`, `llama.cpp` b13517, `temperature=0.0` y `cache_prompt: false`:
+Hardware: 1x RTX 4090 (24.108 MiB de VRAM), 60,7 GiB de RAM. Ajustes: KV global elastico q8_0, KV SWA/draft en fp16, muestreo oficial (temp=1.0, top_p=0.95, top_k=64, min_p=0.0, xhigh).
 
-| Test | Borrador | VRAM usada / libre (MiB) | Prefill (t/s) | Decode (t/s) | Aceptación (da/dn) |
+Strata 0.2.38 (strata-glimmer 0.1.90):
+
+| Borrador | Contexto / Chunk | KV global en VRAM | 192K Code (PP / TG) | 969K Fill (PP / TG) | VRAM usada / libre |
 |---|---|---|---|---|---|
-| code512 (`-c 131072`) | Q4_K_M | 17.738 / 6.370 | 1.521,7 | 130,6 | 352/1105 (31,9 %) |
-| code512 (`-c 131072`) | Q2_K (este repo) | 17.302 / 6.806 | 1.520,0 | 127,3 | 346/1139 (30,4 %) |
-| 128K (124.023 tok) | Q4_K_M | 17.738 / 6.370 | 2.345,0 | 207,7 | 107/139 (77,0 %) |
-| 128K (124.023 tok) | Q2_K (este repo) | 17.302 / 6.806 | 2.336,6 | 183,3 | 104/156 (66,7 %) |
-| 256K (258.592 tok) | Q4_K_M | 23.742 / 366 | 1.925,7 | 153,4 | 104/154 (67,5 %) |
-| 256K (258.592 tok) | Q2_K (este repo) | 23.306 / 802 | 1.926,2 | 160,4 | 105/147 (71,4 %) |
-| 512K (517.004 tok) | Q4_K_M | 23.742 / 366 | 1.435,9 | 106,2 | 101/171 (59,1 %) |
-| 512K (517.004 tok) | Q2_K (este repo) | 23.306 / 802 | 1.435,6 | 106,2 | 101/171 (59,1 %) |
+| Q2_K_S-MIX | 1M, chunk=1024 | 13/13 (0 MiB host) | 2.606,0 / 188,1 t/s | 1.001,3 / 94,0 t/s | 23.398 / 713 MiB (a 969K) |
+| Q8_0 | 1M, chunk=1024 | 9/13 (2.176 MiB host) | 764,8 / 36,1 t/s | no disponible | 19.672 / 4.439 MiB (a 192K) |
+| Q2_K_S-MIX | 992K, auto chunk=256 | 13/13 (0 MiB host) | 1.576,8 / 163,45 t/s | no disponible | 17.856 / 6.255 MiB (a 192K) |
+| Q8_0 | 262K, auto chunk=1024 | 13/13 (0 MiB host) | 2.605,1 / 157,85 t/s | no disponible | 20.066 / 4.045 MiB (a 192K) |
 
-Margen de contexto con caché KV Q8_0/Q8_0 en RTX 4090:
+A 1M, Q2_K_S-MIX es 3,4x mas rapido en prefill y 5,2x mas rapido en decode que Q8_0 a 192K, porque mantiene las 13/13 capas de KV global en VRAM. En tareas cortas (10 ejecuciones) a 992K con chunk automatico de 256: 121,27 t/s; Code Edit (--suffix): 290,40 t/s.
 
-| Contexto (`-c`) | Arranque | VRAM arranque → tras carga (MiB) | Decode (t/s) |
-|---|---|---|---|
-| 933.888 (912K) | 2,13 s | 23.616 (492 libres) → 23.674 (434 libres) | 212,9 (105/149) |
-| 950.272 (928K) | 2,08 s | 23.746 (362 libres) → 23.804 (304 libres) | 212,9 (105/149) |
-| 966.656 (944K) | 2,14 s | 23.876 (232 libres) → 23.934 (174 libres) | 212,1 (105/149) |
+llama.cpp b13517 (codebase C++ real de 191.871 tokens, 2 tareas x 2 semillas, 512 tokens cada una):
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible, porque el artefacto es un borrador de decodificación y no un modelo evaluable de forma independiente.
+| Borrador (contexto) | Config | Decode | Aceptacion (da/dn) | tok/step | ms/step | VRAM libre |
+|---|---|---|---|---|---|---|
+| Q2_K_S-MIX (992K) | gopt + bs + prob, n15, p_min=0.0 | 157,35 t/s | 31,24 % (1.680/5.378) | 5,57 | 35,44 ms | 225 MiB |
+| Q2_K_S-MIX (992K) | gopt + bs + prob, n7, p_min=0.0 | 147,92 t/s | 53,47 % (1.610/3.011) | 4,68 | 31,73 ms | 227 MiB |
+| Q2_K_S-MIX (992K) | Baseline (n7, borrador greedy) | 131,19 t/s | 44,92 % (1.549/3.448) | no disponible | no disponible | 233 MiB |
+| Q8_0 (736K) | gopt + bs + prob, n7, p_min | no disponible (datos truncados) | no disponible | no disponible | no disponible | no disponible |
+
+En llama.cpp a 992K con Q2_K_S-MIX: 2.112,7 / 157,35 t/s en 192K Code y 895,9 / 83,8 t/s en Full Fill (961K, t=0.0). Con Q4_K_M el contexto maximo baja a 864K frente a 992K con Q2_K_S-MIX.
 
 ## Requisitos de hardware
 
-- VRAM del borrador: 1.360,12 MiB en total (1.347,64 MiB de tensores, 4,08 BPW), frente a 1.784,23 MiB del Q4_K_M oficial; ahorro de 436,6 MiB.
-- GPU de referencia: una única NVIDIA RTX 4090 de 24 GB, con `-ngl 99 -ngld 99 -fit off -fa on` y sin descarga a CPU.
-- En la configuración probada, el sistema completo (objetivo UD-Q4_K_XL + borrador Q2_K + caché KV Q8_0/Q8_0) ocupa 23.804 MiB con contexto de 950.272 tokens, dejando 304 MiB libres.
-- Cabe en GPU de consumo de 24 GB (RTX 4090) en el escenario probado; no se han publicado mediciones para GPUs de 16 GB o inferiores ni para A100/H100.
-- Motor de despliegue: `llama.cpp` b13517 o superior, con `llama-server` y los flags `--spec-type draft-dflash2 --spec-draft-n-max 7 -ctk q8_0 -ctv q8_0 -ctkd q4_0 -ctvd q4_0 -b 256 -ub 128 --parallel 1`.
-- Throughput medido: 127,3–212,9 t/s de decodificación según contexto y prueba; prefill entre 1.435,6 y 2.336,6 t/s.
-- Tiempo de arranque medido: 2,08–2,14 s para contextos de 912K–944K tokens.
-- No se han publicado requisitos para vLLM, TGI u Ollama; el artefacto está orientado a llama.cpp.
+- VRAM del borrador: 887,47 MiB en GGUF Q2_K_S-MIX; el borrador Q8_0 ocupa 2.867 MiB y Q4_K_M 1.797 MiB.
+- VRAM total observada en el escenario de referencia: 23.398 MiB usados y 713 MiB libres a 969K tokens con modelo objetivo UD-Q4_K_XL, KV q8_0 y el borrador Q2_K_S-MIX en una RTX 4090 de 24.108 MiB.
+- GPU recomendada: RTX 4090 de 24 GB, unica GPU del escenario validado. No hay datos publicados para A100, H100 u otras GPU.
+- Cabe en GPU de consumo: si, en RTX 4090 de 24 GB con el modelo objetivo en UD-Q4_K_XL; no hay datos para GPU de menor VRAM.
+- Opciones de despliegue: strata-glimmer 0.1.90 (Strata 0.2.38), recomendado para 1M; llama.cpp b13517 o superior con --spec-type draft-dflash2. No se mencionan vLLM, Ollama ni TGI.
+- Throughput: 188,1 t/s de decode en 192K Code y 94,0 t/s en Full Fill de 969K con Strata; 157,35 t/s en codebase C++ de 191.871 tokens con llama.cpp.
+- Prefill: 2.606,0 t/s en 192K Code con chunk=1024; pasar --prefill-chunk 1024 de forma explicita, porque el prefill automatico elige chunk=256 a 992K/1M y reduce el prefill de ~2.606 a ~1.577 t/s.
+- Para 1M en llama.cpp sobre 24 GB: usar -c 1048576 -b 128 -ub 64 y no definir GGML_CUDA_DISABLE_GRAPHS.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo / borrador | Parametros / tamano | Contexto maximo (RTX 4090) | Rendimiento 192K Code (PP / TG) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este repo (DFlash2-Q2_K) | 2,77 B (metadatos Hub) | Lo fija el objetivo (probado 950.272 tok) | 127,3 t/s en code512; 212,9 t/s en 928K | Apache 2.0 | GGUF en HF |
-| Borrador DFlash2 Q4_K_M oficial | No disponible | Lo fija el objetivo (864K en RTX 4090) | 130,6 t/s en code512; 207,7 t/s en 128K | Apache 2.0 (según repo base) | GGUF en HF (repo Unsloth) |
-| Borrador DFlash2 BF16 (origen) | No disponible | No disponible | No disponible | Apache 2.0 (según repo base) | GGUF en `unsloth/Muse-Glimmer-1.5-30B-GGUF` |
-| Muse-Glimmer-1.5-30B (objetivo) | 30 B (por nombre) | Probado hasta 950.272 tok con este borrador | Depende del borrador y la cuantización | Apache 2.0 (según repo base) | GGUF en HF (Unsloth) |
+| DFlash-2 Q2_K_S-MIX (este) | 887,47 MiB (2.772.159.744 parametros de pesos) | 1M (Strata) / 992K (llama.cpp) | 2.606,0 / 188,1 t/s | Apache 2.0 | Hugging Face (prakharprasad) |
+| DFlash-2 Q8_0 | 2.867 MiB | 1M (Strata, 9/13 KV en VRAM) | 764,8 / 36,1 t/s | Apache 2.0 | Hugging Face (prakharprasad) |
+| DFlash-2 Q4_K_M | 1.797 MiB | 864K (llama.cpp) | no disponible | Apache 2.0 | Hugging Face (prakharprasad) |
+| Modelo objetivo Muse-Glimmer-1.5-30B UD-Q4_K_XL | no disponible (modelo 30B) | Limitado por VRAM sin borrador | no disponible | Apache 2.0 | Hugging Face (unsloth) |
 
-No se dispone de datos de otros borradores de decodificación especulativa (por ejemplo, variantes EAGLE o Medusa) en la información proporcionada, por lo que la comparativa se limita a las variantes del mismo borrador.
+No se dispone de datos de otros borradores comparables (por ejemplo, borradores EAGLE o Medusa) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un borrador de decodificación especulativa, no un modelo autónomo: no puede usarse solo para generar texto; requiere el modelo objetivo Muse-Glimmer-1.5-30B.
-- La cuantización Q2_K del borrador reduce la tasa de aceptación en algunos escenarios: 66,7 % frente a 77,0 % en 128K y 30,4 % frente a 31,9 % en code512, lo que se traduce en hasta un 11,7 % menos de velocidad de decodificación en 128K (183,3 frente a 207,7 t/s).
-- El autor advierte de que los prompts needle de contexto largo generan 128 tokens deterministas, por lo que las cifras de aceptación en 128K–512K pueden no ser representativas de generación abierta.
-- Los benchmarks se midieron con `temperature=0.0` y `cache_prompt: false`; el rendimiento puede variar con temperatura, top-p y top-k distintos (el quickstart usa `--temp 1.0 --top-p 0.95 --top-k 64 --min-p 0.0`).
-- Los metadatos del Hub indican 2.772.159.744 parámetros de pesos completos, lo que no coincide con la denominación "30B" del modelo base; la discrepancia no está explicada en la información disponible.
-- No se han publicado datos de idiomas soportados, sesgos ni tasas de alucinación del borrador; al ser verificado por el objetivo, el riesgo de alucinación depende del modelo objetivo.
-- Licencia Apache 2.0 declarada en el repo y en la model card; no se especifican restricciones adicionales para uso comercial.
-- El artefacto tiene 0 descargas y 0 likes en el momento de la consulta y fue creado el 19 de diciembre de 2026; no hay evidencia de validación por terceros.
-- Requiere `llama.cpp` b13517 o superior con soporte de `--spec-type draft-dflash2`; versiones anteriores no reconocen el tipo de borrador.
+- No es autonomo: requiere Muse-Glimmer-1.5-30B como modelo objetivo; no puede usarse como modelo de generacion independiente.
+- La cuantizacion Q2_K_S-MIX reduce la tasa de aceptacion frente a configuraciones mas precisas: 31,24 % con n15 frente a 53,47 % con n7 en el mismo escenario, lo que obliga a ajustar n-max y muestreo del borrador.
+- El contexto del borrador esta acotado por sliding_window = 2048 en sus 5 capas; el contexto largo depende del modelo objetivo y del KV global.
+- En llama.cpp el contexto maximo con este borrador es 992K (1.015.808), no 1M completo; para 1M hay que usar Strata 0.2.38.
+- No definir GGML_CUDA_DISABLE_GRAPHS en llama.cpp (caveat indicado en la model card).
+- El prefill automatico con chunk=256 a 992K/1M penaliza el rendimiento; hay que forzar --prefill-chunk 1024.
+- Riesgo de alucinacion y sesgos: no disponibles en la informacion proporcionada; dependen del modelo objetivo, cuya model card no se incluye.
+- Idiomas soportados: no disponibles.
+- Licencia Apache 2.0: permite uso comercial con atribucion y cumplimiento de sus terminos; el estado es una release estatica cuantizada, verificada solo en las versiones de motor indicadas (strata-glimmer 0.1.90 / Strata 0.2.38 y llama.cpp b13517).
+- El repo ocupa 1,9 GB aunque el archivo del borrador son 887,47 MiB; el resto corresponde a imagenes de benchmarks y otros ficheros.
+- Solo 1 like y 1.138 descargas en el momento de la consulta: adopcion limitada y poca validacion comunitaria.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/prakharprasad/Muse-Glimmer-1.5-30B-DFlash2-Q2_K-GGUF
-- Modelo base GGUF (Unsloth): https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF
-- Perfil del autor del blueprint de tuning en RTX 4090: https://huggingface.co/analogalok
-- Repositorio de llama.cpp (motor requerido, b13517+): no se proporciona URL en la información disponible
-- Paper o blog de DFlash-2 (Inco AI / Z-Lab): no se proporciona URL en la información disponible
-- Paper o blog de Muse-Glimmer-1.5-30B (Meta Superintelligence Labs): no se proporciona URL en la información disponible
+- Hugging Face: https://huggingface.co/prakharprasad/Muse-Glimmer-1.5-30B-DFlash2-Q2_K-GGUF
+- Modelo base (GGUF oficial): https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Imagen de benchmarks Strata 1M: ./benchmarks-strata-1m.png (relativa al repositorio)
+- Imagen de benchmarks llama.cpp: ./benchmarks.png (relativa al repositorio)
+- Papers, blogs y demos adicionales: no disponibles en la informacion proporcionada.

@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "rishhul/Unsolicited",
+  "slug": "rishhul-unsolicited",
+  "author": "rishhul",
+  "url": "https://huggingface.co/rishhul/Unsolicited",
+  "created_at": "2026-12-23T02:31:05.000Z",
+  "updated_at": "2026-12-23T03:00:05.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "lora",
+    "tinker",
+    "cold-email",
+    "writing",
+    "synthetic",
+    "text-generation",
+    "en",
+    "dataset:rishhul/Unsolicited-data",
+    "base_model:thinkingmachines/Inkling-2-Mini",
+    "base_model:adapter:thinkingmachines/Inkling-2-Mini",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 78287395,
+  "storage_human": "78 MB",
+  "context_length": null,
+  "base_model": "thinkingmachines/Inkling-2-Mini",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

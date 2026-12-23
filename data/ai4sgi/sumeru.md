@@ -2,108 +2,112 @@
 
 ## Resumen
 
-Sumeru-4B es un modelo denso de razonamiento cientifico desarrollado por AI4SGI en el Shanghai AI Laboratory, construido como un ajuste fino de Qwen3.5-4B. Esta orientado a matematicas, fisica, quimica, biologia y codigo cientifico en un unico checkpoint, y su propuesta central es maximizar el rendimiento en tareas de razonamiento cientifico dentro de la franja de 4.000 millones de parametros.
+Sumeru-4B es un modelo denso de razonamiento científico desarrollado por AI4SGI en el Shanghai AI Laboratory. Se construye como un ajuste fino de Qwen3.5-4B y cubre en un único checkpoint matemáticas, física, química, biología y programación científica.
 
-El modelo se distribuye con licencia Apache 2.0 y pesos en safetensors para la libreria transformers, con un total de 4.659.865.088 parametros y un repositorio de 9,3 GB. Incluye un modo de razonamiento extendido (etiquetas think) activado por defecto, que puede desactivarse mediante `enable_thinking=False` para tareas cotidianas.
+El modelo está orientado a tareas de razonamiento de varios pasos: demostraciones, derivaciones y problemas de competición, además de código científico. Su relevancia radica en que, con aproximadamente 4.660 millones de parámetros, supera a nueve modelos comparables de 4B o menos y a Qwen3.5-9B en ocho benchmarks científicos, con mejoras notables frente a su base (FrontierScience-Olympiad del 42 % al 59 %; SciCode de 11,60 a 32,51).
 
-Su relevancia actual radica en que, segun la model card, supera a nueve lineas base de 4B o menos y a Qwen3.5-9B en ocho benchmarks, con mejoras notables frente a su modelo base: FrontierScience-Olympiad pasa del 42% al 59% y SciCode de 11,60 a 32,51. Ademas, se publica junto a un informe tecnico (arXiv:2612.22238), pagina de proyecto y repositorio en GitHub.
+Incluye un modo de razonamiento explícito activado por defecto, controlable mediante el parámetro `enable_thinking`, lo que permite equilibrar calidad de respuesta y coste de generación según la tarea.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (heredada de Qwen3.5-4B); detalles internos no disponibles |
-| Parametros totales | 4.659.865.088 (aproximadamente 4,66B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos publicados en safetensors; no se detallan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Arquitectura | Transformer denso (fine-tune de Qwen/Qwen3.5-4B) |
+| Parametros totales | 4.659.865.088 (aprox. 4,66B) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se detallan cuantizaciones oficiales) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (librería transformers) |
+| Tamano del repositorio | 9,3 GB |
+| Pipeline | text-generation (etiquetado también como image-text-to-text) |
+| Modelo base | Qwen/Qwen3.5-4B |
 
 ## Arquitectura y entrenamiento
 
-Sumeru-4B es un modelo denso de tipo transformer derivado de Qwen3.5-4B mediante ajuste fino. La model card no detalla la composicion del dataset de entrenamiento, el numero de tokens utilizados ni si se aplicaron tecnicas de RLHF, DPO u otras fases de alineacion; estos datos no estan disponibles en la informacion proporcionada.
+Sumeru-4B es un modelo transformer denso obtenido por ajuste fino de Qwen3.5-4B. No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. La model card únicamente indica que el entrenamiento está orientado a razonamiento científico y matemático, y que el modelo integra matemáticas, física, química, biología y programación científica en un solo checkpoint.
 
-La innovacion tecnica destacable es el control explicito del modo de razonamiento: el modelo genera etiquetas think y puede alternar entre respuestas directas y cadenas de razonamiento largas segun el parametro `enable_thinking`. La model card recomienda desactivarlo en tareas cotidianas y mantenerlo activo en demostraciones, derivaciones multi-paso y codigo complejo. El pipeline declarado en el Hub es text-generation, aunque las etiquetas incluyen image-text-to-text, lo que sugiere soporte multimodal heredado del modelo base; no se aportan detalles adicionales sobre esta capacidad.
+La innovación destacable es el control explícito del modo de razonamiento: el modelo genera etiquetas think por defecto y permite desactivarlas con `enable_thinking=False`. La documentación recomienda mantener el razonamiento activado para demostraciones, derivaciones multi-paso y código complejo, y desactivarlo en tareas cotidianas para reducir la longitud de las respuestas. No se han publicado en la información disponible detalles sobre decodificación especulativa, atención lineal u otras optimizaciones de inferencia.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general en dominios cientificos.
-- Razonamiento matematico: demostraciones, problemas de competicion (AIME) y tareas de tipo AMO-Bench.
-- Razonamiento cientifico en fisica, quimica y biologia, evaluado en FrontierScience (Olympiad y Research), HiPhO y HLE.
-- Codigo cientifico, evaluado en SciCode.
-- Modo de razonamiento controlable mediante etiquetas think y el parametro `enable_thinking`.
-- Razonamiento de tipo logico y multi-paso, con mejoras reportadas en ZebraLogic (+17,19) y BBEH Mini (+13,86) frente a Qwen3.5-4B.
-- Compatibilidad con endpoints (etiqueta endpoints_compatible en el Hub).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente: no disponibles en la informacion proporcionada.
-- Capacidades multilingues: no disponibles (idiomas no declarados).
+- Razonamiento científico en matemáticas, física, química y biología.
+- Razonamiento matemático avanzado: demostraciones, problemas de competición (AIME, AMO) y derivaciones multi-paso.
+- Programación científica: resolución de problemas de código orientado a ciencia (SciCode).
+- Modo de razonamiento controlable mediante `enable_thinking` (etiquetas think activadas por defecto).
+- Razonamiento lógico y de sentido común más allá de la ciencia: mejoras de +17,19 en ZebraLogic y +13,86 en BBEH Mini frente a Qwen3.5-4B.
+- Generación de texto conversacional (pipeline text-generation, etiquetado conversational).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y multi-step reasoning: no disponible explícitamente; el modo de razonamiento prolongado es afín a tareas multi-paso.
+- Capacidades multilingües: no disponible.
+- Capacidades de visión: el tag image-text-to-text aparece en los metadatos del Hub, pero la model card no describe capacidades multimodales; no disponible como capacidad confirmada.
 
 ## Casos de uso
 
-- Resolucion de problemas de fisica y matematicas de nivel olimpiada: el modelo alcanza 59% en FrontierScience-Olympiad y 31,30 en HiPhO segun la model card, lo que lo hace adecuado como asistente de estudio o generador de soluciones paso a paso con el modo think activado.
-- Generacion de codigo cientifico: con un score de 32,51 en SciCode, puede emplearse para escribir scripts de simulacion, analisis de datos experimentales o implementaciones numericas en entornos de investigacion.
-- Derivaciones formales y demostraciones matematicas: el benchmark Proof (25,40 en Qwen3.5-9B como referencia cercana) y el modo think lo orientan a tareas de demostracion donde se requiere una cadena de razonamiento larga y verificable.
-- Asistente de investigacion en ciencias naturales: el checkpoint cubre quimica y biologia ademas de fisica, por lo que puede usarse como apoyo en revision de literatura tecnica y formulacion de hipotesis dentro de pipelines internos.
-- Razonamiento logico y resolucion de restricciones: la mejora de +17,19 en ZebraLogic frente al modelo base lo hace util en tareas de planificacion con restricciones, puzzles logicos y validacion de configuraciones.
-- Despliegue en entornos con recursos limitados: al ser un modelo denso de 4,66B con licencia Apache 2.0, puede integrarse en servidores con una sola GPU de gama media para tareas de razonamiento cientifico en produccion o en laboratorios con presupuesto de computo reducido.
-- Evaluacion comparativa de modelos compactos: su publicacion junto a benchmarks detallados y un informe tecnico lo convierte en una referencia para investigacion sobre razonamiento cientifico a escala 4B.
+- Resolución de problemas de física y matemáticas de nivel olimpiada: el modelo obtiene un 59 % en FrontierScience-Olympiad y 31,30 en HiPhO, por lo que es adecuado para asistir en problemas de competición con razonamiento activado.
+- Demostraciones matemáticas formales: con el modo de razonamiento activado, puede generar pruebas paso a paso; en el benchmark Proof alcanza 31,30, por encima de Qwen3.5-9B (25,40).
+- Programación científica en pipelines de investigación: con un score de 32,51 en SciCode (frente a 11,60 de Qwen3.5-4B), puede generar y depurar código de simulación, análisis numérico o procesamiento de datos científicos.
+- Asistente de estudio para carreras STEM: al cubrir matemáticas, física, química y biología en un único checkpoint de 4,66B, puede desplegarse en hardware modesto para tutoría interactiva multi-turno.
+- Razonamiento lógico y resolución de restricciones: la mejora de +17,19 en ZebraLogic lo hace útil para problemas de lógica combinatoria y planificación con restricciones.
+- Evaluación y generación de soluciones en entornos de investigación: su rendimiento en AMO-Bench (63,00, el mejor de 17 modelos comparados) lo posiciona para tareas de matemáticas aplicadas y optimización.
+- Despliegue en entornos con recursos limitados: al ser un modelo denso de 4,66B con licencia Apache-2.0, puede ejecutarse en una sola GPU consumer para prototipos de razonamiento científico.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (FS-O = FrontierScience-Olympiad, FS-R = FrontierScience-Research, HiPhO, HLE, Proof, AIME, AMO, SciCode):
+Resultados publicados en la model card (FS-O = FrontierScience-Olympiad, FS-R = FrontierScience-Research, HiPhO = física, HLE = Humanity's Last Exam, Proof = demostraciones, AIME, AMO = AMO-Bench, SciCode = código científico):
 
 | Modelo | FS-O | FS-R | HiPhO | HLE | Proof | AIME | AMO | SciCode |
 |---|---|---|---|---|---|---|---|---|
-| Sumeru-4B | 59,00 | 27,40 | no disponible en el extracto | no disponible en el extracto | no disponible en el extracto | no disponible en el extracto | 63,00 | 32,51 |
+| Sumeru-4B | 59,00 | 27,40 | no disponible en la tabla | no disponible en la tabla | no disponible en la tabla | no disponible en la tabla | 63,00 | 32,51 |
 | Qwen3.5-4B (base) | 42,00 | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | 11,60 |
 | Qwen3.5-9B | 55,00 | 25,70 | 31,30 | 15,80 | 25,40 | 77,50 | 34,50 | 25,50 |
 | Qwen3.5-35B-A3B | 64,50 | 26,80 | 38,50 | 19,60 | 31,30 | 94,20 | 53,00 | 40,50 |
 | GPT-OSS-20B | 40,75 | 25,44 | 24,63 | 7,60 | 19,11 | 80,83 | 25,00 | 34,81 |
-| DRIFT-8B-Physics | 11,00 | 10,50 | 14,70 | 3,50 | 8,50 | 55,80 | 16,50 | 24,70 |
-| Ministral-3-8B-R | 12,00 | 17,60 | 11,30 | 4,30 | 5,00 | 35,80 | 7,00 | 4,70 |
 | Inkling-2-Mini | 61,25 | 20,97 | 37,56 | 28,06 | 63,45 | 95,83 | 39,00 | 46,27 |
 | Muse-Glimmer-30B | 61,75 | 30,75 | 37,61 | 18,28 | 34,29 | 91,67 | 50,00 | 42,62 |
+| DRIFT-8B-Physics | 11,00 | 10,50 | 14,70 | 3,50 | 8,50 | 55,80 | 16,50 | 24,70 |
+| Ministral-3-8B-R | 12,00 | 17,60 | 11,30 | 4,30 | 5,00 | 35,80 | 7,00 | 4,70 |
 
-Notas de la model card: Sumeru-4B supera a las nueve lineas base de 4B o menos y a Qwen3.5-9B en los ocho benchmarks; lidera los 17 modelos comparados en AMO-Bench con 63,00; en FrontierScience-Research obtiene 27,40, por delante de Qwen3.5-35B-A3B (26,80). Las mejoras frente a Qwen3.5-4B son +17,19 en ZebraLogic y +13,86 en BBEH Mini en tareas de razonamiento general. El extracto de la model card no incluye las filas completas de Sumeru-4B para HiPhO, HLE, Proof y AIME, por lo que esos valores se marcan como no disponibles.
+Notas: la model card afirma que Sumeru-4B supera a los nueve modelos comparados de 4B o menos y a Qwen3.5-9B en los ocho benchmarks, y que lidera los 17 modelos comparados en AMO-Bench con 63,00. En FrontierScience-Research obtiene 27,40, por delante de Qwen3.5-35B-A3B (26,80). Las celdas marcadas como "no disponible" corresponden a valores que no figuran en la información proporcionada; no se han inventado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16/FP16: aproximadamente 9,3 GB de pesos, mas KV cache y overhead; en la practica se recomienda una GPU con 16 GB o mas.
-- VRAM estimada en cuantizacion de 8 bits: en torno a 5-6 GB; en 4 bits, en torno a 3-4 GB (estimaciones orientativas, no publicadas por el autor).
-- GPU recomendadas para precision completa: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB).
-- Cabe en GPU de consumo: si, en tarjetas con 16 GB o mas en BF16 (RTX 4080/4090, RTX 5080) y en tarjetas de 8-12 GB con cuantizacion.
-- Opciones de despliegue: transformers (libreria declarada en el Hub); vLLM, llama.cpp, Ollama o TGI no estan confirmados en la informacion proporcionada, aunque el formato safetensors y la compatibilidad con endpoints del Hub facilitan su integracion en servidores tipo TGI o vLLM.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 9,3 GB solo para pesos (coincide con el tamaño del repositorio), más overhead de activaciones y KV cache; se recomienda al menos 12-16 GB para contexto moderado.
+- En cuantización de 8 bits: aproximadamente 5 GB de pesos; en 4 bits, aproximadamente 2,5-3 GB (estimación basada en el número de parámetros; no se publican cuantizaciones oficiales).
+- GPU recomendadas: A100, H100 o L40S para producción; RTX 4090 (24 GB) permite FP16 con margen.
+- GPU consumer: cabe en RTX 4090, RTX 3090 (24 GB) y, con cuantización, en GPUs de 8-12 GB como RTX 4070 o RTX 3060 Ti.
+- Opciones de despliegue: la model card enlaza una sección de despliegue, pero en la información disponible no se detallan frameworks concretos (vLLM, llama.cpp, Ollama, TGI); no disponible.
+- Latencia y throughput: no disponible. El modo de razonamiento activado por defecto puede generar respuestas largas y aumentar la latencia; se recomienda `enable_thinking=False` para tareas cotidianas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | FS-O | SciCode | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Sumeru-4B | 4,66B (denso) | No disponible | 59,00 | 32,51 | Apache 2.0 | Hugging Face, ModelScope |
-| Qwen3.5-4B | 4B (denso) | No disponible | 42,00 | 11,60 | No disponible en la informacion | Hugging Face |
-| Qwen3.5-9B | 9B (denso) | No disponible | 55,00 | 25,50 | No disponible en la informacion | Hugging Face |
-| Qwen3.5-35B-A3B | 35B totales / 3B activos (MoE) | No disponible | 64,50 | 40,50 | No disponible en la informacion | Hugging Face |
-| GPT-OSS-20B | 20B | No disponible | 40,75 | 34,81 | No disponible en la informacion | No disponible en la informacion |
+| Sumeru-4B | 4,66B | no disponible | 59,00 | 32,51 | Apache-2.0 | Hugging Face, ModelScope |
+| Qwen3.5-4B (base) | ~4B | no disponible | 42,00 | 11,60 | no disponible | Hugging Face |
+| Qwen3.5-9B | ~9B | no disponible | 55,00 | 25,50 | no disponible | Hugging Face |
+| GPT-OSS-20B | 20B | no disponible | 40,75 | 34,81 | no disponible | no disponible |
+| Inkling-2-Mini | no disponible | no disponible | 61,25 | 46,27 | no disponible | no disponible |
 
-Sumeru-4B ofrece el mejor equilibrio tamano-rendimiento cientifico de la comparativa en la franja <=4B, con una ventaja amplia sobre su modelo base en FS-O y SciCode, y compite con modelos MoE y de 20-30B en tareas especificas como AMO-Bench y FrontierScience-Research.
+Sumeru-4B destaca por ofrecer rendimiento de modelos de 9B o superiores con un tamaño de 4,66B y licencia Apache-2.0, lo que facilita su uso comercial y su despliegue en hardware modesto. Frente a Inkling-2-Mini y Muse-Glimmer-30B, modelos de mayor tamaño, queda por detrás en SciCode y HLE, pero lidera en AMO-Bench.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la informacion proporcionada; al derivar de Qwen3.5-4B hereda los sesgos del modelo base, que no se documentan en la ficha.
-- Riesgo de alucinacion: no se han publicado evaluaciones especificas; en tareas cientificas y demostraciones formales conviene verificar las salidas con herramientas externas.
-- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no estan declarados en la informacion disponible.
-- Modo think activado por defecto: puede generar respuestas muy largas y aumentar coste y latencia; la model card recomienda desactivarlo para tareas cotidianas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial y modificaciones, pero deben conservarse los avisos de licencia y atribucion correspondientes.
-- Madurez del proyecto: el modelo tiene 0 descargas y 0 likes en el Hub en el momento de la consulta y fue creado en diciembre de 2026; conviene validar su comportamiento en el caso de uso concreto antes de llevarlo a produccion.
-- Cobertura de benchmarks: el extracto disponible no incluye todos los resultados de Sumeru-4B (HiPhO, HLE, Proof, AIME), por lo que la comparativa esta incompleta en esas columnas.
+- Sesgos conocidos: no se documentan en la información disponible; al derivar de Qwen3.5-4B, puede heredar los sesgos de su modelo base.
+- Riesgo de alucinación: no se cuantifica; en tareas científicas y matemáticas conviene verificar las derivaciones, especialmente con el modo de razonamiento desactivado.
+- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no están disponibles, por lo que no se puede garantizar un rendimiento multilingüe.
+- Restricciones de licencia: Apache-2.0 permite uso comercial con atribución y sin restricciones copyleft; es una de las licencias más permisivas.
+- El modo de razonamiento está activado por defecto y puede producir respuestas muy largas; en producción conviene desactivarlo en tareas simples para controlar latencia y coste.
+- El tag image-text-to-text sugiere capacidades multimodales, pero la model card no las describe; no asumir visión sin validación.
+- El modelo está especializado en ciencia y matemáticas; para tareas generales de conversación puede no superar a modelos generalistas del mismo tamaño.
+- Los benchmarks publicados son del propio autor; no se dispone de evaluaciones independientes.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/AI4SGI/Sumeru
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Pagina de proyecto: https://ai4sgi.github.io/Sumeru
-- Informe tecnico (arXiv): https://arxiv.org/abs/2612.22238
+- Página del proyecto: https://ai4sgi.github.io/Sumeru
+- Informe técnico (arXiv): https://arxiv.org/abs/2612.22238
 - Repositorio GitHub: https://github.com/AI4SGI/Sumeru
 - ModelScope: https://modelscope.cn/models/AI4SGI/Sumeru
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B

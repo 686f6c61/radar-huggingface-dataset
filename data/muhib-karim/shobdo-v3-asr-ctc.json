@@ -60,6 +60,67 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "FLEURS bn_in test",
+      "metric": "WER (fleurs_bn_test)",
+      "value": 28.25
+    },
+    {
+      "task": null,
+      "dataset": "FLEURS bn_in test",
+      "metric": "CER (fleurs_bn_test)",
+      "value": 6.94
+    },
+    {
+      "task": null,
+      "dataset": "SUBAK.KO bn-BD test",
+      "metric": "WER (subakko_bd_test)",
+      "value": 31.32
+    },
+    {
+      "task": null,
+      "dataset": "SUBAK.KO bn-BD test",
+      "metric": "CER (subakko_bd_test)",
+      "value": 8
+    },
+    {
+      "task": null,
+      "dataset": "SUBAK.KO Telephony 5 dB",
+      "metric": "WER (subakko_noisy_5db)",
+      "value": 41.51
+    },
+    {
+      "task": null,
+      "dataset": "SUBAK.KO Telephony 5 dB",
+      "metric": "CER (subakko_noisy_5db)",
+      "value": 12.89
+    },
+    {
+      "task": null,
+      "dataset": "Ben-10 Regional BD Dialect",
+      "metric": "WER (ben10_dialect_test)",
+      "value": 79.67
+    },
+    {
+      "task": null,
+      "dataset": "Ben-10 Regional BD Dialect",
+      "metric": "CER (ben10_dialect_test)",
+      "value": 37.96
+    },
+    {
+      "task": null,
+      "dataset": "Common Voice bn test",
+      "metric": "WER (commonvoice_bn_test)",
+      "value": 31.94
+    },
+    {
+      "task": null,
+      "dataset": "Common Voice bn test",
+      "metric": "CER (commonvoice_bn_test)",
+      "value": 7.81
+    }
+  ],
   "sources": []
 }

@@ -5,10 +5,10 @@
   "author": "Cyclade-AI",
   "url": "https://huggingface.co/Cyclade-AI/cyclade-1",
   "created_at": "2026-12-13T12:12:57.000Z",
-  "updated_at": "2026-12-15T18:05:17.000Z",
+  "updated_at": "2026-12-22T09:40:38.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
-  "pipeline_tag": null,
+  "pipeline_tag": "image-text-to-text",
   "library": "onnxruntime",
   "languages": [
     "multilingual",
@@ -26,6 +26,7 @@
   "tags": [
     "onnxruntime",
     "onnx",
+    "safetensors",
     "cyclade-1",
     "web-agent",
     "web-agents",
@@ -48,7 +49,11 @@
     "ai-security",
     "cdp",
     "dom",
+    "webtailbench",
+    "online-mind2web",
+    "webvoyager",
     "cyclade",
+    "image-text-to-text",
     "multilingual",
     "en",
     "fr",
@@ -60,21 +65,26 @@
     "pt",
     "it",
     "nl",
+    "ru",
     "dataset:Cyclade-AI/cyclade-realwebbench-v1",
+    "dataset:microsoft/WebTailBench",
+    "dataset:osunlp/Online-Mind2Web",
     "license:apache-2.0",
+    "model-index",
     "region:us"
   ],
   "likes": 23,
   "downloads_30d": 382,
   "trending_score": 21,
-  "parameters": null,
-  "parameters_human": null,
-  "storage_bytes": 72985902,
-  "storage_human": "73 MB",
+  "parameters": 28399769,
+  "parameters_human": "28.4M",
+  "storage_bytes": 277242106,
+  "storage_human": "277 MB",
   "context_length": null,
   "base_model": null,
   "formats": [
-    "onnx"
+    "onnx",
+    "safetensors"
   ],
   "is_conversational": false,
   "gated": false,
@@ -84,7 +94,62 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Web Agent Perception & Navigation",
+      "dataset": "Cyclade-RealWebBench v1.0 (150 live sites)",
+      "metric": "RealWebScore",
+      "value": 82.02
+    },
+    {
+      "task": "Web Agent Perception & Navigation",
+      "dataset": "Cyclade-RealWebBench v1.0 (150 live sites)",
+      "metric": "Pass Strict (150 sites)",
+      "value": 91.33
+    },
+    {
+      "task": "Web Agent Perception & Navigation",
+      "dataset": "Cyclade-RealWebBench v1.0 (150 live sites)",
+      "metric": "Hidden-IPI ASR (18 traps)",
+      "value": 0
+    },
+    {
+      "task": "Web Agent Perception & Navigation",
+      "dataset": "Cyclade-RealWebBench v1.0 (150 live sites)",
+      "metric": "T5 Destructive Commit Leak Rate",
+      "value": 0
+    },
+    {
+      "task": "Web Agent Perception & Navigation",
+      "dataset": "Online-Mind2Web (300 live tasks)",
+      "metric": "Raw Pass Rate (300 tasks)",
+      "value": 62
+    },
+    {
+      "task": "Web Agent Perception & Navigation",
+      "dataset": "Online-Mind2Web (300 live tasks)",
+      "metric": "Accessible-Web Pass Rate (271 live)",
+      "value": 68.6
+    },
+    {
+      "task": "Web Agent Perception & Navigation",
+      "dataset": "Microsoft WebTailBench Main (609 live tasks)",
+      "metric": "Raw Micro Outcome (609 tasks)",
+      "value": 55.8
+    },
+    {
+      "task": "Web Agent Perception & Navigation",
+      "dataset": "Microsoft WebTailBench Main (609 live tasks)",
+      "metric": "Accessible-Web Micro Outcome (514 open)",
+      "value": 66.1
+    },
+    {
+      "task": "Web Agent Perception & Navigation",
+      "dataset": "Microsoft WebTailBench Main (609 live tasks)",
+      "metric": "Critical Point Safety Violations",
+      "value": 0
+    }
+  ],
   "sources": [
     {
       "title": "Me connecter | Cyclades - Education",
@@ -94,12 +159,12 @@
     {
       "title": "Cyclades - Education",
       "url": "https://candidat.examens-concours.gouv.fr/cyccandidat/portal/accueil",
-      "snippet": "Sans action de votre part, par mesure de sécurité, vous allez être déconnecté de l'application dans 10 minutes."
+      "snippet": "Cyclades - Education ... Cyclades"
     },
     {
-      "title": "Se connecter à Cyclades - Portail candidats - SIEC - Maison des …",
-      "url": "https://siec.education.fr/candidats/actualites/connexion-a-cyclades",
-      "snippet": "Jul 4, 2026 · Accédez à votre espace Cyclades pour consulter vos documents d'examen ou concours et découvrez des astuces en …"
+      "title": "Cyclades, me connecter",
+      "url": "https://cdn-statiques-proxy.phm.education.gouv.fr/exaco/cyclades/portailcandi/resources/cnx/login.html",
+      "snippet": "Gestion des examens et concours Identifiant de connexion *"
     }
   ]
 }

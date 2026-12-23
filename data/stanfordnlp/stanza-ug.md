@@ -2,49 +2,48 @@
 
 ## Resumen
 
-Stanza-ug es el paquete de modelos de procesamiento del lenguaje natural (PLN) de la Universidad de Stanford (grupo stanfordnlp) para el idioma uigur (codigo ISO `ug`), una lengua turquica hablada principalmente en la region de Xinjiang (China) por unos 10-12 millones de personas. No se trata de un unico modelo generativo, sino de una coleccion de componentes de analisis linguistico entrenados especificamente para el uigur: tokenizacion, lematizacion, etiquetado morfosintactico (POS), analisis de dependencias y reconocimiento de entidades nombradas (NER). El repositorio se publica bajo la etiqueta de pipeline `token-classification`, que corresponde al componente de NER.
+Stanza para uigur (código de idioma `ug`) es el paquete de procesamiento lingüístico del proyecto Stanza de Stanford NLP, publicado por `stanfordnlp` en Hugging Face. No es un modelo generativo, sino un conjunto de modelos de análisis lingüístico (segmentación de frases, tokenización, etiquetado morfosintáctico, lematización, análisis de dependencias y reconocimiento de entidades) entrenados específicamente para el uigur, una lengua túrquica de escasa representación en herramientas NLP.
 
-El paquete se distribuye a traves de la libreria Stanza, el toolkit de codigo abierto de Stanford para analisis linguistico multilingue, y sigue la version 1.16.0 del proyecto. Su relevancia radica en que el uigur es un idioma de bajos recursos con escasa cobertura en herramientas de PLN de calidad, por lo que disponer de un pipeline completo y mantenido facilita tareas de investigacion linguistica, extraccion de informacion y construccion de aplicaciones sobre textos en uigur.
+El repositorio está etiquetado como `token-classification` y se distribuye bajo la librería `stanza` (versión del modelo 1.16.0, etiqueta `v1.16.0`). Su relevancia radica en que ofrece una cadena de análisis completa para un idioma de bajos recursos, algo poco habitual en el ecosistema open source, y con licencia Apache 2.0, permisiva para uso comercial.
 
-El modelo esta pensado para inferencia de analisis linguistico (no para generacion de texto libre) y se apoya en arquitecturas neuronales de tipo BiLSTM y transformers segun el componente. El tamano del repositorio (2,6 GB) refleja que incluye los pesos de todos los componentes del pipeline, no un unico modelo.
+El tamaño del repositorio es de 2,8 GB, lo que refleja que contiene varios componentes del pipeline (no un único checkpoint), con pesos y recursos auxiliares. La información pública disponible es escasa en cuanto a arquitectura interna, número de parámetros y métricas de evaluación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline Stanza: tokenizador, lematizador, etiquetador POS, parser de dependencias y NER (redes neuronales BiLSTM/transformer segun componente) |
+| Arquitectura | no disponible (pipeline Stanza basado en modelos neuronales; detalles internos no publicados en la model card) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en precision completa del framework PyTorch) |
-| Idiomas soportados | uigur (ug) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | pesos PyTorch (`.pt`) gestionados por la libreria Stanza; no se distribuye GGUF ni safetensors |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | uigur (`ug`) |
+| Licencia | apache-2.0 |
+| Formato de pesos | no disponible (distribuido mediante la librería `stanza`; el repo pesa 2,8 GB) |
 
 ## Arquitectura y entrenamiento
 
-Stanza combina varias redes neuronales especializadas: un tokenizador basado en redes recurrentes para segmentar el texto, un etiquetador morfosintactico y lematizador (habitualmente BiLSTM con embeddings de caracteres y palabras) y un parser de dependencias de tipo transicional. El componente de NER, que es el que corresponde a la etiqueta `token-classification` del repositorio, es un etiquetador de secuencias que asigna categorias de entidad (persona, organizacion, lugar, etc.) a cada token.
+La model card no describe la arquitectura concreta de los componentes de este paquete. Stanza, como proyecto, combina modelos neuronales para las distintas tareas del pipeline lingüístico (tokenización, POS, lematización, dependencias y NER), pero no se detallan en la información disponible ni el tipo exacto de red, ni el número de capas o parámetros, ni el volumen o composición de los datos de entrenamiento para el uigur.
 
-Los datos de entrenamiento concretos (numero de tokens, composicion del corpus, si hubo anotacion manual o transferencia desde otros idiomas) no se detallan en la model card. Stanza entrena sus pipelines por idioma a partir de treebanks y corpus anotados, y en el caso del uigur se apoya en los recursos disponibles para esa lengua. No se documenta en la informacion proporcionada el uso de RLHF, DPO ni tecnicas de alineacion, algo esperable en un modelo de analisis linguistico y no de generacion.
+Tampoco se indica si hubo ajuste fino con datos anotados específicos de uigur, qué corpus se emplearon ni si se aplicaron técnicas de aumento de datos o entrenamiento multilingüe con transferencia desde otros idiomas túrquicos. El modelo se actualizó por última vez el 20 de diciembre de 2026 y corresponde a la versión 1.16.0 del pipeline Stanza.
 
 ## Capacidades
 
-- Tokenizacion y segmentacion de oraciones en texto uigur.
-- Lematizacion y etiquetado morfosintactico (POS tagging) adaptado a la morfologia aglutinante del uigur.
-- Analisis sintactico de dependencias (dependency parsing).
-- Reconocimiento de entidades nombradas (NER) mediante etiquetado de secuencias.
-- Procesamiento de texto en escritura arabe-uigur (la escritura estandar del idioma).
-- Integracion con el resto de pipelines de Stanza para flujos multilingues.
-- No soporta generacion de texto, tool calling, agentes ni razonamiento multi-paso: es un modelo discriminativo de analisis.
+- Análisis lingüístico completo de texto en uigur mediante el pipeline Stanza: segmentación en frases, tokenización, etiquetado POS, lematización, análisis de dependencias sintácticas y reconocimiento de entidades nombradas.
+- Procesamiento de texto en escritura uigur (árabe-uigur), aunque la model card no detalla el preprocesado específico.
+- Integración directa con la librería Python `stanza`, que permite encadenar los distintos anotadores sobre un mismo documento.
+- No es un modelo generativo: no produce texto libre, no hace razonamiento ni responde preguntas.
+- No se documenta soporte de tool calling, agentes, visión, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Extraccion de entidades en corpus de noticias en uigur: el componente NER identifica nombres de personas, organizaciones y lugares para construir indices o bases de datos de informacion.
-- Analisis linguistico y anotacion de corpus: investigadores pueden generar arboles de dependencias y etiquetas POS para estudios morfosintacticos del uigur sin anotacion manual.
-- Preprocesamiento para motores de busqueda en uigur: la tokenizacion y lematizacion permiten normalizar consultas y documentos antes de indexar.
-- Construccion de datasets paralelos: la segmentacion y el analisis sintactico facilitan el alineamiento de textos uigur con otras lenguas en proyectos de traduccion automatica.
-- Moderacion y clasificacion de contenido: el etiquetado de entidades ayuda a detectar menciones a personas u organizaciones en textos que requieran revision.
-- Enriquecimiento de aplicaciones de PLN multilingue: Stanza permite encadenar el pipeline uigur con otros idiomas para tareas comparativas o de analisis de discurso.
+- Análisis sintáctico de corpus en uigur para investigación lingüística: el pipeline permite obtener árboles de dependencias y etiquetas POS sobre textos, útil para estudios de tipología túrquica o para construir treebanks anotados.
+- Construcción de corpus anotados: uso de Stanza para preanotar textos en uigur y acelerar la creación de datasets supervisados de POS, dependencias o NER, que después se revisan manualmente.
+- Extracción de entidades nombradas en documentos en uigur: identificación de personas, organizaciones y lugares en noticias o textos administrativos para indexación y búsqueda.
+- Normalización y lematización en motores de búsqueda: reducción de formas flexionadas a sus lemas para mejorar el recall en buscadores sobre contenido en uigur.
+- Preprocesado para pipelines de traducción automática o clasificación: tokenización y segmentación de frases como paso previo a modelos de traducción uigur-castellano u otros idiomas.
+- Análisis de contenido en redes sociales o prensa en uigur: detección de menciones y entidades en publicaciones para monitorización de medios, siempre que el volumen y la calidad del texto lo permitan.
+- Enseñanza y herramientas de apoyo al aprendizaje del uigur: generación de anotaciones morfosintácticas para materiales didácticos o correctores asistidos.
 
 ## Benchmarks y rendimiento
 
@@ -52,34 +51,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: al tratarse de un pipeline de modelos pequenos (BiLSTM y etiquetadores), la inferencia cabe holgadamente en GPUs de gama baja; una GPU con 4-8 GB es suficiente para procesar lotes moderados.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) o GPUs de datacenter (A100, H100) para procesamiento masivo en lote. Tambien funciona en CPU, con mayor latencia.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU con al menos 4 GB de VRAM.
-- Opciones de despliegue: la libreria Stanza (Python) sobre PyTorch; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo.
-- Latencia y throughput: no disponibles en la informacion proporcionada; dependen del componente y del hardware.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; el tamaño del repositorio (2,8 GB) sugiere que el conjunto completo de modelos ocupa varios gigabytes en disco y en memoria al cargarse, pero no se detalla el reparto por componente.
+- GPU recomendadas: no disponible. Stanza puede ejecutarse en CPU y en GPU; la model card no especifica requisitos mínimos.
+- Compatibilidad con GPU de consumo: no disponible de forma explícita; por el tamaño del paquete es plausible su ejecución en GPU de consumo (por ejemplo, RTX 3060 o superiores), pero no hay datos confirmados.
+- Opciones de despliegue: librería `stanza` (Python); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma | Tarea | Licencia | Disponibilidad |
+| Modelo | Idioma | Tipo | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Stanza-ug | Uigur | Pipeline completo (tokenizacion, POS, dependencias, NER) | Apache 2.0 | Hugging Face, libreria Stanza |
-| spaCy (modelos multilingues) | Multiples | Tokenizacion, POS, NER | MIT (codigo) / modelos con licencias variables | spaCy, Hugging Face |
-| UDPipe | Multiples (incluye treebanks turquicos) | Tokenizacion, POS, dependencias | Modelos con licencias por treebank | Repositorio LINDAT |
+| stanfordnlp/stanza-ug | uigur | pipeline de análisis lingüístico | apache-2.0 | Hugging Face, librería Stanza |
+| Otros paquetes Stanza para lenguas túrquicas (por ejemplo, `stanza-tr` para turco) | turco | pipeline de análisis lingüístico | apache-2.0 | Hugging Face, librería Stanza |
+| Modelos NER específicos para uigur publicados en Hugging Face | uigur | token-classification (NER) | variable | Hugging Face |
 
-La comparacion directa con alternativas especificas para uigur no esta disponible en la informacion proporcionada; la cobertura de PLN para este idioma es limitada y Stanza destaca por ofrecer un pipeline completo mantenido y con licencia permisiva.
+No se dispone en la información proporcionada de comparativas cuantitativas con alternativas concretas para uigur. La comparación con otros paquetes Stanza es estructural (mismo pipeline, distinto idioma) y no implica cifras de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Modelo de analisis linguistico, no generativo: no debe emplearse para generar texto ni para tareas de razonamiento.
-- Cobertura limitada a un unico idioma (uigur); no procesa otros idiomas.
-- El rendimiento depende de la calidad y cantidad de los corpus de entrenamiento disponibles para el uigur, que son escasos en comparacion con lenguas mayoritarias.
-- Posibles sesgos derivados de los dominios de los corpus de entrenamiento (p. ej., sobrerrepresentacion de texto periodistico o formal).
-- Riesgo de errores en la tokenizacion y el analisis morfologico por la naturaleza aglutinante del uigur y la variacion ortografica.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones de los corpus subyacentes si se redistribuyen datos derivados.
-- No hay garantias documentadas de rendimiento en dominios especializados (medico, legal, redes sociales).
+- La información pública sobre arquitectura, parámetros y datos de entrenamiento es muy limitada, lo que dificulta evaluar el rendimiento real y la reproducibilidad.
+- Al tratarse de un idioma de bajos recursos, la cobertura y precisión pueden ser inferiores a las de idiomas con más datos; no hay métricas publicadas que lo confirmen.
+- Riesgo de errores en textos con ruido, ortografía no estándar o variantes dialectales del uigur, no cuantificado.
+- No es un modelo generativo: no debe usarse para tareas de generación, resumen o respuesta a preguntas.
+- Licencia Apache 2.0: permite uso comercial y modificación, con las obligaciones habituales de atribución y aviso de licencia.
+- El repositorio se actualiza periódicamente (última actualización en diciembre de 2026); conviene fijar la versión `v1.16.0` para reproducibilidad en producción.
+- No se documentan sesgos específicos ni evaluaciones de seguridad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/stanfordnlp/stanza-ug
-- Web oficial de Stanza: https://stanfordnlp.github.io/stanza
+- Web de Stanza: https://stanfordnlp.github.io/stanza
 - Repositorio GitHub de Stanza: https://github.com/stanfordnlp/stanza

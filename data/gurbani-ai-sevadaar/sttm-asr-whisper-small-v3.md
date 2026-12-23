@@ -2,116 +2,99 @@
 
 ## Resumen
 
-Surt v3 es un modelo de reconocimiento automático del habla (ASR) especializado en Gurbani en escritura gurmukhi, desarrollado por Gurbani-AI-sevadaar. Se trata de un ajuste fino de `openai/whisper-small` (241,7 millones de parámetros) entrenado desde cero sobre aproximadamente 660 horas de audio canónico de Gurbani, cubriendo tanto la recitación pausada (sehaj path) como el canto musical (kirtan). El modelo resuelve un problema específico: la transcripción fiable de textos religiosos sij con alineación estricta respecto al Sri Guru Granth Sahib Ji, algo que los modelos Whisper genéricos no cubren con precisión.
+`sttm-asr-whisper-small-v3` es un modelo de reconocimiento automático del habla (ASR) especializado en recitación de Gurbani (Sehaj Path) y kirtan en panyabí, desarrollado por Gurbani-AI-sevadaar. Se obtiene mediante ajuste fino (fine-tuning) del modelo base `openai/whisper-small` de OpenAI sobre corpus propios de transcripciones de YouTube en escritura gurmukhi.
 
-La relevancia actual del modelo radica en su especialización vertical y en su tamaño reducido, que permite despliegue en hardware modesto. El autor ha publicado además un modelo sucesor, `sttm-asr-conformer-v5`, más ligero (120 M de parámetros) y con mejor rendimiento en kirtan, por lo que Surt v3 debe considerarse una versión consolidada pero no la punta de lanza del proyecto. El modelo se distribuye bajo licencia Apache 2.0 y está disponible en formato safetensors para la librería transformers.
+El modelo resuelve un problema muy concreto: la transcripción fiable de recitaciones religiosas sijs, un dominio con vocabulario, pronunciación y estructura muy alejados del panyabí conversacional que cubren los modelos Whisper genéricos. Con 241,7 millones de parámetros y una ventana de contexto de audio de 30 segundos (la típica de la familia Whisper-small), está pensado para integrarse en pipelines de subtitulado, indexación de audio y herramientas de accesibilidad para contenido religioso.
 
-## Especificaciones técnicas
+Es relevante porque los modelos ASR multilingües suelen degradarse notablemente en dominios especializados y en escrituras minoritarias como el gurmukhi. Este ajuste fino reporta un WER del 16,31 % en recitación de Sehaj Path, muy por debajo de lo esperable en un Whisper-small sin especializar. El acceso está restringido (gated) en Hugging Face.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Whisper-small (transformer encoder-decoder) |
-| Parámetros totales | 241.734.912 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (ventana de audio de 30 s por chunk en Whisper) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | punjabi (`pa`) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | Whisper (encoder-decoder transformer) |
+| Parametros totales | 241.734.912 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 30 segundos de audio (ventana estándar de Whisper) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | panyabí (pa) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `openai/whisper-small`, un transformer encoder-decoder con 241,7 millones de parámetros, y se ha ajustado mediante un arranque en frío (cold start) desde el checkpoint base, sin warm-start ni herencia de sesgos de versiones anteriores (v1/v2). El entrenamiento se realizó sobre aproximadamente 660 horas de audio canónico de Gurbani, con una mezcla de ~220 horas de sehaj path (36 %) y ~420 horas de kirtan (64 %), aplicando un sobremuestreo del flujo auxiliar de kirtan con `AUX_TRAIN_PROBABILITY=0.64`. Las etiquetas se normalizaron a la columna `final_text` y se alinearon al Sri Guru Granth Sahib Ji; los marcadores de verso (॥) se eliminaron durante el entrenamiento.
+El modelo hereda la arquitectura encoder-decoder de `openai/whisper-small`, con 241,7 millones de parámetros. El encoder procesa espectrogramas mel de 30 segundos y el decoder genera tokens de texto autorregresivamente. No se ha modificado la arquitectura base; el trabajo se centra en el ajuste fino supervisado sobre datos específicos del dominio.
 
-El modelo final corresponde al paso 12000. El autor documenta que el mejor checkpoint en sehaj path fue el paso 11000 (WER 15,84 / CER 5,15), disponible en el repositorio de entrenamiento `surindersinghssj/surt-small-v3-training`. No se menciona el uso de RLHF ni DPO en la información disponible. La salida se genera en escritura gurmukhi (ਗੁਰਮੁਖੀ) con la etiqueta de idioma `pa` y `task=transcribe`.
+Los datos de entrenamiento provienen de tres datasets del autor: `surindersinghssj/gurbani-sehajpath-yt-captions-canonical`, `surindersinghssj/gurbani-sehajpath` y `surindersinghssj/gurbani-kirtan-yt-captions-300h-canonical` (este último sugiere del orden de 300 horas de kirtan). No se dispone de información sobre el número exacto de tokens, la composición detallada del dataset ni si se aplicaron técnicas de RLHF o DPO. El checkpoint final corresponde al paso 12.000, con un mejor checkpoint intermedio en el paso 11.000.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en punjabi, con salida en escritura gurmukhi.
-- Transcripción de recitación pausada de Gurbani (sehaj path) con WER del 16,31 % en el conjunto de evaluación canónico.
-- Transcripción de canto musical (kirtan) con WER del 54,80 % y CER del 28,00 %.
-- Alineación de etiquetas al Sri Guru Granth Sahib Ji, lo que permite comparar la transcripción con el texto canónico.
-- Procesamiento por chunks de 30 segundos mediante la pipeline de transformers (`chunk_length_s=30`).
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni visión en la información disponible.
+- Reconocimiento automático del habla en panyabí, con salida en escritura gurmukhi.
+- Transcripción especializada de recitación de Gurbani (Sehaj Path).
+- Transcripción de kirtan (canto devocional sij), aunque con mayor tasa de error.
+- Procesamiento de audio de hasta 30 segundos por ventana (característica de Whisper).
+- Compatible con la librería `transformers` y con endpoints compatibles de Hugging Face.
+- No se documentan capacidades de tool calling, agentes, visión, audio generativo ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Transcripción de sesiones de sehaj path: el modelo convierte grabaciones de recitación pausada en texto gurmukhi alineado con el SGGS, adecuado para archivos religiosos o aplicaciones de seguimiento de lectura.
-- Generación de subtítulos para vídeos de kirtan: con un WER del 54,8 %, el modelo sirve como primera pasada de transcripción que luego requiere revisión humana, útil para canales de YouTube con contenido musical sij.
-- Aplicaciones móviles de apoyo a la lectura: al ser un modelo de 242 M de parámetros, puede ejecutarse en dispositivos con recursos limitados para asistir a lectores que necesitan verificar la pronunciación de versos.
-- Indexación y búsqueda de archivos de audio: la transcripción canónica permite buscar fragmentos concretos del SGGS dentro de grandes colecciones de grabaciones.
-- Evaluación de pronunciación de estudiantes: comparando la transcripción del modelo con el texto canónico se pueden detectar desviaciones en la recitación.
-- Investigación lingüística y religiosa: corpus transcritos y alineados para estudios de variantes de recitación y canto.
-- Integración en pipelines de accesibilidad: subtitulado automático de retransmisiones de ceremonias sij en directo, con la salvedad del error en kirtan.
+- Subtitulado automático de vídeos de recitación de Gurbani: el modelo genera transcripciones en gurmukhi con un WER del 16,31 % en el conjunto de evaluación, adecuado para subtítulos revisables por un humano.
+- Indexación y búsqueda de contenido religioso en YouTube: transcribir horas de Sehaj Path permite construir índices de texto buscables y localizar pasajes concretos.
+- Herramientas de accesibilidad para personas sordas o con discapacidad auditiva en comunidades sijs: transcripción en tiempo casi real de ceremonias y kirtan.
+- Archivado y documentación de recitaciones: convertir grabaciones históricas en texto estructurado para preservación cultural.
+- Asistencia a estudiantes de Gurbani: generar transcripciones de referencia para comparar con la recitación propia.
+- Análisis de kirtan para musicología o estudios religiosos: extraer texto cantado para clasificación temática, siempre con revisión humana dado el WER del 54,8 % en kirtan.
+- Integración en aplicaciones móviles o web de comunidades sijs mediante la API de inferencia de Hugging Face o despliegue local con `transformers`.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en el model-index (no verificados):
+Resultados declarados por el autor (no verificados):
 
-| Dominio | Conjunto de evaluación | WER | CER |
-|---|---|---|---|
-| Sehaj path (paso 12000, final) | `gurbani-sehajpath-yt-captions-eval-canonical` | 16,31 | 5,25 |
-| Sehaj path (mejor, paso 11000) | `gurbani-sehajpath-yt-captions-eval-canonical` | 15,84 | 5,15 |
-| Kirtan (paso 12000, final) | `gurbani-kirtan-yt-captions-eval-canonical` | 54,80 | 28,00 |
-
-Evolución del WER en sehaj path por paso de entrenamiento:
-
-| Paso | WER | CER |
+| Tarea / dataset | Metrica | Valor |
 |---|---|---|
-| 500 | 27,57 | 8,30 |
-| 2000 | 26,17 | 8,20 |
-| 5000 | 24,13 | 7,57 |
-| 7500 | 16,97 | 5,54 |
-| 9000 | 16,17 | 5,17 |
-| 11000 | 15,84 | 5,15 |
-| 12000 (final) | 16,31 | 5,25 |
+| Sehaj Path (held-out eval) | WER (paso 12.000, final) | 16,31 |
+| Sehaj Path (held-out eval) | CER (paso 12.000, final) | 5,25 |
+| Sehaj Path (held-out eval) | Mejor WER (paso 11.000) | 15,84 |
+| Sehaj Path (held-out eval) | Mejor CER (paso 11.000) | 5,15 |
+| Kirtan (held-out eval) | WER (paso 12.000, final) | 54,8 |
+| Kirtan (held-out eval) | CER (paso 12.000, final) | 28,0 |
 
-Evolución del WER en kirtan:
-
-| Paso | WER | CER |
-|---|---|---|
-| 7500 | 57,36 | 29,66 |
-| 9000 | 54,92 | 28,27 |
-| 12000 (final) | 54,80 | 28,00 |
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que el modelo es exclusivamente ASR.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; con 241,7 M de parámetros en precisión completa (fp32) el peso ronda los 1 GB, por lo que en fp16 o int8 cabe holgadamente en GPUs de consumo.
-- GPU recomendadas: no especificadas por el autor; por tamaño, cualquier GPU con al menos 2-4 GB de VRAM debería ser suficiente.
-- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060, RTX 4060, RTX 4090 y similares; también en CPU.
-- Opciones de despliegue: transformers (pipeline `automatic-speech-recognition`), y presumiblemente llama.cpp/Ollama no aplican por ser un modelo de audio; vLLM y TGI no están documentados para Whisper en esta ficha.
-- Latencia y throughput estimados: no disponibles.
-- El autor indica que el sucesor `sttm-asr-conformer-v5` (120 M) corre en CPU de móvil mediante ONNX, lo que sugiere que Surt v3 es más pesado pero igualmente desplegable en entornos modestos.
+- VRAM estimada para inferencia en fp32: aproximadamente 1 GB para los pesos (241,7 M de parámetros); en fp16 alrededor de 0,5 GB, más memoria para activaciones y buffers de audio.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; funciona en tarjetas consumer como GTX 1650, RTX 3060, RTX 4090, así como en A100 o H100 para despliegues por lotes.
+- Cabe en GPU consumer y también en CPU (inferencia más lenta pero viable para audio corto).
+- Opciones de despliegue: `transformers` (pipeline `automatic-speech-recognition`), endpoints de Hugging Face, y conversión a otros formatos no documentada en la información disponible.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | WER sehaj | WER kirtan | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Surt v3 (este modelo) | 241,7 M | 30 s por chunk | 16,31 | 54,80 | Apache 2.0 | Hugging Face |
-| sttm-asr-conformer-v5 | 120 M | no disponible | similar | 44,5 (CTC) / 34,0 (RNNT) | no disponible | Hugging Face |
-| openai/whisper-small (base) | 241,7 M | 30 s por chunk | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| sttm-asr-whisper-small-v3 | 241,7 M | 30 s audio | Gurbani / kirtan en panyabí | Apache 2.0 | Gated en HF |
+| openai/whisper-small | 244 M | 30 s audio | ASR multilingüe general | MIT | Abierto en HF |
+| openai/whisper-medium | 769 M | 30 s audio | ASR multilingüe general | MIT | Abierto en HF |
+| whisper-large-v3 | 1.550 M | 30 s audio | ASR multilingüe general | MIT | Abierto en HF |
 
-El modelo sucesor v5 es más ligero y con mejor WER en kirtan (44,5 % CTC / 34,0 % RNNT frente al 51,4 % de Surt v3 en el mismo conjunto de test), aunque el autor indica que en sehaj path el rendimiento es similar y que en uso en directo con ventanas cortas v5 rinde igual o ligeramente mejor.
+El modelo se diferencia de los Whisper genéricos por el ajuste fino al dominio Gurbani y kirtan. No se dispone de datos de comparación directa con otros modelos especializados en panyabí o Gurbani.
 
 ## Limitaciones y advertencias
 
-- El WER en kirtan es alto (54,80 %), lo que limita su uso en producción sin revisión humana para contenido musical.
-- El modelo solo soporta punjabi (`pa`); no está entrenado para otros idiomas.
-- Riesgo de alucinación en pasajes musicales o con ruido de fondo, típico de los modelos Whisper en dominios fuera de distribución.
-- El modelo sucesor `sttm-asr-conformer-v5` está recomendado por el propio autor como reemplazo, por lo que Surt v3 puede considerarse obsoleto para nuevos despliegues.
-- Los benchmarks declarados tienen `verified: false`; no han sido verificados de forma independiente.
-- La licencia Apache 2.0 permite uso comercial, pero el contenido religioso transcrito puede estar sujeto a consideraciones culturales y de respeto que el usuario debe evaluar.
-- No se documentan sesgos específicos ni limitaciones de contexto más allá de la ventana estándar de Whisper.
+- El WER en kirtan es del 54,8 %, lo que indica un rendimiento bajo en canto con música de fondo; no es fiable sin revisión humana en ese dominio.
+- El modelo está especializado en un dominio religioso concreto; su rendimiento en panyabí conversacional general no está documentado y probablemente sea inferior al de Whisper-small base.
+- Riesgo de alucinación en pasajes de audio con ruido, silencios largos o música intensa, comportamiento típico de Whisper.
+- Solo soporta el idioma panyabí (pa); no es multilingüe.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar.
+- Los resultados de benchmarks están declarados por el autor y marcados como no verificados.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del acceso gated y de los datasets de origen.
+- La ventana de 30 segundos obliga a segmentar audios largos, con posible pérdida de contexto entre segmentos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Gurbani-AI-sevadaar/sttm-asr-whisper-small-v3
-- Modelo sucesor: https://huggingface.co/Gurbani-AI-sevadaar/sttm-asr-conformer-v5
+- Hugging Face: https://huggingface.co/Gurbani-AI-sevadaar/sttm-asr-whisper-small-v3
 - Modelo base: https://huggingface.co/openai/whisper-small
-- Repositorio de entrenamiento (checkpoint paso 11000): https://huggingface.co/surindersinghssj/surt-small-v3-training
-- Demo Gradio: https://huggingface.co/spaces/surindersinghssj/surt-v3-gurbani-asr
-- Dataset sehaj path canónico: https://huggingface.co/datasets/surindersinghssj/gurbani-sehajpath-yt-captions-canonical
-- Dataset sehaj path (estudio): https://huggingface.co/datasets/surindersinghssj/gurbani-sehajpath
-- Dataset kirtan canónico: https://huggingface.co/datasets/surindersinghssj/gurbani-kirtan-yt-captions-300h-canonical
-- Dataset de evaluación sehaj path: https://huggingface.co/datasets/surindersinghssj/gurbani-sehajpath-yt-captions-eval-canonical
-- Dataset de evaluación kirtan: https://huggingface.co/datasets/surindersinghssj/gurbani-kirtan-yt-captions-eval-canonical
+- Dataset Sehaj Path canonical: https://huggingface.co/datasets/surindersinghssj/gurbani-sehajpath-yt-captions-canonical
+- Dataset Sehaj Path: https://huggingface.co/datasets/surindersinghssj/gurbani-sehajpath
+- Dataset Kirtan 300h canonical: https://huggingface.co/datasets/surindersinghssj/gurbani-kirtan-yt-captions-300h-canonical

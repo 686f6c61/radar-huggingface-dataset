@@ -2,84 +2,87 @@
 
 ## Resumen
 
-Stanza es una colección de herramientas para el análisis lingüístico de lenguas humanas desarrollada por el Stanford NLP Group. Este repositorio concreto (`stanfordnlp/stanza-hsb`) contiene el paquete de modelos de Stanza para el alto sorbio (Upper Sorbian, código ISO `hsb`), una lengua eslava occidental hablada en Sajonia (Alemania). El pipeline declarado es `token-classification`, orientado a tareas de etiquetado a nivel de token como el reconocimiento de entidades nombradas y el etiquetado morfosintáctico.
+Stanza-hsb es el paquete de modelos lingüísticos de la suite Stanza de la Universidad de Stanford para el alto sorbio (Upper Sorbian, código ISO `hsb`), una lengua eslava occidental minoritaria hablada en Sajonia (Alemania). El repositorio agrupa los modelos necesarios para el pipeline de análisis lingüístico completo de Stanza: tokenización, etiquetado POS y morfológico, lematización, análisis de dependencias y reconocimiento de entidades nombradas.
 
-El modelo forma parte de la versión 1.16.0 del ecosistema Stanza y se distribuye bajo licencia Apache 2.0. Su relevancia radica en que el alto sorbio es una lengua de bajos recursos con muy pocas herramientas NLP disponibles; Stanza proporciona una cadena de procesamiento completa (tokenización, lematización, POS, dependencias y NER) entrenada específicamente para este idioma, lo que la convierte en una referencia práctica para investigación lingüística y aplicaciones de preservación de lenguas minoritarias.
+El modelo se distribuye como artefacto listo para usar con la librería `stanza` (versión 1.16.0), no como pesos de un transformer genérico. Su relevancia radica en que el alto sorbio cuenta con muy pocos recursos NLP de calidad; Stanza ofrece un pipeline entrenado específicamente para esta lengua, con licencia Apache 2.0 y uso libre tanto académico como comercial.
 
-El repositorio ocupa 2,7 GB, un tamaño considerable que refleja el empaquetado conjunto de los distintos componentes del pipeline de Stanza para este idioma, más que un único modelo monolítico.
+El repositorio ocupa aproximadamente 3,0 GB, lo que refleja que contiene múltiples componentes (varios modelos neuronales y recursos léxicos) empaquetados conjuntamente, no un único modelo de parámetros masivos.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | No disponible (pipeline neural de Stanza; la model card no detalla la arquitectura interna) |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
+| Arquitectura | Pipeline de modelos neuronales de Stanza (tokenización, POS/morfología, lematización, dependencias y NER); arquitectura interna no detallada en la información disponible |
+| Parámetros totales | No disponible |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (procesamiento a nivel de oración) |
+| Tipos de cuantización | No disponible |
 | Idiomas soportados | Alto sorbio (`hsb`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No disponible (paquete de Stanza; el repo pesa 2,7 GB) |
+| Formato de pesos | Artefacto de Stanza (librería `stanza`); tamaño del repo 3,0 GB |
 
 ## Arquitectura y entrenamiento
 
-La model card no proporciona detalles sobre la arquitectura interna ni sobre los datos de entrenamiento. Stanza, como framework, utiliza tradicionalmente redes neuronales (BiLSTM y, en versiones más recientes, modelos basados en transformers) para las distintas tareas del pipeline lingüístico: tokenización, lematización, etiquetado POS, análisis de dependencias y reconocimiento de entidades nombradas. En este repositorio el pipeline declarado es `token-classification`, lo que apunta a tareas de etiquetado de tokens.
+Stanza es una colección de herramientas de análisis lingüístico que encadena varios modelos neuronales para transformar texto crudo en análisis sintáctico y de entidades. Para el alto sorbio, el paquete `stanza-hsb` incluye los modelos correspondientes a cada etapa del pipeline (tokenización, etiquetado de categorías gramaticales y rasgos morfológicos, lematización, análisis de dependencias y reconocimiento de entidades nombradas). La información disponible no detalla la arquitectura interna concreta de cada componente (tipo de red, número de capas o dimensiones), ni los datos de entrenamiento, número de tokens, composición del corpus ni si se aplicaron técnicas de ajuste como RLHF o DPO.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del corpus, ni si se aplicaron técnicas de ajuste como RLHF o DPO. Tampoco se documentan innovaciones técnicas específicas para este idioma. La model card indica únicamente que el paquete corresponde a la versión 1.16.0 de Stanza y que fue generado automáticamente mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`.
+El modelo se etiqueta como `token-classification` en Hugging Face y se consume a través de la librería `stanza`. La versión publicada es la 1.16.0 (tag `v1.16.0`), y la tarjeta indica que el repositorio se genera automáticamente mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`.
 
 ## Capacidades
 
-- Análisis lingüístico del alto sorbio (`hsb`) mediante el pipeline de Stanza.
-- Etiquetado a nivel de token (`token-classification`), que en Stanza cubre tareas como el reconocimiento de entidades nombradas y el etiquetado morfosintáctico.
-- Procesamiento de texto crudo hacia análisis sintáctico y reconocimiento de entidades, según la descripción general de Stanza.
-- Integración con la librería `stanza` de Python.
-- Soporte multilingüe: no aplica a este repositorio, que está especializado en un único idioma (alto sorbio).
-- Tool calling / function calling: no disponible.
-- Capacidades de agentes o razonamiento multi-paso: no disponibles (no es un modelo generativo conversacional).
-- Modo de razonamiento (thinking), visión o audio: no disponibles.
+- Segmentación en tokens y en oraciones para texto en alto sorbio.
+- Etiquetado de categorías gramaticales (POS) y rasgos morfológicos.
+- Lematización.
+- Análisis de dependencias sintácticas.
+- Reconocimiento de entidades nombradas (NER).
+- Procesamiento de texto en alto sorbio (`hsb`).
+- Integración con la API de Python de Stanza para construir pipelines personalizados.
+- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Procesamiento de corpus en alto sorbio para investigación lingüística: el modelo permite tokenizar, lematizar y etiquetar textos en `hsb`, facilitando estudios morfosintácticos y de entidades sobre una lengua de bajos recursos.
-- Digitalización y anotación de archivos históricos en alto sorbio: aplicar el pipeline de Stanza a textos digitalizados para obtener anotaciones automáticas que sirvan como base para revisiones humanas.
-- Construcción de corpus anotados para entrenamiento de otros modelos: usar las salidas de Stanza como etiquetas preliminares en un flujo de anotación asistida para `hsb`.
-- Extracción de entidades nombradas en documentos en alto sorbio: identificar nombres de personas, lugares y organizaciones en textos administrativos o periodísticos escritos en esta lengua.
-- Preservación y enseñanza de lenguas minoritarias: integrar el análisis lingüístico en herramientas educativas o diccionarios que ayuden al aprendizaje del alto sorbio.
-- Análisis de contenido en medios locales: procesar publicaciones en `hsb` para tareas de clasificación y extracción de información básica en un contexto de escasez de herramientas específicas.
+- Análisis lingüístico de corpus en alto sorbio: investigadores que trabajan con textos en esta lengua minoritaria pueden aplicar el pipeline completo de Stanza para obtener POS, lemas, dependencias y entidades sin entrenar modelos propios.
+- Construcción de treebanks y recursos anotados: el análisis de dependencias y morfológico sirve como preanotación para revisión humana en proyectos de corpus anotados.
+- Extracción de entidades en documentos en alto sorbio: el componente NER permite localizar personas, organizaciones y lugares en textos administrativos o periodísticos.
+- Indexación y búsqueda léxica: la lematización y el etiquetado POS habilitan búsquedas normalizadas por lema y categoría gramatical en archivos digitales.
+- Preservación y documentación lingüística: el pipeline facilita el procesamiento masivo de textos para estudios de frecuencia, morfología y sintaxis del alto sorbio.
+- Integración en aplicaciones educativas: herramientas de aprendizaje de la lengua que necesiten análisis gramatical automático de frases introducidas por el usuario.
+- Preprocesamiento para tareas posteriores de NLP: la salida tokenizada y lematizada puede alimentar clasificadores, sistemas de traducción o análisis estadístico.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio pesa 2,7 GB en disco, pero no se especifica el desglose por componente ni los requisitos de memoria en ejecución.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; el repositorio ocupa 3,0 GB en disco, pero el consumo en memoria durante la inferencia depende de los componentes cargados y no se detalla.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible. Dado el tamaño del paquete y la naturaleza de los modelos de Stanza (típicamente ligeros por componente), es plausible su ejecución en CPU o GPU modestas, pero no hay datos confirmados en la información proporcionada.
-- Opciones de despliegue: librería `stanza` de Python (integración oficial). No se documentan opciones como vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de pipeline.
+- Compatibilidad con GPU de consumo: no disponible; por el tamaño del paquete y la naturaleza de los modelos de Stanza, es previsible que pueda ejecutarse en CPU y en GPU modestas, pero no hay datos confirmados en la información disponible.
+- Opciones de despliegue: librería `stanza` (Python) como vía principal; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma | Tarea | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| stanfordnlp/stanza-hsb | Alto sorbio (`hsb`) | token-classification / pipeline Stanza | No disponible | No disponible | Apache 2.0 | Hugging Face |
-| Otros paquetes `stanza-*` del mismo proyecto | Otros idiomas | Pipeline lingüístico | No disponible | No disponible | Apache 2.0 | Hugging Face |
-| Modelos NLP para lenguas eslavas de bajos recursos | Diversos | Variable | No disponible | No disponible | Variable | Variable |
+| Modelo | Idioma | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| stanfordnlp/stanza-hsb | Alto sorbio (`hsb`) | Pipeline lingüístico completo (tokenización, POS, lemas, dependencias, NER) | Apache 2.0 | Hugging Face / librería Stanza |
+| Otros paquetes `stanza-*` de lenguas eslavas (p. ej. checo, polaco) | Otras lenguas eslavas | Pipeline lingüístico completo | Apache 2.0 | Hugging Face / librería Stanza |
+| Modelos alternativos específicos para alto sorbio | Alto sorbio | No disponible | No disponible | No disponible |
 
-No se dispone de datos comparativos de rendimiento con alternativas concretas en la información proporcionada. La comparación más directa es con otros paquetes de idioma del propio proyecto Stanza, que comparten arquitectura, licencia y formato de distribución.
+No se dispone en la información proporcionada de modelos comparables alternativos para el alto sorbio con datos verificables de parámetros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la documentación proporcionada. Al tratarse de un modelo entrenado sobre corpus limitados de una lengua de bajos recursos, es esperable una cobertura desigual según el dominio y el registro, aunque no se documenta explícitamente.
-- Riesgo de alucinación: no aplica en el sentido de generación libre; el modelo es de etiquetado, por lo que los errores se manifiestan como etiquetas incorrectas más que como texto inventado.
-- Limitaciones de contexto o idioma: el modelo está especializado exclusivamente en alto sorbio (`hsb`); no debe esperarse un rendimiento adecuado en otros idiomas ni en variantes no cubiertas por el corpus de entrenamiento.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución, siempre que se conserve el aviso de licencia y la atribución correspondiente.
-- Caveats para producción: la model card no documenta métricas de calidad ni de cobertura; conviene validar el rendimiento en el dominio concreto antes de desplegarlo. El tamaño del repositorio (2,7 GB) debe tenerse en cuenta en entornos con almacenamiento limitado. El paquete se actualiza automáticamente (última actualización registrada el 2026-12-10), por lo que conviene fijar la versión (`v1.16.0`) para reproducibilidad.
+- Cobertura limitada a un único idioma: alto sorbio (`hsb`); no debe esperarse un rendimiento correcto en otras lenguas.
+- Al ser una lengua de recursos escasos, la calidad de los modelos puede ser inferior a la de lenguas con corpus de entrenamiento masivos; no hay métricas publicadas en la información disponible que lo cuantifiquen.
+- Riesgo de errores en la anotación morfológica y sintáctica en textos con ortografía no estándar, dialectalismos o dominios poco representados en el entrenamiento.
+- Riesgo de alucinación en el componente NER: pueden aparecer entidades espurias o clasificaciones incorrectas; se recomienda validación humana en usos sensibles.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las licencias de los recursos léxicos y corpus subyacentes que Stanza pueda incluir.
+- El repositorio se actualiza automáticamente (última actualización indicada: 2026-12-20); fijar la versión (`v1.16.0`) para reproducibilidad en producción.
+- No se documentan límites de longitud de contexto; el procesamiento es por oraciones y depende del pipeline de segmentación.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/stanfordnlp/stanza-hsb
-- Sitio web de Stanza: https://stanfordnlp.github.io/stanza
+- Modelo en Hugging Face: https://huggingface.co/stanfordnlp/stanza-hsb
+- Web oficial de Stanza: https://stanfordnlp.github.io/stanza
 - Repositorio GitHub de Stanza: https://github.com/stanfordnlp/stanza
 - Repositorio de modelos para Hugging Face: https://github.com/stanfordnlp/huggingface-models

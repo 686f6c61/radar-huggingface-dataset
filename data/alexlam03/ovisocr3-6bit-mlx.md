@@ -2,91 +2,103 @@
 
 ## Resumen
 
-OvisOCR3-6bit-mlx es una conversión cuantizada a 6 bits del modelo ATH-MaaS/OvisOCR3, un modelo unificado de OCR y comprensión de documentos de 0,8B de parámetros, afinado a partir de Qwen/Qwen3.5-0.8B (arquitectura `qwen3_5`). La conversión la firma alexLam03 y está pensada para ejecutarse en MLX, el framework de Apple para inferencia en silicio propio (series M de Apple), con el objetivo de habilitar el procesamiento de documentos en dispositivos iOS y macOS.
+OvisOCR3-6bit-mlx es una conversión cuantizada a 6 bits en formato MLX del modelo OvisOCR3, un modelo de visión-lenguaje de 0,8B parámetros desarrollado por ATH-MaaS y construido sobre Qwen3.5-0.8B. Su propósito es convertir imágenes de páginas de documentos en Markdown estructurado, incluyendo texto, tablas en HTML y fórmulas en LaTeX. La conversión ha sido realizada por el usuario alexLam03 y está orientada a ejecución local en Apple Silicon mediante la librería mlx-vlm.
 
-El checkpoint aplica cuantización afín de 6 bits con tamaño de grupo 64 al modelo de lenguaje (incluida la capa de embeddings y la LM head), manteniendo la torre de visión en BF16. El resultado pesa 813 MB en disco frente a los 1,71 GB del original en BF16, con 7,63 bits efectivos por peso, lo que reduce sustancialmente los requisitos de memoria para ejecución local.
+La relevancia de esta versión radica en su eficiencia: reduce el tamaño en disco de 1,71 GB (BF16 original) a 813 MB, con un rendimiento equivalente en calidad de extracción de texto según las mediciones del autor (96,2% de texto encontrado en páginas en inglés, 94,1% en chino, 0,05% de caracteres erróneos en ruso limpio). En un Apple M4 Pro con 24 GB, procesa una página típica en 6,3 segundos a 234 tok/s, frente a los 9,0 segundos del original.
 
-Su relevancia radica en que permite desplegar un modelo especializado en extracción de texto, tablas, fórmulas y estructura de documentos en hardware de consumo Apple sin necesidad de GPU dedicada, manteniendo una fidelidad de salida verificada idéntica al original en BF16 para decodificación greedy sobre una página de prueba sintética.
+El modelo soporta inglés, ruso y chino, se distribuye bajo licencia Apache-2.0 y está pensado para tareas de parsing de documentos, extracción de tablas y fórmulas, y conversión de imágenes a Markdown en entornos locales de Apple Silicon.
 
 ## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | `qwen3_5` (transformer multimodal, modelo base Qwen/Qwen3.5-0.8B) |
-| Parametros totales | 0,8B (según model card del modelo base) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 6-bit afín, group size 64 (7,63 bits efectivos por peso); torre de visión en BF16 |
-| Idiomas soportados | en, ru, zh |
+| Arquitectura | Vision-language transformer basado en Qwen3.5-0.8B (parte de lenguaje cuantizada a 6 bits, parte de visión en BF16) |
+| Parámetros totales | 0,8B (según la model card del modelo base) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | 6 bits afín con group size 64 (media de 7,63 bits por peso incluyendo la parte de visión en BF16) |
+| Idiomas soportados | Inglés, ruso, chino |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (MLX), un solo shard de 813 MB |
+| Formato de pesos | Safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura `qwen3_5` de Qwen, un transformer multimodal que combina un modelo de lenguaje con una torre de visión para tareas de imagen-a-texto. Sobre esa base, ATH-MaaS realizó un ajuste fino específico para OCR y comprensión de documentos, dando lugar a OvisOCR3. La conversión de alexLam03 no reentrena el modelo, sino que aplica cuantización afín de 6 bits con group size 64 únicamente al componente de lenguaje, dejando la torre de visión en BF16 para preservar la calidad de la extracción visual.
+OvisOCR3 es un modelo de visión-lenguaje de 0,8B parámetros construido sobre Qwen3.5-0.8B por ATH-MaaS. La arquitectura combina un codificador de visión con un modelo de lenguaje transformer; en esta conversión MLX, la parte de lenguaje se cuantiza a 6 bits (afín, group size 64) mientras que la parte de visión permanece en BF16. El resultado es una media de 7,63 bits por peso. La conversión se realizó con mlx-vlm 0.8.5 a partir de la revisión `5836ee09721235682afe7229595b688e7ba750bb` del modelo base.
 
-La conversión se realizó con mlx-vlm 0.8.5 (MLX 0.33.0) sobre la revisión `5836ee09721235682afe7229595b688e7ba750bb` del modelo base. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO en el afinado original.
+No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La model card indica que el modelo fue entrenado con prompts específicos (document_markdown, texto plano, layout de página, fórmulas, gráficos, extracción clave-valor, traducción, etc.) y que estos prompts deben usarse literalmente para obtener buenos resultados. Se recomienda mantener el modo de razonamiento desactivado (etiquetas think desactivadas) y temperatura 0 durante la inferencia.
 
 ## Capacidades
 
-- Generación de texto a partir de imágenes: OCR de texto impreso y manuscrito en inglés, ruso y chino.
-- Reconocimiento de fórmulas matemáticas con salida en LaTeX.
-- Extracción de estructura de documentos: tablas en HTML, listas numeradas, encabezados y párrafos.
-- Conversión de páginas a Markdown (`document_markdown`) y a salida estructurada (`document_structured`).
-- Análisis de layout de documentos (`document_layout`).
-- OCR de regiones específicas (`region_ocr`) y OCR plano (`plain_ocr`).
-- Modo conversacional con soporte de chat template (etiquetas think, desactivables mediante `enable_thinking=False`).
-- Procesamiento de vídeo (incluye `video_preprocessor_config.json` en el repositorio).
+- Conversión de imágenes de páginas de documentos a Markdown estructurado.
+- Extracción de texto plano, encabezados y párrafos.
+- Reconocimiento y conversión de tablas a HTML.
+- Reconocimiento y conversión de fórmulas matemáticas a LaTeX.
+- Análisis de layout de página (detección de estructura y regiones).
+- Extracción de pares clave-valor.
+- Interpretación de gráficos.
+- Traducción de contenido extraído.
+- Soporte multilingüe en inglés, ruso y chino.
+- Modo conversacional (pipeline image-text-to-text).
+- Ejecución como servidor local mediante `mlx_vlm.server`.
+- No se menciona soporte de tool calling ni de agentes multi-paso en la información disponible.
 
 ## Casos de uso
 
-- Digitalización de documentos en dispositivos Apple: el checkpoint está optimizado para MLX y cabe en 813 MB, por lo que puede ejecutarse en un iPhone o Mac con memoria unificada sin GPU dedicada, convirtiendo páginas escaneadas a Markdown directamente en el dispositivo.
-- Extracción de tablas de informes financieros: mediante el prompt `document_markdown` el modelo genera tablas HTML a partir de imágenes de páginas, útil para pipelines de ingesta de documentos contables.
-- Reconocimiento de fórmulas en artículos científicos: el prompt `formula_recognition` produce LaTeX a partir de ecuaciones impresas, adecuado para digitalizar literatura técnica en ruso, inglés o chino.
-- Procesamiento de documentos multilingües: al soportar en, ru y zh, es apto para archivos administrativos o técnicos en esos tres idiomas sin cambiar de modelo.
-- Análisis de layout para sistemas de gestión documental: el prompt `document_layout` permite segmentar una página en regiones (títulos, párrafos, tablas) antes de aplicar OCR selectivo.
-- Aplicaciones de accesibilidad en iOS/macOS: lectura en voz alta de documentos escaneados en tiempo real gracias a la inferencia local en MLX sin conexión a red.
-- Integración en servidor local con `mlx_vlm.server`: despliegue de un endpoint HTTP en una máquina Apple para servir OCR a otras aplicaciones de la red local.
+- Digitalización de archivos y bibliotecas: convertir páginas escaneadas de libros, revistas y documentos históricos a Markdown estructurado para su indexación y búsqueda, aprovechando el soporte de inglés, ruso y chino y la capacidad de preservar tablas y fórmulas.
+- Procesamiento de artículos científicos: extraer texto, ecuaciones en LaTeX y tablas HTML de papers para alimentar bases de conocimiento o pipelines de revisión bibliográfica, gracias al prompt específico de fórmulas y al reconocimiento de tablas.
+- Automatización de flujos documentales en macOS: integrar el modelo en aplicaciones locales de Apple Silicon mediante mlx-vlm para convertir facturas, informes y formularios a Markdown sin depender de servicios en la nube, con un consumo de 813 MB en disco.
+- Extracción de datos estructurados: usar los prompts de extracción clave-valor para obtener campos concretos de documentos (formularios, contratos, recibos) y volcarlos a bases de datos o sistemas ERP.
+- Traducción de documentos: emplear el prompt de traducción para convertir páginas en inglés, ruso o chino a otro idioma manteniendo la estructura Markdown, útil en entornos multilingües.
+- Servidor OCR local: desplegar `mlx_vlm.server` en un Mac para ofrecer un endpoint HTTP de conversión de imágenes a Markdown a otras aplicaciones de la red local, con latencias de ~6 segundos por página típica en M4 Pro.
+- Análisis de layout y gráficos: usar los prompts de layout y charts para extraer la estructura de diapositivas, informes o gráficos y generar representaciones textuales procesables.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks propios en la información disponible para este checkpoint cuantizado. La model card indica que el modelo base en BF16 reporta cifras de MDPBench y OmniDocBench, pero no se incluyen en la información proporcionada.
+Los datos disponibles provienen de las mediciones del autor de la conversión (no son benchmarks oficiales de OmniDocBench):
 
-La única medición disponible es una comprobación cualitativa del autor: sobre una página sintética en ruso/inglés con encabezado, dos párrafos, una tabla, una fórmula y una lista numerada, la salida `document_markdown` de 253 tokens fue idéntica entre el checkpoint de 6 bits y el original en BF16 con decodificación greedy. El tiempo de generación en un Apple M4 Pro fue de 5,4 s para el modelo de 6 bits frente a 3,4 s para BF16, en una única página y sin benchmark controlado, por lo que debe tratarse como indicativo.
+| Métrica | 6-bit MLX | BF16 original |
+|---|---:|---:|
+| Tamaño en disco | 813 MB | 1,71 GB |
+| Velocidad de escritura en M4 Pro | 234 tok/s | 131 tok/s |
+| Tiempo por página típica | 6,3 s | 9,0 s |
+| Texto encontrado, páginas en inglés | 96,2% | 96,2% |
+| Texto encontrado, páginas en chino | 94,1% | 94,0% |
+| Caracteres erróneos, ruso limpio | 0,05% | 0,05% |
+| Caracteres erróneos, ruso tipo escaneo | 0,10% | 0,10% |
+
+Condiciones de medición: mlx-vlm 0.8.6, MLX 0.33.0, Apple M4 Pro con 24 GB, decodificación greedy, prompt `document_markdown`, máximo 4096 tokens nuevos. En 38 de 70 páginas ambos builds produjeron exactamente el mismo Markdown; en el resto, las salidas fueron ~98% idénticas de media. La métrica "texto encontrado" es una medida propia del autor, no la puntuación oficial de OmniDocBench, y no evalúa tablas ni fórmulas.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: el checkpoint pesa 813 MB en disco; en ejecución en MLX se requiere memoria unificada suficiente para pesos más activaciones y KV cache, no disponible como cifra exacta.
-- Hardware objetivo: Apple Silicon (series M1, M2, M3, M4), incluido el M4 Pro citado en la model card.
-- No está diseñado para GPU NVIDIA; la cuantización y el formato son específicos de MLX.
-- Cabe en dispositivos de consumo Apple con 8 GB o más de memoria unificada, incluidos iPhone y iPad recientes según el autor (app LamoMLX para iOS y macOS).
-- Opciones de despliegue: mlx-vlm >= 0.3.12 (probado con 0.8.5) mediante API Python (`load`, `generate`) o servidor HTTP con `mlx_vlm.server`.
-- Latencia estimada: 5,4 s para una página de 253 tokens de salida en M4 Pro (medición única, indicativa).
+- VRAM/memoria unificada estimada: el modelo ocupa 813 MB en disco; una página de ~1650 x 2340 px requiere ~6 segundos en M4 Pro con 24 GB; una página de revista de 5000 x 6571 px consumió 4 GB de memoria y 42 segundos.
+- GPU recomendadas: Apple Silicon (M4 Pro con 24 GB es el entorno de referencia); no se mencionan GPU NVIDIA en la información disponible.
+- Compatibilidad con GPU de consumo: diseñado específicamente para Apple Silicon mediante MLX; no se indica soporte para RTX 4090 u otras GPU NVIDIA.
+- Opciones de despliegue: mlx-vlm (librería Python) y `mlx_vlm.server` para servidor local.
+- Latencia y throughput: 234 tok/s y ~6,3 s por página típica en M4 Pro con 24 GB (mediciones del autor).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Plataforma |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| OvisOCR3-6bit-mlx (este) | 0,8B | no disponible | MLX safetensors 6-bit | Apache-2.0 | Apple Silicon |
-| ATH-MaaS/OvisOCR3 (BF16) | 0,8B | no disponible | safetensors BF16 | Apache-2.0 | GPU/CPU genérica |
-| Qwen/Qwen3.5-0.8B | 0,8B | no disponible | safetensors | no disponible | GPU/CPU genérica |
+| OvisOCR3-6bit-mlx (este) | 0,8B | No disponible | Apache-2.0 | Safetensors (MLX) | 813 MB, 6 bits, Apple Silicon |
+| OvisOCR3 (BF16 original) | 0,8B | No disponible | Apache-2.0 | Safetensors | 1,71 GB, referencia de calidad |
+| Alternativas OCR VLM | No disponible | No disponible | No disponible | No disponible | No se dispone de datos comparativos en la información proporcionada |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+No se han proporcionado datos de benchmarks comparativos con otros modelos OCR de la misma categoría en la información disponible.
 
 ## Limitaciones y advertencias
 
-- La precisión sobre documentos escaneados reales no se midió en esta conversión; la model card remite a las cifras de MDPBench y OmniDocBench del modelo base en BF16.
-- La cuantización a 6 bits puede degradar la calidad en casos límite no cubiertos por la prueba sintética del autor.
-- Solo se declaran tres idiomas (en, ru, zh); el rendimiento en castellano no está verificado.
-- Los prompts oficiales incluidos en `prompts/` definen el contrato de salida y deben usarse literalmente; modificarlos puede alterar el formato de salida.
-- Requiere mlx-vlm >= 0.3.12; versiones anteriores no reconocen la arquitectura `qwen3_5`.
-- El orden de entrada debe ser imagen primero y luego texto, con thinking desactivado y decodificación greedy (temperature 0.0) para reproducir el comportamiento esperado.
-- Licencia Apache-2.0 permite uso comercial, pero el autor original de los pesos, prompts y tokenizer es ATH-MaaS y debe respetarse la atribución.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es un checkpoint recién publicado sin validación comunitaria extensa.
+- Riesgo de alucinación en documentos de baja calidad: la propia model card advierte que los escaneos y fotos reales pueden ser más difíciles que las páginas renderizadas de prueba.
+- Limitación de idiomas: solo se declara soporte para inglés, ruso y chino; no se garantiza calidad en otros idiomas.
+- Dependencia de prompts específicos: el modelo fue entrenado con prompts concretos y debe usarse con los prompts de `prompts/` palabra por palabra; desviarse de ellos puede degradar los resultados.
+- Configuración de inferencia: se recomienda mantener el razonamiento desactivado (etiquetas think desactivadas) y temperatura 0; no seguir esta configuración puede afectar la calidad.
+- Imágenes muy grandes: el procesamiento de páginas de alta resolución (p. ej. 5000 x 6571 px) es lento (42 s) y consume hasta 4 GB de memoria.
+- Licencia: Apache-2.0 permite uso comercial, pero ATH-MaaS es el creador del modelo base, los prompts y el tokenizador; conviene revisar las condiciones del modelo base.
+- Exclusividad de plataforma: la conversión MLX está orientada a Apple Silicon; no es directamente portable a CUDA sin reconversión.
+- Métricas del autor: las cifras de calidad son mediciones propias del autor de la conversión, no puntuaciones oficiales de OmniDocBench, y no evalúan tablas ni fórmulas.
 
 ## Enlaces
 
-- Hugging Face del checkpoint: https://huggingface.co/alexLam03/OvisOCR3-6bit-mlx
-- Modelo base: https://huggingface.co/ATH-MaaS/OvisOCR3
-- Modelo original Qwen: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Aplicación LamoMLX: https://github.com/AlexandrLm/LamoMLX
+- Modelo en Hugging Face: https://huggingface.co/alexLam03/OvisOCR3-6bit-mlx
+- Modelo base OvisOCR3: https://huggingface.co/ATH-MaaS/OvisOCR3
+- Dataset OmniDocBench: https://huggingface.co/datasets/opendatalab/OmniDocBench

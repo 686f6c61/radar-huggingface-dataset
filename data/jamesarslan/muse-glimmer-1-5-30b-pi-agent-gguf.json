@@ -76,6 +76,37 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Apple Silicon Metal Workflow & Throughput Verification (M3 Max 48 GB)",
+      "dataset": "20 Recurring Agent Workflow Probes across 5 Effort/Concurrency Configs (Parallel Fan-Out, Research Search, Guardrail Abstain, Code Audit)",
+      "metric": "Metal Workflow Probes Passed (20/20 across low/high/xhigh 1-slot & 2-slot)",
+      "value": 100
+    },
+    {
+      "task": "Apple Silicon Metal Workflow & Throughput Verification (M3 Max 48 GB)",
+      "dataset": "20 Recurring Agent Workflow Probes across 5 Effort/Concurrency Configs (Parallel Fan-Out, Research Search, Guardrail Abstain, Code Audit)",
+      "metric": "Single-Slot Low-Effort Median Decode (tok/s, M3 Max 48 GB + DFlash)",
+      "value": 34.74
+    },
+    {
+      "task": "Apple Silicon Metal Workflow & Throughput Verification (M3 Max 48 GB)",
+      "dataset": "20 Recurring Agent Workflow Probes across 5 Effort/Concurrency Configs (Parallel Fan-Out, Research Search, Guardrail Abstain, Code Audit)",
+      "metric": "Single-Slot High-Effort Median Decode (tok/s, M3 Max 48 GB + DFlash)",
+      "value": 27.17
+    },
+    {
+      "task": "Apple Silicon Metal Workflow & Throughput Verification (M3 Max 48 GB)",
+      "dataset": "20 Recurring Agent Workflow Probes across 5 Effort/Concurrency Configs (Parallel Fan-Out, Research Search, Guardrail Abstain, Code Audit)",
+      "metric": "Single-Slot xHigh-Effort Median Decode (tok/s, M3 Max 48 GB + DFlash)",
+      "value": 20.42
+    },
+    {
+      "task": "Apple Silicon Metal Workflow & Throughput Verification (M3 Max 48 GB)",
+      "dataset": "20 Recurring Agent Workflow Probes across 5 Effort/Concurrency Configs (Parallel Fan-Out, Research Search, Guardrail Abstain, Code Audit)",
+      "metric": "Two-Slot High-Effort Aggregate Output (tok/s, M3 Max 48 GB)",
+      "value": 18.37
+    }
+  ],
   "sources": []
 }

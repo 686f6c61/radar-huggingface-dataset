@@ -65,6 +65,43 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "7-Suite Local Tool-Dispatch Evaluation (Off + Low Effort, Single RTX 5090)",
+      "dataset": "7-Suite RTX 5090 Local Agent Mix (428 items x 2 effort modes = 856 attempts)",
+      "metric": "7-Suite Off Effort (352/428 vs Stock 347/428)",
+      "value": 82.24
+    },
+    {
+      "task": "7-Suite Local Tool-Dispatch Evaluation (Off + Low Effort, Single RTX 5090)",
+      "dataset": "7-Suite RTX 5090 Local Agent Mix (428 items x 2 effort modes = 856 attempts)",
+      "metric": "7-Suite Low Effort (346/428 vs Stock 340/428)",
+      "value": 80.84
+    },
+    {
+      "task": "7-Suite Local Tool-Dispatch Evaluation (Off + Low Effort, Single RTX 5090)",
+      "dataset": "7-Suite RTX 5090 Local Agent Mix (428 items x 2 effort modes = 856 attempts)",
+      "metric": "Combined Off + Low Tool-Dispatch (698/856, +32/-21 vs Stock)",
+      "value": 81.54
+    },
+    {
+      "task": "7-Suite Local Tool-Dispatch Evaluation (Off + Low Effort, Single RTX 5090)",
+      "dataset": "7-Suite RTX 5090 Local Agent Mix (428 items x 2 effort modes = 856 attempts)",
+      "metric": "Pi 1.10.0 Hard Coding-Agent Tasks (20/20 in each of off, low, and high)",
+      "value": 100
+    },
+    {
+      "task": "8-Suite High-Effort Evaluation (Single RTX 5090)",
+      "dataset": "8-Suite RTX 5090 Local Agent Mix (488 items)",
+      "metric": "8-Suite Overall High Effort (387/488)",
+      "value": 79.3
+    },
+    {
+      "task": "8-Suite High-Effort Evaluation (Single RTX 5090)",
+      "dataset": "8-Suite RTX 5090 Local Agent Mix (488 items)",
+      "metric": "BFCL v3 Subset High Effort (76/90, +3 vs v2)",
+      "value": 84.44
+    }
+  ],
   "sources": []
 }

@@ -1,0 +1,62 @@
+{
+  "schema": 2,
+  "id": "jungwook2358/HexaShell-Qwen3.5-4B-Opus1717-Point-A",
+  "slug": "jungwook2358-hexashell-qwen3-5-4b-opus1717-point-a",
+  "author": "jungwook2358",
+  "url": "https://huggingface.co/jungwook2358/HexaShell-Qwen3.5-4B-Opus1717-Point-A",
+  "created_at": "2026-12-22T21:27:26.000Z",
+  "updated_at": "2026-12-22T21:32:07.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3_5",
+    "image-text-to-text",
+    "hexashell",
+    "robotics",
+    "supervised-fine-tuning",
+    "conversational",
+    "base_model:Qwen/Qwen3.5-4B",
+    "base_model:finetune:Qwen/Qwen3.5-4B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4539265536,
+  "parameters_human": "4.54B",
+  "storage_bytes": 9098610061,
+  "storage_human": "9.1 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-4B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "RE:【密技】單機作弊碼 @魔獸爭霸 哈啦板 - 巴哈姆特",
+      "url": "https://forum.gamer.com.tw/Co.php?bsn=03044&sn=2032824",
+      "snippet": "Apr 4, 2010 · greedisgood XXXXXXX =黃金木材各加XXXX KeyserSoze =加黃金 LeafItToMe =加木材 PointBreak =加人口上限 …Read more"
+    },
+    {
+      "title": "Fortnite, nouvelle arme : Fusil de sniper d'éclaireur, le guide complet",
+      "url": "https://www.jeuxvideo.com/news/1081626/fortnite-nouvelle-arme-fusil-de-sniper-d-eclaireur-le-guide-complet.htm",
+      "snippet": "Jul 23, 2019 · La saison 9 est peut-être sur le point de se finir, mais Epic Games continue d'ajouter chaque semaine une nouvelle …Read more"
+    }
+  ]
+}

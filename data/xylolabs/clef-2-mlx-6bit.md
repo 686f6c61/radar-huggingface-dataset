@@ -2,95 +2,96 @@
 
 ## Resumen
 
-clef-2-MLX-6bit es una cuantización de 6 bits en formato MLX del modelo Cloudflare/clef-2, un modelo multimodal de tipo imagen-texto a texto con arquitectura MoE (mezcla de expertos) etiquetada como `qwen4_moe`. La cuantización la ha realizado Xylolabs, y reduce el peso original en BF16 de 113,87 GB a 48,18 GB, manteniendo en BF16 exacto la cabeza de decisión (`joint_head.safetensors`), el codificador de visión, los routers y las capas de normalización.
+clef-2-MLX-6bit es una cuantización de 6 bits en formato MLX del modelo Cloudflare/clef-2, un modelo multimodal de tipo imagen-texto-a-texto con arquitectura MoE (etiquetada como `qwen4_moe`). Lo publica Xylolabs y está pensado para ejecutarse en Apple Silicon mediante la librería `mlx-vlm`. El modelo original en BF16 ocupa 113,87 GB; esta versión reduce el peso a 49,09 GB manteniendo el cabezal de decisión y el codificador de visión en BF16 exacto.
 
-El modelo base está pensado como "decision-model": genera decisiones estructuradas a partir de entradas de texto e imagen, con una cabeza conjunta específica (`joint_schema_model.py`) que se evalúa por separado del backbone. La cuantización emplea 6 bits afines (`group_size=64`) en los expertos enrutados y en los shards PLE de n-gramas, 8 bits en `lm_head`, embeddings, atención y expertos compartidos, y 8 bits en `down_proj` de 18 de las 40 capas externas. Su relevancia actual radica en que permite ejecutar un modelo de 113,87 GB en hardware Apple Silicon con una pérdida de fidelidad muy baja respecto al BF16 original (KL media del backbone de 0,0426 y concordancia top-1 del 92,68 %).
+La relevancia de esta ficha radica en que permite ejecutar un modelo multimodal de gran tamaño con cuantización mixta 6/8 bits en hardware Apple, con una degradación de precisión medida y documentada frente al BF16 original. La model card reporta métricas de fidelidad (KL medio del backbone de 0,0426 y Top-1 del 92,68%) evaluadas en una GPU NVIDIA H200 SXM contra el modelo upstream.
 
-La licencia es Apache 2.0, igual que el modelo base, y el repositorio se distribuye en formato safetensors para la librería `mlx` / `mlx-vlm`.
+El modelo base pertenece a la familia clef-2 de Cloudflare, orientada a tareas de decisión multimodal, y se distribuye bajo licencia Apache 2.0.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | MoE transformer (etiqueta `qwen4_moe`), multimodal imagen-texto a texto |
-| Parametros totales | no disponible (el tamaño del repo es de 48,2 GB, pero no se indica el recuento de parámetros) |
-| Parametros activos | no disponible |
+| Arquitectura | MoE (etiqueta `qwen4_moe`), multimodal imagen-texto-a-texto |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 6 bits afines (`group_size=64`) y 8 bits (`group_size=64`); BF16 exacto en cabeza de decisión, codificador de visión, routers y normas |
+| Tipos de cuantización | 6 bits afín (`group_size=64`) en expertos MoE enrutados y shards PLE n-gram; 8 bits (`group_size=64`) en `lm_head`, embeddings, atención, expertos compartidos y `down_proj` en 18 de 40 capas externas; BF16 exacto en cabezal de decisión, `vision_tower`, routers y normas |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato MLX afín, librería `mlx`) |
+| Formato de pesos | safetensors (MLX, formato afín `mlx-vlm`), más `model-mtp.safetensors` (drafter MTP de 913 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Cloudflare/clef-2 emplea una arquitectura MoE con 40 capas externas, expertos enrutados, expertos compartidos y shards PLE de n-gramas. La cuantización de Xylolabs aplica 6 bits afines con `group_size=64` a los expertos enrutados y a los shards PLE, 8 bits a `lm_head`, embeddings, atención y expertos compartidos, y 8 bits al `down_proj` de 18 de las 40 capas externas. La cabeza de decisión (`joint_head.safetensors`), el esquema `joint_schema_model.py`, el `vision_tower`, los routers y las normas permanecen en BF16 exacto del modelo original.
+El modelo base Cloudflare/clef-2 emplea una arquitectura MoE con 40 capas externas y un cabezal de decisión conjunto (`joint_head.safetensors`) acompañado de un esquema de decisión (`joint_schema_model.py`). Incluye un codificador de visión (`vision_tower`) y routers y normas que se mantienen en BF16 exacto en esta cuantización. La cuantización aplica 6 bits afín a los expertos MoE enrutados y a los shards PLE n-gram, y 8 bits a `lm_head`, embeddings, atención y expertos compartidos, con `down_proj` en 8 bits en 18 de las 40 capas externas.
 
-La evaluación se realizó en una GPU NVIDIA H200 SXM comparando contra el modelo BF16 de referencia (`Cloudflare/clef-2` @ `0fe0dd34811c`). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en la información proporcionada. La versión incluye además un drafter MTP (multi-token prediction) de 8 bits (`oMLX`, 913 MB, 76 tensores `mtp.*`), añadido el 2026-12-20, que habilita decodificación especulativa.
 
 ## Capacidades
 
-- Generación de texto a partir de entradas de texto e imagen (pipeline `image-text-to-text`).
-- Salida de decisiones estructuradas mediante la cabeza conjunta (`joint_head.safetensors`) y el esquema `joint_schema_model.py`.
-- Procesamiento multimodal: el codificador de visión se mantiene en BF16 exacto.
-- Soporte de tokenizador y procesador Qwen4 incluidos en el repositorio.
-- Ejecución en Apple Silicon mediante `mlx-vlm`.
-- No se documentan capacidades de tool calling, agentes, matemáticas, código ni modo de razonamiento en la información disponible.
+- Generación de texto e imagen-texto-a-texto (pipeline `image-text-to-text`).
+- Razonamiento multimodal a partir de entradas de imagen y texto.
+- Cabezal de decisión conjunto con esquema de decisión (`joint_schema_model.py`), orientado a tareas de decisión estructurada.
+- Decodificación especulativa mediante drafter MTP incluido (`model-mtp.safetensors`).
+- Soporte de cuantización mixta 6/8 bits para ejecución en Apple Silicon con `mlx-vlm`.
+- Capacidades multilingües: no disponible.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Clasificación y decisión estructurada multimodal: usar la cabeza conjunta para emitir decisiones tipadas a partir de pares imagen-texto, aprovechando que la cabeza se mantiene en BF16 exacto.
-- Inferencia local en Apple Silicon: desplegar el modelo en Macs con `mlx-vlm` para tareas de visión-lenguaje sin depender de GPUs NVIDIA, gracias a la reducción de 113,87 GB a 48,18 GB.
-- Evaluación de fidelidad de cuantizaciones: servir como referencia para medir el impacto de la cuantización 6/8 bits frente al BF16 original en tareas de decisión y backbone.
-- Procesamiento de documentos con imagen: extraer decisiones o etiquetas estructuradas de capturas, formularios o figuras combinando texto e imagen.
-- Investigación en modelos MoE multimodales: analizar el comportamiento de expertos enrutados y shards PLE bajo cuantización afín de 6 bits.
-- Prototipado de pipelines de decisión automatizada: integrar el modelo en flujos donde se requiere una salida estructurada validada por esquema, usando `joint_schema_model.py`.
+- Inferencia multimodal en Apple Silicon: cargar el modelo con `load_model("Xylolabs/clef-2-MLX-6bit")` en `mlx-vlm` para tareas de imagen-texto-a-texto localmente en equipos Mac con memoria unificada, aprovechando la reducción de 113,87 GB a 49,09 GB.
+- Tareas de decisión estructurada: usar el cabezal de decisión conjunto (`joint_head.safetensors`) y su esquema (`joint_schema_model.py`) para clasificación o decisión guiada por esquema sobre entradas multimodales.
+- Evaluación de fidelidad de cuantización: emplear las métricas documentadas (KL medio 0,0426, Top-1 92,68%, Top-1 del cabezal conjunto 114/114) como referencia para validar despliegues cuantizados frente al BF16 upstream.
+- Prototipado de pipelines visión-lenguaje: integración en flujos de investigación que requieran un modelo multimodal MoE ejecutable en hardware de consumo Apple, con decodificación especulativa mediante el drafter MTP.
+- Benchmarking comparativo de cuantizaciones: usar los archivos `BENCHMARKS.md` y `accuracy-by-size.csv` para comparar precisión frente a tamaño entre distintas cuantizaciones del mismo modelo base.
+- Despliegue con atribución y licencia permisiva: al estar bajo Apache 2.0 con NOTICE, puede integrarse en productos comerciales respetando la atribución.
 
 ## Benchmarks y rendimiento
 
-Evaluación medida en NVIDIA H200 SXM frente al modelo BF16 de referencia (`Cloudflare/clef-2` @ `0fe0dd34811c`):
+Medido en una GPU NVIDIA H200 SXM frente al modelo BF16 upstream (`Cloudflare/clef-2` @ `0fe0dd34811c`):
 
 | Precisión | Tamaño | Backbone Mean KL | Backbone Top-1 | Joint-Head Top-1 (114 Qs) | Decision Mean KL | Mean Prob Gap | Multimodal Top-1 (5 Qs) |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| MLX 6-bit (mixto 6/8 bits) | 48,18 GB | 0,0426 | 92,68 % | 114/114 (100,00 %) | 0,000397 | 0,00200 | 5/5 (100,00 %) |
+| MLX 6-bit (mixto 6/8 bits) | 49,09 GB | 0,0426 | 92,68% | 114/114 (100,00%) | 0,000397 | 0,00200 | 5/5 (100,00%) |
 
 No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el repositorio ocupa 48,2 GB; se requiere memoria unificada suficiente para cargar los pesos en Apple Silicon (del orden de 48 GB o más).
-- GPU recomendadas: no aplica para MLX (orientado a Apple Silicon); la evaluación de fidelidad se realizó en NVIDIA H200 SXM.
-- Compatibilidad con GPU de consumo: no disponible para CUDA; en Apple Silicon depende de la memoria unificada del equipo.
-- Opciones de despliegue: `mlx-vlm` (`load_model("Xylolabs/clef-2-MLX-6bit")`), junto con `joint_head.safetensors`, `joint_head_config.json`, `joint_schema_model.py` y los archivos de tokenizador/procesador Qwen4.
-- Latencia y throughput: no disponible.
+- VRAM/memoria estimada: el repo ocupa 49,1 GB; el peso cuantizado es de 49,09 GB más el drafter MTP de 913 MB. Se requiere memoria unificada suficiente para cargar el modelo completo más el estado de inferencia.
+- GPU recomendadas: la evaluación se realizó en NVIDIA H200 SXM; para ejecución MLX se requiere Apple Silicon (Mac con memoria unificada).
+- Cabe en GPU de consumo: no disponible en la información proporcionada; el tamaño de 49,09 GB excede la VRAM de GPUs de consumo típicas.
+- Opciones de despliegue: `mlx-vlm` (librería declarada, `load_model("Xylolabs/clef-2-MLX-6bit")`) en Apple Silicon; no se documentan otras opciones como vLLM, llama.cpp u Ollama.
+- Latencia y throughput: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| clef-2-MLX-6bit (este) | no disponible | no disponible | Backbone Top-1 92,68 %, Joint-Head Top-1 100 % | Apache 2.0 | Hugging Face, formato MLX |
-| Cloudflare/clef-2 (BF16) | no disponible | no disponible | Referencia BF16 | Apache 2.0 | Hugging Face |
-| Otros modelos de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de información sobre modelos comparables adicionales en la documentación proporcionada.
+| clef-2-MLX-6bit | no disponible | no disponible | Backbone Top-1 92,68%; Joint-Head Top-1 100% | Apache 2.0 | Hugging Face (MLX) |
+| Cloudflare/clef-2 (BF16) | no disponible | no disponible | Referencia upstream (113,87 GB) | Apache 2.0 | Hugging Face |
+| Otros modelos comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La cuantización introduce una divergencia medible frente al BF16: KL media del backbone de 0,0426 y concordancia top-1 del 92,68 %.
-- El modelo está orientado a MLX y Apple Silicon; no se documenta soporte para CUDA, vLLM, llama.cpp ni Ollama.
-- No se especifican idiomas soportados ni longitud de contexto.
-- No se documentan sesgos conocidos ni tasas de alucinación.
-- La evaluación multimodal se limita a 5 preguntas, por lo que la evidencia es reducida.
-- El recuento de parámetros no está verificado y no debe inferirse el tamaño de los pesos ni la VRAM a partir de él.
-- Licencia Apache 2.0 con atribución en `NOTICE`; se debe conservar la atribución en usos derivados.
+- La cuantización introduce degradación medible: KL medio del backbone de 0,0426 y Top-1 del 92,68% frente al BF16 upstream; no es una réplica exacta del modelo original.
+- El cabezal de decisión, el codificador de visión, los routers y las normas se mantienen en BF16, por lo que el ahorro de memoria no es uniforme en todos los componentes.
+- El modelo está empaquetado para MLX y Apple Silicon con `mlx-vlm`; no se documenta soporte para otros runtimes.
+- Idiomas soportados no disponibles: no se puede garantizar cobertura multilingüe.
+- Riesgo de alucinación y sesgos: no disponible en la información proporcionada.
+- Restricciones de licencia: Apache 2.0 con atribución obligatoria según NOTICE; el uso comercial está permitido respetando los términos.
+- El recuento de parámetros no está verificado y no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
+- El contexto máximo no está documentado, lo que limita la planificación de despliegues con entradas largas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/clef-2-MLX-6bit
 - Modelo base: https://huggingface.co/Cloudflare/clef-2
-- Repositorio de assets de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
-- BENCHMARKS.md: https://huggingface.co/Xylolabs/clef-2-MLX-6bit/blob/main/BENCHMARKS.md
-- accuracy-by-size.csv: https://huggingface.co/Xylolabs/clef-2-MLX-6bit/blob/main/accuracy-by-size.csv
-- Gráfica Mean KL: https://huggingface.co/Xylolabs/clef-2-MLX-6bit/resolve/main/accuracy-mean-kl-dark.png
-- Gráfica Top-1: https://huggingface.co/Xylolabs/clef-2-MLX-6bit/resolve/main/accuracy-top1-dark.png
+- Guía de ejecución: https://modelzoo.xylolabs.com/m/clef-2-mlx-6bit/
+- Repositorio mlx-vlm: https://github.com/Neywa-Labs/mlx-vlm
+- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Benchmarks: https://huggingface.co/Xylolabs/clef-2-MLX-6bit/blob/main/BENCHMARKS.md
+- Datos CSV: https://huggingface.co/Xylolabs/clef-2-MLX-6bit/blob/main/accuracy-by-size.csv
 - Licencia: https://huggingface.co/Xylolabs/clef-2-MLX-6bit/blob/main/LICENSE
 - NOTICE: https://huggingface.co/Xylolabs/clef-2-MLX-6bit/blob/main/NOTICE

@@ -2,95 +2,94 @@
 
 ## Resumen
 
-Obscura models es un repositorio de modelos ONNX exportados para su uso por la aplicación Obscura (https://obscura.tomfl.dev), una herramienta de edición y restauración de imagen y vídeo. El repositorio no contiene un modelo único, sino un conjunto de artefactos de inferencia en formato ONNX opset 17: un modelo de denoising de imagen basado en NAFNet y varios componentes de segmentación y seguimiento de vídeo basados en SAM 2.1 y SAM 3 de Meta.
+Obscura models es un repositorio de modelos ONNX preentrenados y convertidos por el desarrollador tomfl, pensado para ser descargado bajo demanda por la aplicacion Obscura (https://obscura.tomfl.dev). No es un modelo de lenguaje ni un modelo fundacional propio: es una coleccion de pesos de terceros convertidos a ONNX (opset 17) para tareas de restauracion y segmentacion de imagen y video, empaquetados con metadatos de precision, tamano y hash SHA-256.
 
-El propósito es práctico: empaquetar pesos oficiales de terceros (Megvii y Meta) convertidos a ONNX con precisión FP32 o FP16, listos para descarga bajo demanda y ejecución en el navegador o en local sin depender de PyTorch. El repositorio ocupa 5,2 GB y se distribuye con licencia MIT en su conjunto, aunque los artefactos derivados de SAM 3 quedan sujetos a la SAM License de Meta, con restricciones de uso explícitas.
+El repositorio agrupa tres familias: NAFNet-SIDD-width32 para eliminacion de ruido en imagenes (117 MB en FP32, 59 MB en FP16), los predictores de video de SAM 2.1 de Meta en cuatro tamanos (tiny, small, base_plus y large) para rotoscopia, y SAM 3 de Meta para seguimiento y deteccion de instancias guiada por texto. Los pesos se convierten sin modificar respecto a los originales de Megvii y Meta, y la exportacion se realiza con scripts incluidos en el repositorio de Obscura.
 
-Es relevante para desarrolladores que necesiten pipelines de restauración de imagen (denoising) y rotoscopia o segmentación guiada por texto en vídeo, con modelos de tamaño moderado (desde 57 MB hasta 921 MB por fichero) que pueden ejecutarse con ONNX Runtime en CPU o GPU sin infraestructura de entrenamiento.
+Su relevancia practica es de despliegue: ofrece grafos ONNX listos para ejecucion en runtime local, con separacion encoder/tracker y banco de memoria como entrada y salida, lo que permite integrar segmentacion de video y denoising en aplicaciones de escritorio o web sin depender de PyTorch. El tamano total del repositorio es de 15,4 GB y los metadatos del Hub indican 1.881.825.088 parametros de pesos completos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | NAFNet (denoising de imagen); SAM 2.1 Hiera (encoder de vídeo + tracker); SAM 3 (encoder, tracker, detector y encoder de texto) |
-| Parametros totales | No disponible de forma agregada; por fichero: NAFNet-SIDD-w32 FP32 117 MB, FP16 59 MB; SAM 2.1 tiny encoder 109 MB, small 138 MB, base_plus 277 MB, large 852 MB; tracker 56,8 MB; SAM 3 encoder 921 MB, tracker 59,3 MB, find 95,8 MB, text 707 MB |
-| Parametros activos | No aplica (no son modelos MoE) |
-| Longitud de contexto | No aplica (modelos de visión, no de lenguaje) |
-| Tipos de cuantizacion | FP32 y FP16 (NAFNet y SAM 3); FP32 (SAM 2.1) |
-| Idiomas soportados | No aplica; SAM 3 acepta frases cortas en texto para segmentación guiada por lenguaje (idiomas no especificados) |
-| Licencia | MIT para el repositorio y NAFNet; Apache 2.0 para SAM 2.1; SAM License (noviembre de 2025) para los derivados de SAM 3 |
-| Formato de pesos | ONNX (opset 17) |
+| Arquitectura | NAFNet (restauracion de imagen) y SAM 2.1 / SAM 3 (segmentacion y tracking de video, Hiera backbone) |
+| Parametros totales | 1.881.825.088 (metadatos del Hub, agregado del repo) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no aplica (modelos de vision) |
+| Tipos de cuantizacion | FP32 y FP16 (NAFNet); FP32 con pesos almacenados en FP16 y casteados a FP32 en carga (SAM 3) |
+| Idiomas soportados | no disponible (SAM 3 usa un codificador de texto CLIP BPE para frases en ingles) |
+| Licencia | MIT (NAFNet); Apache 2.0 (SAM 2.1); SAM License (SAM 3) |
+| Formato de pesos | ONNX (opset 17); el repo tambien incluye la etiqueta gguf e imatrix en metadatos |
 
 ## Arquitectura y entrenamiento
 
-NAFNet (Nonlinear Activation Free Network) es una arquitectura de restauración de imagen presentada en "Simple Baselines for Image Restoration" (Chen, Chu, Zhang, Sun, ECCV 2022). El fichero incluido corresponde a la variante NAFNet-SIDD-width32 entrenada por Megvii sobre el dataset SIDD de denoising, convertida sin cambios desde el checkpoint oficial `NAFNet-SIDD-width32.pth`. La entrada y la salida son tensores float32 en formato NCHW RGB en el rango 0..1, con altura y anchura múltiplos de 16; el padding interno de la red se omite y el llamador debe aplicar tiling.
+NAFNet (Nonlinear Activation Free Network) es una red de restauracion de imagen presentada en "Simple Baselines for Image Restoration" (Chen, Chu, Zhang, Sun, ECCV 2022). La variante incluida es NAFNet-SIDD-width32, entrenada por Megvii sobre el dataset SIDD de eliminacion de ruido. La exportacion a ONNX mantiene los pesos sin cambios y deja el padding de la red fuera del grafo: la entrada es float32 NCHW RGB en rango 0..1 con altura y anchura multiplos de 16, y el llamador debe trocear la imagen.
 
-SAM 2.1 y SAM 3 son los modelos de segmentación de vídeo de Meta. La exportación divide cada tamaño en dos grafos: un encoder que se ejecuta una vez por fotograma y un paso de tracking cuyo banco de memoria es entrada y salida (la aplicación conserva dicho banco). En SAM 2.1 se exportan los cuatro tamaños Hiera (tiny, small, base_plus, large) con RoPE escrito mediante cos/sin y las claves de memoria proyectadas en dos partes para mantener dinámico el número de memorias; la validación frente a `SAM2VideoPredictor` en un clip de DAVIS reporta las mismas máscaras (IoU 1.0000) y logits de borde con diferencia inferior a 0,002. En SAM 3 el encoder almacena los pesos en float16 y los convierte a float32 al cargar (desviación media de características de 0,0003), con frames de 1008x1008, características de 72x72 y máscaras de 288x288; la coincidencia con PyTorch es de 4e-4 en los grafos y 0,014 en el encoder tras la conversión a float16. El detector SAM 3 (`sam3_find.onnx`) reutiliza la salida `trunk` del encoder y el encoder de texto (`sam3_text.onnx`) recibe 32 ids BPE de CLIP y devuelve las características de la frase.
+SAM 2.1 (Meta) se exporta en dos grafos por tamano: un encoder que se ejecuta una vez por fotograma y un paso de tracking cuyo banco de memoria es a la vez entrada y salida, de modo que la aplicacion conserva el estado. La exportacion escribe RoPE con cos y sin y proyecta las claves de memoria en dos partes para mantener dinamico el numero de memorias. La verificacion frente a `SAM2VideoPredictor` en un clip de DAVIS reporta las mismas mascaras (IoU 1.0000) y logits de borde con diferencia inferior a 0.002.
+
+SAM 3 se exporta con la misma separacion encoder/tracker, con fotogramas de 1008 x 1008, caracteristicas de 72 x 72 y mascaras de 288 x 288. El backbone se almacena en float16 y se castea a float32 al cargar (desplazamiento medio de caracteristicas de 0.0003). El detector (`sam3_find.onnx`) parte del output `trunk` del encoder y el codificador de texto (`sam3_text.onnx`) recibe 32 ids CLIP BPE y devuelve las caracteristicas de la frase. La comparacion con PyTorch da grafos con diferencia inferior a 4e-4 (0.014 en el encoder con pesos float16). No se documentan datos de entrenamiento propios ni procesos de RLHF/DPO: los pesos son los oficiales de Megvii y Meta.
 
 ## Capacidades
 
-- Denoising de imagen mediante NAFNet-SIDD-width32, con entrada y salida RGB float32 en 0..1 y dimensiones múltiplos de 16.
-- Segmentación y seguimiento de objetos en vídeo con SAM 2.1 en cuatro tamaños (tiny, small, base_plus, large), manteniendo el banco de memoria entre fotogramas.
-- Seguimiento de vídeo con SAM 3 mediante encoder y tracker separados, con resolución de fotograma de 1008x1008.
-- Segmentación guiada por texto en imagen con SAM 3: el detector localiza todas las instancias de una frase corta ("the dog", "wheel") a partir de las características del encoder.
-- Codificación de texto con `sam3_text.onnx` (32 tokens BPE de CLIP) para alimentar el detector.
-- Ejecución mediante ONNX Runtime sin dependencia de PyTorch, con grafos opset 17.
-- No dispone de generación de texto, razonamiento, código, matemáticas, tool calling ni capacidades de agentes: son modelos de visión.
+- Eliminacion de ruido en imagenes RGB mediante NAFNet-SIDD-width32, con entrada float32 NCHW en 0..1 y dimensiones multiplos de 16.
+- Segmentacion y rotoscopia de video con SAM 2.1 en cuatro tamanos (tiny, small, base_plus, large), con banco de memoria persistente entre fotogramas.
+- Seguimiento de video con SAM 3, con resolucion de trabajo de 1008 x 1008 y mascaras de 288 x 288.
+- Deteccion de instancias guiada por texto con SAM 3 (`sam3_find.onnx` + `sam3_text.onnx`): localiza todas las apariciones de una frase corta como "the dog" o "wheel".
+- Ejecucion en runtime ONNX sin dependencia de PyTorch.
+- No dispone de generacion de texto, razonamiento, codigo, tool calling ni capacidades de agente.
 
 ## Casos de uso
 
-- Restauración de fotografía con ruido de sensor: NAFNet-SIDD-width32 se aplica sobre imágenes RGB normalizadas a 0..1, con tiling para imágenes grandes; es adecuado porque el modelo está entrenado específicamente sobre SIDD y el fichero FP16 de 59 MB permite ejecución en CPU.
-- Rotoscopia de vídeo en local: el par encoder/tracker de SAM 2.1 procesa cada fotograma y conserva el banco de memoria en la aplicación, lo que permite seguir objetos a lo largo del clip sin reejecutar el encoder sobre fotogramas ya vistos.
-- Segmentación por texto en herramientas de edición: `sam3_find.onnx` junto con `sam3_text.onnx` y la salida `trunk` del encoder de SAM 3 localiza instancias descritas por una frase corta, útil para seleccionar objetos sin dibujar máscaras manualmente.
-- Integración en aplicaciones web o de escritorio: al ser ONNX opset 17, los grafos pueden ejecutarse con ONNX Runtime Web o nativo, lo que encaja con el modelo de descarga bajo demanda de Obscura.
-- Pipeline de vídeo con requisitos de memoria ajustados: la variante tiny de SAM 2.1 (encoder de 109 MB y tracker de 56,8 MB) permite seguimiento en equipos con poca VRAM o en CPU.
-- Procesado por lotes de imágenes con control de calidad: la verificación de SHA-256 publicada para cada fichero permite validar la integridad de los pesos antes de desplegarlos en producción.
-- Segmentación de alta resolución: la variante large de SAM 2.1 (encoder de 852 MB) y el encoder de SAM 3 (921 MB) están pensados para escenarios donde la precisión de máscara prima sobre el coste computacional.
+- Limpieza de fotografia en aplicaciones de escritorio: NAFNet-SIDD-width32 en FP16 (59 MB) procesa imagenes troceadas por el llamador, adecuado para un pipeline de revelado o retoque que necesite denoising de alta calidad sin GPU dedicada.
+- Rotoscopia asistida en edicion de video: SAM 2.1 con encoder por fotograma y tracker con banco de memoria permite mantener mascaras coherentes a lo largo de un plano, con la aplicacion gestionando el estado entre fotogramas.
+- Segmentacion interactiva en herramientas de recorte: los grafos de SAM 2.1 aceptan prompts y devuelven mascaras, lo que encaja en un editor que permita seleccionar un objeto y propagarlo en el tiempo.
+- Deteccion por texto en catalogos de imagen: SAM 3 con `sam3_find.onnx` y `sam3_text.onnx` localiza instancias de una frase corta en una imagen, util para etiquetado o busqueda visual sin entrenar un detector especifico.
+- Efectos de video con mascaras por objeto: el tracker de SAM 3 a 1008 x 1008 permite aplicar color, desenfoque o sustitucion de fondo sobre la mascara devuelta por el paso de tracking.
+- Prototipado en navegador o en cliente ligero: al ser ONNX opset 17, los grafos pueden ejecutarse con ONNX Runtime Web o con runtimes nativos, lo que facilita demos y validaciones sin infraestructura de servidor.
+- Verificacion de integridad en produccion: cada archivo publica su SHA-256 y su tamano exacto, lo que permite comprobar descargas bajo demanda antes de cargar el modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-La model card solo incluye validaciones de equivalencia numérica frente a las implementaciones de referencia: IoU 1.0000 y diferencia de logits de borde inferior a 0,002 para SAM 2.1 frente a `SAM2VideoPredictor` en un clip de DAVIS; coincidencia de 4e-4 en los grafos de SAM 3 frente a PyTorch y 0,014 en el encoder tras la conversión a float16; desviación media de características de 0,0003 al convertir los pesos del encoder de SAM 3 a float16.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta verificaciones de equivalencia frente a las implementaciones de referencia: IoU 1.0000 y logits de borde con diferencia inferior a 0.002 para SAM 2.1 frente a `SAM2VideoPredictor` en un clip de DAVIS, y diferencias de grafo inferiores a 4e-4 (0.014 en el encoder con pesos float16) para SAM 3 frente a PyTorch.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. Como referencia por tamaño de fichero, NAFNet FP16 (59 MB) y el tracker de SAM 2.1 (56,8 MB) son los artefactos más ligeros; el encoder de SAM 3 (921 MB) y el de SAM 2.1 large (852 MB) son los más pesados.
-- GPU recomendadas: no disponibles en la información proporcionada.
-- Cabe en GPU de consumo: no confirmado; los ficheros de menor tamaño (NAFNet FP16, trackers de 56,8 MB, SAM 2.1 tiny de 109 MB) son candidatos razonables, pero no hay datos de consumo de VRAM publicados.
-- Opciones de despliegue: ONNX Runtime (los grafos son ONNX opset 17); la model card no menciona vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de visión.
-- Latencia y throughput estimados: no disponibles.
+- NAFNet-SIDD-width32: 117 MB en FP32 y 59 MB en FP16; cabe con holgura en cualquier GPU consumer y puede ejecutarse en CPU con ONNX Runtime.
+- SAM 2.1: los grafos de encoder van de 109 MB (tiny) a 852 MB (large); los de tracking rondan los 57 MB en todos los tamanos. La variante tiny y la small son aptas para GPU consumer de 8 GB; base_plus y large requieren mas VRAM en funcion de la resolucion de fotograma y del numero de memorias del banco.
+- SAM 3: encoder de 921 MB, tracker de 59 MB, detector de 96 MB y codificador de texto de 707 MB. El codificador de texto es la pieza mas pesada y condiciona el presupuesto de VRAM.
+- Opciones de despliegue: ONNX Runtime (CPU, CUDA, TensorRT, Web), con ejecucion por grafo separado encoder/tracker; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de vision.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamano | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Obscura models (NAFNet-SIDD-w32) | Denoising de imagen | 117 MB (FP32) / 59 MB (FP16) | No aplica | MIT | ONNX en este repositorio |
-| NAFNet oficial (Megvii) | Denoising de imagen | Checkpoint `NAFNet-SIDD-width32.pth` | No aplica | MIT | PyTorch en GitHub de Megvii |
-| Obscura models (SAM 2.1) | Segmentación y seguimiento de vídeo | Encoder de 109 MB a 852 MB; tracker de 56,8 MB | No aplica | Apache 2.0 | ONNX en este repositorio |
-| SAM 2.1 oficial (Meta) | Segmentación y seguimiento de vídeo | Checkpoints `sam2.1_hiera_{tiny,small,base_plus,large}.pt` | No aplica | Apache 2.0 | PyTorch en GitHub de Meta |
-| Obscura models (SAM 3) | Segmentación guiada por texto y seguimiento | Encoder 921 MB, tracker 59,3 MB, find 95,8 MB, text 707 MB | No aplica | SAM License | ONNX en este repositorio |
-| SAM 3 oficial (Meta) | Segmentación guiada por texto y seguimiento | Checkpoint `sam3.pt` | No aplica | SAM License | PyTorch en `facebook/sam3` |
+| Obscura models (NAFNet-SIDD-width32) | 117 MB (FP32) | no aplica | no disponible | MIT | ONNX en este repo |
+| NAFNet oficial (Megvii) | mismo peso | no aplica | referencia del repo | MIT | PyTorch en GitHub |
+| Obscura models (SAM 2.1) | 109 MB a 852 MB por encoder | no aplica | IoU 1.0000 frente a referencia | Apache 2.0 | ONNX en este repo |
+| SAM 2.1 oficial (Meta) | misma familia | no aplica | referencia | Apache 2.0 | PyTorch en GitHub |
+| Obscura models (SAM 3) | 921 MB encoder + 707 MB texto | no aplica | diferencia < 4e-4 frente a PyTorch | SAM License | ONNX en este repo |
+| SAM 3 oficial (Meta) | misma familia | no aplica | referencia | SAM License | PyTorch en GitHub |
 
 ## Limitaciones y advertencias
 
-- El repositorio mezcla licencias: el conjunto se declara MIT, pero los artefactos derivados de SAM 3 están sujetos a la SAM License (actualizada el 19 de noviembre de 2025), que prohíbe usos militares, de guerra, nucleares, de espionaje o de armas y aplica controles comerciales. Es obligatorio revisar `SAM-LICENSE.txt` antes de cualquier uso comercial.
-- Los artefactos de SAM 2.1 y SAM 3 son obras derivadas de los materiales de SAM de Meta; su uso implica aceptar las condiciones de dichas licencias.
-- NAFNet requiere que altura y anchura sean múltiplos de 16 y no incluye padding interno: el llamador debe aplicar tiling, lo que introduce coste y posibles artefactos en los bordes si el tiling no se solapa.
-- La conversión a FP16 en SAM 3 introduce una desviación de 0,014 en el encoder respecto a PyTorch; en aplicaciones sensibles a la precisión de máscara conviene validar el impacto.
-- El detector de SAM 3 está pensado para frases cortas ("the dog", "wheel"); no se documenta su comportamiento con descripciones largas ni con idiomas distintos del inglés.
-- No hay datos publicados de sesgos, tasas de alucinación, latencia ni consumo de VRAM; cualquier despliegue en producción debe medirlos internamente.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin historial de uso que permita inferir estabilidad o mantenimiento.
-- La model card está truncada en la sección del detector SAM 3, por lo que la descripción de `sam3_text.onnx` y del pipeline de detección puede estar incompleta.
+- No es un modelo de lenguaje: no genera texto, no razona y no soporta tool calling ni agentes.
+- NAFNet requiere que el llamador trocee la imagen en bloques de dimensiones multiplos de 16; la red no aplica padding propio.
+- SAM 3 usa un codificador de texto CLIP BPE orientado a frases cortas en ingles; no se documenta soporte multilingue.
+- La licencia de SAM 3 es la SAM License (actualizada el 19 de noviembre de 2025), con limites de uso: prohibicion de usos militares, de guerra, nucleares, espionaje o armas, y controles de comercio. Los archivos de SAM 3 son obras derivadas de los SAM Materials y su uso implica aceptar ese acuerdo.
+- La licencia MIT del repositorio no cubre por si sola los pesos de SAM 2.1 (Apache 2.0) ni de SAM 3 (SAM License); hay que respetar la licencia de cada familia.
+- Los pesos de SAM 3 se almacenan en float16 y se castean a float32 al cargar, lo que introduce un desplazamiento medio de caracteristicas de 0.0003 y diferencias de hasta 0.014 en el encoder.
+- Riesgo de alucinacion no aplica; en su lugar, la deteccion por texto de SAM 3 puede fallar en frases ambiguas o en objetos poco representados, y no se publican metricas de precision.
+- El repositorio no documenta sesgos, idiomas soportados ni latencias; cualquier evaluacion en produccion debe medirse localmente.
+- El tamano total del repo (15,4 GB) y la descarga bajo demanda implican gestionar cache y verificacion SHA-256 en el cliente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/tomfl/obscura-models
-- Aplicación Obscura: https://obscura.tomfl.dev
+- Repositorio en Hugging Face: https://huggingface.co/tomfl/obscura-models
+- Aplicacion Obscura: https://obscura.tomfl.dev
 - NAFNet (Megvii): https://github.com/megvii-research/NAFNet
 - Licencia MIT de NAFNet: https://github.com/megvii-research/NAFNet/blob/main/LICENSE
 - SAM 2 (Meta): https://github.com/facebookresearch/sam2
 - Licencia Apache 2.0 de SAM 2: https://github.com/facebookresearch/sam2/blob/main/LICENSE
 - SAM 3 (Meta): https://github.com/facebookresearch/sam3
-- Modelo SAM 3 en Hugging Face: https://huggingface.co/facebook/sam3
-- Licencia SAM: fichero `SAM-LICENSE.txt` en el repositorio de Obscura models
+- Licencia SAM 3 en el repositorio: SAM-LICENSE.txt

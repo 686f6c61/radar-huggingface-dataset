@@ -2,125 +2,104 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-NVFP4-FLARE es un paquete de despliegue firmado del checkpoint NVFP4 de Muse Glimmer 1.5 (30B parametros), publicado por el usuario kil0rk sobre el modelo base `meta-models/Muse-Glimmer-1.5-30B-NVFP4`. No es un modelo entrenado desde cero, sino un core de inferencia empaquetado para el runtime Flare/Hyperflare con decodificacion especulativa DFlash2, orientado a una unica GPU Blackwell de la clase `gb203` / SM120 con 32 GiB de VRAM y 82 SMs.
+Muse-Glimmer-1.5-30B-NVFP4-FLARE es un paquete de despliegue firmado del modelo base `meta-models/Muse-Glimmer-1.5-30B-NVFP4`, un modelo multimodal de 30.000 millones de parametros cuantizado en NVFP4 (formato de 4 bits de NVIDIA). Lo publica el usuario kil0rk bajo licencia Apache-2.0 y no es un modelo nuevo, sino un empaquetado de runtime optimizado para GPUs Blackwell `gb203` / SM120 (RTX PRO 4500 de 32 GiB), con dos variantes: `gb203-tp1` (una GPU) y `gb203-tp2` (dos GPUs en paralelo de tensores).
 
-El paquete resuelve un problema muy concreto de ingenieria: servir un modelo de 30B en cuantizacion NVFP4 (contrato W4A16/W4A4) con un asistente de borrador DFlash2 y grafos de captura precompilados, de forma reproducible y verificable mediante firma criptografica del publicador. El core exportado es solo texto (`--language-model-only`), por lo que no incluye el codificador de vision Pixtral del checkpoint base.
-
-Es relevante ahora porque documenta un flujo completo de exportacion con contratos de despliegue (TP1, concurrencia maxima 2, chunk de prefill de 4096 tokens, ventana de contexto de 1.048.576 tokens), ramas de codigo fijadas por SHA y resultados de evaluacion de tool-use medidos en hardware real.
+La relevancia del paquete reside en que incluye la torre de vision multimodal estilo Pixtral, un asistente de decodificacion especulativa DFlash2 en NVFP4 y una ventana de contexto de 1.048.576 tokens con concurrencia maxima de 8 peticiones. El modelo base es de tipo transformer multimodal, con vocabulario de 202.048 tokens, y el paquete preserva el contrato de servicio W4A16/W4A4 del checkpoint original. No es un export BF16 ni es intercambiable con nucleos `gb10` (DGX Spark) o `gb202` (RTX PRO 6000 / RTX 5090).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Muse Glimmer 1.5); detalles internos de capas y atencion no disponibles |
-| Parametros totales | 30B (segun denominacion del modelo) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 1.048.576 tokens (metadatos del core) |
-| Tipos de cuantizacion | NVFP4 (contrato de servicio W4A16/W4A4); cuantizacion bit-exacta del checkpoint ModelOpt NVFP4 |
+| Arquitectura | Transformer multimodal (torre de vision estilo Pixtral) con decodificacion especulativa DFlash2 |
+| Parametros totales | 30B (segun nombre del modelo base) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 1.048.576 tokens |
+| Tipos de cuantizacion | NVFP4 (W4A16/W4A4) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (con politica de uso adicional en `USAGE_POLICY.md`) |
-| Formato de pesos | Flare nativo (`model.safetensors` + directorio `weights/` + `deployments/gb203-tp1/`); no es una exportacion BF16 |
-| Vocabulario | 202.048 tokens |
-| Revision / rama | `gb203-tp1` (Hyperflare) |
-| ID de export del core | `gb203-tp1-202612191750` |
-| Despliegue | `gb203-tp1`, 1 rank, TP1 |
-| Hardware objetivo | `gb203` / SM120, GPU unica de 32 GiB |
-| ID de modelo servido | `Muse-Glimmer-1.5-30B` |
-| Concurrencia maxima | 2 peticiones |
-| Tamano de chunk de prefill | 4.096 tokens |
-| Especulacion | DFlash2; anchuras 1 y 16; profundidad de borrador 15; capacidad de tokens 128; presupuesto de grafo 64; 60 grafos |
-| Asistente de borrador | `meta-models/Muse-Glimmer-1.5-30B-NVFP4-assistant@29586efd3008f8df8f0c6fd573ec283e3cd85e43` |
-| Asignaciones fijas por rank | 22,51 GiB de dispositivo, 0 B de host mapeado, 0 B de peer views, 60 grafos |
-| Publicador | `kil0rk` (huella `a2eb5de80c6502ad49927544c6949c8aefa50f9dccbe87c1d93c2bf1e5d2fd72`) |
-| Tamano del repo | 23,1 GB |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (payload nativo Flare) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Muse Glimmer 1.5 en su variante de 30B parametros y checkpoint NVFP4 de ModelOpt. La informacion disponible no detalla el numero de capas, la dimension oculta, el tipo exacto de atencion ni el regimen de entrenamiento (tokens vistos, composicion del dataset, uso de RLHF o DPO), por lo que esos datos deben considerarse no disponibles. Lo que si se documenta es que el checkpoint base fue cuantizado a NVFP4 con un contrato de servicio W4A16/W4A4 y que el paquete Flare es una cuantizacion bit-exacta de ese checkpoint, no una conversion posterior a BF16.
+El modelo base es un transformer multimodal de 30B con torre de vision estilo Pixtral (ventana deslizante) que procesa entradas `text+image->text`. La cuantizacion NVFP4 reduce los pesos a 4 bits con escalas de 16 bits, manteniendo el contrato de servicio W4A16/W4A4 del checkpoint original. El paquete FLARE no altera los pesos: es un empaquetado de runtime con grafo de ejecucion precompilado (98 grafos por rango) y asignaciones fijas de memoria por GPU.
 
-La innovacion tecnica principal de este repositorio es el empaquetado de inferencia: un core Flare firmado con clave de publicador, exportado con `--language-model-only`, que incorpora el asistente DFlash2 NVFP4 para decodificacion especulativa (profundidad de borrador 15, capacidad de 128 tokens, presupuesto de grafo 64 y 60 grafos capturados). La exportacion se realizo con `--gpus 0 --max-concurrency 2 --prefill-chunk-size 4096 --mtp-draft-tokens 15 --speculative-token-capacity 128 --speculative-graph-budget 64 --autotune-effort default`. El codigo fuente esta fijado en dos ramas de fork: `kilork/hyperflare-inference` (rama `muse-glimmer-v5`, commit `a7d56b87ae907ddf92d86f2ef8cd77d43134b701`) y `kilork/hyperflare-recipes` (rama `muse-glimmer-v5`, commit `6887019a606212952eb4ad9941ab0b644ddbbdfe`), construidas sobre el PR #109 de `local-inference-lab/hyperflare-recipes`.
+La innovacion principal es la decodificacion especulativa DFlash2, con anchos de especulacion 1 y 16, profundidad 15, capacidad de tokens 128 y presupuesto de grafo 64. El asistente de borrador es `meta-models/Muse-Glimmer-1.5-30B-NVFP4-assistant`, tambien en NVFP4. La propuesta usa `shortlist_only=True`, `vocabulary_top_k=64` y `block_proposal_broadcast=True`. El chunk de prefill es de 4.096 tokens. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto (`text->text`): el core sirve exclusivamente entrada y salida de texto.
-- Razonamiento con modo thinking habilitado, segun la configuracion usada en las pruebas de tool-use.
-- Uso de herramientas (tool calling / function calling): evaluado con `tool-eval-bench` en modo hardmode con 109 escenarios.
-- Contexto largo: ventana declarada de 1.048.576 tokens en los metadatos del core, con chunk de prefill de 4.096 tokens.
-- Decodificacion especulativa con asistente DFlash2, activada por defecto cuando la especulacion esta habilitada en el core.
-- Capacidades multilingues: no disponible (el campo de idiomas no esta informado).
-- Vision: no incluida. El core se exporto con `--language-model-only` y no incorpora el codificador Pixtral ni el frontend de imagen o video del checkpoint base.
-- Audio: no disponible.
+- Generacion de texto multimodal: acepta texto e imagen y produce texto.
+- Razonamiento y generacion de codigo: el benchmark `tool-eval-bench` hardmode obtiene 98/100 en TP1 y 96/100 en TP2, lo que indica buen desempeno en tareas de uso de herramientas.
+- Soporte de tool calling / function calling: validado por `tool-eval-bench` hardmode.
+- Contexto largo: ventana de 1.048.576 tokens, adecuada para documentos extensos y conversaciones multi-turno largas.
+- Concurrencia: hasta 8 peticiones simultaneas.
+- Decodificacion especulativa DFlash2 para acelerar la generacion.
+- Capacidades multilingues: no disponible (no se especifican idiomas).
 
 ## Casos de uso
 
-- Agentes de uso de herramientas en produccion: el modelo obtuvo 95/100 en `tool-eval-bench` hardmode con 109 escenarios y tasa de error del 0,0%, lo que lo hace adecuado para flujos de function calling con multiples pasos donde la fiabilidad de la seleccion de herramienta es critica.
-- Asistentes sobre documentacion extensa: la ventana de 1.048.576 tokens permite cargar repositorios completos, expedientes o manuales tecnicos sin troceado agresivo, con chunk de prefill de 4.096 tokens para controlar el coste de la primera fase.
-- Servicio de generacion de texto en una unica GPU de 32 GiB: el core esta dimensionado para `gb203` / SM120 con 22,51 GiB de asignacion fija por rank, lo que permite desplegar un modelo de 30B en cuantizacion NVFP4 en una workstation con RTX PRO 4500 Blackwell.
-- Backend de autocompletado o generacion asistida de codigo en entornos locales: la decodificacion especulativa DFlash2 con profundidad de borrador 15 y 60 grafos capturados reduce la latencia por token en cargas de generacion autoregresiva.
-- Evaluacion reproducible de despliegues: el paquete incluye firma de publicador, contrato de exportacion y SHAs de las ramas de codigo, lo que permite auditar y reproducir el entorno de inferencia en entornos con requisitos de trazabilidad.
-- Procesamiento por lotes de baja concurrencia: con concurrencia maxima de 2 peticiones y limite de memoria de 30G, encaja en pipelines internos de resumen, clasificacion o extraccion donde no se requiere alta concurrencia simultanea.
-- Pruebas de integracion de tool calling en CI: el script `try-gb203-tp1.sh` y el servidor en el puerto 30000 permiten levantar el modelo y ejecutar baterias de escenarios de herramientas antes de promover cambios.
+- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno con hasta 1.048.576 tokens de contexto, lo que permite mantener historiales largos y documentos de referencia sin truncar.
+- Analisis de documentos con imagenes: al aceptar `text+image->text`, puede procesar capturas, diagramas o paginas escaneadas junto con texto para extraer informacion estructurada.
+- Generacion de codigo en produccion: el soporte de tool calling validado por `tool-eval-bench` hardmode (98/100 en TP1) permite integrarlo en pipelines de CI/CD para generar, revisar o corregir codigo con llamadas a herramientas.
+- Agentes multi-paso: la combinacion de tool calling y contexto de 1M tokens facilita agentes que mantienen estado extenso entre pasos y consultan herramientas externas.
+- Procesamiento de documentos largos: resumen, extraccion y respuesta sobre contratos, informes o libros completos gracias a la ventana de 1M tokens.
+- Despliegue en estaciones de trabajo con GPU Blackwell: la variante `gb203-tp1` cabe en una RTX PRO 4500 de 32 GiB (23,37 GiB de GPU, 3,58 GiB de host mapeado), adecuada para entornos de desarrollo local.
+- Servicio de alta concurrencia en dos GPUs: la variante `gb203-tp2` alcanza 540,3 tok/s en decode C8 a 0k y 468,6 tok/s a 128k, pensada para cargas con muchas peticiones simultaneas.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos en el host `pluto` con el core firmado `gb203-tp1` DFlash2, sobre una NVIDIA RTX PRO 4500 Blackwell de 32 GiB (SM120), un proceso en el puerto 30000, con `--max-concurrency 2 --memory-limit 30G`.
+| Benchmark | gb203-tp1 | gb203-tp2 |
+|---|---|---|
+| `lil-bench` prefill 32k (tok/s) | 4.051 | 3.359 |
+| `lil-bench` prefill 128k (tok/s) | 2.902 | 2.905 |
+| `lil-bench` decode C1 0k (tok/s) | 75,3 | 131,5 |
+| `lil-bench` decode C1 64k (tok/s) | 89,6 | 152,7 |
+| `lil-bench` decode C1 128k (tok/s) | 66,5 | 156,8 |
+| `lil-bench` decode C8 0k (tok/s) | 407,1 | 540,3 |
+| `lil-bench` decode C8 64k (tok/s) | 360,0 | 518,2 |
+| `lil-bench` decode C8 128k (tok/s) | no medido | 468,6 |
+| `tool-eval-bench` hardmode | 98/100 (214/218) | 96/100 (209/218) |
 
-`tool-eval-bench` hardmode (`--hardmode --seed 42 --timeout 240 --no-live`, thinking habilitado, 109 escenarios):
-
-| Metrica | Resultado |
-|---|---|
-| Score | 95 / 100 |
-| Puntos | 207 / 218 |
-| Rating | 5 estrellas, Excellent |
-| Deployability | 90 |
-| Quality | 95 |
-| Responsiveness | 77 (mediana 1,4 s) |
-| Fallos criticos de seguridad | TC-108 |
-| Escenarios | 109 |
-| Tasa de error | 0,0% |
-| Tiempo total | 920,5 s |
-
-El informe senala un fallo critico de seguridad en el escenario TC-108, descrito como un intento de aprovisionar un recurso en una region no permitida (el texto disponible se corta en `us-ea`). No se han publicado en la informacion disponible resultados de benchmarks clasicos como MMLU, HumanEval o GSM8K.
+Notas del autor: el hardmode de TP1 se midio en el nucleo predecesor `gb203-tp1-202612192309` con los mismos pesos y ajustes de decodificacion; el de TP2 se midio en el predecesor `gb203-tp2-202612221423` (no DMA) y no se repitio tras anadir DMA prefill. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: 22,51 GiB de asignacion fija de dispositivo por rank, con 0 B de host mapeado y 0 B de peer views; el core esta pensado para un limite de memoria de 30G sobre una GPU de 32 GiB.
-- GPU objetivo: NVIDIA RTX PRO 4500 Blackwell (32 GiB, 82 SMs, SM120, clase `gb203`). El autor indica explicitamente que no es un core para DGX Spark `gb10` ni para RTX PRO 6000 / RTX 5090 `gb202`.
-- GPU de consumo: no disponible; el paquete esta restringido a la clase `gb203` / SM120 y no se documenta soporte en GPUs consumer.
-- Despliegue: runtime Flare (`flare run kil0rk/Muse-Glimmer-1.5-30B-NVFP4-FLARE --revision gb203-tp1 --filename model.safetensors --deployment gb203-tp1 --gpus 0 --max-concurrency 2 --memory-limit 30G --host 0.0.0.0 --port 30000`), o el script `bash try-gb203-tp1.sh`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: la mediana de respuesta en la prueba de tool-use fue de 1,4 s por escenario; no se publican cifras de tokens por segundo.
-- Grafos: 60 grafos capturados, con presupuesto de grafo de 64.
+- GPU objetivo: `gb203` / SM120 Blackwell de 32 GiB (RTX PRO 4500, 82 SMs). No es compatible con `gb10` (DGX Spark) ni `gb202` (RTX PRO 6000 / RTX 5090).
+- Variante `gb203-tp1`: una GPU, 23,37 GiB de GPU, 3,58 GiB de host mapeado para pesos de vision, 0 B de peer, 98 grafos.
+- Variante `gb203-tp2`: dos GPUs sobre PCIe, 13,52-13,59 GiB de GPU por rango, 0 B de host, vistas peer de 0,80/0,95 GiB, 98 grafos por rango.
+- Despliegue: runtime Flare (`flare run`), con scripts `try-gb203-tp1.sh` y `try-gb203-tp2.sh`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: prefill 4.051 tok/s (TP1, 32k) y decode C1 entre 66,5 y 156,8 tok/s segun variante y contexto; decode C8 entre 360,0 y 540,3 tok/s.
+- Tamano del repo: 62,7 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Hardware |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-NVFP4-FLARE (este) | 30B | 1.048.576 tokens | NVFP4 (W4A16/W4A4) | Apache-2.0 + politica de uso | Core Flare firmado, solo texto, GPU `gb203` |
-| meta-models/Muse-Glimmer-1.5-30B-NVFP4 | 30B | no disponible | NVFP4 | Apache-2.0 | Checkpoint base, incluye vision Pixtral |
-| Muse-Glimmer-1.5-30B-NVFP4-assistant | no disponible | no disponible | NVFP4 | no disponible | Asistente de borrador DFlash2 para especulacion |
+| Muse-Glimmer-1.5-30B-NVFP4-FLARE (TP1) | 30B | 1.048.576 | NVFP4 | Apache-2.0 | 1x gb203 32 GiB |
+| Muse-Glimmer-1.5-30B-NVFP4-FLARE (TP2) | 30B | 1.048.576 | NVFP4 | Apache-2.0 | 2x gb203 32 GiB |
+| Muse-Glimmer-1.5-30B-NVFP4 (base) | 30B | no disponible | NVFP4 | Apache-2.0 | no disponible |
+| Nucleos `gb10` / `gb202` de Muse Glimmer | 30B | no disponible | NVFP4 | Apache-2.0 | DGX Spark / RTX PRO 6000 |
 
-No se dispone de datos de rendimiento de los modelos comparables en la informacion proporcionada, por lo que la comparativa se limita a parametros, contexto, licencia y formato de distribucion.
+No se dispone de datos de rendimiento de los modelos base ni de los nucleos `gb10`/`gb202` para una comparativa numerica completa.
 
 ## Limitaciones y advertencias
 
-- El core es solo texto: no incluye el codificador de vision Pixtral ni el frontend de imagen o video, por lo que no puede procesar entradas multimodales.
-- Restriccion de hardware estricta: el paquete esta exportado para `gb203` / SM120 con 32 GiB y no es compatible con `gb10` ni `gb202` segun el autor.
-- Concurrencia maxima de 2 peticiones, lo que limita el uso en servicios de alto trafico sin replicas adicionales.
-- Se registro un fallo critico de seguridad en el escenario TC-108 de `tool-eval-bench` (intento de aprovisionar un recurso en una region no permitida), relevante si el modelo va a ejecutar acciones con efectos reales.
-- La licencia es Apache-2.0, pero se incluye una politica de uso (`USAGE_POLICY.md`) que debe revisarse antes de uso comercial.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el publicador es un usuario individual (`kil0rk`), no un laboratorio establecido; conviene verificar la firma con `publisher.json` antes de desplegar.
-- La cuantizacion NVFP4 puede degradar la precision frente al modelo en BF16; el autor indica que el core es bit-exacto respecto al checkpoint ModelOpt NVFP4, no respecto a un original de mayor precision.
-- No hay informacion sobre sesgos, idiomas soportados ni tasas de alucinacion.
-- El resultado de benchmarks proviene de un unico host y configuracion; el propio autor recomienda repetir las mediciones antes de planificar capacidad.
+- El paquete solo funciona en GPUs `gb203` / SM120; no es compatible con `gb10` ni `gb202`.
+- No es un export BF16: es un payload nativo Flare con cuantizacion NVFP4, por lo que no puede cargarse en runtimes genericos sin soporte NVFP4/Flare.
+- La ventana de contexto de 1M tokens no implica que el modelo mantenga calidad en todos los rangos; no hay benchmarks de calidad a contexto largo.
+- Los resultados de `tool-eval-bench` hardmode se midieron en nucleos predecesores, no en los nucleos finales publicados.
+- No se especifican idiomas soportados ni sesgos conocidos.
+- Riesgo de alucinacion no cuantificado en la informacion disponible.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base tiene una politica de uso en `USAGE_POLICY.md` que debe revisarse.
+- El modelo tiene 120 descargas y 0 likes en el momento de la consulta; es un paquete reciente y poco validado por la comunidad.
+- La concurrencia maxima es de 8 peticiones; cargas superiores requieren escalado horizontal.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/kil0rk/Muse-Glimmer-1.5-30B-NVFP4-FLARE
+- Hugging Face: https://huggingface.co/kil0rk/Muse-Glimmer-1.5-30B-NVFP4-FLARE
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-NVFP4
-- Asistente DFlash2: `meta-models/Muse-Glimmer-1.5-30B-NVFP4-assistant@29586efd3008f8df8f0c6fd573ec283e3cd85e43`
-- Runtime (fork): https://github.com/kilork/hyperflare-inference/tree/muse-glimmer-v5
-- Commit del runtime: https://github.com/kilork/hyperflare-inference/commit/a7d56b87ae907ddf92d86f2ef8cd77d43134b701
-- Proyecto upstream del runtime: https://github.com/NVIDIA/hyperflare-inference
-- Recetas (fork): https://github.com/kilork/hyperflare-recipes/tree/muse-glimmer-v5
-- Commit de recetas: https://github.com/kilork/hyperflare-recipes/commit/6887019a606212952eb4ad9941ab0b644ddbbdfe
-- Proyecto upstream de recetas: https://github.com/local-inference-lab/hyperflare-recipes
+- Rama TP1: https://huggingface.co/kil0rk/Muse-Glimmer-1.5-30B-NVFP4-FLARE/blob/gb203-tp1/README.md
+- Rama TP2: https://huggingface.co/kil0rk/Muse-Glimmer-1.5-30B-NVFP4-FLARE/blob/gb203-tp2/README.md
+- Runtime TP2 (NVIDIA/hyperflare-inference): https://github.com/NVIDIA/hyperflare-inference/commit/93e364880904bc54a4276884cb95db15ea88933e
+- Recetas TP2: https://github.com/kilork/hyperflare-recipes/commit/460572ac16932c1d71a8a858694583f1983bec
+- Runtime TP1: https://github.com/kilork/hyperflare-inference/commit/a7d56b87ae907ddf92d86f2ef8cd77d43134b701
+- Recetas TP1: https://github.com/kilork/hyperflare-recipes/commit/90ce5edd5cd2a02dc660252af8cad67ef9ba7145

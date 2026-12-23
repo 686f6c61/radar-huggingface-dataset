@@ -2,79 +2,79 @@
 
 ## Resumen
 
-KHIPU-R2-estate-sft-v1 (nombre de visualización propuesto: Amawta R2-estate-sft-v1) es un adaptador LoRA publicado por SZLHOLDINGS bajo la familia Amawta, línea C. Se trata de un adapter PEFT para generación de texto, entrenado sobre un modelo base identificado en la model card como `SZLHOLDINGS/KHIPU-R2`, aunque la propia tarjeta declara el campo `base` como `UNKNOWN` y la procedencia apunta a una ruta local del volumen de entrenamiento, no a un identificador de Hugging Face.
+KHIPU-R2-estate-sft-v1 (nombre de visualizacion propuesto: Amawta R2-estate-sft-v1) es un adaptador LoRA publicado por SZLHOLDINGS sobre el modelo base SZLHOLDINGS/KHIPU-R2. Se trata de un ajuste fino supervisado (SFT) generado a partir de una "cosecha" de volumen de entrenamiento del estate del autor (oleada w33, reanudacion r16), publicado el 26 de noviembre de 2026. No es un modelo completo: es un adaptador PEFT que debe cargarse sobre su base para poder ejecutarse.
 
-El adaptador corresponde a una cosecha de volumen de entrenamiento "estate" (oleada w33, reanudación r16) y se publicó el 26 de noviembre de 2026. La model card no hace ninguna afirmación de calidad: se limita a documentar el estado medido del entrenamiento mediante un recibo (`model_receipt.json`). Todos los parámetros de arquitectura, tamaño y contexto del modelo base quedan sin especificar.
+El artefacto es relevante no por sus capacidades, que la propia model card declara no evaluar ("no quality claims made on this card"), sino como ejemplo de publicacion con trazabilidad: el repositorio incluye un `model_receipt.json` con el estado medido del entrenamiento (200 pasos, perdida inicial 13,59, perdida final 13,05, tiempo de ejecucion 159 s, 1 GPU). La perdida apenas se movio durante el run (ratio 0,96), lo que sugiere un ajuste practicamente nulo.
 
-Su relevancia es limitada y de carácter experimental: con 52 descargas, cero likes y una pérdida registrada que apenas se movió durante el entrenamiento (13,59 → 13,05 en 200 pasos), debe tratarse como un artefacto de trazabilidad de entrenamiento más que como un modelo listo para producción. La licencia declarada es Apache 2.0.
+La informacion disponible es muy escasa: no se documentan arquitectura, numero de parametros, longitud de contexto ni datos de entrenamiento del modelo base. El unico idioma declarado en los metadatos es ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (adaptador LoRA sobre modelo base no especificado) |
-| Parametros totales | No disponible (el recuento de parámetros del Hub no está verificado; no se debe inferir tamaño) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (artefacto PEFT/LoRA en safetensors; no se documentan cuantizaciones) |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (adapter PEFT/LoRA) |
+| Arquitectura | no disponible (adaptador LoRA sobre modelo base SZLHOLDINGS/KHIPU-R2; arquitectura del base no disponible) |
+| Parametros totales | no disponible (el recuento de parametros del Hub figura como no verificado) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | ingles (segun metadatos del Hub) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA (biblioteca `peft`) pensado para aplicarse sobre el modelo base `SZLHOLDINGS/KHIPU-R2`. La model card no describe la arquitectura del modelo base (transformer, MoE, híbrida, etc.), ni su número de parámetros, ni la composición de los datos de entrenamiento. Tampoco se documenta el uso de RLHF, DPO u otras técnicas de alineación.
+El repositorio contiene un adaptador LoRA (libreria `peft`, pipeline `text-generation`) que se aplica sobre el modelo base SZLHOLDINGS/KHIPU-R2. La model card indica que el origen del base es una ruta local de un volumen de entrenamiento del estate, no un identificador de Hugging Face, y que no se publican detalles de la arquitectura del base. El adaptador ocupa 0,0 GB en el repositorio, coherente con un LoRA de rango bajo.
 
-Los únicos datos medidos disponibles provienen de `model_receipt.json`: 200 pasos de entrenamiento, `loss_first` = 13,591026, `loss_min` = 12,983318, `loss_last` = 13,053357, tiempo de ejecución de 159 s y 1 GPU. La relación `loss_last / loss_first` es 0,96, es decir, la pérdida apenas varió durante el run. La procedencia del modelo base se registra como una ruta local del volumen de entrenamiento ("local estate copy"), no como un identificador público de Hugging Face. No se documentan innovaciones técnicas como decodificación especulativa o atención lineal.
+El entrenamiento registrado en `model_receipt.json` consta de 200 pasos, con perdida inicial de 13,5910, perdida minima de 12,9833 y perdida final de 13,0534, en 159 segundos sobre 1 GPU. La relacion perdida final / perdida inicial es 0,96, es decir, la perdida apenas descendio. No se documenta composicion del dataset, numero de tokens, uso de RLHF/DPO ni innovaciones tecnicas. La propia card advierte de que no se hace ninguna afirmacion de calidad.
 
 ## Capacidades
 
-- Generación de texto en inglés, según el pipeline declarado (`text-generation`).
-- No se documentan capacidades específicas de razonamiento, código, matemáticas o visión.
-- No se indica soporte de tool calling o function calling.
-- No se indica soporte de agentes ni de razonamiento multi-paso.
-- Capacidades multilingües: no disponibles; el único idioma declarado es inglés.
-- No se mencionan capacidades especiales (modo de pensamiento, visión, audio ni etiquetas think).
-- La model card declara explícitamente que no emite afirmaciones de calidad sobre el adaptador.
+- Generacion de texto: heredada del modelo base, que no esta documentado.
+- Ajuste SFT sobre un volumen de datos del estate del autor; el alcance concreto de ese ajuste no se describe.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: solo ingles declarado en metadatos.
+- Capacidades especiales (modo de pensamiento, vision, audio): no disponible.
+- No se documenta ninguna capacidad verificada adicional.
 
 ## Casos de uso
 
-- Evaluación de artefactos PEFT: cargar el adaptador con la biblioteca `peft` sobre el modelo base correspondiente para inspeccionar su configuración LoRA y reproducir el estado de entrenamiento registrado en `model_receipt.json`.
-- Trazabilidad y auditoría de entrenamiento: usar el recibo y los campos medidos (pasos, pérdida, tiempo, GPU) como ejemplo de registro reproducible en pipelines internos de gobernanza de modelos.
-- Experimentación interna de ajuste fino: emplear el adaptador como punto de partida para continuar el entrenamiento (reanudación r16) en un volumen de datos propio, siempre que se disponga del modelo base original.
-- Pruebas de integración de PEFT en infraestructura: validar la carga de adaptadores safetensors en servidores de inferencia compatibles con PEFT antes de desplegar adaptadores más maduros.
-- Investigación sobre protocolos de publicación: estudiar el formato de model card con secciones de recibos y auditoría como plantilla para documentar modelos experimentales.
-- Docencia y formación: ilustrar en talleres cómo se estructura un adaptador LoRA, qué metadatos debe incluir y cómo interpretar una pérdida que apenas desciende como señal de entrenamiento insuficiente.
+- Evaluacion de trazabilidad de artefactos de IA: el repositorio sirve como caso de estudio de publicacion con recibos medidos (`model_receipt.json`) y auditoria de etiquetas VERIFIED/FAILED/UNKNOWN; util para equipos que disenan pipelines de governance de modelos.
+- Pruebas de carga de adaptadores PEFT: permite validar flujos de carga de LoRA sobre un base local en entornos de investigacion antes de aplicar adaptadores a modelos reales.
+- Reproduccion de experimentos de SFT a baja escala: con 200 pasos y 159 s en 1 GPU, el recibo documenta un protocolo minimo reproducible para comparar configuraciones de entrenamiento.
+- Auditoria de deriva de perdida: el ratio 0,96 entre perdida final e inicial es un indicador util para detectar runs de ajuste fino que no convergen y descartarlos antes de desplegarlos.
+- Formacion interna sobre gobernanza de modelos: ejemplo de model card que separa explicitamente afirmaciones de calidad de datos medidos, util como plantilla para documentacion tecnica.
+- Integracion en pipelines de evaluacion automatizada: el adaptador puede cargarse en un arnes de evaluacion junto a su base para comprobar si el ajuste aporta alguna mejora medible frente al base sin ajustar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no se emiten afirmaciones de calidad y solo aporta métricas de entrenamiento (pérdida inicial 13,591026, mínima 12,983318, final 13,053357 en 200 pasos).
+No se han publicado resultados de benchmarks en la informacion disponible. La model card declara explicitamente que no se hacen afirmaciones de calidad. El unico dato de rendimiento medido es el del entrenamiento: 200 pasos en 159 s sobre 1 GPU, con perdida de 13,59 a 13,05.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el tamaño del modelo base no está especificado y el recuento de parámetros del Hub no está verificado.
-- GPU recomendadas: no disponibles. El recibo registra que el entrenamiento se ejecutó en 1 GPU durante 159 s, sin identificar el modelo de GPU.
-- Compatibilidad con GPU de consumo: no se puede determinar sin conocer el modelo base.
-- Opciones de despliegue: al ser un adaptador PEFT en safetensors, requiere cargarse junto con el modelo base mediante la biblioteca `peft`; no se documenta soporte en vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; depende del modelo base SZLHOLDINGS/KHIPU-R2, cuyo tamano no se documenta y cuyo recuento de parametros figura como no verificado.
+- GPU recomendadas: no disponible.
+- Cabe en GPU de consumo: no se puede determinar sin conocer el base.
+- Opciones de despliegue: carga mediante la libreria `peft` sobre el modelo base; no se documentan soportes para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles. El unico dato de computo es el del entrenamiento (1 GPU, 159 s para 200 pasos).
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría ni datos de rendimiento que permitan establecer una comparación.
+No disponible: no se conocen adaptadores comparables de la misma familia ni modelos de referencia en la informacion proporcionada. El propio autor mantiene el modelo base "gated and unpromoted" segun la nota de registro de la card.
 
 ## Limitaciones y advertencias
 
-- La pérdida registrada apenas descendió durante el entrenamiento (ratio 0,96), lo que sugiere un ajuste muy limitado o ineficaz; no debe asumirse ninguna mejora sobre el modelo base.
-- El modelo base figura como `UNKNOWN` en la propia model card y su procedencia es una ruta local, lo que dificulta la reproducibilidad y el uso fuera del entorno del autor.
-- No hay información sobre sesgos, riesgo de alucinación ni comportamiento en producción.
-- El único idioma declarado es inglés; no hay evidencia de capacidades multilingües.
-- La licencia Apache 2.0 permite uso comercial del adaptador, pero la licencia y disponibilidad del modelo base no están verificadas y condicionan cualquier despliegue.
-- La model card señala que el nombre "Amawta" es solo una propuesta de registro y que Khipu permanece "gated and unpromoted" mientras no se resuelva una condición de abstención restringida; el repositorio no debe considerarse promovido ni validado.
-- El recuento de parámetros del Hub no está verificado; no se deben inferir tamaño de pesos ni requisitos de VRAM a partir de él.
-- El tamaño del repositorio se lista como 0,0 GB, lo que refuerza que se trata de un adaptador pequeño y no de un modelo completo.
+- La perdida apenas se movio durante el entrenamiento (ratio 0,96), por lo que es probable que el adaptador no aporte mejora apreciable sobre el base; no hay evaluacion que lo contradiga ni que lo confirme.
+- El modelo base no esta identificado por un ID de Hugging Face (procede de una ruta local del estate), lo que dificulta la reproducibilidad y la carga directa.
+- No se documentan arquitectura, parametros, contexto ni datos de entrenamiento del base; cualquier estimacion de recursos es especulativa.
+- Idioma limitado a ingles segun metadatos; no se declara soporte de castellano.
+- La card advierte de que el nombre "Amawta" es solo una propuesta de visualizacion y que el modelo sigue sin promocionar mientras persista una condicion de abstencion restringida no resuelta.
+- Licencia apache-2.0 en el adaptador; las condiciones del modelo base no se detallan en la informacion disponible y deben verificarse antes de uso comercial.
+- Riesgo de alucinacion y sesgos: no evaluados ni documentados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SZLHOLDINGS/KHIPU-R2-estate-sft-v1
+- Repositorio en Hugging Face: https://huggingface.co/SZLHOLDINGS/KHIPU-R2-estate-sft-v1
 - Recibo de entrenamiento: https://huggingface.co/SZLHOLDINGS/KHIPU-R2-estate-sft-v1/blob/ddf2d0d3903d0e7e054b47ec5ce64e39751f7fb1/model_receipt.json
-- Modelo base declarado: https://huggingface.co/SZLHOLDINGS/KHIPU-R2
+- Modelo base referenciado: https://huggingface.co/SZLHOLDINGS/KHIPU-R2
+- Imagen de auditoria de recibos: https://huggingface.co/SZLHOLDINGS/KHIPU-R2-estate-sft-v1/resolve/main/assets/receipts-audit/receipts-2026-11-26.png

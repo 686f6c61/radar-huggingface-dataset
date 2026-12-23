@@ -5,7 +5,7 @@
   "author": "LCSE",
   "url": "https://huggingface.co/LCSE/LowCodeLLM-Beta-1",
   "created_at": "2026-12-17T20:21:17.000Z",
-  "updated_at": "2026-12-17T20:22:51.000Z",
+  "updated_at": "2026-12-23T01:55:20.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -36,11 +36,11 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 551,
+  "downloads_30d": 564,
   "trending_score": 0,
   "parameters": 43987044224,
   "parameters_human": "43.99B",
-  "storage_bytes": 41719189888,
+  "storage_bytes": 41719241112,
   "storage_human": "41.7 GB",
   "context_length": 1048576,
   "base_model": "Qwen/Qwen4-35B-A3B",
@@ -56,31 +56,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "LCSE - LoL| 2026 - 27",
-      "url": "https://play.toornament.com/fr/tournaments/2563652788750653439/",
-      "snippet": ") Ligue Collégiale de Sports Électroniques - League of Legends - 2026-27 Organisé par LCSE Contact LCSE@esportsquebec.ca …"
-    },
-    {
-      "title": "Accueil | LCSE - Ligue Centre-val de loire du sport d’entreprise",
-      "url": "https://lcse-sportentreprise.fr/",
-      "snippet": "Événements Sportifs La LCSE et la FFSE proposent à toutes les entreprises de participer à des événements sportifs divers : …"
-    },
-    {
-      "title": "LCSE - VAL | 2026 - 27",
-      "url": "https://play.toornament.com/fr/tournaments/2565103835937531903/",
-      "snippet": ") Ligue Collégiale de Sports Électroniques - Valorant - 2026-27 Organisé par LCSE Contact lcse@esportsquebec.ca Site Internet"
-    },
-    {
-      "title": "FQSE - LIGUE COLLÉGIALE DE SPORTS ÉLECTRONIQUES — …",
-      "url": "https://www.esportsquebec.ca/lcse/",
-      "snippet": "Créée en 2017 sous le nom de Ligue Cyber Espoirs (LCE), la LCSE a été officiellement lancée en janvier 2020 en collaboration avec …"
-    },
-    {
-      "title": "La FFSE et sa Ligue Régionale - LCSE",
-      "url": "https://lcse-sportentreprise.fr/la-ffse",
-      "snippet": "La Ligue Centre-Val de Loire du Sport d’Entreprise (LCSE) est la déclinaison régionale de la Fédération Française du Sport …"
-    }
-  ]
+  "sources": []
 }

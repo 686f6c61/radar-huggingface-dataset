@@ -51,5 +51,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "AFFiNE — Open-Source Knowledge Base Software",
+      "url": "https://affine.pro/",
+      "snippet": "What is AFFiNE? AFFiNE is the open-source Notion and Miro alternative — combining docs, whiteboards, databases, and AI in one …"
+    },
+    {
+      "title": "AFFiNE — Base de connaissances open source",
+      "url": "https://affine.pro/fr",
+      "snippet": "Qu'est-ce qu'AFFiNE ? AFFiNE est l'alternative open source à Notion et Miro : elle réunit documents, tableaux blancs, bases de …"
+    },
+    {
+      "title": "Affine - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Affine",
+      "snippet": "Affine may describe any of various topics concerned with connections or affinities. It is used in mathematics and applications with an …"
+    },
+    {
+      "title": "GitHub - toeverything/AFFiNE: There can be more than Notion and …",
+      "url": "https://github.com/toeverything/AFFiNE",
+      "snippet": "Many editor apps claim to be a canvas for productivity, but AFFiNE is one of the very few which allows you to put any building block …"
+    },
+    {
+      "title": "AFFiNE",
+      "url": "https://app.affine.pro/try-cloud",
+      "snippet": "There can be more than Notion and Miro. AFFiNE is a next-gen knowledge base that brings planning, sorting and creating all together."
+    }
+  ]
 }

@@ -2,96 +2,93 @@
 
 ## Resumen
 
-`shameez/thestage-whisper-large-v3-turbo-int8-ov` es una conversión no oficial a OpenVINO IR del modelo de reconocimiento automático del habla TheStage Whisper large-v3-turbo, un fine-tune de TheStage AI sobre el Whisper large-v3-turbo de OpenAI. La conversión comprime los pesos del encoder a enteros de 8 bits (INT8 simétrico, weight-only) manteniendo el decoder en FP16, lo que reduce el tamaño de descarga de 1,63 GB a 0,99 GB.
+TheStage Whisper large-v3-turbo int8 OpenVINO IR es una conversión no oficial del modelo de reconocimiento automático del habla TheStageAI/thewhisper-large-v3-turbo (fine-tune de Whisper large-v3-turbo de OpenAI) a formato OpenVINO Intermediate Representation con precisión mixta: pesos del encoder en INT8 y decoder en FP16. Lo publica el usuario shameez, no está afiliado ni respaldado por TheStage AI ni por OpenAI, y se distribuye bajo licencia CC-BY-4.0.
 
-El modelo resuelve transcripción de audio multilingüe (39 idiomas) con marcas de tiempo, en entornos Intel (CPU, GPU integrada y NPU) mediante OpenVINO y OpenVINO GenAI. Su relevancia radica en que permite ejecutar un modelo Whisper de gama alta en hardware de portátil sin GPU dedicada, con una pérdida de precisión mínima según la evaluación del autor.
+El modelo resuelve transcripción de audio multilingüe (38 idiomas, incluido español) con un peso de descarga de 0,99 GB frente a los 1,63 GB de la versión FP16, lo que facilita su despliegue en CPU y GPU Intel mediante OpenVINO y OpenVINO GenAI. Es relevante ahora porque permite ejecutar un Whisper large-v3-turbo con calidad cercana al original en hardware de consumo Intel sin necesidad de GPU dedicada, usando cuantización de pesos sin calibración (data-free).
 
-Arquitectura transformer encoder-decoder (Whisper), con encoder de 32 bloques y decoder stateful con caché KV. El contexto de audio es de 30 segundos por ventana, con pipeline de troceado para audio largo.
+La arquitectura subyacente es el transformer encoder-decoder de Whisper large-v3-turbo, con 32 bloques en el encoder y un decoder autorregresivo con caché KV. El contexto de audio de Whisper es de 30 segundos por ventana, con detección automática de idioma y soporte de timestamps.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper large-v3-turbo) |
-| Parametros totales | no disponible (repo de 1,0 GB en INT8/FP16) |
+| Arquitectura | Transformer encoder-decoder (Whisper large-v3-turbo), encoder con 32 bloques y 194 tensores de peso cuantizados a INT8 |
+| Parametros totales | no disponible (no se indica el recuento exacto; el repo pesa 1,0 GB) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 30 s de audio por ventana (pipeline long-form con VAD) |
-| Tipos de cuantizacion | INT8 simetrico weight-only en encoder (194 tensores), FP16 en decoder |
-| Idiomas soportados | 39: en, ar, bg, bn, cs, da, de, el, es, et, fa, fi, fr, hi, hr, hu, id, it, ja, ko, lt, lv, ms, mt, nl, no, pl, pt, ro, ru, sk, sl, sv, th, tl, tr, uk, vi, zh |
-| Licencia | cc-by-4.0 |
-| Formato de pesos | OpenVINO IR (`openvino_encoder_model.*`, `openvino_decoder_model.*`, tokenizer/detokenizer OpenVINO) |
+| Longitud de contexto | Ventanas de audio de 30 segundos (estándar de Whisper); no disponible el límite exacto en tokens |
+| Tipos de cuantizacion | Pesos del encoder en INT8 simétrico por canal de salida (weight-only, sin calibración); decoder en FP16; activaciones en coma flotante |
+| Idiomas soportados | 38 idiomas: en, ar, bg, bn, cs, da, de, el, es, et, fa, fi, fr, hi, hr, hu, id, it, ja, ko, lt, lv, ms, mt, nl, no, pl, pt, ro, ru, sk, sl, sv, th, tl, tr, uk, vi, zh |
+| Licencia | CC-BY-4.0 |
+| Formato de pesos | OpenVINO IR (.xml/.bin): openvino_encoder_model, openvino_decoder_model stateful, openvino_tokenizer, openvino_detokenizer |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es TheStageAI/thewhisper-large-v3-turbo (commit `6990767a4b1c15bd7d3a77ba6953236bc8acdb1d`), un fine-tune de TheStage AI sobre Whisper large-v3-turbo de OpenAI. La arquitectura es la estándar de Whisper: encoder de 32 bloques transformer con stem convolucional de 2 capas, y decoder autorregresivo stateful con caché KV. No se dispone de datos sobre el dataset de entrenamiento del fine-tune ni sobre si hubo RLHF o DPO.
+El modelo es una conversión a OpenVINO IR del fine-tune TheStageAI/thewhisper-large-v3-turbo, que a su vez parte de Whisper large-v3-turbo de OpenAI. La arquitectura es el transformer encoder-decoder estándar de Whisper: un encoder que procesa espectrogramas de audio en ventanas de 30 segundos y un decoder autorregresivo con caché KV que genera tokens de texto, timestamps y etiquetas de idioma/tarea.
 
-La conversión aplica `nncf.compress_weights` con `CompressWeightsMode.INT8_SYM`, sin calibración (data-free), simétrico y por canal de salida, usando NNCF 3.5.0 y OpenVINO 2026.4.1. Se cuantizan 194 tensores de peso: las 192 capas lineales de los 32 bloques (q_proj, k_proj, v_proj, out_proj, fc1, fc2) y las 2 convoluciones del stem. Sesgos, layer-norm y embedding posicional permanecen en FP16. Las activaciones no se cuantizan: los pesos INT8 se convierten a punto flotante dentro del grafo en tiempo de ejecución. El decoder, tokenizers y ficheros de configuración son idénticos byte a byte al repositorio FP16 de origen.
+La cuantización se realizó con `nncf.compress_weights` en modo `INT8_SYM`, sin datos de calibración (data-free), simétrica y con una escala FP16 por canal de salida. Se cuantizaron 194 tensores de peso: las 192 capas lineales de los 32 bloques del transformer (q_proj, k_proj, v_proj, out_proj, fc1, fc2) y las 2 capas convolucionales del stem de entrada. Sesgos, layer norms y el embedding posicional permanecen en FP16. Las activaciones no se cuantizaron ni calibraron: los pesos INT8 se convierten a coma flotante dentro del grafo en tiempo de ejecución. El decoder es byte-idéntico al de la versión FP16 del mismo autor. Se usaron NNCF 3.5.0 y OpenVINO 2026.4.1. No se dispone de información sobre el dataset de entrenamiento del fine-tune original ni sobre si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) multilingüe en 39 idiomas.
+- Reconocimiento automático del habla (ASR) en 38 idiomas, incluido español.
 - Detección automática de idioma (si no se especifica `language`).
-- Transcripción con marcas de tiempo por fragmento (`return_timestamps=True`).
-- Tareas de transcripción y traducción (`task="transcribe"` o traducción al inglés).
-- Decodificación greedy con fallback de temperatura en el pipeline de evaluación.
-- Pipeline long-form para audio de más de 30 s mediante VAD y troceado.
-- Ejecución en CPU, GPU integrada Intel y NPU Intel (con reparto de capas entre NPU y GPU).
-- No dispone de tool calling, capacidades de agente ni visión; es un modelo exclusivamente de audio a texto.
+- Transcripción con timestamps por fragmento (`return_timestamps=True`).
+- Modo traducción (`task="transcribe"` o `task="translate"` según la API de WhisperPipeline).
+- Procesamiento de audio mono a 16 kHz en rango [-1, 1].
+- Ejecución en CPU y GPU Intel mediante OpenVINO y OpenVINO GenAI (`WhisperPipeline`).
+- Soporte de cuantización dinámica configurable en tiempo de ejecución (`DYNAMIC_QUANTIZATION_GROUP_SIZE`).
+- No soporta tool calling, agentes, visión ni audio generativo: es exclusivamente un modelo ASR.
 
 ## Casos de uso
 
-- Transcripción de reuniones en portátil: el modelo procesa audio largo troceado con VAD y devuelve texto con timestamps, ejecutándose en la GPU integrada de un Intel Core Ultra sin GPU dedicada.
-- Subtitulado de vídeo multilingüe: genera transcripciones con marcas de tiempo y puede traducir al inglés con `task="translate"`, útil para pipelines de postproducción.
-- Actas automáticas de llamadas de atención al cliente: el soporte de 39 idiomas y la detección automática de idioma permiten procesar grabaciones de clientes internacionales sin configurar el idioma por adelantado.
-- Dictado por voz en aplicaciones de escritorio: la inferencia en CPU/NPU con OpenVINO GenAI permite integrar ASR local sin enviar audio a la nube, relevante por privacidad.
-- Indexación y búsqueda de archivos de audio: transcripción masiva de un archivo de grabaciones para alimentar un motor de búsqueda textual, aprovechando el pipeline long-form con decodificación de 4 fragmentos en paralelo.
-- Accesibilidad en tiempo casi real: generación de subtítulos en directo en equipos Intel de gama portátil, con latencia reducida gracias a la compresión INT8 del encoder.
-- Procesamiento en el borde (edge): despliegue en dispositivos con NPU Intel AI Boost, repartiendo capas del encoder entre NPU y GPU para equilibrar carga.
+- Transcripción de reuniones y videollamadas: el modelo procesa audio en ventanas de 30 segundos con timestamps, adecuado para generar actas con marcas temporales en entornos corporativos con hardware Intel.
+- Subtitulado automático multilingüe: con 38 idiomas y detección automática, puede generar subtítulos SRT/VTT para vídeo en español, inglés, francés, alemán, etc., ejecutándose en CPU sin GPU dedicada.
+- Atención al cliente con análisis de llamadas: transcripción de grabaciones telefónicas para extraer texto indexable y alimentar sistemas de búsqueda o análisis de calidad.
+- Accesibilidad y dictado en aplicaciones de escritorio: al caber en 0,99 GB y ejecutarse en CPU Intel, es viable integrarlo en aplicaciones locales de dictado o lectura de notas de voz.
+- Pipeline de transcripción en servidores sin GPU: el formato OpenVINO IR con encoder INT8 reduce el peso a la mitad, permitiendo desplegar en servidores Intel Xeon con menor huella de memoria.
+- Investigación en ASR multilingüe: base cuantizada para experimentar con fine-tuning ligero o comparar impacto de la cuantización INT8 en el encoder frente al modelo FP16.
+- Procesamiento por lotes de archivos de audio: integrable en scripts con `openvino_genai.WhisperPipeline` para transcribir carpetas completas de audio en local.
 
 ## Benchmarks y rendimiento
 
-La model card describe una evaluación comparativa entre el modelo FP16 y esta versión INT8 en el mismo pipeline long-form (OpenVINO 2026.4.1 C++ runtime, troceado de 30 s con VAD, 4 fragmentos en paralelo, greedy con fallback de temperatura, cuantización dinámica desactivada). El hardware fue un portátil con Intel Core Ultra 7 165U (Intel Graphics Xe-LPG de 64 EU sin XMX, NPU 3720). Se probaron dos ubicaciones del encoder: GPU completa y reparto NPU (capas 0-23) + GPU (capas 24-31). El audio de test proviene del AMI Meeting Corpus.
-
-Los resultados numéricos de esa evaluación (WER, latencia) no aparecen completos en la información proporcionada, por lo que no se reproducen cifras.
-
-No se han publicado resultados de benchmarks estándar (p. ej. LibriSpeech WER, Common Voice) en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Tamaño en disco: 0,99 GB (frente a 1,63 GB de la versión FP16).
-- VRAM/RAM estimada: no disponible de forma explícita; el repo ocupa ~1 GB, por lo que la inferencia cabe holgadamente en memoria de GPU integrada o en RAM de sistema.
-- GPU recomendadas: GPU integrada Intel (Xe-LPG) y NPU Intel AI Boost; el autor verificó ejecución en GPU y CPU con OpenVINO GenAI 2026.5.1. No se mencionan A100, H100 ni RTX 4090.
-- Cabe en hardware consumer: sí, en portátiles con Intel Core Ultra (CPU, iGPU y NPU).
-- Opciones de despliegue: OpenVINO y OpenVINO GenAI (`WhisperPipeline`); también carga directa con OpenVINO. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Ajuste de ejecución importante: fijar `DYNAMIC_QUANTIZATION_GROUP_SIZE="0"` al compilar para reproducir los resultados medidos (desactiva la cuantización dinámica de activaciones).
-- Latencia y throughput: no disponibles en cifras en la información proporcionada.
+- VRAM/RAM estimada: el repositorio ocupa 1,0 GB en disco (0,64 GB encoder INT8 + 0,34 GB decoder FP16 + 8,4 MB tokenizers y configs). En ejecución, el consumo de memoria es del orden de 1-2 GB, aunque no se publican cifras exactas.
+- GPU recomendadas: GPU Intel integradas o dedicadas (Arc) mediante OpenVINO; también CPU Intel. No se mencionan GPU NVIDIA en la documentación.
+- Cabe en hardware de consumo: sí, en CPU Intel y GPU Intel Arc; no requiere GPU dedicada de gama alta.
+- Opciones de despliegue: OpenVINO y OpenVINO GenAI (`WhisperPipeline`), verificado con OpenVINO GenAI 2026.5.1 en GPU y CPU. No se mencionan vLLM, llama.cpp, Ollama ni TGI (son para LLM, no aplican a Whisper).
+- Latencia y throughput: no disponibles; no se publican mediciones.
+- Ajuste importante: para reproducir el comportamiento medido por el autor, hay que compilar con `DYNAMIC_QUANTIZATION_GROUP_SIZE="0"` para desactivar la cuantización dinámica de activaciones. Los resultados con cuantización dinámica activada no se midieron.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto audio | Idiomas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| shameez/thestage-whisper-large-v3-turbo-int8-ov | no disponible | 30 s/ventana | 39 | cc-by-4.0 | OpenVINO IR (INT8 encoder, FP16 decoder) | ~0,99 GB, orientado a Intel CPU/GPU/NPU |
-| shameez/thestage-whisper-large-v3-turbo-ov | no disponible | 30 s/ventana | 39 | cc-by-4.0 | OpenVINO IR (FP16) | ~1,63 GB, versión FP16 de origen |
-| TheStageAI/thewhisper-large-v3-turbo | no disponible | 30 s/ventana | no disponible | no disponible | no disponible | Modelo base del fine-tune |
-| Whisper large-v3-turbo (OpenAI) | no disponible | 30 s/ventana | 99 (large-v3) | no disponible en la info | no disponible | Referencia original de la arquitectura |
+| Modelo | Parametros | Contexto audio | Idiomas | Licencia | Formato |
+|---|---|---|---|---|---|
+| shameez/thestage-whisper-large-v3-turbo-int8-ov | no disponible (repo 1,0 GB) | 30 s | 38 | CC-BY-4.0 | OpenVINO IR (INT8 encoder + FP16 decoder) |
+| shameez/thestage-whisper-large-v3-turbo-ov | no disponible (repo 1,63 GB) | 30 s | 38 | CC-BY-4.0 | OpenVINO IR (FP16) |
+| TheStageAI/thewhisper-large-v3-turbo | no disponible | 30 s | 38 | no disponible en la información | safetensors (modelo base) |
+| openai/whisper-large-v3-turbo | 809 M (dato público de OpenAI, no en la información) | 30 s | ~99 | MIT (dato público, no en la información) | safetensors |
 
-Los datos de parámetros y benchmarks de los modelos comparables no están disponibles en la información proporcionada.
+La ventaja principal frente a la versión FP16 del mismo autor es el tamaño (0,99 GB frente a 1,63 GB) manteniendo el decoder idéntico. Frente al modelo base de TheStage AI, esta versión está lista para inferencia en OpenVINO sin conversión adicional. No hay datos de benchmarks comparativos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
 - Conversión no oficial: no está afiliada ni respaldada por TheStage AI ni por OpenAI.
-- La cuantización INT8 es weight-only y data-free (sin calibración con audio); no se han medido resultados con cuantización dinámica de activaciones activada, por lo que el comportamiento por defecto de OpenVINO puede diferir del evaluado.
-- El decoder permanece en FP16, de modo que el ahorro de memoria se concentra en el encoder.
-- Ventana de audio de 30 s por fragmento; el audio largo depende del pipeline de troceado con VAD, que puede introducir errores en fronteras de segmento.
-- Riesgo de alucinación típico de Whisper en audio con ruido, silencios o música; la model card menciona la restauración de `suppress_tokens` para mitigar tokens anómalos.
-- Licencia CC-BY-4.0: permite uso comercial con atribución; revisar obligaciones de atribución en producción.
-- Solo audio a texto: no soporta otras modalidades ni tool calling.
-- No se han publicado cifras de WER ni latencia completas en la información disponible; validar en el dominio objetivo antes de producción.
-- Dependencia de versiones concretas: NNCF 3.5.0 y OpenVINO 2026.4.1 para la conversión; verificado con OpenVINO GenAI 2026.5.1.
+- Precisión mixta, no completamente 8-bit: solo el encoder está en INT8; el decoder sigue en FP16. El nombre "int8" puede inducir a error.
+- Cuantización data-free sin calibración: no se ha verificado el impacto exacto en la precisión de transcripción frente al modelo FP16.
+- La cuantización dinámica de activaciones está activada por defecto en OpenVINO en CPU y GPU Intel; si no se desactiva con `DYNAMIC_QUANTIZATION_GROUP_SIZE="0"`, el comportamiento difiere del medido y no está documentado.
+- Riesgo de alucinación típico de Whisper en audio con ruido, silencios largos o idiomas poco representados.
+- Ventana de audio limitada a 30 segundos por fragmento; audios más largos requieren segmentación.
+- Licencia CC-BY-4.0: permite uso comercial pero exige atribución.
+- Solo ASR: no genera texto libre, no soporta tool calling ni razonamiento.
+- Soporte de hardware limitado a OpenVINO (Intel CPU/GPU); no hay pesos GGUF ni safetensors en este repositorio.
+- El autor no publica mediciones de latencia, throughput ni benchmarks de precisión.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/shameez/thestage-whisper-large-v3-turbo-int8-ov
-- Versión FP16 de origen: https://huggingface.co/shameez/thestage-whisper-large-v3-turbo-ov
-- Modelo base: https://huggingface.co/TheStageAI/thewhisper-large-v3-turbo
-- AMI Meeting Corpus (audio de evaluación): https://huggingface.co/datasets/ami (referencia citada en la model card)
+- Repositorio Hugging Face: https://huggingface.co/shameez/thestage-whisper-large-v3-turbo-int8-ov
+- Versión FP16 del mismo autor: https://huggingface.co/shameez/thestage-whisper-large-v3-turbo-ov
+- Modelo base (TheStage AI): https://huggingface.co/TheStageAI/thewhisper-large-v3-turbo
+- OpenVINO GenAI (documentación de la librería usada): no disponible en la información proporcionada
+- Paper de Whisper (OpenAI): no disponible en la información proporcionada

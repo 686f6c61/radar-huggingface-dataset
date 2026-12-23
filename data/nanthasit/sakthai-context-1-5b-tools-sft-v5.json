@@ -5,7 +5,7 @@
   "author": "Nanthasit",
   "url": "https://huggingface.co/Nanthasit/sakthai-context-1.5b-tools-sft-v5",
   "created_at": "2026-12-19T23:43:43.000Z",
-  "updated_at": "2026-12-21T21:37:24.000Z",
+  "updated_at": "2026-12-22T21:15:32.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -36,7 +36,7 @@
     "model-index",
     "region:us"
   ],
-  "likes": 1,
+  "likes": 2,
   "downloads_30d": 138,
   "trending_score": 0,
   "parameters": null,
@@ -56,6 +56,43 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Tool Calling",
+      "dataset": "SakThai Bench v2",
+      "metric": "Overall Selection",
+      "value": 88.4
+    },
+    {
+      "task": "Tool Calling",
+      "dataset": "SakThai Bench v2",
+      "metric": "Overall Strict",
+      "value": 31.3
+    },
+    {
+      "task": "Tool Calling",
+      "dataset": "SakThai Bench v2",
+      "metric": "Held-Out Tools (n=41)",
+      "value": 78
+    },
+    {
+      "task": "Tool Calling",
+      "dataset": "Official BFCL v3 (n=1240)",
+      "metric": "BFCL v3 Non-Live Selection",
+      "value": 89.62
+    },
+    {
+      "task": "Tool Calling",
+      "dataset": "Official BFCL v3 (n=1240)",
+      "metric": "BFCL v3 Non-Live AST",
+      "value": 59.56
+    },
+    {
+      "task": "Tool Calling",
+      "dataset": "Official BFCL v3 (n=1240)",
+      "metric": "BFCL v3 Overall AST",
+      "value": 61.21
+    }
+  ],
   "sources": []
 }

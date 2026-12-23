@@ -2,121 +2,104 @@
 
 ## Resumen
 
-Qwen3.5-4B-ja-receipt es un ajuste fino (fine-tune) del modelo multimodal Qwen/Qwen3.5-4B, desarrollado por Oneiron (usuario `oneiron-dev`), especializado en la extraccion de informacion estructurada de recibos y facturas japoneses directamente desde la imagen. El modelo convierte una fotografia de un ticket de compra o factura en JSON estricto con campos como emisor, numero de registro fiscal (T-number), fecha, total, impuestos desglosados por tipo (10% y 8%) y lineas de detalle, sin necesidad de un motor OCR separado.
+Qwen3.5-4B-ja-receipt es un fine-tune del modelo base Qwen/Qwen3.5-4B desarrollado por oneiron-dev, especializado en la extracción de campos estructurados (OCR y key information extraction) de recibos y facturas japoneses, devolviendo directamente JSON sin necesidad de un pipeline OCR separado. El modelo recibe una fotografía del recibo y emite un objeto JSON con campos como emisor, fecha, total, impuesto, desglose de tipos impositivos (10 % y 8 %) e ítems.
 
-Se distribuye como un checkpoint fusionado en BF16 con licencia Apache-2.0 y 4.539.265.536 parametros, lo que lo situa en el rango de 4B y permite ejecutarlo en GPUs de consumo de 8-12 GB o en lotes sobre una RTX 4090 de 24 GB. La version v2 anade dos componentes de produccion: un calibrador estadistico (conformal prediction / Learn-Then-Test) que emite marcas por campo de `sure`/`not_sure` con garantias de error, y un borrador especulativo (drafter) emparejado que acelera la decodificacion.
+El modelo está pensado para document AI en japonés, con 4.539.265.536 parámetros totales en formato safetensors (repo de 9,1 GB) y licencia Apache 2.0. Su principal valor diferencial es que incluye un calibrador de predicción conformal que clasifica cada campo extraído como "seguro" o "no seguro", lo que permite construir flujos de revisión humana selectiva en producción.
 
-Su relevancia actual radica en que aborda una tarea concreta de document AI (key information extraction sobre documentos japoneses) con un modelo compacto y abierto, reportando mejoras medibles frente al modelo base en exactitud de campos criticos y en velocidad de inferencia, con cifras auditadas sobre particiones disjuntas por cadena comercial.
+La model card advierte de forma explícita de que el modelo no lee los números de registro de factura (T-numbers) y de que el campo más débil es el nombre del emisor (acierto exacto del 51,8 % en el conjunto de test), por lo que recomienda revisión humana de ese campo y remite a un modelo más reciente (LightOnOCR-3-4B-ja-receipt) para facturas con T-numbers.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (VLM), familia Qwen3.5; detalles internos no disponibles |
+| Arquitectura | Qwen3.5 híbrida con Gated DeltaNet (según notas de la model card sobre vLLM) |
 | Parametros totales | 4.539.265.536 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (checkpoint publicado); cuantizaciones adicionales no disponibles |
-| Idiomas soportados | japones (ja), ingles (en) |
-| Licencia | Apache-2.0 |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (el ejemplo de despliegue usa `--max-model-len 8192`) |
+| Tipos de cuantizacion | no disponible (el ejemplo usa `bfloat16`) |
+| Idiomas soportados | ja, en |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune fusionado en BF16 de Qwen/Qwen3.5-4B, un modelo de vision-lenguaje (VLM) de la familia Qwen3.5. La tarea objetivo es key information extraction (KIE) sobre imagenes de recibos y facturas japoneses, con salida en JSON estricto que incluye los campos `issuer`, `t_number`, `date`, `total`, `tax`, `taxable_10`, `tax_10`, `taxable_8`, `tax_8` e `items`. El modelo procesa la imagen y emite el JSON en una sola pasada, sin pipeline OCR intermedio.
+El modelo parte de Qwen/Qwen3.5-4B, un modelo de la familia Qwen3.5 que, según las notas de despliegue incluidas en la model card, emplea una arquitectura híbrida con Gated DeltaNet. Se trata de un fine-tune orientado a visión-lenguaje (VLM) para lectura de documentos: la model card indica que el modelo procesa imágenes de recibos y emite JSON estructurado sin etapa OCR intermedia, y el despliegue con vLLM utiliza `--limit-mm-per-prompt '{"image":1}'`, lo que confirma soporte multimodal de entrada de imagen.
 
-El entrenamiento emplea los conjuntos `llm-jp/jawildtext` y `raihan-js/invoice-check-jp`. Las evaluaciones se realizan sobre particiones disjuntas por cadena comercial (chain-disjoint), lo que evita fuga de informacion entre entrenamiento y test. La version v2 no modifica los pesos, sino que anade dos piezas: un calibrador en Python puro (`receipt_calibrator_v1.json` + `calibrate_receipt.py`) ajustado exclusivamente sobre la particion TRAIN, que aplica Learn-Then-Test (LTT) para fijar umbrales de cobertura con presupuesto de error; y un borrador especulativo emparejado (MMFlash) para decodificacion especulativa. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se empleo RLHF o DPO.
+Los datasets citados en las etiquetas del modelo son `llm-jp/jawildtext` (corpus japonés) y `raihan-js/invoice-check-jp` (facturas japonesas). La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO; esos datos no están disponibles. Como innovación destacable, el repositorio incluye un calibrador de predicción conformal (`calibrate_receipt.py`) con tres niveles de exigencia, pensado para marcar cada campo extraído como fiable o no fiable a partir de los logprobs de la respuesta. También se menciona un drafter especulativo complementario (Qwen3.5-4B-ja-receipt-MMFlash) que acelera la decodificación.
 
 ## Capacidades
 
-- Extraccion de informacion estructurada desde imagenes de recibos y facturas japoneses, con salida en JSON estricto.
-- Reconocimiento de campos fiscales japoneses: numero de registro (T-number), desglose de impuestos al 10% y al 8%, bases imponibles y lineas de detalle.
-- Procesamiento de imagen a texto en una sola pasada (sin OCR externo).
-- Decodificacion con esquema JSON estricto (strict JSON schema decoding).
-- Emision de marcas calibradas `sure`/`not_sure` por campo, con garantias de cobertura y error basadas en LTT.
-- Soporte de decodificacion especulativa mediante el drafter MMFlash emparejado.
-- Capacidades multilingues limitadas a japones e ingles.
-- Soporte de tool calling, agentes o modo thinking: no disponible en la informacion proporcionada.
+- Extracción de campos de recibos japoneses a JSON: emisor, fecha (YYYY-MM-DD), total, impuesto, base e impuesto al 10 % y al 8 %, e ítems con nombre, precio y cantidad.
+- Procesamiento directo de imagen a JSON (VLM), sin pipeline OCR separado.
+- Salida restringida a un esquema JSON definido en el prompt, con soporte de valores nulos cuando un campo no aparece impreso.
+- Calibración de confianza por campo mediante predicción conformal, con tres niveles de ajuste (el recomendado es `alpha_01pct`).
+- Capacidad multilingüe limitada a japonés e inglés (etiquetas `ja`, `en`).
+- Compatible con servidores OpenAI-style vía vLLM, incluyendo retorno de `logprobs` y `top_logprobs` necesarios para el calibrador.
+- No soporta la lectura de números de registro de factura (T-numbers) de forma fiable, según la propia model card.
 
 ## Casos de uso
 
-- Digitalizacion de tickets de compra en comercio minorista: el modelo toma la foto del recibo y devuelve JSON con total, impuestos y lineas, apto para conciliacion contable automatica sin OCR intermedio.
-- Automatizacion de gastos de empresa (expense management): procesamiento por lotes de facturas japonesas con desglose de impuestos al 10% y 8%, integrable en un flujo de aprobacion donde las marcas `sure`/`not_sure` dirigen los casos dudosos a revision humana.
-- Contabilidad y cumplimiento fiscal en Japon: extraccion del T-number y de las bases imponibles para declaraciones, con gating calibrado que limita la tasa de error aceptada a un presupuesto configurable.
-- Procesamiento masivo en GPU de consumo: con 4B parametros y BF16, cabe en GPUs de 8-12 GB y procesa lotes sobre una RTX 4090, adecuado para pequenas y medianas empresas sin infraestructura dedicada.
-- Servicio de extraccion como API interna: el calibrador y el drafter permiten desplegar un endpoint con throughput de 4,57 rec/s en lote (c=16) y 1,62 rec/s en flujo unico con decodificacion especulativa, segun las cifras reportadas.
-- Auditoria y control de calidad documental: las marcas por campo con cobertura garantizada permiten construir pipelines que aceptan automaticamente un porcentaje controlado de campos y derivan el resto a verificacion.
-- Investigacion en document AI: punto de partida abierto (Apache-2.0) para experimentar con calibracion conformal y decodificacion especulativa sobre tareas KIE.
+- Automatización de contabilidad de gastos: el modelo convierte fotografías de recibos de comercios japoneses en registros JSON con fecha, total e impuesto, listos para volcar en un ERP o sistema de reembolso. El calibrador permite enrutar automáticamente los campos marcados como "no seguros" a revisión humana.
+- Procesamiento por lotes de archivo documental: con vLLM y lotes de 16, el modelo procesa unas 3,13 imágenes por segundo en una RTX 4090, adecuado para digitalizar lotes de cientos o miles de recibos históricos.
+- Verificación de gastos en viajes de empresa: extracción del importe total y desglose impositivo (10 % y 8 %) para validar políticas de gasto, con el campo emisor sujeto a revisión manual por su menor fiabilidad.
+- Extracción de ítems para analítica de compra: la salida incluye lista de `{name, price, qty}`, útil para estudios de consumo o control de inventario a partir de tickets de comercio minorista.
+- Flujos de revisión humana selectiva: usando `alpha_01pct`, el 34,6 % de los campos se marcan como seguros con solo un 0,6 % de error entre ellos, lo que permite priorizar la carga de revisión sobre el resto.
+- Integración en pipelines de document AI con vLLM: el modelo se sirve con la API compatible con OpenAI y un cliente Python que puntúa la respuesta con el calibrador incluido, encajando en arquitecturas de microservicios existentes.
+- Aceleración de lectura en tiempo real con drafter especulativo: combinado con Qwen3.5-4B-ja-receipt-MMFlash, el tiempo por recibo individual baja de unos 2 segundos a aproximadamente tres veces menos manteniendo la precisión.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor en la ejecucion `JO-108c-qwen35-4b-ja-receipt-heldout` sobre una RTX 4090 con vLLM en BF16, decodificacion greedy y esquema JSON identico:
-
-| Benchmark | Metrica | Resultado |
-|---|---|---|
-| JaWildText receipt_kie TEST (n=500, chain-disjoint) | Exact match de todos los campos criticos (issuer, date, total, tax) | 48,8% (244/500) |
-| JaWildText DEV (n=100) | Exact match de campos criticos, modelo base zero-shot | 43,0% (43/100) |
-| JaWildText DEV (n=100) | Exact match de campos criticos, fine-tune | 52,0% (52/100), +9,0 pp |
-| BizDocVQA invoice (n=114, held-out) | Exact match de campos criticos (date, t_number, taxable_10, taxable_8) | 0,9% (1/114) |
-
-Rendimiento y calibracion (run `JO-139b-q4b-mmflash-calibrator-heldout`, RTX 4090):
+Resultados publicados en la model card sobre el conjunto de test de JaWildText (500 recibos):
 
 | Metrica | Valor |
 |---|---|
-| Throughput DEV, c=16, BF16 (media de 2 rondas) | 3,13 rec/s (VRAM pico 19,44 GiB) |
-| Throughput TEST, c=16, una pasada | 3,53 rec/s |
-| Throughput DEV, c=1 (16 de 100 recibos) | 0,57 rec/s |
-| AUROC a nivel de documento (single_pass_plv) | 0,7523 (frente a 0,7242 con prob minima bruta) |
-| AUROC a nivel de campo | 0,9289 (frente a 0,9272) |
-| Cobertura de campos con umbral LTT 1% | 34,6% (error empirico 0,6%, 4 errores en 689 slots) |
-| Cobertura con umbral LTT 5% | 87,3% (error empirico 6,4%, fuera de presupuesto en TEST) |
-| Cobertura con umbral LTT 10% | 89,8% (error empirico 7,3%, dentro de presupuesto) |
+| Fecha correcta | 98,2 % |
+| Total correcto | 98,6 % |
+| Impuesto correcto | 95,9 % |
+| Nombre del emisor correcto (coincidencia exacta) | 51,8 % |
+| Los cuatro campos clave correctos a la vez | 48,8 % |
 
-Con el drafter MMFlash (solo sobre recibos JaWildText):
+En el conjunto de desarrollo (100 recibos), el modelo base Qwen3.5 4B acertó los cuatro campos clave en 43 casos frente a 52 del fine-tune. En velocidad, con vLLM BF16 y lotes de 16 en una RTX 4090, el modelo base procesó 2,25 recibos por segundo y este fine-tune 3,13 recibos por segundo (media de dos rondas para el fine-tune).
 
-| Metrica | Sin drafter | Con drafter |
-|---|---|---|
-| c=1, BF16, 30 de 500 TEST | 0,55 rec/s (mediana de 3 rondas) | 1,62 rec/s (2,96x) |
-| c=16, 500 TEST, top_logprobs=5 | 3,11 rec/s (mediana de 3 rondas) | 4,57 rec/s (1,47x) |
-| Exactitud TEST (n=500) | 48,8% | 48,8% (McNemar p=1,0000) |
+Calibrador conformal: con el ajuste estricto `alpha_01pct`, el 34,6 % de los campos se marcaron como seguros y solo el 0,6 % de esos campos seguros resultaron erróneos. La model card advierte de que el ajuste intermedio dejó pasar más errores de los prometidos en cadenas de tiendas no vistas en entrenamiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada: BF16 requiere aproximadamente 9 GB solo para pesos; el autor indica que cabe en GPUs de 8-12 GB y que el despliegue en lote sobre RTX 4090 registra un pico de 19,44 GiB.
-- GPU recomendadas: RTX 4090 (24 GB) para lotes; GPUs de 8-12 GB para inferencia individual.
-- Cabe en GPU de consumo: si, en el rango de 8-12 GB segun el autor.
-- Opciones de despliegue: vLLM en BF16 (stack usado en las mediciones); otras opciones como llama.cpp, Ollama o TGI no estan confirmadas en la informacion disponible.
-- Latencia y throughput: 3,13 rec/s en lote (c=16) y 0,57 rec/s en flujo unico sin drafter; 1,62 rec/s en flujo unico y 4,57 rec/s en lote con el drafter MMFlash.
+- VRAM estimada: el modelo se ejecutó en una única RTX 4090 de 24 GB con vLLM en `bfloat16` y `--gpu-memory-utilization 0.85`; con 4.539 millones de parámetros en BF16, los pesos ocupan aproximadamente 9 GB, por lo que cabe holgadamente en GPU de 16-24 GB.
+- GPU recomendadas: RTX 4090 (probado por el autor), A100, H100 y GPUs de 24 GB o superiores en general.
+- Cabe en GPU de consumo: sí, en RTX 4090 y previsiblemente en GPUs de 16 GB o más con cuantización (no se documentan cuantizaciones específicas en la información disponible).
+- Opciones de despliegue: vLLM (comando de ejemplo incluido en la model card, con `--dtype bfloat16 --max-model-len 8192 --limit-mm-per-prompt '{"image":1}'`); no se mencionan llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: unos 3,13 recibos por segundo en lotes de 16 en RTX 4090; aproximadamente 2 segundos por recibo en modo individual; con el drafter MMFlash, unas tres veces más rápido en modo individual a la misma precisión.
+- Nota de despliegue: en vLLM 0.31 debe desactivarse la decodificación especulativa `ngram` para modelos Qwen3.5.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque | Exactitud reportada |
+| Modelo | Parametros | Contexto | Rendimiento en recibos JP | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-4B-ja-receipt (este) | 4,54B | no disponible | Apache-2.0 | VLM KIE recibos japoneses | 48,8% TEST (campos criticos) |
-| Qwen/Qwen3.5-4B (base) | 4B (aprox.) | no disponible | Apache-2.0 | VLM generalista | 43,0% DEV zero-shot |
-| Qwen3.5-4B-ja-receipt-MMFlash | no disponible | no disponible | no disponible | Drafter especulativo emparejado | Mantiene 48,8% con 1,47x-2,96x velocidad |
+| oneiron-dev/Qwen3.5-4B-ja-receipt | 4,54 B | no disponible (ejemplo con 8192) | Total 98,6 %, fecha 98,2 %, impuesto 95,9 %, emisor 51,8 % | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3.5-4B (base) | ~4 B | no disponible | Cuatro campos clave correctos en 43/100 (dev) frente a 52/100 del fine-tune | no disponible en la información | Hugging Face |
+| oneiron-dev/LightOnOCR-3-4B-ja-receipt | no disponible | no disponible | Lee facturas con T-numbers y al menos igual en recibos, según la model card | no disponible en la información | Hugging Face |
 
-No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
+La model card no incluye una comparativa sistemática con otros modelos OCR japoneses de terceros; los únicos puntos de comparación documentados son el modelo base y el modelo hermano LightOnOCR-3-4B-ja-receipt.
 
 ## Limitaciones y advertencias
 
-- Rendimiento bajo en facturas BizDocVQA: 0,9% de exact match en campos criticos (1/114), con problemas especificos en el campo `t_number`; el modelo esta optimizado para recibos minoristas, no para facturas genericas.
-- El umbral LTT al 5% queda fuera de presupuesto en TEST (error empirico 6,4% frente al 5% objetivo), por lo que no debe asumirse esa garantia en produccion.
-- La mejora de exactitud frente al modelo base se mide en DEV (n=100); el dato de TEST es absoluto (48,8%) sin comparacion directa con el base en esa particion.
-- Cobertura limitada con umbral estricto del 1%: solo el 34,6% de los campos se aceptan automaticamente, lo que implica alta tasa de derivacion a revision.
-- El drafter MMFlash solo se midio sobre recibos JaWildText, no sobre facturas BizDocVQA.
-- Idiomas limitados a japones e ingles; no se garantiza comportamiento en otros idiomas.
-- Riesgo de alucinacion en campos no visibles o en documentos con logotipos estilizados; el autor remite a una pipeline multi-etapa OCR + verificador para mayor exactitud en nombres de comercio.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Licencia Apache-2.0 permite uso comercial, pero deben respetarse las condiciones de los datasets de entrenamiento subyacentes.
+- El campo emisor (nombre de tienda y sucursal) es poco fiable: solo un 51,8 % de coincidencia exacta en el conjunto de test; la model card recomienda revisión humana de ese campo.
+- No lee números de registro de factura (T-numbers); para facturas con T-numbers el autor remite a LightOnOCR-3-4B-ja-receipt.
+- El calibrador conformal no garantiza sus tasas de error en cadenas de tiendas no vistas en entrenamiento con el ajuste intermedio; se recomienda el ajuste estricto `alpha_01pct`.
+- Riesgo de alucinación en campos ausentes: el esquema admite `null`, pero no se documentan tasas de falsos positivos en campos no impresos.
+- Sesgos específicos de dominio: entrenado sobre corpus japoneses (JaWildText, invoice-check-jp), por lo que su comportamiento fuera de recibos japoneses de comercio minorista no está caracterizado.
+- Idiomas limitados a japonés e inglés; no se documenta soporte para otras lenguas.
+- En vLLM 0.31, la decodificación especulativa `ngram` debe permanecer desactivada para modelos Qwen3.5, lo que afecta a configuraciones de producción.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3.5-4B, no detalladas en la información disponible.
+- El repositorio ocupa 9,1 GB, lo que debe tenerse en cuenta en entornos con almacenamiento limitado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/oneiron-dev/Qwen3.5-4B-ja-receipt
-- Drafter especulativo MMFlash: https://huggingface.co/oneiron-dev/Qwen3.5-4B-ja-receipt-MMFlash
-- Arbol tecnologico ja-ocr: https://huggingface.co/datasets/oneiron-dev/ja-ocr-tech-tree
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Dataset JaWildText: https://huggingface.co/datasets/llm-jp/jawildtext
-- Dataset invoice-check-jp: https://huggingface.co/datasets/raihan-js/invoice-check-jp
-- Dataset BizDocVQA: https://huggingface.co/datasets/icoxfog417/biz-doc-vqa
-- Sitio del autor: https://oneiron.dev
+- Modelo hermano para facturas con T-numbers: https://huggingface.co/oneiron-dev/LightOnOCR-3-4B-ja-receipt
+- Drafter especulativo: https://huggingface.co/oneiron-dev/Qwen3.5-4B-ja-receipt-MMFlash
+- Metadatos de la release en JSON: https://huggingface.co/oneiron-dev/Qwen3.5-4B-ja-receipt/resolve/main/oneiron-release.json
+- Dataset JaWildText: llm-jp/jawildtext (referenciado en la model card, sin URL directa en la información disponible)
+- Dataset invoice-check-jp: raihan-js/invoice-check-jp (referenciado en la model card, sin URL directa en la información disponible)

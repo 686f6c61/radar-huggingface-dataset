@@ -1,0 +1,40 @@
+{
+  "schema": 2,
+  "id": "AMAImediacom/Mel-Band-RoFormer-MLX-fp16",
+  "slug": "amaimediacom-mel-band-roformer-mlx-fp16",
+  "author": "AMAImediacom",
+  "url": "https://huggingface.co/AMAImediacom/Mel-Band-RoFormer-MLX-fp16",
+  "created_at": "2026-12-22T22:34:37.000Z",
+  "updated_at": "2026-12-22T22:52:15.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "mlx",
+  "languages": [],
+  "tags": [
+    "mlx",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 456482755,
+  "storage_human": "456 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "mlx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

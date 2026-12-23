@@ -2,69 +2,67 @@
 
 ## Resumen
 
-`sv-decision-qwen35-4b` es un adaptador LoRA en sueco desarrollado por NAISS (National Academic Infrastructure for Supercomputing in Sweden) sobre el modelo base `Qwen/Qwen3.5-4B`. No es un modelo generativo generalista, sino un clasificador de decisiones administrativas calibrado: dado un expediente y una pregunta de opción múltiple, devuelve la letra de la alternativa más probable junto con una probabilidad calibrada que permite abstenerse y escalar el caso a un nivel superior o a un humano.
+`naiss-se/sv-decision-qwen35-4b` (tambien referenciado en la model card como `ting-qwen35-4b-v1`) es un adaptador LoRA de rango 32 sobre el modelo base `Qwen/Qwen3.5-4B`, desarrollado por NAISS (National Academic Infrastructure for Supercomputing in Sweden) y entrenado en el supercomputador Berzelius de la Universidad de Linkoping. Su proposito no es la generacion de texto abierta, sino la clasificacion de decisiones administrativas suecas con probabilidades calibradas: dado un estado de expediente y una pregunta con opciones, devuelve una eleccion etiquetada con una distribucion de probabilidad fiable.
 
-Su relevancia radica en el enfoque de calibración: el adaptador reduce el Expected Calibration Error (ECE) de 0,0827 (zero-shot del modelo base) a 0,0104, y eleva la precisión held-out del 62,46 % al 95,16 % en `SwedishDecisionBench v1`. Está entrenado sobre 43.971 preguntas de decisión administrativa sueca de cinco agencias públicas, con filtrado de cumplimiento normativo (excluye `jo_tillsyn`, `COURTS` y datos personales).
+El modelo resuelve un problema concreto de administracion publica: la necesidad de modelos que no solo acierten, sino que sepan cuando no saben, para poder derivar casos ambiguos a revisores humanos. Para ello combina entrenamiento con perdida conjunta de entropia cruzada y Brier, escalado de temperatura en el conjunto de desarrollo y un umbral de abstencion conformal. Con 43.971 preguntas de decision filtradas por cumplimiento de cinco agencias publicas suecas, alcanza un 95,16 % de exactitud en held-out frente al 62,46 % del modelo base en zero-shot, con un ECE de 0,0104.
 
-Forma parte de una pila soberana sueca compuesta por un encoder de embeddings (`sv-embed-saga-v2`), una cascada conformal de tres niveles y modelos de lenguaje post-entrenados (*Hemma*), orientada a despliegue on-premise en el sector público sin exposición a API externas.
+Es relevante ahora porque ocupa el puesto numero 2 en el ranking standalone de `SwedishDecisionBench v1` (23 modelos) con una puntuacion SDB de 94,30, y porque su formato de adaptador LoRA de 82 MB permite despliegue en portatil o en infraestructura propia sin exposicion a APIs externas. La licencia Apache-2.0 lo hace utilizable comercialmente, a diferencia de alternativas de mayor tamano del mismo ecosistema.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only `Qwen/Qwen3.5-4B`; rango r=32, alpha=64 |
-| Parametros totales | No disponible (adaptador de 82 MB; el modelo base tiene 4B) |
+| Arquitectura | Adaptador LoRA (r=32, alpha=64) sobre transformer Qwen3.5-4B |
+| Parametros totales | No disponible (modelo base 4B; adaptador LoRA de 82 MB) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la model card; el ejemplo de inferencia trunca a 2048 tokens |
-| Tipos de cuantizacion | No disponible (entrenamiento e inferencia de ejemplo en BF16) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (entrenado en BF16; la cuantizacion depende del modelo base) |
 | Idiomas soportados | Sueco (sv) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (adaptador PEFT/LoRA); tamano del repo 0,1 GB |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA de rango 32 y alpha 64 entrenado en BF16 sobre el modelo base `Qwen/Qwen3.5-4B`, que actúa como backbone congelado. El entrenamiento se realizó en el supercomputador Berzelius de la Universidad de Linköping, financiado por la Knut and Alice Wallenberg Foundation (KAW) y operado por NAISS.
+El modelo es un adaptador LoRA de rango 32 y alpha 64 montado sobre `Qwen/Qwen3.5-4B`, un transformer denso de 4.000 millones de parametros. El adaptador anade 82 MB de pesos entrenables, lo que permite reutilizar el modelo base sin duplicar su huella en disco ni en memoria. El entrenamiento se realizo en BF16 sobre 43.971 preguntas de decision administrativa sueca, filtradas por cumplimiento y procedentes de cinco agencias publicas, excluyendo explicitamente los conjuntos `jo_tillsyn`, `COURTS` y cualquier dato personal identificable.
 
-Los datos de entrenamiento consisten en 43.971 preguntas de decisión administrativa sueca de cinco agencias públicas, filtradas por cumplimiento normativo. La función de pérdida combina Cross-Entropy con una pérdida de calibración Brier. Tras el entrenamiento se aplica temperature scaling en el conjunto de desarrollo (T = 1,20) y se fija un umbral de abstención conformal por split-conformal (tau_97 = 0,61). La inferencia es de un solo forward pass: se extraen los logits de las letras A–J y se normalizan con la temperatura para obtener probabilidades calibradas.
+La innovacion tecnica principal es la calibracion. En lugar de optimizar solo la exactitud, la funcion de perdida combina entropia cruzada con perdida de Brier, lo que empuja las probabilidades predichas a reflejar la frecuencia real de acierto. Tras el entrenamiento se aplica escalado de temperatura en el conjunto de desarrollo (T = 1,20) y se fija un umbral de abstencion conformal (`tau_97 = 0,61`) que permite descartar sistematicamente los casos de baja confianza con una garantia estadistica de cobertura del 97 %. La inferencia se realiza en un unico forward pass, restringiendo la salida a los tokens de las opciones (A, B, C...), lo que evita generacion autoregresiva y reduce la latencia.
 
 ## Capacidades
 
-- Clasificación de decisiones administrativas en sueco con opción múltiple (letras A–J) y probabilidades calibradas.
-- Abstención selectiva mediante umbral conformal precalculado (tau_97 = 0,61), que permite derivar casos ambiguos a un tier superior o a un humano.
-- Razonamiento contrafactual (`WhatIf`), con un 93,0 % de acierto reportado.
-- Integración en cascada conformal de tres niveles: Tier-0 (`SagaEmbed`, <10 ms), Tier-1 (este modelo, ~80 ms) y Tier-2 (`sv-decision-gemma4-31b`, ~650 ms).
-- Fusión aumentada con precedentes mediante kNN de 512 dimensiones sobre el índice de `sv-embed-saga-v2` (<2 ms), que además expone casos de *praxis* citables para explicabilidad.
-- Uso como juez de recompensa calibrado (`CascadeRLJudge`) en post-entrenamiento de LLM suecos, con puerta de calibración obligatoria (ECE <= 0,05).
-- Enrutamiento determinista de flujos agénticos sustituyendo el enrutamiento JSON de herramientas por probabilidades calibradas de un solo forward pass.
-- No se documentan capacidades de generación libre de texto, visión, audio ni tool calling genérico.
+- Clasificacion de decisiones administrativas en sueco con probabilidades calibradas (ECE de 0,0104 en held-out).
+- Selectividad: con un umbral conformal, alcanza un 98,60 % de exactitud selectiva al 90 % de cobertura.
+- Razonamiento contrafactual: 93,0 % de acierto en preguntas `WhatIf`.
+- Inferencia en un solo forward pass restringida a tokens de opcion, sin generacion libre.
+- Soporte de cascada: puede actuar como Tier-1 entre un cabezal de embeddings y un modelo mayor, con abstencion humana como ultimo nivel.
+- Capacidad de fusion con recuperacion de precedentes mediante el encoder `naiss-se/sv-embed-saga-v2` (kNN de precedentes en menos de 2 ms).
+- No soporta tool calling ni function calling de forma nativa; su uso como enrutador de agentes se basa en probabilidades calibradas, no en llamadas a herramientas.
+- No dispone de modo de razonamiento explicito ni capacidades de vision o audio.
 
 ## Casos de uso
 
-- Soporte a la decisión y triaje en el sector público: el modelo clasifica expedientes administrativos con una precisión held-out del 95,16 % y una latencia de ~80 ms, y puede desplegarse on-premise sin exposición a API externas, requisito habitual en administraciones públicas.
-- Abstención conformal ante casos ambiguos: gracias al umbral tau_97 = 0,61, el 2,1 % de los casos más inciertos se derivan automáticamente a un funcionario humano, lo que permite mantener una precisión automatizada del 96,58 % con una cobertura del 97,88 %.
-- Cascada de tres niveles para volumen alto: el 36,6 % del tráfico se resuelve en Tier-0 (<10 ms), el 55,3 % en Tier-1 con este modelo (~80 ms) y solo el 6,0 % escala a Tier-2 (~650 ms), con una latencia media global de 111,1 ms.
-- Juez de recompensa calibrado en RLVR: el modelo puede evaluar respuestas durante el post-entrenamiento de LLM suecos, con una puerta de calibración ECE <= 0,05 que garantiza que las recompensas sean fiables antes de iniciar el entrenamiento.
-- Enrutamiento determinista en flujos agénticos: en lugar de depender de salidas JSON frágiles para decidir la siguiente herramienta, el modelo devuelve una probabilidad calibrada por opción en un solo forward pass, lo que simplifica el control de flujo y facilita la auditoría.
-- Explicabilidad mediante precedentes: combinado con el kNN de `sv-embed-saga-v2`, el modelo recupera casos de *praxis* sueca citables que acompañan a cada decisión, lo que permite justificar resoluciones ante revisión administrativa o judicial.
-- Despliegue en portátil o edge: al ser un adaptador de 82 MB más un índice de precedentes de 43 MB, puede ejecutarse en equipos de sobremesa con GPU consumer, útil para pruebas y validación local por parte de las agencias.
-- Evaluación contrafactual de normativa: la capacidad `WhatIf` (93,0 %) permite simular cómo cambiaría la decisión ante modificaciones de los hechos del expediente, útil para análisis de impacto regulatorio.
+- Soporte a la decision publica y triaje de expedientes: el modelo clasifica casos administrativos con probabilidades calibradas y un umbral de abstencion, de modo que los casos ambiguos se derivan automaticamente a gestores humanos. Es adecuado porque su ECE de 0,0104 garantiza que la confianza predicha sea interpretable y porque puede desplegarse on-premise sin exponer datos a APIs externas.
+- Cascada conformal de tres niveles: como Tier-1, el modelo resuelve el 55,3 % del trafico con una exactitud standalone del 95,16 % y unos 80 ms de latencia, escalando el 6,0 % de casos dificiles a un modelo Tier-2 y abstrayendo el 2,1 % restante. La cascada completa alcanza un 96,58 % de exactitud automatizada con 111,1 ms de latencia media.
+- Juez de recompensa calibrado para RLVR (`CascadeRLJudge`): el modelo puntua decisiones durante el post-entrenamiento de LLMs suecos, con una puerta de calibracion obligatoria (ECE <= 0,05) al arranque. Su calibracion lo hace mas fiable que un juez generativo para asignar recompensas.
+- Enrutamiento determinista de flujos agenticos: sustituye el enrutamiento basado en JSON fragil por probabilidades calibradas en un unico forward pass, lo que reduce la varianza y facilita la auditoria de decisiones.
+- Despliegue en portatil o edge: al ser un adaptador LoRA de 82 MB mas un indice de precedentes de 43 MB, cabe en equipos de desarrollo y permite prototipado local sin GPU de datacenter.
+- Fusion con recuperacion de precedentes: combinado con `sv-embed-saga-v2`, el modelo alcanza 94,69 SDB y 86,11 % de Macro-F1, y ademas presenta casos de praxis sueca citables para explicabilidad ante el ciudadano.
+- Evaluacion de conformidad y auditoria: el modelo puede usarse para revisar decisiones ya tomadas y marcar aquellas con baja confianza, como control de calidad retroactivo en expedientes administrativos.
 
 ## Benchmarks y rendimiento
 
-Resultados en `SwedishDecisionBench v1` (20 modelos evaluados):
-
 | Metrica | Valor |
 |---|---|
-| SDB Score | 94,30 (#1 de 20) |
-| Precision held-out | 95,16 % (vs. 62,46 % zero-shot del base) |
-| ECE (menor es mejor) | 0,0104 (vs. 0,0827 zero-shot) |
+| SDB Score (SwedishDecisionBench v1) | 94,30 (#2 standalone de 23 modelos) |
+| Exactitud held-out | 95,16 % (base zero-shot: 62,46 %) |
+| ECE (↓) | 0,0104 (base zero-shot: 0,0827) |
 | Macro-F1 | 85,66 % |
-| Precision selectiva @ 90 % cobertura | 98,60 % |
-| Contrafactuales `WhatIf` | 93,0 % |
+| Exactitud selectiva @ 90 % cobertura | 98,60 % |
+| WhatIf (contrafactuales) | 93,0 % |
+| Conformidad (excluye jo_tillsyn, COURTS y PII) | Si |
 
-Precision held-out por agencia (n = 5.949):
+Exactitud por agencia en held-out (n = 5.949):
 
-| Agencia | Precision |
+| Agencia | Exactitud |
 |---|---|
 | CSN Studiemedel | 98,0 % |
 | Förvaltning Nästa Steg | 98,5 % |
@@ -72,52 +70,40 @@ Precision held-out por agencia (n = 5.949):
 | ÖNH Överklagande | 47,1 % |
 | Skolinspektionen Tillsyn | 87,9 % |
 
-Cascada conformal de tres niveles (Tier-0 + Tier-1 + Tier-2 + abstención humana):
-
-| Metrica | Valor |
-|---|---|
-| Precision automatizada | 96,58 % |
-| Cobertura automatizada | 97,88 % (36,59 % Tier-0, 55,27 % Tier-1, 6,02 % Tier-2, 2,12 % abstención) |
-| Latencia media | 111,1 ms |
-
-Fusión con precedentes (`sv-embed-saga-v2`): SDB 94,69, Macro-F1 86,11 %, ECE 0,0070, +9,8 pp en ÖNH.
-
 ## Requisitos de hardware
 
-- VRAM estimada: el adaptador ocupa 82 MB; el modelo base `Qwen/Qwen3.5-4B` en BF16 requiere aproximadamente 8 GB de VRAM, y en cuantización de 4 bits alrededor de 2,5–3 GB (estimación orientativa, no publicada en la model card).
-- GPU recomendadas: A100, H100 o L40S para servicio en producción; RTX 4090 o RTX 3090 para inferencia en BF16 con holgura.
-- GPU consumer: cabe en GPUs de 8–12 GB en cuantización de 4 bits; en BF16 requiere al menos 8 GB.
-- Opciones de despliegue: `transformers` + `peft` (ejemplo oficial en la model card), vLLM o TGI cargando el adaptador LoRA, y llama.cpp/Ollama si se fusiona el adaptador con el modelo base y se convierte a GGUF.
-- Latencia y throughput: ~80 ms por decisión en Tier-1 según la model card; no se publica throughput ni el hardware exacto de medida.
+- VRAM estimada para inferencia: aproximadamente 8-9 GB en BF16 para el modelo base de 4B mas el adaptador; en cuantizacion de 8 bits, alrededor de 4-5 GB; en 4 bits, alrededor de 3 GB (estimaciones basadas en el tamano del modelo base, no publicadas por el autor).
+- GPU recomendadas: A100, H100 o L40S para produccion; el modelo cabe en GPUs de consumo como RTX 4090 (24 GB) en BF16 y en RTX 3090 o RTX 4070 Ti en cuantizacion de 8 o 4 bits.
+- Cabe en GPU de consumo: si, en RTX 4090 sin cuantizar y en GPUs de 8-12 GB con cuantizacion.
+- Opciones de despliegue: vLLM o TGI con soporte PEFT, llama.cpp u Ollama tras fusionar el adaptador con el modelo base y convertir a GGUF, y despliegue directo con `transformers` + `peft` como en el ejemplo de la model card.
+- Latencia y throughput estimados: unos 80 ms por caso en Tier-1 segun la model card (entorno no especificado); la cascada completa promedia 111,1 ms. No se publican cifras de throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Precision / metrica | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `sv-decision-qwen35-4b` (este) | 4B base + LoRA | No disponible | 95,16 % held-out, ECE 0,0104, SDB 94,30 | Apache 2.0 | Hugging Face (63 descargas) |
-| `Qwen/Qwen3.5-4B` (base, zero-shot) | 4B | No disponible | 62,46 % held-out, ECE 0,0827 | Apache 2.0 | Hugging Face |
-| `sv-decision-gemma4-31b` (Tier-2) | 31B base + adaptador | No disponible | Macro-F1 85,88 % standalone | No disponible | Hugging Face |
-| Tier-0 `SagaEmbed` (embedding head) | No disponible | No disponible | Resuelve 36,6 % del trafico en <10 ms | No disponible | Hugging Face |
-
-El modelo base zero-shot queda 32,7 puntos por debajo en precisión y con un ECE ocho veces mayor, lo que justifica el adaptador. El Tier-2 (`sv-decision-gemma4-31b`) gana en Macro-F1 standalone (85,88 % frente a 85,66 %) pero con una latencia ocho veces superior (~650 ms frente a ~80 ms), por lo que la cascada los combina en lugar de sustituir uno por otro.
+| `naiss-se/sv-decision-qwen35-4b` (este) | 4B (LoRA 82 MB) | No disponible | SDB 94,30; acc 95,16 %; ECE 0,0104 | Apache-2.0 | Hugging Face |
+| `naiss-se/ting-nemotron35-8b-v1` | 8,49B | No disponible | SDB 96,31; acc 96,96 %; Macro-F1 90,57 %; ECE 0,0088 | No disponible | Hugging Face |
+| `naiss-se/ting-gemma4-31b-v1` | 31B | No disponible | Macro-F1 85,88 % (#1 standalone) | No disponible | Hugging Face |
+| `Qwen/Qwen3.5-4B` (base zero-shot) | 4B | No disponible | Acc 62,46 %; ECE 0,0827 | No disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado exclusivamente en sueco y para decisiones administrativas suecas; no debe usarse para otros dominios ni idiomas sin reentrenamiento.
-- El rendimiento es muy desigual por agencia: 47,1 % en ÖNH Överklagande frente a 98,5 % en Förvaltning Nästa Steg, por lo que no es fiable en todas las áreas por igual.
-- Es un clasificador de opción múltiple restringido a letras A–J; no genera explicaciones ni texto libre, y no sustituye la motivación jurídica de una resolución.
-- Riesgo de alucinación estructural: aunque las probabilidades están calibradas, el modelo puede asignar alta confianza a una opción incorrecta en casos fuera de distribución; el umbral conformal tau_97 = 0,61 mitiga pero no elimina este riesgo.
-- La licencia Apache 2.0 permite uso comercial, pero los datos de entrenamiento se filtraron por cumplimiento normativo (excluyendo `jo_tillsyn`, `COURTS` y PII); el usuario debe verificar que su uso cumple la normativa aplicable de protección de datos.
-- El contexto de inferencia del ejemplo se trunca a 2048 tokens y a los primeros 5000 caracteres del expediente; expedientes más largos pueden perder información relevante.
-- La model card no documenta sesgos demográficos ni evaluaciones de equidad; en un contexto de administración pública esto es un caveat importante antes de producción.
-- El adaptador requiere cargar el modelo base `Qwen/Qwen3.5-4B`; no es un artefacto autónomo.
+- El modelo esta especializado exclusivamente en sueco y en decisiones administrativas suecas; no es un modelo de proposito general y su rendimiento fuera de ese dominio no esta caracterizado.
+- El rendimiento es muy desigual por agencia: 47,1 % en ÖNH Överklagande frente a 98,5 % en Förvaltning Nästa Steg, por lo que no debe desplegarse sin evaluacion por agencia.
+- La calibracion esta ajustada para el conjunto de desarrollo; cambios en la distribucion de casos en produccion pueden degradar el ECE y, con ello, la fiabilidad del umbral de abstencion.
+- El umbral conformal `tau_97 = 0,61` y la temperatura `T = 1,20` son hiperparametros fijados; usarlos fuera del contexto de calibracion invalida la garantia de cobertura.
+- El modelo no genera texto libre ni soporta tool calling nativo; su uso como enrutador agentico se limita a la clasificacion de opciones predefinidas.
+- El entrenamiento excluyo explicitamente `jo_tillsyn`, `COURTS` y datos personales identificables, lo que limita su aplicabilidad en esos ambitos.
+- Aunque la licencia es Apache-2.0, la model card no detalla las condiciones de la licencia del modelo base `Qwen/Qwen3.5-4B`, que deben verificarse antes de uso comercial.
+- El repositorio tiene 89 descargas y 0 likes, por lo que existe poca validacion independiente por parte de la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/naiss-se/sv-decision-qwen35-4b
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Dataset de benchmark: https://huggingface.co/datasets/naiss-se/swedish-decision-bench-v1
+- Dataset de evaluacion: https://huggingface.co/datasets/naiss-se/swedish-decision-bench-v1
 - Encoder de embeddings: https://huggingface.co/naiss-se/sv-embed-saga-v2
-- Tier-2 de la cascada: https://huggingface.co/naiss-se/sv-decision-gemma4-31b
-- Paper (PDF, incluido en el repo): `paper/paper.pdf` — *Calibrated Swedish Administrative Decision Models, Conformal Cascades, and Precedent-Augmented Retrieval*
-- NAISS: https://www.naiss.se
+- Modelo flagship Tier-2: https://huggingface.co/naiss-se/ting-nemotron35-8b-v1
+- Modelo Tier-2 Gemma: https://huggingface.co/naiss-se/ting-gemma4-31b-v1
+- Paper tecnico (PDF): https://huggingface.co/naiss-se/sv-decision-qwen35-4b/blob/main/paper/paper.pdf

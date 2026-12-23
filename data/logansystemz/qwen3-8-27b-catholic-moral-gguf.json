@@ -5,10 +5,10 @@
   "author": "LoganSystemz",
   "url": "https://huggingface.co/LoganSystemz/Qwen3.8-27B-Catholic-Moral-GGUF",
   "created_at": "2026-12-22T17:15:27.000Z",
-  "updated_at": "2026-12-22T19:17:55.000Z",
+  "updated_at": "2026-12-22T20:06:46.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
-  "pipeline_tag": "text-generation",
+  "pipeline_tag": "image-text-to-text",
   "library": "gguf",
   "languages": [
     "en"
@@ -23,7 +23,7 @@
     "orpo",
     "dora",
     "logan-systemz",
-    "text-generation",
+    "image-text-to-text",
     "en",
     "license:apache-2.0",
     "endpoints_compatible",
@@ -35,8 +35,8 @@
   "trending_score": 0,
   "parameters": 26895998464,
   "parameters_human": "26.90B",
-  "storage_bytes": 67420319488,
-  "storage_human": "67.4 GB",
+  "storage_bytes": 68351465152,
+  "storage_human": "68.4 GB",
   "context_length": 262144,
   "base_model": null,
   "formats": [

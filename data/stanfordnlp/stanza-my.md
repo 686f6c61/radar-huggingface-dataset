@@ -2,55 +2,49 @@
 
 ## Resumen
 
-Stanza-my es el paquete de modelos de procesamiento del lenguaje natural que el proyecto Stanza (Stanford NLP Group) publica para el idioma birmano (myanmar). No se trata de un modelo generativo ni de un LLM, sino de un conjunto de modelos especializados de etiquetado secuencial (token classification) que cubren el pipeline lingüístico completo de Stanza: tokenización, segmentación de frases, lematización, etiquetado morfosintáctico (POS), análisis de dependencias y reconocimiento de entidades nombradas.
+Stanza-my es el paquete de modelos de procesamiento del lenguaje natural para birmano (my) desarrollado por el Stanford NLP Group dentro del proyecto Stanza. No es un modelo generativo, sino una coleccion de modelos de etiquetado de tokens y analisis linguistico (tokenizacion, lematizacion, POS tagging, analisis de dependencias y reconocimiento de entidades nombradas) entrenados especificamente para el idioma birmano. La libreria Stanza permite pasar de texto sin procesar a analisis sintactico y reconocimiento de entidades en mas de 70 idiomas.
 
-El modelo se distribuye a través de la librería `stanza` y se invoca con la API estándar del proyecto (`stanza.Pipeline("my")`). El repositorio pesa unos 3,0 GB y contiene los pesos de todos los componentes del pipeline para este idioma, empaquetados en el formato propio de Stanza (modelos serializados de PyTorch, no safetensors ni GGUF).
-
-Es relevante para quien necesite análisis lingüístico estructurado de textos en birmano dentro de aplicaciones de NLP clásico (extracción de entidades, parsing sintáctico, anotación de corpus), un idioma con recursos escasos frente a los grandes modelos multilingües. La versión del modelo es la 1.16.0, con licencia Apache 2.0, lo que permite uso comercial.
+Este repositorio corresponde a la version 1.16.0 del modelo y se distribuye bajo licencia Apache 2.0. Su relevancia radica en que el birmano es un idioma de bajos recursos con poca cobertura en herramientas NLP de calidad, y Stanza ofrece una alternativa mantenida y de codigo abierto para pipelines linguisticos en produccion o investigacion. El repositorio ocupa 3,6 GB, lo que refleja el conjunto completo de modelos neuronales incluidos para las distintas tareas del pipeline.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelos de etiquetado secuencial basados en redes neuronales profundas (BiLSTM y variantes con embeddings contextuales) del pipeline Stanza |
+| Arquitectura | Redes neuronales para etiquetado de tokens y analisis de dependencias (pipeline Stanza; arquitectura concreta no disponible) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (procesa documento completo mediante segmentación en frases) |
-| Tipos de cuantizacion | no disponible (pesos en formato nativo de Stanza/PyTorch) |
-| Idiomas soportados | birmano (my) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | Birmano (my) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | formato propio de Stanza (modelos PyTorch serializados, `.pt`), no safetensors ni GGUF |
-| Tamano del repositorio | 3,0 GB |
-| Version del modelo | 1.16.0 |
-| Libreria | stanza |
-| Pipeline HF | token-classification |
+| Formato de pesos | Pesos de la libreria Stanza (no se especifica safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-Stanza es una colección de herramientas de análisis lingüístico que encadena varios modelos neuronales especializados. Para cada idioma, el pipeline incluye componentes independientes para tokenización, segmentación de frases, lematización, POS tagging, morfología, dependencias y NER. La arquitectura subyacente combina redes recurrentes (BiLSTM) con embeddings de palabras y de caracteres, y en las versiones más recientes incorpora embeddings contextuales de transformers para mejorar la precisión en tareas de etiquetado.
+Stanza es un conjunto de herramientas para el analisis linguistico de multiples idiomas que cubre desde texto sin procesar hasta analisis sintactico y reconocimiento de entidades. El pipeline para birmano incluye modelos neuronales para las distintas tareas linguisticas (tokenizacion, POS tagging, lematizacion, dependencias y NER), aunque la model card no detalla la arquitectura concreta de cada componente ni los datos de entrenamiento empleados.
 
-Los detalles concretos de entrenamiento para el paquete birmano (número de tokens, composición del corpus, uso de anotaciones del Universal Dependencies, técnicas de aumento de datos o ajuste fino) no están recogidos en la model card disponible. La model card indica únicamente que el repositorio se generó automáticamente con el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models` y que corresponde a la versión 1.16.0 del proyecto.
+La model card indica que el modelo se preparo automaticamente mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`, y que la version corresponde a la etiqueta v1.16.0. No se proporciona informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de ajuste como RLHF o DPO.
 
 ## Capacidades
 
-- Tokenización y segmentación de frases en texto birmano.
-- Lematización de palabras.
-- Etiquetado morfosintáctico (POS) según el esquema Universal Dependencies.
-- Análisis de dependencias sintácticas.
+- Tokenizacion de texto en birmano.
+- Etiquetado de partes de la oracion (POS tagging).
+- Lematizacion.
+- Analisis de dependencias sintacticas.
 - Reconocimiento de entidades nombradas (NER).
-- Procesamiento de documentos completos mediante segmentación previa en frases.
-- Integración con la API de Stanza en Python para pipelines de anotación.
-- No incluye generación de texto, razonamiento, código ni capacidades multimodales.
-- No soporta tool calling ni razonamiento agéntico multi-paso.
+- Procesamiento de texto sin procesar hasta analisis linguistico completo mediante la libreria Stanza.
+- Soporte multilingue a nivel de framework (Stanza cubre mas de 70 idiomas), aunque este repositorio concreto solo incluye birmano.
+- No es un modelo generativo: no realiza generacion de texto, razonamiento, codigo ni tool calling.
 
 ## Casos de uso
 
-- Anotación de corpus en birmano: permite generar automáticamente capas de POS, dependencias y NER sobre corpus lingüísticos o de investigación, acelerando la creación de datasets anotados.
-- Extracción de entidades en documentos: útil para identificar nombres de personas, organizaciones y lugares en textos birmanos, por ejemplo en prensa o documentos administrativos.
-- Análisis sintáctico para estudios lingüísticos: el parsing de dependencias facilita investigaciones sobre estructura gramatical del birmano.
-- Preprocesado para pipelines de NLP posteriores: la tokenización y segmentación de frases sirven como etapa previa a sistemas de búsqueda, clasificación o traducción.
-- Indexación y búsqueda de texto birmano: la lematización y el etiquetado permiten construir índices más robustos que la coincidencia exacta de cadenas.
-- Enriquecimiento de bases de datos documentales: anotación automática de metadatos lingüísticos en repositorios de textos birmanos.
+- Analisis linguistico de corpus en birmano: investigadores pueden procesar grandes volumenes de texto birmano para obtener POS tags, dependencias y entidades, facilitando estudios morfosintacticos y de corpus.
+- Construccion de pipelines de NLP para birmano: integracion en aplicaciones que necesiten tokenizar y analizar texto birmano antes de tareas posteriores como clasificacion o extraccion de informacion.
+- Extraccion de entidades nombradas en documentos birmanos: identificacion de personas, organizaciones y lugares en noticias o textos administrativos para sistemas de indexacion o busqueda.
+- Preprocesamiento para modelos de traduccion automatica: generar analisis linguistico de calidad como paso previo a sistemas de traduccion birmano-castellano o birmano-ingles.
+- Investigacion en linguistica computacional de idiomas de bajos recursos: uso como linea base para comparar metodos en birmano, un idioma con escasa cobertura en herramientas NLP.
+- Sistemas de busqueda y recuperacion de informacion en birmano: normalizacion y analisis de consultas y documentos para mejorar la recuperacion en motores de busqueda especializados.
+- Educacion y aprendizaje de birmano: herramientas de analisis gramatical para estudiantes y docentes que necesiten descomponer oraciones en sus componentes.
 
 ## Benchmarks y rendimiento
 
@@ -58,37 +52,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El repositorio ocupa 3,0 GB, por lo que se recomienda al menos 6-8 GB de RAM libre para cargar todos los componentes en memoria.
-- Inferencia en CPU viable para volúmenes moderados; GPU opcional para acelerar el procesamiento por lotes.
-- GPU recomendadas: cualquier GPU con al menos 4-8 GB de VRAM (RTX 3060, RTX 4090, A100, H100) si se procesan lotes grandes.
-- Cabe en GPU de consumo (RTX 3060 y superiores) con holgura.
-- Despliegue mediante la librería `stanza` en Python; no está pensado para vLLM, llama.cpp, Ollama ni TGI, que requieren formatos de pesos distintos.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el repositorio ocupa 3,6 GB en disco, lo que da una cota superior del espacio de almacenamiento necesario.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible; los modelos de Stanza suelen ejecutarse en CPU, pero no se confirma en la informacion.
+- Opciones de despliegue: libreria Stanza (Python), con soporte para ejecucion en CPU y GPU segun la configuracion del framework.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma | Tipo | Licencia | Disponibilidad |
+| Modelo | Idioma | Tareas | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Stanza-my | birmano | Pipeline de etiquetado (token classification, parsing, NER) | Apache 2.0 | Hugging Face, librería stanza |
-| spaCy (modelos para birmano) | birmano | Pipeline de etiquetado | MIT (librería); modelos variables | No hay modelo oficial entrenado para birmano en el catálogo estándar |
-| UDPipe (modelos UD) | multilingüe | Tokenización, POS, parsing | CC BY-NC-SA en muchos modelos | Disponible vía LINDAT |
-| Stanza multilingüe (otros paquetes) | varios | Pipeline de etiquetado | Apache 2.0 | Hugging Face |
+| Stanza-my | Birmano | Tokenizacion, POS, lematizacion, dependencias, NER | Apache 2.0 | Hugging Face, libreria Stanza |
+| spaCy (modelos para birmano) | Birmano | No disponible de forma oficial para birmano | MIT (framework) | No disponible para birmano |
+| UDPipe | Multiples idiomas | Tokenizacion, POS, dependencias | MPL 2.0 | Universal Dependencies |
+| Stanza (otros idiomas) | Mas de 70 idiomas | Pipeline linguistico completo | Apache 2.0 | Hugging Face, libreria Stanza |
 
-La comparación cuantitativa de rendimiento con estas alternativas no está disponible en la información proporcionada.
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en análisis lingüístico; no genera texto ni responde preguntas.
-- Rendimiento dependiente de la calidad y dominio del corpus de entrenamiento; puede degradarse en registros muy distintos (redes sociales, texto histórico).
-- Riesgo de errores en la segmentación de palabras y frases en birmano, idioma sin separadores explícitos claros, lo que puede propagar errores a etapas posteriores del pipeline.
-- Posibles sesgos heredados de los corpus de anotación utilizados (dominio, género textual, variedades dialectales).
-- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las licencias de los corpus subyacentes si se redistribuyen datos derivados.
-- El formato de pesos es específico de Stanza, lo que limita su uso fuera de esa librería.
-- No dispone de mecanismos de cuantización estándar ni de despliegue en servidores de inferencia de LLM.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: no aplica de forma directa al ser un modelo de etiquetado, aunque los errores de etiquetado pueden propagarse en pipelines posteriores.
+- Limitaciones de contexto o idioma: el modelo esta entrenado exclusivamente para birmano; no debe usarse con otros idiomas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribucion y sin restricciones copyleft, pero conviene revisar los terminos completos de la licencia.
+- Caveats para produccion: la model card no documenta la arquitectura ni los datos de entrenamiento, lo que dificulta evaluar su robustez en dominios especificos; el repositorio de 3,6 GB puede ser pesado para despliegues con recursos limitados; se recomienda validar el rendimiento en el dominio concreto antes de usarlo en produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/stanfordnlp/stanza-my
-- Web del proyecto Stanza: https://stanfordnlp.github.io/stanza
+- Hugging Face: https://huggingface.co/stanfordnlp/stanza-my
+- Web de Stanza: https://stanfordnlp.github.io/stanza
 - Repositorio GitHub de Stanza: https://github.com/stanfordnlp/stanza
-- Repositorio de modelos para Hugging Face: https://github.com/stanfordnlp/huggingface-models
+- Repositorio de modelos Hugging Face de Stanza: https://github.com/stanfordnlp/huggingface-models

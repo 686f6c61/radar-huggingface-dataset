@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Magnum_Madness-12b-GGUF",
+  "slug": "mradermacher-magnum_madness-12b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Magnum_Madness-12b-GGUF",
+  "created_at": "2024-10-26T12:51:08.000Z",
+  "updated_at": "2026-12-23T00:22:56.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "mergekit",
+    "merge",
+    "en",
+    "base_model:SzilviaB/Magnum_Madness-12b",
+    "base_model:quantized:SzilviaB/Magnum_Madness-12b",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 51,
+  "trending_score": 0,
+  "parameters": 12247782400,
+  "parameters_human": "12.25B",
+  "storage_bytes": 84692311168,
+  "storage_human": "84.7 GB",
+  "context_length": 1024000,
+  "base_model": "SzilviaB/Magnum_Madness-12b",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

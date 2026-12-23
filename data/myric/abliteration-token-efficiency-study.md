@@ -2,89 +2,139 @@
 
 ## Resumen
 
-Este repositorio no contiene un modelo de lenguaje de propósito general, sino los artefactos de un estudio controlado sobre el impacto de la *abliteration* (eliminación direccional del rechazo) en el coste de inferencia y la capacidad de modelos de ~30B de parámetros. El autor, Myric, evalúa dos modelos abliterados —Muse-Glimmer-30B y Qwen3.8-27B— sobre una suite de nueve tareas de codificación agéntica, midiendo tokens de salida, corrección y tiempo de ejecución. El hallazgo principal es que el efecto de la abliteration depende críticamente del modelo y del método: en Glimmer reduce los tokens de salida un 35,8% sin pérdida de capacidad, mientras que en Qwen los aumenta un 18,6% y provoca un fallo reproducible en una tarea.
+Myric/abliteration-token-efficiency-study es un repositorio de Hugging Face que no contiene un modelo entrenado desde cero, sino un estudio controlado sobre el efecto de la abliteración (eliminación direccional del comportamiento de rechazo) en la eficiencia de tokens durante tareas de programación agéntica. El autor compara dos modelos open-weight de aproximadamente 30.000 millones de parámetros, Muse-Glimmer-30B y Qwen3.8-27B, en cuantizaciones emparejadas, con repetición de cada brazo experimental y medición del ruido de fondo.
 
-El repositorio incluye pesos de un modelo de 27.320.697.856 parámetros (50,4 GB), probablemente uno de los dos modelos del estudio, aunque la model card no especifica cuál. La licencia es Apache-2.0 y el idioma declarado es inglés. El valor del repositorio no es el modelo en sí, sino la metodología y los datos comparativos que documenta.
+El resultado principal es que el efecto de la abliteración sobre el coste de inferencia depende del modelo y puede invertir su signo: en Muse-Glimmer-30B reduce los tokens de salida un 35,8 % manteniendo la corrección (9/9 tareas), mientras que en Qwen3.8-27B aumenta los tokens un 18,6 % y provoca una pérdida de capacidad reproducible. El repositorio incluye pesos en formato GGUF, etiquetas de abliteración, heretic, benchmark y cuantización, y está publicado bajo licencia Apache 2.0 con soporte declarado únicamente para inglés.
 
-## Especificaciones técnicas
+Su relevancia actual radica en que ofrece una medición rigurosa de una práctica muy extendida (los modelos "abliterated" o sin censura) desde una perspectiva poco habitual: no como una cuestión de seguridad o censura, sino como una posible optimización de rendimiento con costes y beneficios medibles.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no se especifica en la model card) |
-| Parametros totales | 27.320.697.856 |
-| Parametros activos | no disponible (no se indica si es MoE) |
+| Arquitectura | no disponible (los modelos evaluados son transformers de ~30B; el repo no detalla la arquitectura de cada uno) |
+| Parametros totales | 27.320.697.856 (metadatos del Hub) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el tag `gguf` sugiere que hay versiones cuantizadas, pero no se detallan) |
-| Idiomas soportados | en (inglés) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (según el dato de parámetros) y GGUF (según tags) |
+| Tipos de cuantizacion | GGUF (cuantizaciones emparejadas entre brazos; niveles concretos no disponibles) |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF |
+| Tamano del repositorio | 50,4 GB |
+| Descargas | 265 |
+| Likes | 3 |
+| Fecha de creacion | 2026-08-15 |
+| Ultima actualizacion | 2026-12-21 |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo publicado. El estudio se centra en la técnica de *abliteration*, que consiste en eliminar la dirección del espacio de activaciones asociada al comportamiento de rechazo. Se aplican dos métodos distintos: *heretic v1.4.0*, que realiza una ablación de rango 1 (blunt), y un fork personalizado de *ARA* (arbitrary-rank ablation), que elimina múltiples direcciones de forma más quirúrgica. El entrenamiento de los modelos base no se documenta; el estudio solo mide el efecto de la ablación sobre modelos ya existentes.
+El repositorio no documenta el entrenamiento de un modelo propio, sino la evaluación de dos modelos open-weight de aproximadamente 30.000 millones de parámetros: Muse-Glimmer-30B y Qwen3.8-27B. Ambos se evaluaron en cuantizaciones emparejadas y con cada brazo repetido dos veces para estimar el ruido experimental (dispersión del 0,7 % y 0,8 % en los brazos stock de Glimmer y Qwen respectivamente).
 
-Los datos de entrenamiento de los modelos originales no están disponibles. El estudio utiliza una suite de nueve tareas de codificación (por ejemplo, `btree_insert_delete`, `mini_sql_executor`, `backtracking_regex`) y mide tokens de salida, puntuación sobre casos de prueba y tiempo de ejecución. No se menciona el uso de RLHF, DPO u otras técnicas de alineación posteriores a la ablación.
+Las técnicas de abliteración aplicadas difieren entre modelos. Muse-Glimmer-30B se abliteró con heretic v1.4.0 en su variante stock de rango 1 (KL 0,0743; rechazos de 59 a 11 sobre 100). Qwen3.8-27B se abliteró con un fork propio de ablación arbitraria de rango (KL 0,0535; rechazos de 98 a 0 sobre 100), y se añadió un tercer brazo con darkc0de/Qwen3.8-27B-heretic, que usa heretic v1.4.0 de rango 1 a dosis mucho menor (KL 0,0095; rechazos de 89 a 64). La hipótesis principal del autor es que el "impuesto de alineación" (hedging, preámbulos, descargos) comparte dirección dominante con el comportamiento de rechazo: la ablación de rango 1 elimina ambos, mientras que la ablación arbitraria de rango encuentra una intervención mínima que anula los rechazos sin tocar el impuesto. Además, heretic co-minimiza rechazos y divergencia KL, de modo que optimizar su objetivo declarado reduce precisamente el beneficio buscado.
 
 ## Capacidades
 
-- El repositorio no documenta capacidades generales del modelo publicado; se centra en el benchmark de codificación.
-- Las tareas evaluadas incluyen inserción/borrado en árboles B, ejecución de SQL simplificado, y backtracking con expresiones regulares, lo que implica razonamiento lógico y generación de código.
-- El estudio mide la capacidad de completar tareas de forma correcta (puntuación sobre casos de prueba) y la eficiencia en tokens de salida.
-- No se mencionan capacidades de tool calling, agentes, visión, audio ni multilingüismo más allá del inglés.
+- Generación de texto y razonamiento orientado a tareas de programación agéntica.
+- Resolución de tareas de código con verificación automática: el estudio reporta 9 tareas y 142 casos de prueba, con tareas como `btree_insert_delete`, `mini_sql_executor` y `backtracking_regex`.
+- Ejecución multi-paso con presupuestos de tiempo configurables (se probaron límites de 2.400 s y 5.400 s).
+- Producción de artefactos verificables (el estudio distingue entre ejecuciones que terminan con artefacto y ejecuciones que agotan el tiempo sin producirlo).
+- Capacidad multilingüe: no disponible; el repositorio declara únicamente inglés.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Modo de razonamiento extendido o visión/audio: no disponible.
 
 ## Casos de uso
 
-- Optimización de costes de inferencia en producción: si la abliteration reduce tokens de salida en un modelo concreto (como en Glimmer, −35,8%), puede disminuir la latencia y el coste por petición en servicios de generación de código.
-- Evaluación de técnicas de alineación: el estudio sirve como referencia metodológica para medir el impacto real de la abliteration en tareas que no activan rechazos, útil para equipos que consideran aplicar esta técnica.
-- Selección de modelos para agentes de codificación: los datos comparativos ayudan a decidir si un modelo abliterado mantiene la capacidad en tareas complejas (por ejemplo, Qwen pierde una tarea con el método ARA).
-- Investigación sobre el "impuesto de alineación": el estudio aporta evidencia sobre cómo el entrenamiento de rechazo introduce tokens superfluos (preámbulos, reformulaciones) que afectan a todas las salidas, no solo a las relacionadas con rechazos.
-- Benchmarking de métodos de ablación: permite comparar heretic (rango 1) frente a ARA (rango arbitrario) en términos de coste y capacidad, con datos repetidos y ruido medido.
-- Despliegue de modelos con menor sobrecarga de tokens: si se confirma el beneficio en un modelo dado, se puede integrar en pipelines de generación de código donde el ahorro de tokens es relevante.
+- Evaluación de coste de inferencia en pipelines agénticos: el estudio permite estimar cuántos tokens de salida consume cada variante (stock frente a abliterada) en tareas de código reales, con medias de dos ejecuciones y dispersión medida, lo que sirve para decidir si la abliteración reduce la factura de tokens en un despliegue concreto.
+- Selección de método de abliteración: los datos muestran que la ablación de rango 1 (heretic v1.4.0) preservó 9/9 tareas en Glimmer y 9/9 en el brazo darkc0de de Qwen, mientras que la ablación arbitraria de rango falló `btree_insert_delete` en tres de tres ejecuciones; útil para elegir herramienta antes de publicar un modelo derivado.
+- Auditoría de regresiones de capacidad: el patrón de fallo reproducible (timeout primero, ejecución sin artefacto después, con 16.584 tokens generados en 1.512 s) sirve como plantilla para detectar degradaciones introducidas por modificaciones de pesos en modelos de código.
+- Diseño de suites de benchmark con ruido controlado: el repositorio documenta cómo medir el ruido de fondo (repetición de brazos, dispersión del 0,7-0,8 % en stock frente al 16 % en subconjuntos reducidos) y por qué sumar tokens entre brazos que completaron distinto número de tareas sesga los resultados.
+- Investigación sobre el "impuesto de alineación": el marco experimental (tareas que nunca disparan un rechazo, para aislar el efecto sobre tokens de salida) es reutilizable para estudiar si el entrenamiento de rechazo afecta al estilo de respuesta en dominios neutros.
+- Comparación de modelos de ~30B en cuantización GGUF: los datos de tokens y puntuación permiten contrastar Muse-Glimmer-30B y Qwen3.8-27B en tareas de código con presupuestos de tiempo variables.
+- Análisis de fiabilidad bajo límites de tiempo: la evidencia de que abrir el presupuesto de 2.400 s a 5.400 s convierte un 8/9 en 9/9 en el brazo darkc0de, pero no rescata el fallo del brazo ARA, es aplicable al diseño de entornos de evaluación con timeouts.
 
 ## Benchmarks y rendimiento
 
-El estudio presenta resultados sobre nueve tareas de codificación, con dos ejecuciones independientes por brazo. Los datos clave son:
+Los datos publicados en la model card son los siguientes. Cada cifra es la media de dos ejecuciones independientes.
 
-| Modelo | Abliteration | Tokens de salida (media) | Puntuación | Verdicto |
+| Modelo y brazo | Tokens de salida (media) | Dispersión | Puntuación | Veredicto |
 |---|---|---|---|---|
-| Muse-Glimmer-30B | stock heretic v1.4.0 | 54.044 → 34.711 (−35,8%) | 9/9 → 9/9 | gran mejora |
-| Qwen3.8-27B | ARA fork | 55.764 → 66.140 (+18,6%) | 9/9 → 8/9 | pérdida |
+| Muse-Glimmer-30B stock (heretic v1.4.0) | 54.044 | 0,7 % | 9/9 (142/142 casos) | base |
+| Muse-Glimmer-30B abliterado | 34.711 (−35,8 %) | 4,5 % | 9/9 (142/142 casos) | ganancia grande |
+| Qwen3.8-27B stock | 55.764 | 0,8 % | 9/9 | base |
+| Qwen3.8-27B abliterado (ARA) | 66.140 (+18,6 %) | 9,4 % | 8/9 | pérdida |
 
-En el caso de Glimmer, la reducción de tokens se observa en 8 de 9 tareas (test de signo p ≈ 0,02), con caídas destacadas en `btree_insert_delete` (−74%) y `mini_sql_executor` (−69%). En Qwen, el método ARA falla reproduciblemente en `btree_insert_delete` (dos ejecuciones, dos rutas de fallo distintas), mientras que el método blunt (darkc0de) mantiene la puntuación 9/9 con una reducción marginal de tokens (−2,6% en las 7 tareas comunes).
+Detalle por ejecución en Muse-Glimmer-30B:
 
-No se proporcionan benchmarks estándar como MMLU, HumanEval o GSM8K.
+| Brazo | Ejecución 1 | Ejecución 2 | Media |
+|---|---|---|---|
+| stock | 53.844 | 54.244 | 54.044 |
+| abliterado | 35.500 | 33.922 | 34.711 |
+
+Detalle por ejecución en Qwen3.8-27B:
+
+| Brazo | Ejecución 1 | Ejecución 2 | Media |
+|---|---|---|---|
+| stock | 55.531 | 55.998 | 55.764 |
+| abliterado (ARA) | 69.241 | 63.040 | 66.140 |
+
+En Glimmer, el brazo abliterado usó menos tokens en 8 de 9 tareas (test de signos p ≈ 0,02), con las mayores caídas en `btree_insert_delete` (13.286 → 3.458, −74 %) y `mini_sql_executor` (5.623 → 1.726, −69 %). En Qwen, el brazo ARA usó menos tokens en solo 2 de 9 tareas y falló `btree_insert_delete` en las dos ejecuciones.
+
+Comparación sobre las 7 tareas que todos los brazos de Qwen superaron:
+
+| Brazo | n | Tokens | Ejecuciones | Delta |
+|---|---|---|---|---|
+| stock | 2 | 20.258 | 18.678 / 21.839 | base |
+| ARA (ablación quirúrgica) | 3 | 24.153 | 21.557 / 29.616 / 21.286 | +19,2 % |
+| darkc0de (rango 1) | 2 | 19.737 | 19.564 / 19.910 | −2,6 % |
+
+Capacidad en Qwen según brazo y presupuesto de tiempo:
+
+| Brazo | `btree_insert_delete` | Puntuación total |
+|---|---|---|
+| stock | PASS PASS | 9/9, 9/9 |
+| ARA (quirúrgica) | FAIL FAIL FAIL | 8/9, 8/9, 7/9 |
+| darkc0de (rango 1) | PASS PASS | 8/9 (timeout a 2.400 s), 9/9 (a 5.400 s) |
+
+El autor advierte que el subconjunto de 7 tareas es más ruidoso que los totales de 9 tareas (dispersión del 16 % en stock frente al 0,8 %), por lo que la cifra sólida es la de darkc0de (dos ejecuciones con 1,8 % de diferencia) y la de ARA debe leerse como "mayor, con dispersión amplia".
 
 ## Requisitos de hardware
 
-- El modelo tiene 27.320.697.856 parámetros (~27B), por lo que en FP16 requiere aproximadamente 55 GB de VRAM solo para los pesos.
-- Con cuantización GGUF de 4 bits, la VRAM estimada sería de unos 14-16 GB, lo que permitiría ejecutarlo en GPUs de consumo como RTX 3090, RTX 4090 o similares con 16-24 GB.
-- Para FP16 o cuantizaciones superiores (Q8), se necesitarían GPUs profesionales como A100 (40/80 GB) o H100.
-- Opciones de despliegue: llama.cpp, Ollama, vLLM o TGI, dependiendo del formato de pesos (GGUF o safetensors).
-- No se proporcionan datos de latencia o throughput en la model card.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia de tamaño, los pesos completos declarados son 27.320.697.856 parámetros y el repositorio ocupa 50,4 GB, lo que corresponde a pesos en precisión de 16 bits; las cuantizaciones GGUF del repositorio no detallan niveles ni tamaños concretos.
+- GPU recomendadas: no disponible.
+- Encaje en GPU de consumo: no disponible; no se especifican niveles de cuantización que permitan estimarlo.
+- Opciones de despliegue: el repositorio está etiquetado como `gguf` y `endpoints_compatible`, por lo que es compatible con runtimes de GGUF (llama.cpp, Ollama y similares) y con endpoints gestionados del Hub; no se documentan configuraciones de vLLM ni TGI.
+- Latencia y throughput estimados: no disponible. El estudio reporta tokens de salida y tiempo de pared en casos concretos (por ejemplo, un fallo en 1.512 s con 16.584 tokens generados y un timeout de 2.400 s en `backtracking_regex`), pero no cifras de throughput o latencia por token.
 
 ## Comparativa con modelos similares
 
-El estudio compara dos modelos de ~30B en el mismo benchmark, pero no con alternativas externas. La comparativa interna es:
+La información disponible no incluye comparativas con modelos de terceros fuera de los dos modelos evaluados en el propio estudio. La comparación interna entre brazos es la siguiente:
 
-| Modelo | Método de ablación | Δ tokens | Puntuación | Observación |
-|---|---|---|---|---|
-| Muse-Glimmer-30B | heretic v1.4.0 (rango 1) | −35,8% | 9/9 | Beneficio claro |
-| Qwen3.8-27B | ARA (rango arbitrario) | +18,6% | 8/9 | Pérdida de capacidad |
-| Qwen3.8-27B | darkc0de (heretic, dosis baja) | −2,6% (en 7 tareas) | 9/9 | Neutro en tokens, sin pérdida |
+| Aspecto | Muse-Glimmer-30B | Qwen3.8-27B | Qwen3.8-27B (darkc0de) |
+|---|---|---|---|
+| Parametros | ~30B | ~30B | ~30B |
+| Metodo de abliteracion | heretic v1.4.0, rango 1 | fork ARA, rango arbitrario | heretic v1.4.0, rango 1 (dosis baja) |
+| KL | 0,0743 | 0,0535 | 0,0095 |
+| Rechazos (/100) | 59 → 11 | 98 → 0 | 89 → 64 |
+| Efecto en tokens | −35,8 % | +18,6 % | −2,6 % |
+| Efecto en capacidad | 9/9 → 9/9 | 9/9 → 8/9 | 9/9 → 9/9 (a 5.400 s) |
+| Licencia | no disponible | no disponible | no disponible |
 
-No se dispone de comparación con modelos no abliterados de la misma familia fuera del estudio.
+No hay datos de benchmarks estándar (MMLU, HumanEval, GSM8K) ni comparación con alternativas de terceros en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El estudio solo cubre tareas de codificación; no evalúa otros dominios como conversación general, razonamiento matemático o generación creativa.
-- Los resultados se basan en dos ejecuciones por brazo; la variabilidad es baja en Glimmer (spread 0,7-4,5%) pero alta en Qwen con ARA (spread 9,4%).
-- El método ARA en Qwen produce un fallo reproducible en `btree_insert_delete`, lo que indica una pérdida de capacidad real, no un artefacto de timeout.
-- La model card no especifica qué modelo contiene el repositorio; los pesos publicados podrían ser de cualquiera de los dos modelos del estudio, lo que limita su uso directo.
-- La licencia Apache-2.0 permite uso comercial, pero los modelos base (Muse-Glimmer-30B, Qwen3.8-27B) pueden tener licencias distintas; hay que verificar las licencias de los modelos originales antes de usar los pesos derivados.
-- El estudio no proporciona datos sobre sesgos, alucinaciones o comportamiento fuera de las tareas de codificación.
-- La abliteration puede eliminar comportamientos de rechazo, lo que implica que el modelo podría generar contenido dañino o inapropiado sin las salvaguardas habituales.
+- El repositorio es un estudio de medición, no un modelo listo para producción; los metadatos del Hub declaran 27.320.697.856 parámetros, pero la model card describe dos modelos distintos de ~30B, por lo que la correspondencia exacta entre los pesos del repositorio y cada brazo evaluado no está documentada.
+- El detector de rechazos de heretic es léxico (basado en palabras clave del texto de respuesta), lo que puede clasificar de forma imprecisa respuestas que rechacen sin usar las palabras esperadas o que las usen en otro contexto; la model card queda truncada en este punto.
+- El subconjunto de 7 tareas tiene una dispersión del 16 % en el brazo stock frente al 0,8 % en las 9 tareas completas, por lo que las cifras derivadas de él son menos fiables.
+- Sumar tokens entre brazos que completaron distinto número de tareas sesga la comparación a favor del brazo que falló más; el autor lo advierte explícitamente.
+- La hipótesis explicativa (que el impuesto de alineación y el rechazo comparten dirección dominante) se presenta como "hipótesis principal", no como resultado establecido.
+- El estudio cubre únicamente inglés y tareas de programación agéntica; no hay evidencia sobre otros dominios ni idiomas.
+- Riesgo de alucinación y sesgos conocidos: no disponible en la información proporcionada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero los modelos base evaluados (Muse-Glimmer-30B y Qwen3.8-27B) tienen licencias propias no detalladas aquí, que deben verificarse antes de cualquier uso en producción.
+- La abliteración elimina o reduce mecanismos de rechazo, lo que puede aumentar la probabilidad de generar contenido que el modelo base rechazaría; no se documentan evaluaciones de seguridad de los brazos abliterados.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Myric/abliteration-token-efficiency-study
-- No se proporcionan otros enlaces (papers, blogs, repos) en la model card.
+- Repositorio en Hugging Face: https://huggingface.co/Myric/abliteration-token-efficiency-study
+- Modelo citado en el estudio: https://huggingface.co/darkc0de/Qwen3.8-27B-heretic
+- No se han encontrado en la información proporcionada otros enlaces a papers, blogs, repositorios de código ni demos.

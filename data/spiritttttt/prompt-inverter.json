@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "Spiritttttt/prompt-inverter",
+  "slug": "spiritttttt-prompt-inverter",
+  "author": "Spiritttttt",
+  "url": "https://huggingface.co/Spiritttttt/prompt-inverter",
+  "created_at": "2026-12-21T19:21:40.000Z",
+  "updated_at": "2026-12-23T04:42:51.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "onnx",
+    "safetensors",
+    "t5",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 50,
+  "trending_score": 0,
+  "parameters": 247577856,
+  "parameters_human": "247.6M",
+  "storage_bytes": 4367761322,
+  "storage_human": "4.4 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

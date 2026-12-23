@@ -46,6 +46,19 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Text Classification",
+      "dataset": "PORTULAN ExtraGLUE MRPC (PT-BR)",
+      "metric": "Accuracy",
+      "value": 0.8504
+    },
+    {
+      "task": "Text Classification",
+      "dataset": "PORTULAN ExtraGLUE MRPC (PT-BR)",
+      "metric": "F1",
+      "value": 0.8902
+    }
+  ],
   "sources": []
 }

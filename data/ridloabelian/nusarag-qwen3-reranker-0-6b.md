@@ -2,92 +2,89 @@
 
 ## Resumen
 
-NusaRAG-Qwen3-Reranker-0.6B es un cross-encoder de reranking especializado en recuperación aumentada por generación (RAG) para indonesio y lenguas regionales del archipiélago, desarrollado por el usuario ridloabelian. Se construye mediante un ajuste fino con LoRA sobre el modelo base Qwen/Qwen3-Reranker-0.6B, un transformer decoder de aproximadamente 596 millones de parámetros. El modelo resuelve un problema concreto: la segunda etapa de un pipeline retrieve-then-rerank en dominios donde el indonesio coloquial, la mezcla de código regional y los documentos largos degradan el rendimiento de los rerankers genéricos.
+NusaRAG-Qwen3-Reranker-0.6B es un modelo cross-encoder de reordenamiento (reranker) para pipelines RAG en indonesio, desarrollado por ridloabelian como un fine-tuning con LoRA del modelo base Qwen/Qwen3-Reranker-0.6B. Su proposito es reordenar los 20 mejores candidatos recuperados en una primera etapa (bi-encoder) en escenarios de recuperacion aumentada con generacion en indonesio, incluyendo jerga asimetrica, mezcla de codigos regional y documentos largos con trampas de aguja en pajar.
 
-La propuesta diferencial es su ventana de contexto de hasta 32.000 tokens combinada con un entrenamiento orientado a instrucciones y un conjunto de pares negativos difíciles que incluyen trampas regulatorias de longitud media y consultas con jerga asimétrica. El modelo se distribuye con pesos fusionados en FP16, un adaptador LoRA independiente y scaffolding compatible con SentenceTransformers v5 mediante la función de puntuación LogitScore.
+El modelo se distingue por su enfoque en "RAG indonesio asimetrico": combina 3.200 pares de negativos duros (2.200 de NusaRAG-Bench con trampas regulatorias largas y 1.000 de TyDiQA-ID con fuga cero) y aplica una perdida de margen por pares combinada con entropia cruzada Yes/No calibrada. Se distribuye tanto en pesos fusionados FP16 (1,19 GB) como en adaptador LoRA independiente (~40,4 MB), con integracion directa en SentenceTransformers v5 mediante `CrossEncoder` y `LogitScore`.
 
-Es relevante ahora porque la mayoría de rerankers disponibles para indonesio están limitados a 512 tokens y rinden mal en consultas coloquiales o code-mixed. Esta ficha recoge las métricas declaradas por el autor, que muestran mejoras sustanciales frente a madebyaris/rerank-indonesia en slang y mezcla regional, aunque con un compromiso explícito frente al modelo base sin ajustar en pares cortos coloquiales.
+Es relevante ahora porque demuestra hasta donde llega un modelo de 0,6B parametros cuando se especializa en un dominio linguistico concreto: en TyDiQA-ID alcanza 0,9759 de nDCG@10 y recupera el 100 % del techo de Recall@20 de la etapa 1, mientras que en jerga de WhatsApp y mezcla regional supera en +0,2760 y +0,4954 de nDCG@10 al reranker indonesio popular `madebyaris/rerank-indonesia`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder (Qwen3) como cross-encoder con cabeza de puntuación yes/no |
-| Parametros totales | 595.776.512 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32.000 tokens (presupuesto de evaluación de 1.536 tokens para Qwen3) |
-| Tipos de cuantizacion | FP16 (pesos fusionados), LoRA en FP16; no se documentan GGUF ni INT8 |
-| Idiomas soportados | id, jv, su, ms, en |
+| Arquitectura | Cross-encoder basado en transformer Qwen3 (causal LM adaptado a ranking) |
+| Parametros totales | 0,6B (modelo base Qwen/Qwen3-Reranker-0.6B; recuento sin verificar) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | 32K tokens (presupuesto de evaluacion: 1.536 tokens) |
+| Tipos de cuantizacion | FP16 (pesos fusionados); adaptador LoRA en FP16 |
+| Idiomas soportados | id (indonesio), jv (javanés), su (sundanés), ms (malayo), en (ingles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (model.safetensors, 1,19 GB), adaptador PEFT LoRA (~40,4 MB) |
+| Formato de pesos | safetensors (model.safetensors, 1,19 GB) + adaptador PEFT LoRA (~40,4 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3-Reranker-0.6B, un transformer decoder de 0,6 mil millones de parámetros adaptado como cross-encoder. El ajuste fino se realizó con LoRA nativo en FP16 con r=16 y lora_alpha=32, aplicado sobre todas las proyecciones lineales de atención y MLP. La función de pérdida combina un margen por pares (Pairwise Margin) con entropía cruzada calibrada sobre la decisión yes/no del modelo, lo que aprovecha el formato de instrucción nativo del modelo base.
+El modelo parte de Qwen/Qwen3-Reranker-0.6B, un transformer causal de 0,6B parametros adaptado a tareas de reordenamiento mediante una cabeza de clasificacion Yes/No. El fine-tuning se realizo con LoRA nativo en FP16 (`r=16`, `lora_alpha=32`) aplicado a todas las proyecciones lineales de atencion y MLP, y posteriormente se fusiono sin perdida en FP32 sobre CPU mediante `merge_and_unload()`. La verificacion de la fusion reporta una diferencia maxima absoluta de 0,001239 frente a las probabilidades softmax Yes/No del CausalLM sin fusionar.
 
-El conjunto de entrenamiento consta de 3.200 pares con negativos difíciles: 2.200 procedentes de ridloabelian/nusarag-bench, incluyendo trampas regulatorias de contexto largo, y 1.000 de TyDiQA-ID con fuga cero. El adaptador se fusionó sin pérdida en FP32 sobre CPU mediante merge_and_unload(), y el autor verifica una diferencia absoluta máxima de 0,001239 entre el scaffolding LogitScore de SentenceTransformers y las probabilidades softmax crudas de la cabeza causal yes/no. No se documenta una fase de RLHF o DPO; el ajuste es supervisado sobre pares de ranking.
+El entrenamiento emplea una perdida combinada de margen por pares y entropia cruzada Yes/No calibrada sobre 3.200 pares de negativos duros: 2.200 procedentes de NusaRAG-Bench (que incluye trampas regulatorias de documento largo) y 1.000 de TyDiQA-ID con fuga cero. Se trata de un entrenamiento de 2 epocas orientado a la segunda etapa de un pipeline retrieve-then-rerank, donde la etapa 1 es un bi-encoder (nusarag-mmbert-embed-onnx, INT8 ONNX 384d) que produce los pools Top-20 que este modelo reordena.
 
 ## Capacidades
 
-- Reranking de pares consulta-documento en modo cross-encoder con puntuación calibrada mediante sigmoide.
-- Manejo de contexto largo de hasta 32.000 tokens, adecuado para documentos regulatorios y pasajes extensos.
-- Comprensión de indonesio coloquial, jerga asimétrica (estilo WhatsApp) y mezcla de código regional (javanés, sundanés, malayo).
-- Soporte de instrucciones (instruction-aware): el prompt puede condicionar el criterio de relevancia.
-- Integración directa con SentenceTransformers v5 mediante CrossEncoder y LogitScore.
-- Modo dual de inferencia: CrossEncoder o transformers puro con logits_to_keep=1.
-- Capacidades multilingües en id, jv, su, ms y en.
-- No se documentan capacidades de tool calling, agentes, visión ni audio; es un modelo exclusivamente de ranking.
+- Reordenamiento de documentos (text-ranking) mediante puntuacion cross-encoder de pares consulta-documento.
+- Manejo de jerga indonesia asimetrica (estilo WhatsApp) y mezcla de codigos regional (indonesio-javanés, indonesio-sundanés, indonesio-malayo).
+- Razonamiento sobre contextos largos con trampas de aguja en pajar (hasta 32K tokens de ventana, evaluado con presupuesto de 1.536 tokens).
+- Puntuacion calibrada Yes/No con integracion en SentenceTransformers v5 (`CrossEncoder` + `LogitScore`) y en `transformers` puro con `logits_to_keep=1`.
+- Multilingue limitado a los cinco idiomas declarados (id, jv, su, ms, en); no se declara soporte para otros idiomas.
+- No se declara soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido (thinking).
 
 ## Casos de uso
 
-- RAG empresarial en indonesio: el modelo actúa como segunda etapa tras un bi-encoder, reordenando los 20 candidatos recuperados y elevando el recall top-10 al 91,4 % en consultas coloquiales, según las métricas del autor.
-- Atención al cliente sobre normativa sanitaria: la ventana de 32.000 tokens permite rerankear pasajes regulatorios largos y resolver consultas con jerga tipo WhatsApp, como el ejemplo de BPJS incluido en la model card.
-- Búsqueda en documentación legal y regulatoria: el ajuste sobre trampas de contexto largo mejora la localización de agujas en documentos extensos, útil para compliance y seguros.
-- Sistemas de preguntas y respuestas multilingües en el sudeste asiático: cubre indonesio, javanés, sundanés y malayo, lo que permite un único reranker para varias audiencias regionales.
-- Filtrado de resultados en motores de búsqueda internos: al ser un cross-encoder de 0,6 B, puede desplegarse en CPU/GPU modesta para reordenar resultados de un índice híbrido.
-- Evaluación de pipelines RAG: sirve como componente de referencia en benchmarks NusaRAG-Bench y TyDiQA-ID para medir la calidad de la etapa de recuperación.
-- Fusión de rankings: el autor recomienda combinar sus puntuaciones con las del bi-encoder de etapa 1 mediante Reciprocal Rank Fusion o interpolación ponderada para documentos largos.
+- Segunda etapa de RAG en indonesio: dado un pool Top-20 de un bi-encoder, el modelo reordena los candidatos con puntuacion cross-encoder y mejora el nDCG@10 en consultas coloquiales y mezcladas; su ventana de 32K permite incluir pasajes largos sin truncar.
+- Atencion al cliente sobre normativa sanitaria: las trampas regulatorias de NusaRAG-Bench (por ejemplo, cobertura de BPJS en urgencias) se benefician del entrenamiento con negativos duros, aunque conviene fusionar puntuaciones con la etapa 1 segun el autor.
+- Busqueda empresarial en documentos largos: el modelo puede puntuar pasajes extensos dentro de un presupuesto de 1.536 tokens, adecuado para manuales y politicas internas.
+- Sistemas de preguntas y respuestas sobre TyDiQA-ID: con 0,9759 de nDCG@10 y 0,9841 de Recall@10, es util como reranker final en tareas de QA extractiva en indonesio.
+- Pipelines de recuperacion multilingue regional: cubre consultas en javanés, sundanés y malayo, lo que permite un unico reranker para varios mercados del sudeste asiatico.
+- Evaluacion y benchmarking de RAG: el modelo y su dataset asociado (NusaRAG-Bench) sirven como referencia para medir la calidad de la etapa 2 en escenarios indonesios.
+- Despliegue en entornos con recursos limitados: al ser de 0,6B parametros y disponer de adaptador LoRA de ~40 MB, puede integrarse en servicios existentes sin reentrenar el modelo base.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados), sobre los mismos pools top-20 de etapa 1:
+Los datos siguientes son los declarados por el autor en el model-index (no verificados). Todos los rerankers re-puntuan exactamente los mismos pools Top-20 de la etapa 1 (nusarag-mmbert-embed-onnx, INT8 ONNX 384d); presupuesto de 1.536 tokens para Qwen3 y techo de 512 tokens para `madebyaris/rerank-indonesia`.
 
-| Reranker | Asymmetric Slang nDCG@10 (n=500) | Regional Code-Mix nDCG@10 (n=500) | Long-Context Traps nDCG@10 (n=300) | TyDiQA-ID nDCG@10 (n=565) | TyDiQA-ID Recall@10 |
-|---|---|---|---|---|---|
-| Etapa 1 ONNX 384d (sin rerank) | 0,8190 | 0,8240 | 0,6952 | 0,9396 | no disponible |
-| madebyaris/rerank-indonesia (512) | 0,5774 | 0,3599 | 0,4465 | 0,9703 | no disponible |
-| Qwen3-Reranker-0.6B sin ajustar | 0,9039 | 0,8921 | 0,3644 | 0,9757 | 0,9823 |
-| NusaRAG-Qwen3-Reranker-0.6B | 0,8534 | 0,8553 | 0,4433 | 0,9759 | 0,9841 |
+| Stage-2 Reranker | test_asymmetric_slang (n=500, R@20=0,968) | test_regional_codemix (n=500, R@20=0,968) | test_long_context_traps (n=300, R@20=0,8667) | tydiqa_id_validation (n=565, R@20=0,9841) |
+| :--- | :---: | :---: | :---: | :---: |
+| Stage-1 ONNX 384d (sin rerank) | 0,8190 nDCG@10 (0,6820 R@1) | 0,8240 nDCG@10 (0,6840 R@1) | 0,6952 nDCG@10 (0,7163 d256) | 0,9396 nDCG@10 (0,8903 R@1) |
+| madebyaris/rerank-indonesia (512 cap) | 0,5774 nDCG@10 (0,4220 R@1) | 0,3599 nDCG@10 (0,2000 R@1) | 0,4465 nDCG@10 (0,1600 R@1 / 0,8000 R@10) | 0,9703 nDCG@10 (0,9522 R@1) |
+| Qwen/Qwen3-Reranker-0.6B sin ajustar | 0,9039 nDCG@10 (0,8420 R@1 / 0,9540 R@10) | 0,8921 nDCG@10 (0,8180 R@1 / 0,9560 R@10) | 0,3644 nDCG@10 (0,0833 R@1 / 0,7367 R@10) | 0,9757 nDCG@10 (0,9664 R@1 / 0,9823 R@10) |
+| NusaRAG-Qwen3-Reranker-0.6B (FP16 fusionado) | 0,8534 nDCG@10 (0,7980 R@1 / 0,9140 R@10) | 0,8553 nDCG@10 (0,8000 R@1 / 0,9140 R@10) | 0,4433 nDCG@10 (+0,0789 vs sin ajustar, 0,8433 R@10) | 0,9759 nDCG@10 (0,9646 R@1 / 0,9841 R@10 = techo 100 %) |
 
-El modelo supera a madebyaris/rerank-indonesia en +0,2760 nDCG@10 en slang y +0,4954 en mezcla regional, y eleva el recall top-10 del 63,0 % al 91,4 %. Frente al Qwen3 sin ajustar, gana +0,0789 nDCG@10 en trampas de contexto largo y recupera el 100 % del techo de recall de etapa 1 en TyDiQA-ID, pero cede entre 0,0368 y 0,0505 nDCG@10 en pares cortos coloquiales con la instrucción por defecto en inglés.
+Resumen de la comparativa declarada por el autor: frente a `madebyaris/rerank-indonesia` gana +0,2760 de nDCG@10 en jerga de WhatsApp y +0,4954 en consultas regionales/mezcladas, elevando el Recall@10 de 63,0 % a 91,4 %. Frente a Qwen3-Reranker sin ajustar, recupera +0,0789 de nDCG@10 en trampas de contexto largo y alcanza el techo de Recall@20 en TyDiQA-ID, pero cede entre 0,0368 y 0,0505 de nDCG@10 en pares coloquiales cortos con la instruccion inglesa por defecto.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 1,2 GB en FP16 para los pesos; con overhead de activaciones y contexto largo, se recomienda un mínimo de 4-6 GB.
-- GPU recomendadas: cualquier GPU con al menos 8 GB, como RTX 3060, RTX 4060, RTX 4090; en servidor, A100 o H100 para alto throughput.
-- Cabe en GPU de consumo: sí, en FP16 en tarjetas de 8 GB o superiores.
-- Opciones de despliegue: SentenceTransformers CrossEncoder, transformers puro, y potencialmente vLLM o TGI con soporte de clasificación; no se documentan pesos GGUF para llama.cpp u Ollama.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: los pesos fusionados FP16 ocupan 1,19 GB en disco; con activaciones y overhead de sentence-transformers se estiman aproximadamente 2-3 GB de VRAM en FP16 (estimacion propia, no declarada por el autor).
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; modelos como RTX 4090, A100 o H100 no son necesarios para el tamano del modelo, pero aceleran el throughput en lotes grandes.
+- Cabe en GPU consumer: si, por ejemplo RTX 3060, RTX 4060 o superiores con 4 GB o mas; tambien en CPU con latencia mayor.
+- Opciones de despliegue: SentenceTransformers v5 (`CrossEncoder` con `LogitScore`), `transformers` puro con `logits_to_keep=1`, y el adaptador PEFT LoRA (~40,4 MB) sobre el modelo base. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Enfoque | Rendimiento destacado |
+| Modelo | Parametros | Contexto | nDCG@10 (slang / codemix / trampas / TyDiQA-ID) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NusaRAG-Qwen3-Reranker-0.6B | 0,6 B | 32.000 | Apache 2.0 | Cross-encoder indonesio con LoRA | 0,9759 nDCG@10 en TyDiQA-ID; 0,8534 en slang |
-| Qwen/Qwen3-Reranker-0.6B | 0,6 B | 32.000 | Apache 2.0 | Cross-encoder general | 0,9039 en slang; 0,3644 en contexto largo |
-| madebyaris/rerank-indonesia | no disponible | 512 | no disponible | Cross-encoder indonesio | 0,5774 en slang; 0,3599 en code-mix |
-| Bi-encoder nusarag-mmbert-embed-onnx | no disponible | no disponible | no disponible | Embedding denso 384d | 0,6952 en contexto largo (d256: 0,7163) |
+| NusaRAG-Qwen3-Reranker-0.6B | 0,6B | 32K (evaluado a 1.536) | 0,8534 / 0,8553 / 0,4433 / 0,9759 | Apache 2.0 | Hugging Face (ridloabelian) |
+| Qwen/Qwen3-Reranker-0.6B (base sin ajustar) | 0,6B | 32K (evaluado a 1.536) | 0,9039 / 0,8921 / 0,3644 / 0,9757 | Apache 2.0 | Hugging Face (Qwen) |
+| madebyaris/rerank-indonesia | No disponible | 512 tokens | 0,5774 / 0,3599 / 0,4465 / 0,9703 | No disponible | Hugging Face (madebyaris) |
+| Stage-1 nusarag-mmbert-embed-onnx (bi-encoder) | No disponible | No disponible | 0,8190 / 0,8240 / 0,6952 / 0,9396 | No disponible | Hugging Face (ridloabelian) |
 
 ## Limitaciones y advertencias
 
-- Los benchmarks son declarados por el autor y no están verificados (verified: false en el model-index); deben tratarse como indicativos.
-- Compromiso explícito: cede entre 0,0368 y 0,0505 nDCG@10 frente al Qwen3 sin ajustar en pares cortos coloquiales bajo la instrucción por defecto en inglés; conviene ajustar el prompt de instrucción.
-- En trampas de contexto largo, el bi-encoder de etapa 1 rinde mejor en solitario que el cross-encoder; el autor recomienda fusionar puntuaciones en lugar de sustituir la etapa 1.
-- Cobertura idiomática limitada a id, jv, su, ms y en; no se documenta rendimiento en otras lenguas.
-- Riesgo de alucinación no aplica directamente al ser un modelo de ranking, pero las puntuaciones pueden sobrevalorar pasajes superficialmente similares en dominios no vistos.
-- Sesgos: no se documentan análisis de sesgo; el entrenamiento se apoya en TyDiQA y en un benchmark propio, lo que puede introducir sesgo de dominio.
-- Licencia Apache 2.0 permite uso comercial, pero se recomienda validar el comportamiento en el dominio propio antes de producción.
-- No se ofrecen pesos cuantizados (GGUF/INT8) ni métricas de latencia, lo que dificulta planificar despliegues de alto throughput.
+- El autor declara explicitamente un compromiso: frente a Qwen3-Reranker sin ajustar, el modelo pierde entre 0,0368 y 0,0505 de nDCG@10 en pares coloquiales cortos cuando se usa la instruccion inglesa por defecto.
+- En documentos largos con trampas de aguja en pajar, la etapa 1 (bi-encoder) obtiene mejor nDCG@10 (0,6952) que el cross-encoder (0,4433); el autor recomienda fusionar puntuaciones de etapa 1 y etapa 2 (Reciprocal Rank Fusion o interpolacion ponderada) en despliegues empresariales con documentos largos.
+- El soporte linguistico se limita a id, jv, su, ms y en; no se declara cobertura de otros idiomas.
+- Los resultados de benchmarks son declarados por el autor y no estan verificados (`verified: false` en el model-index).
+- No se declara soporte de tool calling, agentes, vision, audio ni modo de razonamiento extendido; el modelo es exclusivamente un reranker de texto.
+- La licencia Apache 2.0 permite uso comercial, pero debe conservarse el aviso de licencia y los creditos del modelo base Qwen.
+- El tamano de parametros (0,6B) procede del nombre del modelo base y no de un recuento verificado; no debe inferirse VRAM exacta a partir de ese dato.
 
 ## Enlaces
 
@@ -96,4 +93,6 @@ El modelo supera a madebyaris/rerank-indonesia en +0,2760 nDCG@10 en slang y +0,
 - Dataset NusaRAG-Bench: https://huggingface.co/datasets/ridloabelian/nusarag-bench
 - Dataset TyDiQA: https://huggingface.co/datasets/google-research-datasets/tydiqa
 - Bi-encoder de etapa 1: https://huggingface.co/ridloabelian/nusarag-mmbert-embed-onnx
-- Reranker comparado: https://huggingface.co/madebyaris/rerank-indonesia
+- Reranker indonesio comparado: https://huggingface.co/madebyaris/rerank-indonesia
+- Paper referenciado en los tags: arxiv:2612.31735 (no se proporciona URL directa)
+- Script de inferencia: inference_example.py (referenciado en la model card del repositorio)

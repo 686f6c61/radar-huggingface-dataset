@@ -2,87 +2,105 @@
 
 ## Resumen
 
-`sanggusti/dev-gsm8k-en-1epoch-r1` es un checkpoint de ajuste fino (LoRA) sobre el modelo base `Qwen/Qwen3.5-2B`, publicado por el usuario sanggusti como parte de un estudio de "native-preference-tuning" en fase de desarrollo. Se trata de un adaptador entrenado con la técnica RFT-SFT (Rejection Fine-Tuning seguido de Supervised Fine-Tuning) sobre datos del benchmark GSM8K en inglés, con el objetivo de mejorar el razonamiento aritmético de un modelo pequeño de 2 mil millones de parámetros.
+`sanggusti/dev-gsm8k-en-1epoch-r1` es un checkpoint de desarrollo publicado por el usuario `sanggusti`, consistente en un ajuste fino mediante LoRA sobre el modelo base `Qwen/Qwen3.5-2B`. Segun la model card, se trata de una ejecucion de desarrollo no registrada dentro de un estudio de *preference tuning* nativo, entrenada en ingles con el metodo denominado RFT-SFT (LoRA) y orientada a tareas de razonamiento matematico evaluadas con GSM8K.
 
-El modelo es relevante no por su rendimiento absoluto, sino como artefacto de investigación reproducible: documenta hiperparámetros del adaptador LoRA, una evaluación con intervalo de confianza de Wilson y referencias a un registro de experimentos. Su licencia MIT y su compatibilidad con el ecosistema `transformers` lo hacen fácilmente desplegable, aunque su naturaleza de checkpoint de desarrollo (pilot/smoke run) implica que no está pensado para producción.
+El modelo se distribuye en formato `safetensors` para la libreria `transformers` y se etiqueta como `text-generation`, con licencia MIT. Su relevancia es limitada: es un checkpoint piloto o de prueba de humo (*smoke run*), con datos de entrenamiento no registrados en el repositorio y sin referencia del modelo base en la evaluacion publicada, por lo que debe considerarse material de investigacion mas que un modelo listo para produccion.
+
+La unica metrica publicada es una precision de 0,6823 (intervalo de confianza de Wilson al 95 %: [0,657, 0,707]) sobre 1.319 ejemplos del conjunto `sanggusti/gsm8k-en@7b1298ef`, evaluada con el scorer `numeric_match_locale`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3.5, tipo `qwen3_5_text`) |
-| Parametros totales | No disponible (modelo base: Qwen/Qwen3.5-2B, ~2B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; cuantizacion no documentada) |
-| Idiomas soportados | Ingles (segun la model card: `language: [en]`) |
+| Arquitectura | no disponible (hereda la del modelo base `Qwen/Qwen3.5-2B`; la model card no la detalla) |
+| Parametros totales | no disponible (el recuento de parametros del repositorio no esta verificado y la model card no lo indica) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (solo se distribuyen pesos en `safetensors`) |
+| Idiomas soportados | ingles (`language: [en]`); la etiqueta `indonesian-languages` aparece en los tags pero la model card declara solo `en` |
 | Licencia | MIT |
-| Formato de pesos | safetensors (adaptador LoRA sobre el modelo base) |
+| Formato de pesos | `safetensors` (libreria `transformers`) |
+| Modelo base | `Qwen/Qwen3.5-2B` |
+| Metodo de ajuste | RFT-SFT con LoRA |
+| Tamano del repositorio | 3,9 GB |
+| Descargas / likes | 182 descargas, 0 likes |
+
+Hiperparametros del adaptador LoRA registrados en la model card:
+
+| Parametro | Valor |
+|---|---|
+| `lora_r` | 16 |
+| `lora_alpha` | 32 |
+| `lora_dropout` | 0,05 |
+| `target_modules` | `down_proj`, `in_proj_z`, `q_proj`, `in_proj_qkv`, `gate_proj`, `in_proj_a`, `k_proj`, `o_proj`, `out_proj`, `v_proj`, `in_proj_b`, `up_proj` |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint es un adaptador LoRA (rango `lora_r = 16`, `lora_alpha = 32`, `lora_dropout = 0.05`) aplicado sobre `Qwen/Qwen3.5-2B`. Los módulos objetivo del adaptador cubren las proyecciones de atención y MLP del transformer (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`, `out_proj`) y varios módulos específicos de la arquitectura Qwen3.5 (`in_proj_qkv`, `in_proj_z`, `in_proj_a`, `in_proj_b`), lo que sugiere que el modelo base incorpora capas con proyecciones de estado o atención lineal/híbrida.
+La model card no describe la arquitectura interna del modelo; el tag `qwen3_5_text` y el campo `base_model: Qwen/Qwen3.5-2B` indican que se trata de un ajuste sobre la familia Qwen3.5 en su variante de texto de 2B. El ajuste se realizo con LoRA (rango 16, alpha 32, dropout 0,05) aplicado sobre un conjunto amplio de modulos lineales, incluyendo proyecciones de atencion (`q_proj`, `k_proj`, `v_proj`, `o_proj`), proyecciones MLP (`gate_proj`, `up_proj`, `down_proj`) y proyecciones de entrada de estado (`in_proj_qkv`, `in_proj_z`, `in_proj_a`, `in_proj_b`), lo que sugiere una arquitectura hibrida con componentes de estado, aunque no se confirma en la documentacion.
 
-El método de entrenamiento declarado es RFT-SFT (Rejection Fine-Tuning + Supervised Fine-Tuning) sobre datos GSM8K en inglés, en una sola época. La model card indica explícitamente que los datos de entrenamiento no están registrados en el repositorio para esta ejecución y que los hiperparámetros más allá de la configuración del adaptador tampoco se documentan. No se menciona RLHF, DPO ni decodificación especulativa.
+El metodo se etiqueta como RFT-SFT (LoRA) dentro de un estudio de *preference tuning* nativo, con una sola epoca segun el nombre del checkpoint. Los datos de entrenamiento no estan registrados en el repositorio, y la model card solo referencia `data/dataset_revisions.json` y `docs/experiments.md` (seccion 3) como trazabilidad de linaje. No se documenta el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron etapas adicionales de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto en ingles con el modelo base Qwen3.5-2B.
-- Razonamiento aritmetico y resolucion de problemas matematicos de nivel escolar (GSM8K), objetivo principal del ajuste.
-- Razonamiento multi-paso orientado a problemas de palabras (word problems).
-- Conversacion (etiqueta `conversational` en la metadata).
-- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
-- No se documentan capacidades de vision, audio, tool calling ni function calling.
-- No se documenta soporte multilingue mas alla del ingles; las etiquetas `indonesian-languages` aparecen en la metadata pero la model card declara `language: [en]`.
+- Generacion de texto conversacional en ingles, segun el tag `conversational` y `text-generation`.
+- Razonamiento matematico orientado a problemas de aritmetica de varios pasos, evaluado sobre GSM8K con una precision de 0,6823 sobre 1.319 ejemplos.
+- Ajuste fino con LoRA sobre el modelo base, lo que permite reutilizar el adaptador o fusionarlo con `Qwen/Qwen3.5-2B`.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible de forma explicita; el entrenamiento en GSM8K implica cierta capacidad de razonamiento encadenado, pero no se documenta.
+- Capacidades multilingues: la model card declara unicamente ingles (`language: [en]`), pese a que los tags incluyen `indonesian-languages`.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Evaluacion de investigacion en razonamiento aritmetico: el checkpoint sirve como punto de comparacion en estudios de RFT-SFT sobre modelos de 2B, con metricas reproducibles (numeric_match_locale, Wilson 95%).
-- Experimentos de ajuste fino con LoRA: la configuracion del adaptador (r=16, alpha=32, modulos objetivo completos) es directamente reutilizable como plantilla para nuevos experimentos sobre Qwen3.5-2B.
-- Prototipado de tutores de matematicas basicas: el modelo puede resolver problemas de palabras de primaria/secundaria en ingles, adecuado para demos locales en GPU de consumo.
-- Generacion de datasets sinteticos de razonamiento: el checkpoint puede usarse para producir trazas de solucion paso a paso sobre GSM8K que alimenten otros pipelines de entrenamiento.
-- Validacion de pipelines de evaluacion: el scorer `numeric_match_locale` y los intervalos de Wilson documentados permiten integrar el modelo en harness de evaluacion reproducibles.
-- Baseline en estudios de preferencia: al formar parte de un estudio de "native-preference-tuning", sirve como condicion de referencia frente a variantes con DPO/RLHF.
-- Despliegue local en entornos con recursos limitados: al ser un adaptador LoRA sobre un modelo de 2B, puede cargarse en GPUs consumer para inferencia de bajo coste.
+- Evaluacion de tecnicas de ajuste fino: el checkpoint sirve como referencia reproducible para comparar RFT-SFT con LoRA frente a otros metodos de *preference tuning* sobre `Qwen/Qwen3.5-2B`, usando la metrica publicada (0,6823 sobre 1.319 ejemplos) como punto de partida.
+- Investigacion academica sobre razonamiento aritmetico: permite analizar el efecto de una epoca de SFT con LoRA en un modelo de 2B sobre GSM8K, con intervalos de Wilson al 95 % ya calculados para comparaciones estadisticas.
+- Prototipado de asistentes de resolucion de problemas matematicos en ingles: el modelo puede emplearse en entornos de desarrollo para generar soluciones paso a paso a problemas de aritmetica escolar, siempre con validacion humana posterior.
+- Generacion de datos sinteticos de razonamiento: el checkpoint puede producir cadenas de razonamiento etiquetadas con etiquetas think (si el modelo base las soporta) para ampliar datasets de entrenamiento en tareas numericas.
+- Base para ajustes adicionales: al ser un adaptador LoRA sobre un modelo de 2B, puede combinarse con otros adaptadores o continuar el entrenamiento con datos propios en ingles.
+- Pruebas de integracion en pipelines de `transformers`: util para validar el flujo de carga, inferencia y evaluacion con el scorer `numeric_match_locale` antes de desplegar modelos mayores.
+- Estudio de degradacion o transferencia: comparar el rendimiento en GSM8K en ingles frente a otros idiomas permite medir la transferencia linguistica del ajuste, dado el tag `indonesian-languages` presente en los metadatos.
 
 ## Benchmarks y rendimiento
 
-| Eval | Condicion | Precision | n | Base | Delta |
-|---|---|---|---|---|---|
-| en (GSM8K) | dev eval (fuera de la matriz) | 0.6823 [0.657, 0.707] | 1319 | ? | ? |
+| Eval | Condicion | Precision | n | Base | Delta | Datos de evaluacion |
+|---|---|---|---|---|---|---|
+| en | dev eval (fuera de la matriz) | 0,6823 [0,657, 0,707] | 1319 | ? | ? | `sanggusti/gsm8k-en@7b1298ef` |
 
-Los intervalos son de Wilson al 95%. No se proporciona referencia del modelo base ni deltas, y la evaluacion se realizo fuera de la matriz principal del estudio. No hay resultados de MMLU, HumanEval ni otros benchmarks en la informacion disponible.
+Scorer empleado: `numeric_match_locale` (primario). Los intervalos son de Wilson al 95 %. No hay referencia del modelo base disponible, por lo que no se puede calcular la mejora respecto a `Qwen/Qwen3.5-2B`. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia orientativa, un modelo base de ~2B en fp16 requiere del orden de 4-5 GB de VRAM, pero este dato no esta confirmado por el autor.
-- GPU recomendadas: no disponibles. Por tamano del modelo base, cabria esperar ejecucion en GPUs consumer (RTX 3060/4060/4090) en cuantizacion, pero no hay datos confirmados.
-- Cabe en GPU consumer: probablemente si, dado el tamano del modelo base (2B), aunque no hay confirmacion en la model card.
-- Opciones de despliegue: `transformers` (libreria declarada), con posible compatibilidad con vLLM, llama.cpp u Ollama tras fusionar el adaptador LoRA con el modelo base; no documentado por el autor.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible. El recuento de parametros no esta verificado y la model card no indica el tamano del modelo; el repositorio ocupa 3,9 GB, pero no se debe inferir el tamano de pesos a partir de ese dato.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Cabe en GPU de consumo: no disponible; depende del tamano real del modelo base `Qwen/Qwen3.5-2B` y de la cuantizacion aplicada, que no se documenta.
+- Opciones de despliegue: `transformers` (libreria declarada); no se mencionan vLLM, llama.cpp, Ollama ni TGI. El tag `endpoints_compatible` sugiere compatibilidad con endpoints gestionados, sin mas detalle.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento GSM8K | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| sanggusti/dev-gsm8k-en-1epoch-r1 | ~2B (base) + LoRA | No disponible | RFT-SFT sobre GSM8K | MIT | Hugging Face |
-| Qwen/Qwen3.5-2B (base) | ~2B | No disponible | Modelo base generalista | No disponible | Hugging Face |
-| Modelos 2B ajustados en GSM8K (p. ej. variantes de Qwen2.5-1.5B/3B) | 1.5-3B | 32K-128K tipicamente | SFT/RL sobre matematicas | Apache 2.0 / MIT | Hugging Face |
+| `sanggusti/dev-gsm8k-en-1epoch-r1` | no disponible | no disponible | 0,6823 (n=1319, dev) | MIT | Hugging Face (182 descargas) |
+| `Qwen/Qwen3.5-2B` (modelo base) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa detallada con alternativas concretas no esta disponible en la informacion proporcionada; los datos del modelo base Qwen3.5-2B (contexto, licencia exacta) no se han incluido en la ficha fuente.
+No se dispone de datos suficientes en la informacion proporcionada para establecer una comparativa cuantitativa con otros modelos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Checkpoint de desarrollo (pilot/smoke run): no esta pensado para produccion y los hiperparametros completos no estan registrados.
-- Los datos de entrenamiento no estan documentados en el repositorio para esta ejecucion, lo que impide auditar composicion, sesgos o posibles fugas de evaluacion.
-- Evaluacion limitada a un unico benchmark (GSM8K en ingles) y fuera de la matriz principal del estudio; no hay referencia del modelo base ni deltas.
-- Riesgo de alucinacion inherente a modelos de 2B en tareas de razonamiento; la precision del 68,23% en GSM8K indica un margen de error considerable.
-- Soporte de idiomas limitado al ingles segun la model card, pese a las etiquetas `indonesian-languages` en la metadata.
-- Licencia MIT: permite uso comercial, pero el modelo base Qwen3.5-2B puede tener condiciones adicionales que deben verificarse antes de redistribuir.
-- No hay informacion sobre sesgos, contexto maximo efectivo ni comportamiento en dominios fuera de matematicas escolares.
+- Checkpoint de desarrollo (piloto o *smoke run*): la propia model card lo advierte; no esta pensado para produccion.
+- Datos de entrenamiento no registrados en el repositorio, lo que impide auditar la composicion del dataset y detectar sesgos de origen.
+- Hiperparametros mas alla de la configuracion del adaptador no registrados (epocas, tasa de aprendizaje, tamano de batch, etc.).
+- Ausencia de referencia del modelo base en la evaluacion: el delta de mejora frente a `Qwen/Qwen3.5-2B` es desconocido.
+- Evaluacion limitada a un unico conjunto (GSM8K en ingles, 1.319 ejemplos) y a un unico scorer (`numeric_match_locale`); no hay datos sobre otros dominios ni idiomas.
+- Posible riesgo de alucinacion en generacion de razonamiento matematico: no se documentan mecanismos de verificacion ni tasas de error por tipo de problema.
+- Cobertura linguistica declarada solo en ingles, pese a la etiqueta `indonesian-languages`; no hay evidencia de rendimiento en indonesio.
+- Licencia MIT: permite uso comercial, pero al ser un modelo derivado conviene revisar tambien los terminos del modelo base `Qwen/Qwen3.5-2B`.
+- El recuento de parametros del repositorio no esta verificado; no se deben extraer conclusiones de VRAM o despliegue a partir del tamano del repositorio (3,9 GB).
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/sanggusti/dev-gsm8k-en-1epoch-r1
+- Modelo en Hugging Face: https://huggingface.co/sanggusti/dev-gsm8k-en-1epoch-r1
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
-- Dataset de evaluacion: `sanggusti/gsm8k-en@7b1298ef` (referenciado en la model card)
+- Dataset de evaluacion: https://huggingface.co/datasets/sanggusti/gsm8k-en (revision `7b1298ef`)
+- Repositorio de referencia citado en la model card: `data/dataset_revisions.json`, `docs/experiments.md` (seccion 3), `logs/<series>/<benchmark>/<lang>/<condition>/` (rutas internas del proyecto del autor, sin URL publica indicada)

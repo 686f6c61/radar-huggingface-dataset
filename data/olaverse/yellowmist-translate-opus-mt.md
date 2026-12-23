@@ -2,112 +2,102 @@
 
 ## Resumen
 
-YellowMIST-Translate-OPUS-MT es un repositorio de conversiones a ONNX de los modelos de traducción automática OPUS-MT desarrollados por el equipo Helsinki-NLP. El repositorio, publicado por olaverse, no entrena modelos propios: su aportación es empaquetar los modelos Marian originales en formato ONNX int8 para su uso con el SDK `yellowmist` (Python, JavaScript y Rust) en dispositivos locales. Cubre 222 pares de idiomas mediante 240 modelos, con variantes `standard` y `mini` (los modelos tiny de Helsinki-NLP) para pares con dos opciones.
+YellowMIST-Translate-OPUS-MT es un repositorio de conversiones a ONNX de los modelos de traducción automática Helsinki-NLP OPUS-MT, publicadas por el usuario olaverse para su uso con el SDK `yellowmist` (Python, JavaScript y Rust). No se trata de modelos entrenados desde cero, sino de pesos Marian originales convertidos a formato ONNX con cuantización int8, pensados para inferencia en dispositivo (on-device) y despliegue ligero sin necesidad de frameworks de deep learning pesados.
 
-Cada modelo conserva la licencia original de Helsinki-NLP (Apache-2.0 o CC-BY-4.0) y el repositorio documenta la fuente en `translate.json` y en el README. La conversión se validó comprobando que el decodificador ONNX reproduce las puntuaciones del modelo original (diferencia máxima de logit inferior a 1e-3) y que la salida greedy coincide en frases de muestra. El repositorio ocupa 29,6 GB y está pensado para traducción on-device sin dependencia de servicios en la nube.
+El repositorio agrupa 368 modelos que cubren 535 pares de idiomas, con variantes `standard` (modelo por defecto) y `mini` (los modelos tiny de Helsinki-NLP, más pequeños y rápidos) cuando existen ambas. Los pesos están cuantizados a int8 con aritmética fp32, de modo que los resultados numéricos son idénticos en cualquier runtime de ONNX Runtime. La verificación de conversión exige que el decodificador ONNX reproduzca las puntuaciones del modelo original (diferencia máxima de logits inferior a 1e-3) y que el tokenizador y la salida greedy coincidan en frases de muestra.
 
-La relevancia actual reside en la combinación de cobertura lingüística amplia (incluidos pares de bajos recursos) con un formato ligero y portable (ONNX int8) que funciona de forma consistente en cualquier runtime ONNX. No obstante, 125 pares están marcados como opt-in porque sus datos de entrenamiento incluyen JW300, de licencia poco clara.
+El repositorio tiene un tamaño de 50,9 GB y una licencia por modelo: Apache-2.0 o CC-BY-4.0 según el modelo de origen. Incluye 238 pares marcados como opt-in (pares cuyo model card menciona JW300, pares con chrF inferior a 35 en FLORES-200 o pares sin texto de evaluación disponible), que solo se usan si se solicita explícitamente con `allow_opt_in=True`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Marian), conversión a ONNX |
-| Parametros totales | No disponible por modelo individual; el repositorio completo ocupa 29,6 GB |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | int8 (con aritmética fp32) |
-| Idiomas soportados | 222 pares de idiomas (240 modelos); lista completa no disponible en la información proporcionada |
-| Licencia | per-model-apache-2.0-or-cc-by-4.0 (cada modelo conserva la licencia de su fuente) |
-| Formato de pesos | ONNX (int8) |
+| Arquitectura | Transformer seq2seq Marian (conversión ONNX de Helsinki-NLP OPUS-MT) |
+| Parametros totales | no disponible (varía por modelo; los modelos tiny son más pequeños que los standard) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | int8 (aritmética fp32) |
+| Idiomas soportados | 535 pares de idiomas (368 modelos); lista completa en la model card |
+| Licencia | per-model-apache-2.0-or-cc-by-4.0 (Apache-2.0 o CC-BY-4.0 según el modelo de origen) |
+| Formato de pesos | ONNX (librería onnxruntime) |
 
 ## Arquitectura y entrenamiento
 
-Los modelos subyacentes son Marian, la arquitectura transformer encoder-decoder de Helsinki-NLP para traducción automática neuronal, descrita en Tiedemann y Thottingal (2020) y Tiedemann et al. (2023). El repositorio no entrena modelos: convierte los pesos originales de OPUS-MT a ONNX con cuantización int8 y aritmética fp32, de modo que los resultados numéricos son idénticos en cualquier runtime ONNX.
+Cada modelo es una conversión a ONNX de un modelo Marian de traducción de Helsinki-NLP/OPUS-MT. La arquitectura subyacente es un transformer encoder-decoder seq2seq con tokenización SentencePiece, propio de la familia Marian. No se ha realizado entrenamiento adicional: el repositorio solo convierte los pesos originales (Tiedemann & Thottingal, 2020; Tiedemann et al., 2023) a ONNX con cuantización int8.
 
-La validación de la conversión exige que la diferencia máxima de logit entre el decodificador ONNX y el original sea inferior a 1e-3, y que el tokenizador y la salida greedy coincidan en frases de muestra. Los modelos `mini` corresponden a los modelos tiny de Helsinki-NLP, más pequeños y rápidos. Para pares sin modelo directo, el SDK enruta la traducción a través del inglés. El repositorio también incluye la herramienta `yellowmist export-translate` para convertir cualquier modelo Marian propio con el mismo procedimiento y verificación.
+La conversión se valida comprobando que el decodificador ONNX reproduce las puntuaciones del modelo original (diferencia máxima de logits inferior a 1e-3) y que el tokenizador y la salida greedy coinciden en frases de muestra. El repositorio también incluye la herramienta `yellowmist export-translate` para convertir cualquier modelo Marian con el mismo procedimiento, verificándolo contra el original antes de guardarlo.
 
 ## Capacidades
 
-- Traducción automática entre 222 pares de idiomas mediante 240 modelos.
-- Variantes `standard` y `mini` para pares con dos modelos, permitiendo elegir entre calidad y velocidad.
-- Traducción indirecta a través del inglés cuando no existe modelo directo para un par.
-- Ejecución on-device con ONNX Runtime en Python, JavaScript y Rust mediante el SDK `yellowmist`.
-- Cuantización int8 con aritmética fp32 para resultados consistentes entre runtimes.
-- Conversión de modelos Marian propios con `yellowmist export-translate`.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio.
+- Traducción automática entre 535 pares de idiomas mediante 368 modelos Marian convertidos a ONNX.
+- Variantes `standard` y `mini` (modelos tiny de Helsinki-NLP) para pares que disponen de ambas, permitiendo elegir entre calidad y velocidad.
+- Traducción directa cuando existe modelo para el par, y traducción pivotada a través del inglés cuando no existe modelo directo (por ejemplo, `fra_Latn` a `deu_Latn`).
+- Ejecución en dispositivo mediante ONNX Runtime con pesos int8 y aritmética fp32, con resultados numéricos idénticos entre runtimes.
+- SDK multi-lenguaje: Python, JavaScript y Rust (`pip install yellowmist`).
+- Soporte para modelos propios convertidos con `yellowmist export-translate`.
+- Control de pares opt-in mediante el parámetro `allow_opt_in=True`.
 
 ## Casos de uso
 
-- Traducción on-device en aplicaciones móviles o de escritorio: el formato ONNX int8 y el SDK en JavaScript y Rust permiten integrar traducción local sin conexión ni coste por API, usando el par de idiomas adecuado entre los 222 disponibles.
-- Traducción de contenido web o documentación en pipelines de CI/CD: la ejecución con ONNX Runtime en Python facilita procesar lotes de textos en servidores sin GPU, eligiendo la variante `mini` cuando la latencia importa.
-- Atención al cliente multilingüe en local: el enrutado a través del inglés permite cubrir pares sin modelo directo, aunque la calidad depende del par y del modelo intermedio.
-- Traducción de bajos recursos: el repositorio incluye pares como bem_Latn, ceb_Latn o ewe_Latn, útiles para proyectos con idiomas poco representados en modelos comerciales, siempre que se acepten las restricciones de licencia de los pares opt-in.
-- Procesamiento de textos en entornos con requisitos de privacidad: al ejecutarse localmente, los datos no salen del dispositivo, lo que encaja en sectores con restricciones de tratamiento de datos.
-- Evaluación y comparación de modelos de traducción: los modelos `standard` y `mini` permiten medir el compromiso calidad/velocidad en un mismo par (por ejemplo, eng_Latn a fra_Latn con chrF 69,1 frente a 67,6) antes de decidir el despliegue.
+- Traducción en dispositivo en aplicaciones móviles o de escritorio: al estar en ONNX int8 y ejecutarse con ONNX Runtime, los modelos pueden integrarse en apps sin dependencias de PyTorch, traduciendo texto localmente sin enviar datos a la nube.
+- Traducción de contenido web o documentación en pipelines de backend: el SDK en JavaScript y Rust permite desplegar traducción en servidores ligeros o funciones edge con latencia baja.
+- Traducción multilingüe de atención al cliente: con 535 pares de idiomas, se pueden cubrir consultas en muchos idiomas usando el pivote por inglés cuando no hay modelo directo.
+- Procesamiento de datos multilingües en investigación: traducción por lotes de corpus para análisis comparativo o generación de datasets paralelos, con la ventaja de que los pesos int8 producen resultados reproducibles entre runtimes.
+- Integración en herramientas de edición o productividad: traducción de fragmentos de texto en editores, correos o documentos mediante el SDK en Python o JavaScript.
+- Traducción de contenidos para comunidades con idiomas de bajos recursos: el repositorio cubre lenguas como `bam_Latn`, `bem_Latn`, `efi_Latn` o `crh_Latn`, aunque con calidad variable y algunas en modo opt-in.
+- Conversión de modelos Marian propios: equipos que entrenen o ajusten un modelo Marian pueden usar `yellowmist export-translate` para llevarlo a ONNX con verificación automática contra el original.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados son chrF con decodificación greedy int8 sobre FLORES-200 devtest (1.012 frases). "–" indica un idioma no cubierto por FLORES.
+La model card proporciona puntuaciones chrF de decodificación greedy en int8 sobre FLORES-200 devtest (1.012 frases). Se muestran algunos ejemplos representativos:
 
-| Par | Tamaños | chrF | Notas |
-|---|---|---|---|
-| afr_Latn → eng_Latn | standard | 67,5 | |
-| als_Latn → eng_Latn | standard | 60,3 | |
-| arb_Arab → eng_Latn | mini, standard | 59,4 / 60,6 | |
-| azj_Latn → eng_Latn | standard | 30,1 | |
-| ben_Beng → eng_Latn | standard | 45,8 | |
-| bul_Cyrl → eng_Latn | standard | 62,0 | |
-| cat_Latn → eng_Latn | mini, standard | 67,4 / 57,3 | |
-| ces_Latn → eng_Latn | standard | 61,8 | |
-| cym_Latn → eng_Latn | standard | 36,7 | |
-| dan_Latn → eng_Latn | standard | 68,7 | |
-| deu_Latn → eng_Latn | mini, standard | 64,5 / 65,7 | |
-| ell_Grek → eng_Latn | mini | 57,8 | |
-| eng_Latn → afr_Latn | standard | 62,9 | |
-| eng_Latn → arb_Arab | standard | 53,7 | |
-| eng_Latn → bul_Cyrl | standard | 58,0 | |
-| eng_Latn → ces_Latn | standard | 56,3 | |
-| eng_Latn → dan_Latn | standard | 67,8 | |
-| eng_Latn → deu_Latn | mini, standard | 61,1 / 62,7 | |
-| eng_Latn → fra_Latn | mini, standard | 67,6 / 69,1 | |
-| eng_Latn → hin_Deva | standard | 33,7 | |
-| eng_Latn → hun_Latn | standard | 55,9 | |
+| Origen | Destino | Tamaños | chrF | Notas |
+|---|---|---|---|---|
+| afr_Latn | eng_Latn | standard | 67.5 | |
+| arb_Arab | eng_Latn | mini, standard | 59.4 / 60.6 | |
+| cat_Latn | eng_Latn | mini, standard | 67.4 / 57.3 | |
+| dan_Latn | eng_Latn | standard | 68.7 | |
+| deu_Latn | eng_Latn | mini, standard | 64.5 / 65.7 | |
+| bul_Cyrl | eng_Latn | standard | 62.0 | |
+| ben_Beng | eng_Latn | standard | 45.8 | |
+| deu_Latn | zho_Hans | standard | 16.1 | opt-in |
+| deu_Latn | arb_Latn | standard | 1.6 | opt-in |
+| arb_Arab | pol_Latn | standard | 18.9 | opt-in |
+| bod_Tibt | eng_Latn | standard | 19.0 | opt-in |
 
-No se han publicado resultados de benchmarks en la información disponible más allá de la tabla chrF parcial mostrada.
+El guion "–" indica un idioma no cubierto por FLORES-200. Los pares con chrF inferior a 35 se marcan como opt-in. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la información disponible, ya que se trata de modelos de traducción.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; los modelos Marian de OPUS-MT son pequeños y la cuantización int8 reduce el peso, pero no se detalla el tamaño por modelo.
-- GPU recomendadas: no disponible; al ser modelos pequeños, no requieren GPU de gama alta.
-- Cabe en GPU de consumo: sí, los modelos Marian estándar y mini son ligeros y caben en GPU de consumo; no se especifican modelos concretos.
-- Opciones de despliegue: ONNX Runtime mediante el SDK `yellowmist` (Python, JavaScript, Rust); también es posible usar los modelos ONNX directamente con cualquier runtime compatible.
+- VRAM estimada: no disponible de forma agregada; depende del modelo concreto. Los modelos Marian OPUS-MT estándar son pequeños (del orden de decenas de millones de parámetros) y los tiny aún menores, por lo que la inferencia cabe holgadamente en memoria de CPU o GPU modesta.
+- GPU recomendadas: no se especifican; al ser modelos ONNX int8 de tamaño reducido, no requieren GPU de gama alta. Cualquier GPU consumer (por ejemplo, RTX 3060 o superior) es más que suficiente, y en muchos casos la CPU es viable.
+- Cabe en GPU consumer: sí, con amplio margen, dado el tamaño reducido de los modelos Marian y la cuantización int8.
+- Opciones de despliegue: ONNX Runtime (librería declarada), SDK `yellowmist` en Python, JavaScript y Rust. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Idiomas | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| YellowMIST-Translate-OPUS-MT | No disponible por modelo | No disponible | chrF 27,6–69,1 según par (FLORES-200 devtest) | Apache-2.0 o CC-BY-4.0 por modelo | Hugging Face (ONNX) |
-| Helsinki-NLP OPUS-MT original | No disponible | No disponible | Base de los chrF anteriores | Apache-2.0 o CC-BY-4.0 | Hugging Face |
-| Modelos NMT comerciales (p. ej. APIs de traducción) | No disponible | No disponible | No disponible | Propietaria | Servicios en la nube |
+| YellowMIST-Translate-OPUS-MT | Conversión ONNX de OPUS-MT | 535 pares (368 modelos) | Apache-2.0 o CC-BY-4.0 por modelo | ONNX int8 | Enfoque on-device, SDK multi-lenguaje |
+| Helsinki-NLP OPUS-MT (original) | Modelos Marian | Mismos pares | Apache-2.0 o CC-BY-4.0 | PyTorch/safetensors | Modelos de origen; requieren framework de DL |
+| NLLB-200 (Meta) | Modelo multilingüe único | 200 idiomas | CC-BY-NC 4.0 | PyTorch | Modelo único grande; licencia no comercial |
+| M2M-100 (Meta) | Modelo multilingüe único | 100 idiomas | MIT | PyTorch | Modelo único; no orientado a on-device |
 
-No se dispone de datos suficientes en la información proporcionada para una comparativa numérica con alternativas concretas.
+No se dispone de datos de benchmarks comparativos directos entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- 125 pares están marcados como opt-in porque sus tarjetas mencionan JW300 (publicaciones de los Testigos de Jehová, retiradas por derechos de autor); su licencia de datos de entrenamiento es incierta y requieren `allow_opt_in=True`.
-- La licencia es por modelo (Apache-2.0 o CC-BY-4.0) y debe verificarse individualmente antes de uso comercial.
-- La calidad varía notablemente entre pares: chrF va de 27,6 (eng_Latn → azj_Latn) a 69,1 (eng_Latn → fra_Latn).
-- Algunos pares no tienen modelo directo y se traducen a través del inglés, con posible pérdida de calidad.
-- No se documentan sesgos conocidos ni tasas de alucinación; al ser modelos NMT, la traducción puede omitir o alterar contenido en textos largos o ambiguos.
-- No se especifica la longitud de contexto, lo que limita el procesamiento de documentos extensos.
-- El repositorio es una conversión de terceros; los modelos originales son obra de Helsinki-NLP / OPUS-MT.
-- No hay descargas ni likes registrados en el momento de la información, lo que dificulta evaluar su adopción.
+- Los modelos son conversiones, no entrenamientos nuevos: la calidad depende enteramente de los modelos OPUS-MT originales de Helsinki-NLP.
+- 238 pares están marcados como opt-in: incluyen pares cuyo model card menciona JW300 (publicaciones de los Testigos de Jehová, retiradas por derechos de autor y con licencia de datos de entrenamiento poco clara), pares con chrF inferior a 35 en FLORES-200 y pares sin texto de evaluación disponible.
+- Algunos pares presentan calidad muy baja, como `deu_Latn` a `arb_Latn` con chrF 1.6 o `deu_Latn` a `zho_Hans` con chrF 16.1.
+- La licencia es por modelo (Apache-2.0 o CC-BY-4.0), por lo que el uso comercial debe verificarse modelo a modelo; cada carpeta conserva la licencia del original y nombra su fuente en `translate.json` y `README.md`.
+- No hay información sobre sesgos, riesgo de alucinación o limitaciones de contexto más allá de lo indicado; al ser modelos de traducción, el riesgo de alucinación se manifiesta como traducciones incorrectas o inventadas en pares de baja calidad.
+- No se especifican los idiomas soportados de forma agregada ni la longitud de contexto en la información disponible.
+- El tamaño del repositorio (50,9 GB) implica que descargar el conjunto completo es costoso; conviene descargar solo los modelos necesarios.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/olaverse/YellowMIST-Translate-OPUS-MT
-- Modelos originales Helsinki-NLP OPUS-MT: https://huggingface.co/Helsinki-NLP
-- Referencia: Tiedemann & Thottingal (2020), OPUS-MT
-- Referencia: Tiedemann et al. (2023)
+- Hugging Face: https://huggingface.co/olaverse/YellowMIST-Translate-OPUS-MT
+- Helsinki-NLP OPUS-MT: https://huggingface.co/Helsinki-NLP
+- Referencia Tiedemann & Thottingal, 2020 (OPUS-MT) y Tiedemann et al., 2023, citadas en la model card; no se proporcionan URLs directas en la información disponible.

@@ -2,54 +2,53 @@
 
 ## Resumen
 
-FuncMap es un modelo especializado en la predicción de resultados de cribados genéticos funcionales (pooled screens) en células T. Lo desarrolla ymao17 (Yuncong Mao y colaboradores, con autores de instituciones como Stanford y UCSF segun la cita del preprint) y se apoya en el modelo base tabular `nvidia/Kumo-Tabular` mediante adaptadores LoRA. El problema que resuelve es concreto: dado un cribado con solo diez genes medidos, estima el efecto de todos los genes restantes con intervalos de confianza, permitiendo priorizar candidatos sin repetir un experimento completo.
+FuncMap es un modelo de aprendizaje en contexto para datos tabulares desarrollado por ymao17 (Yuncong Mao y colaboradores) que predice el resultado de cribados genéticos agrupados (pooled screens) en células T a partir de un conjunto reducido de genes ya medidos. Dado el efecto observado de al menos diez genes en un cribado, el modelo devuelve para el resto de genes una distribución del efecto estandarizado (999 cuantiles), una predicción puntual con intervalo del percentil 5 al 95, y puntuaciones de hit para genes enriquecidos y empobrecidos. El problema que resuelve es el de priorizar genes candidatos en experimentos CRISPR de células T sin necesidad de medir todo el genoma.
 
-La innovación clave es tratar los genes medidos como ejemplos de contexto (in-context learning) dentro de un modelo tabular: cada gen es una fila cuyas características provienen de sus efectos en 146 cribados previos de T células, resúmenes ponderados por similitud de cribado y evidencia a nivel de gen (texto, ontología, interacciones, dependencia y embeddings de proteína). Para cada gen no medido, el módulo H genera una distribución de su efecto estandarizado mediante 999 cuantiles entrenados con pérdida pinball (quantile loss).
+Técnicamente, FuncMap es un adaptador LoRA (rango 8) sobre el modelo base tabular `nvidia/Kumo-Tabular` (large), junto con un módulo H que codifica metadatos del cribado y evidencia génica (texto, ontología, interacciones, dependencias y embeddings de proteínas). Se entrenó con pérdida de cuantiles (pinball) sobre 146 cribados funcionales en células T procedentes de 33 estudios publicados (95 humanos, 40 de ratón y 11 de rata), con 1,24 millones de efectos gen-por-cribado armonizados. El repositorio ocupa 0,2 GB y los pesos se publican bajo licencia MIT.
 
-El modelo tiene relevancia práctica porque reduce el coste experimental en genómica funcional: en lugar de medir miles de genes, basta con un piloto de diez a mil genes para obtener predicciones con intervalos del 90 % y puntuaciones de hit en ambas direcciones. Es un modelo de nicho, orientado a investigación en inmunología y genética, no a propósito general.
+Es relevante ahora porque aplica aprendizaje en contexto a biología funcional: el modelo no requiere reentrenamiento para un cribado nuevo, sino que usa los genes medidos como ejemplos en contexto, lo que permite integrarlo en flujos de diseño experimental con pilotos parciales.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo tabular de in-context learning sobre NVIDIA Kumo-Tabular (large) con adaptadores LoRA y módulo H para codificar metadatos de cribado y evidencia génica |
-| Parámetros totales | no disponible (solo se publican adaptadores LoRA; el modelo base no se incluye en el repo) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | 10 a 1.000 genes medidos como ejemplos de contexto; hasta 512 genes de consulta por episodio |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible (modelo tabular, no lingüístico; el codificador de texto es PubMedBERT) |
-| Licencia | MIT (pesos FuncMap); modelo base NVIDIA Kumo-Tabular bajo OpenMDW 1.1; codificador de texto NeuML/pubmedbert-base-embeddings bajo Apache 2.0 |
-| Formato de pesos | safetensors (`funcmap_h.safetensors`), más `config.json` |
+| Arquitectura | Adaptador LoRA (rango 8) sobre modelo tabular en contexto `nvidia/Kumo-Tabular` (large) + módulo H de codificación de metadatos y evidencia génica |
+| Parametros totales | No disponible (el modelo base no se incluye en el repositorio; el repo pesa 0,2 GB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible como ventana de tokens; el modelo acepta de 10 a 1.000 genes medidos como ejemplos en contexto y hasta 512 genes consulta por episodio |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (modelo tabular, no de texto generativo) |
+| Licencia | MIT (pesos FuncMap); modelo base `nvidia/Kumo-Tabular` bajo OpenMDW 1.1; encoder de texto `NeuML/pubmedbert-base-embeddings` bajo Apache 2.0 |
+| Formato de pesos | `funcmap_h.safetensors` (adaptadores LoRA y módulo H) + `config.json` |
 
 ## Arquitectura y entrenamiento
 
-FuncMap combina un modelo tabular preentrenado (NVIDIA Kumo-Tabular, variante large) con adaptadores LoRA de rango 8 y un módulo H que codifica metadatos del cribado y evidencia génica. Cada gen medido se representa como una fila cuyas características incluyen sus efectos en cribados previos de la base de datos, resúmenes de esos efectos ponderados por similitud entre cribados y evidencia a nivel de gen (texto, ontología, interacción, dependencia y embeddings de proteína). Los metadatos del cribado entran mediante embeddings aprendidos de columna y de tarea. La salida es una distribución del efecto estandarizado representada por 999 cuantiles, entrenada con pérdida pinball (quantile loss).
+FuncMap combina dos componentes. El módulo H trata los genes medidos del nuevo cribado como ejemplos en contexto de un modelo tabular en contexto: cada gen es una fila cuyas características son sus efectos en cribados previos de la base de datos, resúmenes de esos efectos ponderados por la similitud de cada cribado previo, y evidencia a nivel de gen (texto, ontología, interacción, dependencia y embeddings de proteínas). Los metadatos del cribado entran mediante embeddings de columna y de tarea aprendidos. Para cada gen no medido, H produce una distribución de su efecto estandarizado mediante 999 cuantiles, entrenada con pérdida de cuantiles (pinball). Todas las salidas derivan de esa distribución: la predicción puntual es la media con intervalo del percentil 5 al 95, y las puntuaciones de hit se calculan como `q95 + 0,25·w` (enriquecido), `−q05` (empobrecido) y `max(q95, −q05) + 0,25·w` (bidireccional), donde `w = q95 − q05`.
 
-El entrenamiento usa 146 cribados funcionales en células T procedentes de 33 estudios publicados (95 humanos, 40 de ratón, 11 de rata), con 1,24 millones de efectos gen-por-cribado armonizados de forma que un valor positivo indica que el gen promueve la lectura. Los episodios de entrenamiento muestrean un cribado, entre 10 y 1.000 genes medidos y hasta 512 genes de consulta, restringiendo los datos previos a otros estudios. La configuración se seleccionó con una búsqueda factorial fraccional de 16 puntos y el paso de parada (250 de una programación de 2.000 pasos) se eligió sobre estudios de validación interna retenidos: Arce 2025, Carnevale 2022, Henriksson 2019, Schmidt 2022 y Umhoefer 2026. Con esa configuración, el modelo alcanzó Spearman 0,159 y AUROC de hit 0,801 en validación interna, frente a 0,155 y 0,795 antes de entrenar. Los pesos liberados se entrenaron finalmente sobre los 33 estudios durante 250 pasos.
+El entrenamiento usó 146 cribados funcionales agrupados en células T de 33 estudios publicados (95 humanos, 40 de ratón, 11 de rata) con 1,24 millones de efectos gen-por-cribado, armonizados de modo que un valor positivo indica que el gen promueve la lectura. H se entrenó con episodios que muestrean un cribado, entre 10 y 1.000 de sus genes como medidos y hasta 512 como consultas, restringiendo los datos previos a otros estudios. La configuración se seleccionó mediante búsqueda factorial fraccional de 16 puntos y el paso de parada sobre estudios de validación interna retenidos. La configuración final fue LoRA de rango 8, dropout 0,1 (0,3 en entradas de cribados previos), encoders de evidencia de 1.024 dimensiones y tasa de aprendizaje 3e-4 para adaptadores y módulo H; el paso de parada seleccionado fue 250 de un calendario de 2.000 pasos. Sobre los cinco estudios de validación interna (Arce 2025, Carnevale 2022, Henriksson 2019, Schmidt 2022, Umhoefer 2026), el modelo seleccionado alcanzó Spearman 0,159 y AUROC de hit 0,801, frente a 0,155 y 0,795 antes de cualquier paso de entrenamiento. Los pesos publicados se entrenaron después sobre los 33 estudios durante 250 pasos.
 
 ## Capacidades
 
-- Predicción del efecto de perturbaciones génicas en cribados pooled de células T a partir de un mínimo de diez genes medidos.
-- Estimación con intervalos del 90 % (percentiles 5 y 95) para cada gen no medido.
-- Puntuaciones de hit enriquecido (`q95 + 0,25·w`) y de hit empobrecido (`−q05`), además de una puntuación de hit en cualquier dirección (`max(q95, −q05) + 0,25·w`).
-- Aprendizaje en contexto: los genes medidos del nuevo cribado actúan como ejemplos de contexto del modelo tabular.
-- Integración de evidencia heterogénea: texto biomédico, ontología, interacciones proteína-proteína, dependencia y embeddings de proteína.
-- Manejo de metadatos de cribado mediante embeddings de columna y de tarea.
-- No soporta tool calling, agentes ni generación de texto: es un modelo predictivo tabular, no un LLM conversacional.
+- Predicción del efecto de perturbaciones genéticas en cribados agrupados de células T a partir de un mínimo de 10 genes medidos.
+- Salida probabilística: 999 cuantiles del efecto estandarizado, con predicción puntual e intervalo del percentil 5 al 95.
+- Puntuaciones de hit para genes enriquecidos, empobrecidos y en cualquiera de las dos direcciones.
+- Aprendizaje en contexto: no requiere reentrenamiento para un cribado nuevo, solo ejemplos medidos.
+- Integración de evidencia heterogénea por gen: texto (vía `NeuML/pubmedbert-base-embeddings`), ontología, interacciones, dependencias y embeddings de proteínas.
+- Codificación de metadatos del cribado mediante embeddings de columna y de tarea aprendidos.
+- No es un modelo generativo de texto ni soporta tool calling, agentes ni capacidades multilingües.
 
 ## Casos de uso
 
-- Priorización de genes en cribados CRISPR knockout de células T: tras un piloto con diez genes medidos, el modelo predice el efecto del resto y permite seleccionar candidatos para validación experimental, reduciendo el coste de un cribado completo.
-- Análisis de cribados parciales ya existentes: si un experimento midió solo el 20 % de la librería, FuncMap completa las predicciones para los genes no medidos con intervalos de confianza.
-- Diseño de librerías de seguimiento: las puntuaciones de hit enriquecido y empobrecido permiten separar genes candidatos a activadores de los candidatos a represores de la lectura.
-- Transferencia entre estudios: con 50 genes medidos en un estudio nuevo, el modelo alcanza Spearman 0,21 y AUROC de hit enriquecido 0,72, útil para cribados en laboratorios sin datos previos propios.
-- Integración en pipelines bioinformáticos: el paquete `sdm` descarga el modelo base en el primer uso y permite incorporar FuncMap a flujos de análisis reproducibles en Python.
-- Exploración de hipótesis en inmunología: priorizar genes para estudios de función en células T a partir de evidencia multimodal (texto, ontología, interacciones) sin necesidad de nuevos experimentos.
-- Reproducibilidad y benchmarking metodológico: las tablas de entrenamiento se publican con el modelo, lo que permite reentrenar, auditar o comparar con otros métodos de predicción de cribados.
+- Priorización de genes en cribados CRISPR de células T: tras un piloto con 10 a 50 genes medidos, FuncMap predice el efecto del resto de genes del cribado y permite seleccionar candidatos para validación experimental, reduciendo el coste de medir la librería completa.
+- Diseño de experimentos parciales: un laboratorio puede planificar un cribado con una fracción reducida de genes y usar las predicciones para decidir qué genes adicionales medir, aprovechando el intervalo del percentil 5 al 95 para cuantificar la incertidumbre.
+- Reanálisis de cribados publicados: dado un cribado conocido con el 80 % de genes medidos (hasta 1.000), el modelo predice los genes retenidos con Spearman 0,39 y AUROC de hit de 0,83 (enriquecidos) y 0,88 (empobrecidos).
+- Transferencia entre estudios: para un cribado nuevo dentro de un estudio conocido, con 10 o 50 genes medidos, el modelo alcanza Spearman 0,26 o 0,35 y AUROC de hit de 0,77 o 0,82 (enriquecidos) y 0,84 o 0,87 (empobrecidos), útil para priorizar genes en estudios con presupuesto limitado.
+- Exploración de cribados en estudios nunca vistos: con 10 o 50 genes medidos, el modelo alcanza Spearman 0,17 o 0,21 y AUROC de hit de 0,69 o 0,72 (enriquecidos) y 0,78 o 0,80 (empobrecidos), adecuado como filtro inicial antes de validación experimental.
+- Integración en pipelines bioinformáticos: el paquete `sdm` descarga el modelo base `nvidia/Kumo-Tabular` en el primer uso y el repositorio `TFuncDB` en GitHub proporciona el código de uso, lo que permite incorporar las predicciones a flujos de análisis de cribados existentes.
 
 ## Benchmarks y rendimiento
 
-Evaluación con modelos leave-one-study-out (cada estudio se predice con un modelo que nunca lo vio; cinco ejecuciones con genes medidos redibujados; se muestra la media). AUROC de hit para hits enriquecidos y empobrecidos puntuados por separado.
+Los datos de evaluación proceden de modelos leave-one-study-out del artículo (cada estudio se predice con un modelo que nunca lo vio; cinco ejecuciones con genes medidos redibujados; se muestra la media). El AUROC de hit se calcula por separado para hits enriquecidos y empobrecidos con las puntuaciones descritas.
 
 | Escenario | Genes medidos | Spearman del efecto predicho | AUROC hit enriquecido | AUROC hit empobrecido |
 |---|---|---|---|---|
@@ -57,42 +56,36 @@ Evaluación con modelos leave-one-study-out (cada estudio se predice con un mode
 | Cribado nuevo en un estudio conocido | 10 / 50 | 0,26 / 0,35 | 0,77 / 0,82 | 0,84 / 0,87 |
 | Estudio nuevo | 10 / 50 | 0,17 / 0,21 | 0,69 / 0,72 | 0,78 / 0,80 |
 
-Validación interna (cinco estudios retenidos): Spearman 0,159 y AUROC de hit 0,801 con el modelo seleccionado, frente a 0,155 y 0,795 sin entrenamiento.
+Validación interna del checkpoint seleccionado (cinco estudios retenidos: Arce 2025, Carnevale 2022, Henriksson 2019, Schmidt 2022, Umhoefer 2026): Spearman 0,159 y AUROC de hit 0,801, frente a 0,155 y 0,795 antes de entrenar. No se han publicado resultados de benchmarks comparativos con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repo pesa 0,2 GB (solo adaptadores LoRA y configuración); el modelo base `nvidia/Kumo-Tabular` se descarga aparte y su tamaño no se especifica en la información disponible.
-- GPU recomendadas: no disponible. Al ser un modelo tabular de tamaño moderado (base Kumo-Tabular large más LoRA rango 8), es probable que quepa en GPU de consumo, pero no se confirma en la información proporcionada.
-- ¿Cabe en GPU de consumo? No confirmado; no hay datos publicados en la información disponible.
-- Opciones de despliegue: paquete `sdm` (descarga el modelo base en el primer uso) y librería `funcmap`; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo tabular.
+- VRAM estimada para inferencia: no disponible. El repositorio de pesos ocupa 0,2 GB, pero el modelo base `nvidia/Kumo-Tabular` (large) se descarga aparte mediante el paquete `sdm` y su tamaño no se indica en la información proporcionada.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: el modelo se usa a través del paquete `sdm` (que descarga `nvidia/Kumo-Tabular` en el primer uso) y del repositorio `TFuncDB` en GitHub; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con modelos alternativos en la información disponible. FuncMap es un modelo especializado en predicción de cribados genéticos en células T y no se han identificado en la documentación modelos comparables de la misma categoría con parámetros, contexto y licencia verificables.
-
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| FuncMap | no disponible | 10-1.000 genes medidos | Spearman 0,39 (genes retenidos); AUROC 0,83/0,88 | MIT | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se han publicado comparativas con modelos similares en la información disponible. El modelo se apoya en `nvidia/Kumo-Tabular` como base tabular en contexto, pero no se proporcionan datos de rendimiento de ese modelo ni de alternativas en el mismo dominio de cribados genéticos en células T.
 
 ## Limitaciones y advertencias
 
-- El corpus es exclusivamente de cribados en células T, mayoritariamente CRISPR knockout. Otros tipos celulares y lecturas sin precedente en el corpus quedan fuera del dominio del modelo.
-- Los cribados de ganancia de función (CRISPRa, knock-in, sobreexpresión) se aceptan pero se predijeron cerca del azar en el benchmark.
-- No soporta menos de diez genes medidos; el entrenamiento usó entre 10 y 1.000.
-- Solo predice genes medidos en al menos un cribado previo de la base de datos.
-- No apto para uso clínico ni diagnóstico.
-- Riesgo de alucinación en sentido estadístico: las predicciones son estimaciones con incertidumbre y los intervalos pueden no cubrir el efecto real en escenarios fuera de distribución.
-- Sesgos potenciales derivados del desequilibrio del corpus (95 estudios humanos frente a 40 de ratón y 11 de rata) y de la composición de la base TFuncDB.
-- La licencia MIT cubre los pesos FuncMap, pero el modelo base NVIDIA Kumo-Tabular está bajo OpenMDW 1.1 y el codificador de texto bajo Apache 2.0; conviene revisar las condiciones de uso comercial de cada componente.
-- El modelo base no se incluye en el repositorio y debe descargarse por separado, lo que añade una dependencia externa al despliegue.
+- El corpus de entrenamiento son cribados en células T, mayoritariamente CRISPR knockout; otros tipos celulares y lecturas sin parecido con las del corpus quedan fuera de lo que el modelo ha visto.
+- Los cribados de ganancia de función (CRISPRa, knock-in, sobreexpresión) se aceptan, pero en el benchmark se predijeron cerca del azar.
+- No se admite menos de 10 genes medidos; el modelo se entrenó con el rango de 10 a 1.000.
+- Solo se generan predicciones para genes medidos en al menos un cribado previo.
+- No es apto para uso clínico ni diagnóstico.
+- El rendimiento en estudios nuevos es modesto (Spearman 0,17-0,21 con 10-50 genes medidos), por lo que las predicciones deben tratarse como priorización, no como resultado definitivo.
+- La licencia MIT cubre los pesos de FuncMap, pero el modelo base `nvidia/Kumo-Tabular` está bajo OpenMDW 1.1 y el encoder de texto bajo Apache 2.0; conviene revisar las condiciones de cada componente para uso comercial.
+- No se dispone de información sobre sesgos ni sobre riesgo de alucinación en el sentido habitual de modelos generativos; el riesgo principal es la extrapolación a dominios biológicos no representados en el corpus.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ymao17/funcmap
+- Dataset TFuncDB: https://huggingface.co/datasets/ymao17/TFuncDB
 - Modelo base: https://huggingface.co/nvidia/Kumo-Tabular
-- Codificador de texto: https://huggingface.co/NeuML/pubmedbert-base-embeddings
-- Dataset: https://huggingface.co/datasets/ymao17/TFuncDB
-- Repositorio de código y uso (TFuncDB, GitHub): no disponible como URL directa en la información proporcionada
-- Paper: Mao et al., 2026, "Predicting T Cell Functions Beyond the Transcriptome" (preprint; sin URL directa en la información proporcionada)
+- Encoder de texto: https://huggingface.co/NeuML/pubmedbert-base-embeddings
+- Repositorio de código y uso (TFuncDB, GitHub): mencionado en la model card como "the `TFuncDB` GitHub repository"; URL no disponible en la información proporcionada.
+- Artículo: *Predicting T Cell Function Beyond the Transcriptome* (Mao et al., 2026, preprint); URL no disponible en la información proporcionada.

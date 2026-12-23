@@ -2,94 +2,96 @@
 
 ## Resumen
 
-`zhouxzh/Ascend310B-Models` no es un unico modelo, sino un repositorio de 45,7 GB que agrupa cientos de artefactos (ONNX, OM para Ascend 310B en perfiles 8T y 20T, safetensors y pesos de PaddlePaddle) usados como material didactico para el chip Ascend 310B de Huawei. Lo mantiene el usuario zhouxzh y acompana a un curso online (310b.cn) con nueve casos practicos: desde un sistema de fichaje por reconocimiento facial hasta un chatbot, pasando por deteccion y seguimiento de objetos, reconocimiento de palma, un teclado electronico, un analizador de espectro o un coche autonomo a escala.
+`zhouxzh/Ascend310B-Models` no es un unico modelo, sino un repositorio de 48 GB que agrupa el material didactico de un curso sobre el acelerador Ascend 310B de Huawei: 612 ficheros de pesos y configuraciones organizados en nueve casos de uso (reconocimiento de asistencia, seguimiento de objetivos, piano electronico, reconocimiento de palma, analizador de datos, coche inteligente, album inteligente, reconocimiento de gestos y chatbot) mas directorios de experimentos. El autor, zhouxzh, lo mantiene como complemento del curso online 310b.cn y del repositorio de ejemplos en GitHub.
 
-El interes del repositorio es de caracter practico y educativo: ofrece modelos ya convertidos y empaquetados para el formato nativo del NPU Ascend 310B, de modo que el alumno puede ejecutarlos directamente o practicar la conversion ATC a partir del ONNX. No documenta arquitecturas propias ni parametros, y cada modelo conserva la licencia de su autor original, con varios restringidos a investigacion no comercial.
+El interes practico esta en que ofrece los mismos modelos en varios formatos de despliegue: ONNX para practicar conversiones con ATC, y ficheros `.om` ya compilados para dos perfiles de memoria del chip (8T y 20T). Tambien incluye algunos pesos en safetensors, principalmente en el caso 9 (chatbot), donde se distribuyen modelos de lenguaje como TinyLlama en variante 20T.
 
-Al tratarse de una coleccion heterogenea de modelos de terceros, no existe una unica arquitectura, tamano o ventana de contexto que describir; los datos disponibles son el indice de casos, los recuentos de ficheros y el proceso de descarga y verificacion por SHA-256.
+Es relevante ahora porque documenta un flujo completo de despliegue en el borde (edge) sobre Ascend 310B, con verificacion por SHA-256, scripts de descarga selectiva y una indexacion por contenido que permite bajar solo los ficheros necesarios. No es un modelo generativo unico con arquitectura publicada, sino una coleccion heterogenea de modelos de terceros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (coleccion heterogenea de modelos de terceros; no se describe arquitectura unica) |
+| Arquitectura | no disponible (coleccion de modelos heterogeneos: vision, deteccion, seguimiento, LLM) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (en el caso 9 de chatbot se incluyen 8 ficheros safetensors y tokenizadores, sin detallar contexto) |
-| Tipos de cuantizacion | no disponible (se distribuyen variantes ONNX, OM 8T, OM 20T y safetensors; no se especifica el esquema de cuantizacion) |
-| Idiomas soportados | chino (zh) |
-| Licencia | other (cada modelo mantiene la licencia de su autor; algunos solo para investigacion no comercial) |
-| Formato de pesos | ONNX, OM (Ascend 310B, perfiles 8T y 20T), safetensors, PaddlePaddle, TFLite, MindSpore |
+| Parametros activos | no aplica / no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible; se distribuyen artefactos ONNX, `.om` (8T y 20T) y algunos safetensors |
+| Idiomas soportados | zh (chino) |
+| Licencia | other (cada modelo mantiene la licencia de su autor original; algunos solo permiten investigacion no comercial) |
+| Formato de pesos | ONNX, OM (Ascend), safetensors, TFLite, PaddlePaddle, MindSpore |
+| Tamano del repositorio | 48,0 GB |
+| Libreria | mindspore |
+| Descargas / likes | 148 / 0 |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no contiene un modelo entrenado por el autor, sino un catalogo de modelos de distintos origenes adaptados al Ascend 310B. La model card organiza el contenido en nueve casos de uso, cada uno con su carpeta (`case1` a `case9`) y un subdirectorio `experiments/` con variantes adicionales. Segun el indice incluido, se listan 612 ficheros de modelo y pesos, de los cuales 312 conservan la ruta original y 300 se ubican en `experiments/`.
+No hay una arquitectura unica: el repositorio recopila modelos de distintos origenes y familias, cada uno con su propia arquitectura. Los casos 1 a 8 son predominantemente modelos de vision por computador (deteccion, seguimiento, reconocimiento de palma, gestos, clasificacion), mientras que el caso 9 incorpora modelos de lenguaje (se menciona TinyLlama en la variante 20T) con pesos en safetensors y tokenizadores asociados.
 
-Los casos cubren tareas muy distintas: reconocimiento facial para control de asistencia (caso 1), deteccion y seguimiento de objetivos (caso 2, 2.627 MB), teclado electronico (caso 3), reconocimiento de palma (caso 4, 3.606 MB), analizador de datos con modelos de espectro Hantek y un YOLO11s de TorchSig (caso 5), coche autonomo (caso 6), album de fotos inteligente (caso 7), reconocimiento de gestos en tiempo real (caso 8) y un chatbot (caso 9, 24.181 MB, con 8 safetensors y tokenizadores). No se documenta informacion sobre datos de entrenamiento, tokens, RLHF/DPO ni innovaciones tecnicas, ya que el repositorio no entrena modelos propios.
+No se documentan datos de entrenamiento, numero de tokens, composicion de datasets ni procesos de RLHF/DPO. La aportacion tecnica no es de entrenamiento sino de empaquetado y despliegue: conversion a `.om` mediante ATC para dos perfiles de memoria (8T y 20T), verificacion de integridad por SHA-256, un indice de experimentos deduplicado por contenido (312 ficheros en rutas originales y 300 en directorios `experiments/`) y scripts de descarga selectiva por grupo, formato y tier.
 
 ## Capacidades
 
-- Ejecucion de inferencia en el NPU Ascend 310B de Huawei usando ficheros OM precompilados para los perfiles 8T y 20T.
-- Conversion de modelos a formato OM mediante ATC a partir de los ficheros ONNX incluidos.
-- Vision por computador: reconocimiento facial, reconocimiento de palma, deteccion y seguimiento de objetos, reconocimiento de gestos.
-- Analisis de senal: modelos de espectro Hantek y un YOLO11s extendido para TorchSig (senal de radiofrecuencia).
-- Conversacion en chino mediante el caso 9 (chatbot), con modelos y tokenizadores safetensors.
-- Clasificacion y gestion de imagenes en el caso 7 (album inteligente).
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso ni modos de pensamiento (etiquetas think).
+- Vision por computador: deteccion de objetivos, seguimiento, reconocimiento de palma, reconocimiento de gestos en tiempo real y clasificacion en album de fotos.
+- Modelos de lenguaje en el caso 9: generacion de texto y conversacion basica con modelos tipo TinyLlama; se distribuyen tokenizadores junto a los pesos.
+- Procesamiento de senal: el caso 5 incluye un modelo de espectro Hantek y una extension TorchSig YOLO11s.
+- Despliegue en Ascend 310B: artefactos `.om` listos para ejecutar en 8T o 20T, y ONNX para practicar conversiones ATC.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: limitadas al chino (`zh`) segun los metadatos.
+- Capacidades especiales: modo thinking, vision o audio no documentadas de forma general; la vision aplica solo a los casos de imagen.
 
 ## Casos de uso
 
-- Control de asistencia por reconocimiento facial: el caso 1 incluye 2 ficheros ONNX y 2 OM por perfil, pensados para ejecutarse en placa Ascend 310B; es adecuado porque el modelo ya esta convertido y verificado con SHA-256.
-- Vigilancia y seguimiento de objetivos: el caso 2 aporta 20 ONNX y 20 OM por perfil (2.627 MB) para deteccion y tracking en tiempo real sobre video, aprovechando la aceleracion del NPU.
-- Reconocimiento biometrico de palma: el caso 4 (3.606 MB, con 55 ONNX y 50/55 OM) permite montar un sistema de acceso sin contacto; incluye modelos candidatos de investigacion.
-- Instrumentacion de laboratorio: el caso 5 incorpora modelos de espectro Hantek y un YOLO11s de TorchSig para clasificar senales de radiofrecuencia en un analizador de datos portatil.
-- Robotica educativa: el caso 6 (90 MB, 1 ONNX y 1 OM por perfil) sirve para un coche a escala con percepcion a bordo sobre Ascend 310B.
-- Asistente conversacional en chino: el caso 9 (24.181 MB, 8 safetensors y tokenizadores) permite desplegar un chatbot en placa con el modelo y el tokenizador descargados por separado.
-- Practicas de conversion ATC: cualquiera de los ONNX del repositorio sirve para ejercitar la conversion a OM y comparar los perfiles 8T y 20T.
-- Procesamiento de imagenes personales: el caso 7 (1.435 MB, 5 ONNX y 5 OM por perfil) soporta clasificacion y organizacion de fotos en un album inteligente.
+- Control de asistencia: el caso 1 incluye modelos de reconocimiento facial para un sistema de fichaje; se ejecuta localmente en el Ascend 310B sin enviar imagenes a la nube.
+- Seguimiento de objetivos en video: el caso 2 aporta 20 modelos ONNX y `.om` para pipelines de deteccion y tracking en tiempo real sobre camaras de vigilancia o robotica.
+- Reconocimiento de palma: el caso 4 (55 ONNX y 50/55 `.om`) sirve para acceso biometrico sin contacto, con un modelo de investigacion adicional para juicio de palma en 8T.
+- Chatbot local en el borde: el caso 9 permite desplegar un asistente conversacional en chino sobre el chip, con TinyLlama en 20T y tokenizador incluido.
+- Album inteligente: el caso 7 (5 ONNX y 5 `.om`) se usa para clasificacion y etiquetado automatico de fotos en dispositivos con recursos limitados.
+- Reconocimiento de gestos: el caso 8 (4 ONNX y 4 `.om`) habilita interfaces sin contacto en quioscos o paneles interactivos.
+- Analisis de espectro: el caso 5 incorpora el modelo Hantek y el YOLO11s de TorchSig para clasificacion de senales de radiofrecuencia.
+- Docencia y practica de ATC: los ONNX del repositorio permiten entrenar el flujo de conversion a `.om` sin depender de modelos propietarios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye tablas de precision, latencia ni throughput; solo cifras de conteo de ficheros y tamanos por caso.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: NPU Ascend 310B de Huawei, con perfiles de computo 8T y 20T; los ficheros OM estan precompilados para cada perfil.
-- VRAM/memoria: no disponible; el repositorio no publica requisitos de memoria por modelo. El caso 9 ocupa 24.181 MB en disco y el caso 4 3.606 MB, lo que da una idea del espacio de almacenamiento, no del consumo en ejecucion.
-- GPU recomendadas: no aplica; el despliegue previsto es sobre Ascend 310B, no sobre GPU NVIDIA.
-- Cabe en GPU de consumo: no disponible; los formatos OM son especificos del NPU y los ONNX podrian ejecutarse en otras plataformas, pero no se documenta.
-- Opciones de despliegue: ejecucion directa de los OM en placa Ascend 310B; conversion con ATC desde ONNX; descarga mediante `hf download` o el script `download_experiment.py` con verificacion SHA-256; Python 3.9 o superior.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible para el conjunto; depende de cada modelo. El caso 9 ocupa 24.181,3 MB con ficheros de apoyo, y el caso 4 unos 3.606,2 MB.
+- GPU recomendadas: no aplica directamente; el destino es el acelerador Ascend 310B con perfiles de 8T y 20T de memoria.
+- Cabe en GPU de consumo: no disponible; los artefactos estan orientados a Ascend, aunque los ONNX pueden ejecutarse en otras plataformas con ONNX Runtime.
+- Opciones de despliegue: ejecucion nativa de `.om` en Ascend 310B, conversion ATC desde ONNX, y uso de ONNX Runtime para los ficheros ONNX. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. El README advierte que los conteos de ficheros no indican si un modelo ha sido validado en placa.
 
 ## Comparativa con modelos similares
 
-| Aspecto | Ascend310B-Models | Repositorios de modelos ONNX para edge (generico) | Model Zoo de Ascend (CANN) |
+| Aspecto | Ascend310B-Models | Repositorio de modelos ONNX genericos | Coleccion de modelos TinyLlama |
 |---|---|---|---|
-| Contenido | 612 ficheros en 9 casos didacticos | Modelos sueltos sin curso asociado | Modelos de referencia oficiales |
-| Formatos | ONNX, OM 8T/20T, safetensors, PaddlePaddle, TFLite, MindSpore | ONNX principalmente | OM y ONNX |
-| Hardware objetivo | Ascend 310B | CPU, GPU, NPU variados | Ascend 310/310P/910 |
-| Licencia | other, por modelo | variable | variable |
-| Documentacion | Curso online y guia de descarga | variable | documentacion oficial |
+| Tipo | Coleccion didactica para Ascend 310B | Conjunto de modelos convertidos | LLM pequeno |
+| Formatos | ONNX, OM (8T/20T), safetensors | ONNX | safetensors, GGUF |
+| Contexto | no disponible | no disponible | no disponible |
+| Licencia | other (por modelo) | variable | Apache 2.0 (TinyLlama) |
+| Validacion en hardware | parcial, segun el autor | no disponible | no disponible |
 
-No se dispone de datos de rendimiento para establecer una comparacion cuantitativa con alternativas concretas.
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es una coleccion de modelos de terceros, no un modelo unico: no hay arquitectura, parametros ni contexto comunes que evaluar.
-- Cada modelo conserva la licencia de su autor original; varios estan restringidos a investigacion no comercial, por lo que el uso comercial requiere revisar cada caso.
-- El repositorio incluye variantes historicas, de distinta precision y resultados marcados como `failed`; para reproducir las mediciones del curso hay que usar la version indicada.
-- Los recuentos de ficheros de la tabla no indican validacion en placa.
-- El idioma documentado es chino; no se declara soporte multilingue.
-- Riesgo de alucinacion y sesgos: no disponible, al no tratarse de un unico modelo generativo documentado.
-- Los OM son especificos del Ascend 310B; no son portables a otras plataformas sin reconversion.
-- El caso 9 (chatbot) requiere descargar modelo y tokenizador por separado y respetar las rutas indicadas por el curso.
+- Licencia `other`: cada modelo conserva la licencia de su autor original y algunos solo permiten investigacion no comercial; hay que revisar el README de cada caso antes de usar en produccion.
+- El repositorio mezcla modelos de distintos origenes y calidades; el propio autor advierte que el conteo de ficheros no refleja validacion en placa.
+- Los directorios `experiments/` incluyen versiones historicas, distintas precisiones y resultados marcados como `failed`; no deben usarse para reproducir las practicas del curso.
+- Los modelos de lenguaje del caso 9 son pequenos (TinyLlama) y estan orientados a chino; el rendimiento en otros idiomas no esta documentado.
+- No hay informacion sobre sesgos, tasas de alucinacion ni evaluaciones de seguridad.
+- El despliegue esta atado al ecosistema Ascend/ATC; fuera de ese hardware solo son utilizables los ONNX.
+- El tamano total (48 GB) obliga a descargas selectivas; el script fija una revision concreta y requiere Python 3.9 o superior.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/zhouxzh/Ascend310B-Models
 - Curso online: https://310b.cn/
-- Repositorio de ejemplos en GitHub: https://github.com/zhouxzh/Ascend310B
-- Manifiesto de modelos del curso: https://huggingface.co/zhouxzh/Ascend310B-Models/blob/main/manifest.json
-- Indice de experimentos: https://huggingface.co/zhouxzh/Ascend310B-Models/blob/main/experiment-index.json
-- Dataset complementario: https://huggingface.co/datasets/zhouxzh/Ascend310B-Datasets
-- Script de descarga de experimentos: https://huggingface.co/zhouxzh/Ascend310B-Models/resolve/55970a17331b80d4ddb611a91df01c58634ed020/download_experiment.py
+- Repositorio de ejemplos: https://github.com/zhouxzh/Ascend310B
+- Dataset complementario: https://huggingface.co/datasets/zhouxzh/Ascend310B-Datasets/tree/338d9fbd7f458b31bb1933eb292330b9aa1199b3
+- Caso 5 (README): https://huggingface.co/zhouxzh/Ascend310B-Models/blob/main/case5/README.md
+- Caso 4, experimentos: https://huggingface.co/zhouxzh/Ascend310B-Models/blob/main/case4/experiments/README.md
+- Caso 9, experimentos: https://huggingface.co/zhouxzh/Ascend310B-Models/blob/main/case9/experiments/README.md

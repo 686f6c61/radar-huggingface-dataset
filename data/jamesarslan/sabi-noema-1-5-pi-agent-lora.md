@@ -2,101 +2,101 @@
 
 ## Resumen
 
-Sabi-Noema 1.5 Pi-Agent v3 LoRA es un adaptador LoRA en formato GGUF de 222,7 MiB desarrollado por James Arslan en diciembre de 2026, pensado para mejorar el despacho de herramientas (tool dispatch) del modelo base sabicap/sabi-noema-1.5. El adaptador se generó combinando tres ejecuciones de entrenamiento en BF16 (101, 202 y 303) mediante QR-SVD en una actualización de rango 16 y alpha 32 que afecta a 496 módulos de texto, y se distribuye como archivo `sabi-noema-1.5-pi-agent-v3-3seed-consensus-r16.gguf`.
+`jamesarslan/sabi-noema-1.5-Pi-Agent-LoRA` es un adaptador LoRA de rango 16 (`r=16, α=32`) publicado por James Arslan sobre el modelo base `sabicap/sabi-noema-1.5`, un transformer denso de 27B con arquitectura LoopRes (`R=2`). El adaptador se distribuye como un unico fichero GGUF en F16 de 222,7 MiB y cubre 496 modulos de texto del modelo base, pensado para inferencia local con `llama.cpp`. Su proposito es mejorar la disciplina de tool calling y function calling en agentes de programacion locales (Pi 1.10.0, OMP 19.8.4, flujos MCP y SWE-agent).
 
-Su relevancia radica en que está diseñado específicamente para inferencia local con llama.cpp sobre una GPU RTX 5090, integrado con el agente de codificación Pi. El adaptador debe aplicarse sobre la base Sabi Q4_K_M disponible en el repositorio sabicap/sabi-noema-1.5-GGUF; este repositorio contiene únicamente el adaptador v3, no los pesos completos. La licencia es Apache 2.0 y el idioma declarado es inglés.
+El adaptador se construye combinando tres entrenamientos independientes en BF16 (semillas 101, 202 y 303) mediante QR-SVD exacto, tecnica que el autor denomina consenso de 3 semillas. Se aplica sobre el modelo base cuantizado en `Q4_K_M` y, segun el autor, cabe en aproximadamente 17 GiB de VRAM en una unica RTX 5090. Es relevante porque demuestra que un adaptador de menos de 250 MiB puede mejorar de forma medible la fiabilidad de despacho de herramientas de un modelo denso de 27B en hardware de consumo, sin necesidad de reentrenar el modelo completo.
+
+La ficha se centra en el adaptador y en su modelo base asociado. La informacion disponible sobre arquitectura interna, datos de entrenamiento y parametros del modelo base es limitada, por lo que varios campos se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (rango 16, alpha 32) sobre el modelo base sabicap/sabi-noema-1.5; 496 módulos de texto modificados |
-| Parametros totales | No disponible (el recuento de parámetros del repositorio no está verificado y no debe inferirse) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF (adaptador en GGUF; la base recomendada es Q4_K_M) |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (adaptador de 222,7 MiB); modelo base en GGUF |
+| Arquitectura | Adaptador LoRA sobre transformer denso con arquitectura LoopRes (R=2); rango 16, alfa 32, 496 modulos de texto |
+| Parametros totales | No disponible para el adaptador (repo de 0,2 GB); modelo base declarado de 27B |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la model card; el ejemplo de `llama-server` usa `-c 65536` |
+| Tipos de cuantizacion | Adaptador en GGUF F16; el modelo base se evalua con `Q4_K_M` |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | Apache 2.0 (pesos base: `sabicap/sabi-noema-1.5`) |
+| Formato de pesos | GGUF (adaptador); modelo base en GGUF (`sabicap/sabi-noema-1.5-GGUF`) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es una actualización LoRA de rango 16 y alpha 32 aplicada sobre 496 módulos de texto del modelo base sabicap/sabi-noema-1.5. Se construyó combinando tres ejecuciones de entrenamiento en BF16 (identificadas como 101, 202 y 303) mediante QR-SVD, un método de fusión de adaptadores que produce una única actualización de bajo rango a partir de múltiples semillas. El tamaño del repositorio es de 0,2 GB y el archivo resultante es `sabi-noema-1.5-pi-agent-v3-3seed-consensus-r16.gguf`.
+El adaptador es un LoRA de rango 16 con alfa 32 que se aplica sobre 496 modulos de texto del modelo base `sabicap/sabi-noema-1.5`, descrito por el autor como un modelo denso de 27B con arquitectura LoopRes (`R=2`). El fichero resultante, `sabi-noema-1.5-pi-agent-v3-3seed-consensus-r16.gguf`, ocupa 222,7 MiB en F16 y se carga como LoRA dinamico en `llama-server` junto al modelo base cuantizado en `Q4_K_M`.
 
-El objetivo declarado del entrenamiento es el despacho de herramientas (tool dispatch) para el agente Pi. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO. La model card advierte que las evaluaciones son subconjuntos locales y de desarrollo, que los modos reutilizan tareas y que el estudio incluye un fallo de arnés que afecta a seis casos de HumanEval+ y a la selección repetida de modelo.
+El entrenamiento combina tres ejecuciones independientes en BF16 con semillas 101, 202 y 303, fusionadas mediante QR-SVD exacto en un unico adaptador de consenso. Las etiquetas del repositorio mencionan DPoP y model soup como tecnicas asociadas al proceso. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. El autor publica la receta de reproduccion y los ficheros de auditoria por item en el repositorio `jamesarslan/local-ai-coding-setup`.
 
 ## Capacidades
 
-- Generación de texto en inglés (pipeline text-generation).
-- Despacho de herramientas (tool calling) optimizado mediante el adaptador LoRA.
-- Integración con el agente de codificación Pi (Pi coding agent).
-- Inferencia local con llama.cpp y llama-server.
-- Ejecución de evaluaciones de agente en tres modos de esfuerzo (off, low, high).
-- No se declaran capacidades de visión, audio, matemáticas avanzadas ni razonamiento multi-paso más allá de lo que aporte el modelo base.
+- Generacion de texto en ingles orientada a tareas de agente.
+- Tool calling y function calling con disciplina reforzada: el adaptador mejora el despacho de herramientas en los modos de esfuerzo `off`, `low` y `high`.
+- Soporte de agentes de programacion: evaluado con Pi 1.10.0, OMP 19.8.4, flujos MCP y tareas de tipo SWE-agent.
+- Razonamiento multi-paso con modos de esfuerzo configurables (`off`, `low`, `high`), compatibles con etiquetas think del modelo base.
+- Integracion con `llama.cpp` mediante `--lora` y plantilla Jinja (`--jinja`).
+- Capacidades multilingues: solo ingles declarado.
+- Vision, audio y otras modalidades: no disponibles.
 
 ## Casos de uso
 
-- Agente de codificación local con Pi: el adaptador se aplica sobre la base Sabi Q4_K_M y se sirve con llama-server en loopback, permitiendo que Pi despache herramientas de edición y ejecución de código en la máquina del desarrollador con una RTX 5090.
-- Despacho de herramientas en pipelines de CI/CD: al mejorar la precisión de tool calling (352/428 en modo off y 346/428 en modo low frente a 347/428 y 340/428 del stock), el adaptador es adecuado para entornos donde el agente debe invocar herramientas de forma fiable sin salir del equipo.
-- Automatización de tareas de desarrollo en estación de trabajo: el recetario `serve.py` con presets (por ejemplo `daily`) permite levantar el servidor y ejecutar una prueba de humo (`smoke`) para validar el flujo antes de usarlo en tareas reales.
-- Evaluación comparativa de adaptadores LoRA: el repositorio incluye archivos de auditoría (`items.csv`) y métodos estadísticos, lo que permite reproducir y auditar las diferencias entre stock, v2 y v3 en un conjunto de 428 ítems repetidos.
-- Experimentación con fusión de adaptadores: el enfoque QR-SVD sobre tres semillas en BF16 sirve como referencia para investigadores que quieran combinar ejecuciones de entrenamiento en un único adaptador de bajo rango.
-- Prototipado de agentes con presupuesto de VRAM reducido: al ser un adaptador de 222,7 MiB sobre una base cuantizada Q4_K_M, permite añadir capacidades de tool dispatch sin duplicar el peso del modelo base.
+- Agente de programacion local en una RTX 5090: cargando el modelo base en `Q4_K_M` y el adaptador con `--lora`, el modelo resuelve tareas de edicion de codigo y despacho de herramientas en aproximadamente 17 GiB de VRAM, con 20/20 en las tareas duras de Pi 1.10.0 en los tres modos de esfuerzo.
+- Automatizacion de flujos MCP: el adaptador mejora la precision en la seleccion de herramientas (BFCL v3 hasta 76/90 en esfuerzo alto), lo que reduce llamadas erroneas en servidores MCP con muchas funciones expuestas.
+- Pipelines de CI/CD con agentes de codigo: el soporte de tool calling y la disciplina When2Call (73/108) permiten encadenar pasos de compilacion, test y correccion con menos intervencion manual.
+- Asistentes de terminal y edicion (OMP, Pi): el adaptador esta entrenado especificamente para estos arneses, por lo que se integra sin cambios en flujos de trabajo interactivos de linea de comandos.
+- Evaluacion comparativa de adaptadores en local: el autor publica receta y auditoria por item, lo que permite reproducir los resultados y comparar variantes v2 y v3 sobre el mismo modelo base.
+- Despliegue en entornos con GPU de 32 GB o menos: al ser un adaptador pequeno sobre un modelo denso cuantizado, permite servir un agente de 27B en una unica GPU de consumo con contexto amplio configurable (el ejemplo usa 65 536 tokens).
+- Investigacion sobre fusion de adaptadores: el metodo QR-SVD de consenso de 3 semillas es replicable y sirve como referencia para combinar LoRAs entrenados de forma independiente.
 
 ## Benchmarks y rendimiento
 
-Resultados locales declarados en la model card (subconjuntos de desarrollo, 428 ítems repetidos; los modos reutilizan tareas):
+Resultados declarados por el autor (no verificados) en una unica RTX 5090, modelo base `Q4_K_M`, `temp=0`, `seed=42`:
 
-| Prueba local | Stock | v2 | v3 |
+| Evaluacion | Stock | Pi-Agent v2 | Pi-Agent v3 |
 |---|---:|---:|---:|
-| off | 347/428 | 350/428 | 352/428 |
-| low | 340/428 | 344/428 | 346/428 |
-| high | — | 388/488 | 387/488 |
+| 7-Suite `off` (428 items) | 347/428 (81,07 %) | 350/428 (81,78 %) | 352/428 (82,24 %) |
+| 7-Suite `low` (428 items) | 340/428 (79,44 %) | 344/428 (80,37 %) | 346/428 (80,84 %) |
+| Combinado `off` + `low` (856 intentos) | 687/856 (80,26 %) | 694/856 (81,07 %) | 698/856 (81,54 %) |
+| 8-Suite `high` (488 items) | No disponible | 388/488 (79,51 %) | 387/488 (79,30 %) |
+| Pi 1.10.0 Hard (por modo) | No disponible | No disponible | 20/20 en `off`, `low` y `high` |
+| BFCL v3 subset, esfuerzo alto | No disponible | 73/90 | 76/90 (84,44 %) |
 
-- En off y low combinados, v3 gana 32 y pierde 21 frente a stock: neto +11 sobre 856 intentos.
-- Pi pasó 20/20 en cada uno de los tres modos.
-- En modo high, BFCL subió de 73 a 76 de 90 frente a v2, mientras GPQA bajó de 42 a 39 de 60.
-- La propia model card indica que la ganancia en off/low debe tratarse como descriptiva.
+El autor indica que v3 mejora Pi (20/20), BFCL (76/90 frente a 73), IF (48 frente a 45) y HE+ (41 frente a 39), pero empeora GPQA (39 frente a 42) y MATH (32 frente a 35) respecto a v2. En el combinado `off` + `low` se reporta `+32/-21` frente a Stock.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma directa; el adaptador ocupa 222,7 MiB y debe sumarse a la base Sabi Q4_K_M.
-- GPU recomendada por el autor: RTX 5090 (inferencia local con llama.cpp).
-- Compatibilidad con GPU de consumo: el estudio está orientado a RTX 5090; no se declaran otros modelos de GPU.
-- Despliegue: llama.cpp / llama-server (bind a loopback) mediante el recetario `recipe/sabi-noema-1.5/serve.py`, con Python 3.11+ y la CLI de Hugging Face.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: aproximadamente 17 GiB con el modelo base en `Q4_K_M` y el adaptador en F16, segun el autor.
+- GPU recomendadas: RTX 5090 (32 GB) es el hardware de referencia de las evaluaciones; el modelo base de 27B en `Q4_K_M` deberia caber tambien en GPUs de 24 GB con contexto reducido, aunque no hay datos publicados para ese caso.
+- Cabe en GPU de consumo: si, en RTX 5090 segun los datos del autor; para RTX 4090 (24 GB) no hay mediciones publicadas.
+- Opciones de despliegue: `llama.cpp` (`llama-server` con `--lora`, `--jinja`, `-ngl 999`, `-fa on`, `-ctk q8_0`, `-ctv q8_0`) y la receta `serve.py` del repositorio `local-ai-coding-setup`. No se mencionan vLLM, Ollama ni TGI.
+- Latencia y throughput: no disponibles para este adaptador. El autor menciona 238-308 tok/s con DFlash-2 para el modelo `Muse-Glimmer-1.5-30B`, no para este.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento declarado | Licencia |
+| Modelo | Parametros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| sabi-noema-1.5-Pi-Agent-LoRA (v3) | Adaptador LoRA GGUF sobre Sabi-Noema 1.5 | No disponible (adaptador 222,7 MiB) | No disponible | 352/428 off, 346/428 low, 387/488 high | Apache 2.0 |
-| sabi-noema-1.5-Pi-Agent v2 | Adaptador LoRA previo | No disponible | No disponible | 350/428 off, 344/428 low, 388/488 high | No disponible |
-| sabicap/sabi-noema-1.5 (stock) | Modelo base | No disponible | No disponible | 347/428 off, 340/428 low | No disponible |
-| Muse-Glimmer-1.5-30B-Pi-Agent-LoRA | Adaptador LoRA de otro modelo base (30B) | 30B (base) | No disponible | No disponible | No disponible |
+| Sabi-Noema 1.5 + Pi-Agent v3 (este) | 27B denso (LoopRes R=2) + LoRA r16 | No disponible (ejemplo con 65 536) | 698/856 en `off`+`low`; 387/488 en `high`; BFCL 76/90 | Apache 2.0 | Hugging Face, GGUF para `llama.cpp` |
+| Sabi-Noema 1.5 + Pi-Agent v2 | 27B denso + LoRA | No disponible | 694/856 en `off`+`low`; 388/488 en `high`; BFCL 73/90 | Apache 2.0 | No disponible en la informacion proporcionada |
+| Sabi-Noema 1.5 Stock (sin adaptador) | 27B denso | No disponible | 687/856 en `off`+`low` | Apache 2.0 | `sabicap/sabi-noema-1.5-GGUF` |
+| Muse-Glimmer 1.5 30B + Pi-Agent LoRA | 30B | No disponible | 411/488 en `high`; 238-308 tok/s con DFlash-2 | No disponible | `jamesarslan/Muse-Glimmer-1.5-30B-Pi-Agent-LoRA` |
 
 ## Limitaciones y advertencias
 
-- Este repositorio contiene solo el adaptador v3; es imprescindible descargar la base Sabi Q4_K_M desde sabicap/sabi-noema-1.5-GGUF.
-- Las evaluaciones son subconjuntos locales y de desarrollo; los modos reutilizan tareas, por lo que los números no equivalen a benchmarks públicos completos.
-- El estudio incluye un fallo de arnés que afecta a seis casos de HumanEval+ y a la selección repetida de modelo.
-- La ganancia en off/low (+11 neto sobre 856 intentos) se describe como descriptiva, no concluyente.
-- En modo high, GPQA empeora frente a v2 (39/60 frente a 42/60).
-- Idioma declarado únicamente inglés; no se declara soporte multilingüe.
-- Riesgo de alucinación y sesgos: no disponibles en la información proporcionada.
-- Se recomienda ejecutar el código generado y las herramientas del agente en un espacio de trabajo aislado con permisos limitados.
-- El servidor se enlaza a loopback por defecto; no se documenta exposición en red.
+- Los benchmarks son subconjuntos locales del autor, con `temp=0` y `seed=42`, y estan marcados como no verificados; no equivalen a evaluaciones independientes.
+- El adaptador solo declara soporte de ingles; el rendimiento en otros idiomas no esta medido.
+- En esfuerzo alto, v3 empeora respecto a v2 en GPQA y MATH, por lo que no es una mejora uniforme en todas las tareas.
+- El adaptador esta especializado en arneses concretos (Pi 1.10.0, OMP 19.8.4, MCP); su ventaja fuera de esos flujos no esta documentada.
+- No se dispone de datos sobre sesgos, tasas de alucinacion ni comportamiento con contextos muy largos.
+- La licencia Apache 2.0 del adaptador no sustituye a las condiciones de los pesos base `sabicap/sabi-noema-1.5`; conviene revisar la licencia del modelo base antes de uso comercial.
+- El recuento de parametros del repositorio no esta verificado y no debe usarse para inferir tamano de pesos ni VRAM.
+- El despliegue documentado depende de `llama.cpp` con soporte de `--lora` y `--jinja`; otras pilas de inferencia no estan probadas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jamesarslan/sabi-noema-1.5-Pi-Agent-LoRA
 - Modelo base: https://huggingface.co/sabicap/sabi-noema-1.5
-- Base GGUF recomendada (Q4_K_M): https://huggingface.co/sabicap/sabi-noema-1.5-GGUF
-- Artículo de investigación: https://jamesarslan.com/rtx-5090-local-agents
-- Receta de configuración: https://github.com/jamesarslan/local-ai-coding-setup/tree/master/recipe/sabi-noema-1.5
-- Archivos de auditoría: https://github.com/jamesarslan/local-ai-coding-setup/tree/master/results/rtx5090-2026-study/audit
-- Resultados por ítem: https://github.com/jamesarslan/local-ai-coding-setup/tree/master/results/rtx5090-2026-study/audit/items.csv
-- Métodos estadísticos: https://github.com/jamesarslan/local-ai-coding-setup/tree/master/results/rtx5090-2026-study
-- Todas las recetas: https://github.com/jamesarslan/local-ai-coding-setup
-- Adaptador relacionado (Muse LoRA): https://huggingface.co/jamesarslan/Muse-Glimmer-1.5-30B-Pi-Agent-LoRA
-- GGUF relacionado (Muse): https://huggingface.co/jamesarslan/Muse-Glimmer-1.5-30B-Pi-Agent-GGUF
+- Modelo base en GGUF: https://huggingface.co/sabicap/sabi-noema-1.5-GGUF
+- Articulo de investigacion: https://jamesarslan.com/rtx-5090-local-agents
+- PDF del estudio: https://jamesarslan.com/research/muse/study.pdf
+- Receta de reproduccion: https://github.com/jamesarslan/local-ai-coding-setup/tree/master/recipe/sabi-noema-1.5
+- Ficheros de auditoria: https://github.com/jamesarslan/local-ai-coding-setup/tree/master/results/rtx5090-2026-study/audit
+- Modelo relacionado: https://huggingface.co/jamesarslan/Muse-Glimmer-1.5-30B-Pi-Agent-LoRA

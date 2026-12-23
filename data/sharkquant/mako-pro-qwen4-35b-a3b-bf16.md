@@ -1,96 +1,112 @@
 # SharkQuant/Mako-Pro-Qwen4-35B-A3B-BF16
 
 ## Resumen
+Mako Pro-Qwen4-35B-A3B-BF16 es un ajuste fino experimental del modelo base Qwen/Qwen4-35B-A3B, publicado por SharkQuant bajo licencia Apache 2.0. Se trata de un modelo de mezcla de expertos (MoE) con capacidades de imagen-a-texto, distribuido en pesos BF16 con safetensors y librería transformers. El autor lo presenta como una fusión de tres adaptadores de código (Fable 5, DeepSeek V4.1 Flash y Kimi K3) integrados de forma permanente en las proyecciones Gated DeltaNet del checkpoint Swift.
 
-Mako-Pro-Qwen4-35B-A3B-BF16 es un checkpoint de investigación en precisión BF16 publicado por SharkQuant, derivado del modelo base Qwen/Qwen4-35B-A3B mediante la fusión de adaptadores de código (Fable, DeepSeek y Kimi, a partes iguales). El modelo conserva la arquitectura Qwen4 MoE con capas GatedDeltaNet, codificador de visión, tensores nativos de predicción multi-token y una tabla completa de embeddings n-gram, lo que lo convierte en una fuente completa para conversión y cuantización posterior.
+La relevancia de este lanzamiento es principalmente experimental: el autor compara Mako Pro con su variante Speed y con el baseline Swift en cuantización EXL3 de 4.17 bpw sobre una única Intel Arc Pro B70, reportando mejoras relativas del 3.45% en precisión de código y del 2.70% en depuración multiarchivo, con una reducción del 7.45% en tokens de razonamiento. No obstante, la inferencia en BF16 no ha sido evaluada por el autor, y el modelo se marca explícitamente como experimental y de investigación (v1.1-rc1).
 
-La relevancia de esta release radica en que es el checkpoint fuente completo del que se derivan las builds cuantizadas EXL3 de la serie Mako (Speed y Pro), publicadas para despliegue en hardware Intel Arc Pro B70. El autor advierte de que no dispone de benchmarks directos en BF16: las métricas reportadas corresponden a las versiones EXL3 a 4,17 bpw. El repositorio ocupa 113,7 GB (34 archivos safetensors) y está etiquetado como experimental.
+El tamaño del repositorio es de 113.7 GB y el recuento de parámetros no está verificado, por lo que no deben inferirse tamaños de pesos ni requisitos de VRAM a partir del nombre del modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen4 MoE con capas GatedDeltaNet (Qwen4MoeForConditionalGeneration) |
-| Parametros totales | 35B (denominacion del modelo; recuento sin verificar) |
-| Parametros activos | 3B (denominacion A3B; 8 de 256 expertos enrutados por token mas experto compartido) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (checkpoint fuente); builds derivadas EXL3 a 4,17 bpw |
-| Idiomas soportados | no disponible |
+| Arquitectura | Mezcla de expertos (MoE) con capas Gated DeltaNet y atención dispersa; modelo base qwen4_moe |
+| Parametros totales | No disponible (recuento sin verificar) |
+| Parametros activos | No disponible (el nombre sugiere 3B activos de 35B, pero el recuento no está verificado) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | BF16 (este checkpoint); EXL3 4.17 bpw (variante separada) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (34 archivos, 113,65 GB / 105,84 GiB) |
+| Formato de pesos | safetensors (1.463 tensores BF16 y 3 tensores enteros) |
 
 ## Arquitectura y entrenamiento
+El modelo parte de Qwen/Qwen4-35B-A3B y se construye sobre el checkpoint Swift-Qwen4-35B-A3B. La arquitectura es MoE con enrutamiento de 8 de 256 expertos por token más un experto compartido. Cada grupo de cuatro capas decodificadoras contiene tres capas Gated DeltaNet y una capa de atención dispersa. El autor auditó 1.466 tensores indexados entre el Qwen4 original y Swift, encontrando diferencias en 90 proyecciones GDN y 40 proyecciones de atención dispersa.
 
-El modelo tiene 40 capas de decodificador, con ocho expertos enrutados activos de 256 por token y un experto compartido separado. Incluye 30 capas GatedDeltaNet con pesos integrados, codificador de visión, tensores de predicción multi-token y tabla de embeddings n-gram. El índice contiene 1.466 tensores: 1.463 en BF16 y tres enteros.
-
-El proceso de construcción partió de Swift Qwen4-35B-A3B y combinó adaptadores de código Fable, DeepSeek y Kimi (un tercio cada uno, omitiendo GLM). La actualización combinada se comprimió a rango 64 y se aplicó con fuerza 1,00 de forma uniforme en las 30 capas GatedDeltaNet, usando aritmética FP32 y un único redondeo a BF16. Solo cambiaron los tensores `in_proj_qkv`, `in_proj_z` y `out_proj` de esas capas; los 1.376 tensores restantes mantienen sus valores originales. El manifiesto de integración documenta cada tensor modificado con hashes SHA-256 de origen y fusión.
+Para Mako Pro se conservaron las 40 proyecciones de atención de Swift y se aplicó una fusión de tres adaptadores de código con igual peso (Fable 5, DeepSeek V4.1 Flash y Kimi K3) sobre las 90 proyecciones GDN. La fusión tuvo rango 64, fuerza uniforme 1.00 y aritmética FP32 con un único redondeo a BF16. Los objetivos fueron `in_proj_qkv`, `in_proj_z` y `out_proj` en 30 capas GDN. El resultado deja 1.336 tensores idénticos en los tres checkpoints, incluidos los expertos enrutados. La fusión es permanente, por lo que no requiere descargar Swift ni configurar adaptadores. No se dispone de información sobre el número de tokens de entrenamiento ni sobre el uso de RLHF o DPO.
 
 ## Capacidades
-
-- Generación de texto y razonamiento en siete dominios sintéticos evaluados: código, depuración multiarchivo, matemáticas, ciencia, finanzas cuantitativas, planificación y uso exacto de herramientas.
-- Procesamiento de imagen y texto (pipeline image-text-to-text) mediante codificador de visión integrado.
-- Uso de herramientas y function calling, evaluado en el dominio de "exact tool use".
-- Predicción multi-token nativa (tensores MTP incluidos en el checkpoint).
-- Codificación asistida por adaptadores de código fusionados (Fable, DeepSeek, Kimi).
+- Generación de texto y razonamiento, con modo de razonamiento medible mediante tokens de razonamiento.
+- Capacidades de código y depuración multiarchivo, con mejoras reportadas frente a Swift en el test del autor.
+- Procesamiento de imagen y texto (pipeline image-text-to-text), con codificador de visión incluido en el checkpoint BF16.
+- Predicción multi-token nativa (pesos incluidos en el checkpoint).
+- Tabla completa de embeddings n-gram incluida en el checkpoint.
+- Uso de herramientas (tool calling) evaluado en el test del autor, con una caída relativa del 1.07% frente a Swift.
 - Capacidades multilingües: no disponible.
+- Capacidades de agente y razonamiento multi-paso: no disponibles de forma explícita, aunque el test incluye planificación.
 
 ## Casos de uso
-
-- Generación y revisión de código en pipelines de desarrollo: el modelo incorpora adaptadores de código fusionados y puede usarse como checkpoint fuente para derivar versiones cuantizadas destinadas a asistentes de programación.
-- Depuración multiarchivo: evaluado específicamente en este dominio dentro del conjunto sintético de siete tareas, adecuado para análisis de errores que cruzan varios ficheros.
-- Automatización con uso de herramientas: el dominio de "exact tool use" sugiere idoneidad para agentes que invocan funciones con argumentos precisos, aunque el autor recomienda revisar las llamadas generadas antes de ejecutarlas.
-- Conversión y cuantización como fuente: al ser el checkpoint BF16 completo con índice y hashes, sirve como base reproducible para generar builds EXL3 u otras cuantizaciones.
-- Investigación sobre fusión de adaptadores: los manifiestos de procedencia permiten reproducir y auditar la integración de adaptadores a rango 64.
-- Evaluación comparativa de precisión: útil para estudiar la degradación entre BF16 y cuantizaciones de 4,17 bpw en tareas de razonamiento y código.
-- Procesamiento imagen-texto: el codificador de visión integrado habilita tareas de descripción y razonamiento sobre imágenes, aunque no se han publicado evaluaciones específicas.
+- Asistente de código en local: el modelo puede integrarse en entornos de desarrollo para autocompletado y revisión de código, aprovechando la mejora reportada del 3.45% en precisión de código frente a Swift en cuantización EXL3.
+- Depuración multiarchivo: adecuado para analizar errores que abarcan varios ficheros, con una mejora relativa del 2.70% en el test del autor frente a Swift.
+- Inferencia en hardware de consumo o estación de trabajo con GPU Intel Arc: el autor validó la variante EXL3 de 4.17 bpw en una única Intel Arc Pro B70, lo que facilita despliegues en equipos con VRAM limitada.
+- Flujos con restricción energética: el autor reporta un 6.51% menos de energía de GPU por respuesta correcta frente a Swift, útil en despliegues con presupuesto energético ajustado.
+- Aplicaciones con presupuesto de tokens de razonamiento: la reducción del 7.45% en tokens de razonamiento permite acortar respuestas en pipelines con límites de coste o latencia.
+- Tareas de visión y texto: al incluir codificador de visión, puede emplearse en descripción de imágenes, extracción de información de documentos escaneados o preguntas sobre imágenes.
+- Uso de herramientas en agentes: el modelo soporta tool calling, aunque con una ligera caída relativa del 1.07% frente a Swift en el test del autor; es adecuado para agentes con llamadas a funciones en entornos controlados.
+- Base para cuantizaciones propias: al incluir el checkpoint BF16 completo con visión, predicción multi-token y embeddings n-gram, sirve como punto de partida para generar cuantizaciones propias sin depender de Swift ni de adaptadores.
 
 ## Benchmarks y rendimiento
+El autor publica resultados comparativos en cuantización EXL3 de 4.17 bpw sobre una Intel Arc Pro B70, con cambios relativos frente a Swift EXL3. La inferencia en BF16 no ha sido evaluada.
 
-No se han publicado resultados de benchmarks en BF16 en la información disponible. Las únicas métricas reportadas corresponden a las builds EXL3 a 4,17 bpw ejecutadas en una Intel Arc Pro B70, sobre 1.400 tareas sintéticas con temperatura 0, semilla 472 y límite de 512 tokens:
+| Metrica (relativo a Swift EXL3) | Mako Pro | Mako Speed |
+|---|---:|---:|
+| Respuestas correctas por minuto | +7.16% | +9.13% |
+| Energía de GPU por respuesta correcta | −6.51% | −8.26% |
+| Tokens de razonamiento | −7.45% | −9.53% |
+| Precisión de código y depuración | +3.03% | 0.00% |
+| Precisión global | −0.17% | −1.11% |
 
-| Modelo EXL3 | Aciertos / 1.400 | Precisión | Resueltas por minuto | Julios por resolución |
-|---|---:|---:|---:|---:|
-| Swift original | 1.167 | 83,36% | 74,87 | 189,44 |
-| Mako Speed | 1.154 | 82,43% | 81,70 | 173,78 |
-| Mako Pro | 1.165 | 83,21% | 80,23 | 177,10 |
+| Precisión relativa por dominio vs. Swift | Mako Pro | Mako Speed |
+|---|---:|---:|
+| Código | +3.45% | −1.38% |
+| Depuración multiarchivo | +2.70% | +1.08% |
+| Matemáticas | −1.70% | −3.41% |
+| Ciencia | 0.00% | +3.85% |
+| Finanzas cuantitativas | −2.52% | −1.68% |
+| Planificación | −2.31% | −3.47% |
+| Uso exacto de herramientas | −1.07% | −3.21% |
 
-Mako Pro resolvió 11 tareas más que Speed, con un 1,80% menos de resoluciones por minuto y un 1,91% más de energía por resolución. El intervalo de confianza pareado al 95% frente a Speed fue de −0,64 a +2,29 puntos porcentuales, por lo que el autor concluye que la evidencia no establece una mejora.
+El autor indica que la caída relativa del 0.17% en precisión global equivale a −0.14 puntos porcentuales. Los tokens de razonamiento se contaron con el tokenizador local; la salida total proviene del uso de API. Pro y Speed generaron un 7.0% y un 9.4% menos de tokens de salida totales respectivamente, y la velocidad de decodificación aumentó menos del 1% en cada caso. El test empleó prompts sintéticos nuevos e idénticos en siete dominios de igual peso con xe-serve.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia en BF16: no disponible; el autor advierte de que el almacenamiento (113,65 GB) incluye la tabla de embeddings y no predice la memoria en tiempo de ejecución, y que la inferencia BF16 puede requerir sustancialmente más recursos que la release cuantizada.
-- GPU recomendadas: no disponible para BF16. El despliegue probado por el autor es en Intel Arc Pro B70 usando el checkpoint EXL3 enlazado.
-- Cabe en GPU de consumo: no disponible; el tamaño del repositorio (113,7 GB) excede la VRAM de las GPU de consumo habituales en BF16.
-- Opciones de despliegue: software que soporte explícitamente `Qwen4MoeForConditionalGeneration`, incluidos los embeddings n-gram; la configuración registra Transformers 5.26.0.dev0. Se recomienda verificar compatibilidad antes de asignar memoria.
-- Latencia y throughput: no disponibles en BF16. En EXL3 sobre Arc Pro B70, Mako Pro alcanzó 80,23 resoluciones por minuto en el conjunto de evaluación descrito.
+- VRAM estimada para inferencia en BF16: no disponible. El tamaño del repositorio es de 113.7 GB, pero el recuento de parámetros no está verificado y no debe inferirse VRAM a partir de él.
+- VRAM estimada para la variante EXL3 de 4.17 bpw: no disponible de forma numérica; el autor la ejecutó en una única Intel Arc Pro B70.
+- GPU recomendadas: no disponibles. El único hardware reportado en la información es Intel Arc Pro B70.
+- GPU de consumo: no disponible.
+- Opciones de despliegue: transformers (librería declarada), endpoints compatibles según los tags; el autor menciona xe-serve para el test. No se confirma soporte de vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles en valores absolutos; el autor reporta un aumento de velocidad de decodificación inferior al 1% frente a Swift en EXL3 y un +7.16% en respuestas correctas por minuto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento relativo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Mako-Pro-Qwen4-35B-A3B-BF16 | 35B (3B activos) | no disponible | Sin benchmark BF16; EXL3: 83,21% en 1.400 tareas | Apache 2.0 | Hugging Face (experimental) |
-| Swift Qwen4-35B-A3B | 35B (3B activos) | no disponible | EXL3: 83,36% en 1.400 tareas | no disponible | Hugging Face (ukisai) |
-| Mako Speed (EXL3) | 35B (3B activos) | no disponible | EXL3: 82,43%; 81,70 resoluciones/min | Apache 2.0 | Hugging Face (SharkQuant) |
-| Mako Pro EXL3 4,17 bpw | 35B (3B activos) | no disponible | EXL3: 83,21%; 80,23 resoluciones/min | Apache 2.0 | Hugging Face (SharkQuant) |
+| Mako Pro-Qwen4-35B-A3B-BF16 | No verificado (nombre sugiere 35B totales, 3B activos) | No disponible | +3.45% código, −0.17% global vs. Swift (EXL3) | Apache 2.0 | Hugging Face, 60 descargas, 1 like |
+| Swift-Qwen4-35B-A3B | No verificado | No disponible | Baseline del test del autor | No disponible | Hugging Face (enlace en la model card) |
+| Mako Speed-Qwen4-35B-A3B-BF16 | No verificado | No disponible | +9.13% respuestas correctas/min, −1.11% global vs. Swift (EXL3) | No disponible | Hugging Face (enlace en la model card) |
+| Qwen/Qwen4-35B-A3B (base) | No verificado | No disponible | No disponible | No disponible | Hugging Face |
 
 ## Limitaciones y advertencias
-
-- Etiqueta experimental: el autor la incluye explícitamente en los tags del repositorio.
-- Sin benchmarks directos en BF16: las métricas publicadas son de las builds EXL3 y no son extrapolables sin verificación.
-- Riesgo de alucinación y errores en código o llamadas a herramientas: el autor recomienda revisar el código y las llamadas generadas antes de su uso.
-- No apto para decisiones de alto riesgo: los tests no establecen idoneidad para trading u otras decisiones críticas.
-- Requisitos de software específicos: necesita soporte de `Qwen4MoeForConditionalGeneration` y de los embeddings n-gram; la configuración apunta a Transformers 5.26.0.dev0.
-- Descarga incompleta si se omiten archivos: la secuencia numerada de safetensors no es suficiente; es necesario descargar el repositorio completo siguiendo el índice.
-- Ejecución de código remoto: revisar el código fuente incluido antes de habilitarla.
-- Restricciones de licencia: Apache 2.0 exige conservar los avisos de atribución y modificación (NOTICE.md) al redistribuir el checkpoint o derivados.
-- Idiomas soportados y longitud de contexto: no disponibles en la información proporcionada.
+- Modelo marcado como experimental y de investigación (v1.1-rc1); no hay evidencia de validación en producción.
+- La inferencia en BF16 no ha sido evaluada por el autor; todos los resultados publicados corresponden a EXL3 de 4.17 bpw.
+- El recuento de parámetros no está verificado; no deben inferirse tamaños de pesos ni requisitos de VRAM a partir del nombre.
+- La precisión global cae un 0.17% en términos relativos frente a Swift, y dominios como matemáticas, finanzas cuantitativas, planificación y uso de herramientas también empeoran.
+- El test se basa en prompts sintéticos nuevos en siete dominios; no hay benchmarks estándar publicados (MMLU, HumanEval, GSM8K, etc.).
+- Idiomas soportados no disponibles; riesgo de comportamiento deficiente en idiomas distintos del inglés.
+- Riesgo de alucinación no evaluado en la información disponible.
+- Sesgos conocidos no disponibles.
+- La licencia Apache 2.0 permite uso comercial, pero el carácter experimental y la ausencia de evaluación en BF16 desaconsejan su uso en producción sin validación propia.
+- La fusión de adaptadores es permanente; no se puede revertir a Swift sin descargar el checkpoint original.
+- El único hardware validado es Intel Arc Pro B70; el comportamiento en otras GPU no está documentado.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/SharkQuant/Mako-Pro-Qwen4-35B-A3B-BF16
-- Checkpoint EXL3 relacionado: https://huggingface.co/SharkQuant/Mako-Pro-Qwen4-35B-A3B-EXL3-4.17bpw
-- Colección Mako: https://huggingface.co/collections/SharkQuant/sharkquant-mako-qwen4-fusion-series-6b254d8cd4b4c1d0ded8c41c
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Swift Qwen4-35B-A3B (origen de la fusión): https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B/tree/b4be5d497ee6c2ac6312aa32f88fdfead364422e
-- Guía del tokenizer: https://huggingface.co/SharkQuant/Mako-Pro-Qwen4-35B-A3B-BF16/blob/main/README-tokenizer.md
-- Archivos de compatibilidad del tokenizer: https://huggingface.co/SharkQuant/Mako-Pro-Qwen4-35B-A3B-BF16/tree/main/tokenizer-compat
+- Variante EXL3: https://huggingface.co/SharkQuant/Mako-Pro-Qwen4-35B-A3B-EXL3-4.17bpw
+- Mako Speed: https://huggingface.co/SharkQuant/Mako-Speed-Qwen4-35B-A3B-BF16
+- Baseline Swift: https://huggingface.co/SharkQuant/Swift-Qwen4-35B-A3B-EXL3-4.17bpw
+- Colección SharkQuant Mako Qwen4 Fusion Series: https://huggingface.co/collections/SharkQuant/sharkquant-mako-qwen4-fusion-series-6b254d8cd4b4c1d0ded8c41c
+- Modelo base Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Swift-Qwen4-35B-A3B (ukisai): https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B/tree/b4be5d497ee6c2ac6312aa32f88fdfead364422e
+- Provenance Integration.json: https://huggingface.co/SharkQuant/Mako-Pro-Qwen4-35B-A3B-BF16/blob/main/provenance/Integration.json
+- Provenance Sources.json: https://huggingface.co/SharkQuant/Mako-Pro-Qwen4-35B-A3B-BF16/blob/main/provenance/Sources.json
+- Índice de tensores: https://huggingface.co/SharkQuant/Mako-Pro-Qwen4-35B-A3B-BF16/blob/main/model.safetensors.index.json
+- Atribución: https://huggingface.co/SharkQuant/Mako-Pro-Qwen4-35B-A3B-BF16/blob/main/NOTICE.md

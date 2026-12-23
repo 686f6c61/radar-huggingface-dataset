@@ -2,95 +2,95 @@
 
 ## Resumen
 
-Marco-MT-Algharb-ct2 es la conversion a CTranslate2 del modelo de traduccion automatica ATH-MaaS/Marco-MT-Algharb, un modelo especializado en traduccion multilingue construido sobre la arquitectura Qwen3. Lo desarrolla CTranslate2HQ, el espacio oficial del proyecto OpenNMT/CTranslate2 en Hugging Face, y su proposito es ofrecer una version optimizada para inferencia de alto rendimiento del modelo original sin alterar su precision: se mantiene en bfloat16, sin cuantizacion adicional.
+Marco-MT-Algharb-ct2 es la conversion a CTranslate2 del modelo de traduccion automatica Marco-MT-Algharb, desarrollado por ATH-MaaS y convertido por CTranslate2HQ. El modelo original esta basado en la arquitectura Qwen3 y esta especializado en traduccion multilingue, cubriendo 12 idiomas: ingles, chino, japones, coreano, arabe, estonio, serbio, ruso, ucraniano, checo, bhojpuri y aleman.
 
-El modelo resuelve el problema de desplegar traduccion neuronal de calidad en entornos de produccion donde la latencia y el uso de memoria son criticos. Al estar convertido a CTranslate2, puede ejecutarse con el runtime de CTranslate2, que implementa optimizaciones de inferencia (fusion de operaciones, gestion eficiente de cache KV y soporte de tipos de computo reducidos) orientadas a servidores de traduccion.
+La version ct2 aplica cuantizacion bfloat16 y empaqueta los pesos en el formato optimizado de CTranslate2, lo que permite inferencia eficiente en CPU y GPU sin necesidad de cargar el modelo completo en formato transformers. El repositorio ocupa 29,5 GB, coherente con un modelo de gran tamano almacenado en bfloat16.
 
-La relevancia actual radica en que cubre doce idiomas (ingles, chino, japones, coreano, arabe, estonio, serbio, ruso, ucraniano, checo, bhojpuri y aleman) bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales. El repositorio ocupa 29,5 GB, coherente con un modelo de gran tamano en bfloat16. No se dispone de informacion detallada sobre el numero de parametros ni la longitud de contexto en la documentacion proporcionada.
+Su relevancia radica en que ofrece una alternativa de traduccion multilingue con licencia Apache 2.0, desplegable mediante la libreria CTranslate2 (usada por OpenNMT y compatible con servidores de traduccion de alto rendimiento), con soporte para idiomas poco habituales en modelos comerciales como el bhojpuri.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer basada en Qwen3 (familia indicada en los tags) |
+| Arquitectura | Transformer basada en Qwen3 |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bfloat16 (precision original); int8 e int8_float16 opcionales en tiempo de ejecucion |
+| Tipos de cuantizacion | bfloat16 |
 | Idiomas soportados | en, zh, ja, ko, ar, et, sr, ru, uk, cs, bho, de |
 | Licencia | Apache 2.0 |
-| Formato de pesos | CTranslate2 (modelo convertido); requiere CTranslate2 >= 4.9.2 |
+| Formato de pesos | CTranslate2 (ct2), bfloat16 |
+| Tamano del repositorio | 29,5 GB |
+| Libreria | ctranslate2 |
+| Pipeline | translation |
+| Modelo base | ATH-MaaS/Marco-MT-Algharb |
 
 ## Arquitectura y entrenamiento
 
-El modelo base ATH-MaaS/Marco-MT-Algharb pertenece a la familia Qwen3, segun los tags del repositorio, y esta especializado en traduccion automatica mediante un formato de prompt conversacional (chat template) en el que se indica el idioma destino en lenguaje natural. La conversion a CTranslate2 preserva la precision bfloat16 del original, de modo que no hay perdida de calidad por cuantizacion en los pesos distribuidos.
+El modelo base Marco-MT-Algharb emplea la arquitectura Qwen3, una familia de transformers densos con atencion estandar y mecanismos de normalizacion tipo RMSNorm. La model card de la conversion no detalla el numero de parametros, la composicion del dataset de entrenamiento ni si se aplicaron tecnicas de alineacion como RLHF o DPO; esa informacion corresponde al modelo original y no esta incluida en la informacion disponible.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas especificas del entrenamiento en la documentacion proporcionada. La conversion se realizo con `ct2-transformers-converter --model ATH-MaaS/Marco-MT-Algharb --quantization bfloat16`, usando CTranslate2 4.9.2 (commit 270f605) y transformers 5.25.1. El modelo original documenta las direcciones de traduccion soportadas y el formato de prompt en su propia model card.
+La conversion a CTranslate2 se realizo con `ct2-transformers-converter` version 4.9.4 y transformers 5.27.1, aplicando cuantizacion bfloat16 y copiando los ficheros de tokenizacion (added_tokens.json, merges.txt, tokenizer.json, vocab.json, entre otros). CTranslate2 aplica optimizaciones de inferencia como fusion de operadores y gestion eficiente de memoria, orientadas a despliegue en produccion de traduccion automatica.
 
 ## Capacidades
 
-- Traduccion automatica multilingue entre doce idiomas: ingles, chino, japones, coreano, arabe, estonio, serbio, ruso, ucraniano, checo, bhojpuri y aleman.
-- Traduccion dirigida por prompt: el idioma destino se especifica en el mensaje del usuario (por ejemplo, "Please translate the following text into Ukrainian").
-- Generacion de texto autoregresiva mediante decodificacion greedy (`sampling_topk=1`) o muestreo configurable.
-- Inferencia optimizada con el runtime CTranslate2, con soporte de ejecucion en CPU y GPU (`device="auto"`).
-- Reduccion de memoria en tiempo de ejecucion mediante `compute_type="int8"` o `int8_float16` en GPU, a costa de cierta perdida de precision.
-- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento extendido en la informacion disponible.
+- Traduccion automatica multilingue entre 12 idiomas: ingles, chino, japones, coreano, arabe, estonio, serbio, ruso, ucraniano, checo, bhojpuri y aleman.
+- Traduccion hacia y desde el ingles como idioma pivote habitual, segun el formato de prompt de la model card ("Please translate the following text into Ukrainian").
+- Formato conversacional mediante plantilla de chat (apply_chat_template) con mensajes de rol user.
+- Decodificacion greedy configurable (sampling_topk=1) y control de longitud maxima de generacion.
+- Inferencia acelerada en CPU y GPU mediante CTranslate2, con seleccion automatica de dispositivo y tipo de computo.
+- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento en la informacion disponible.
 
 ## Casos de uso
 
-- Traduccion de documentacion tecnica: el modelo puede traducir manuales y guias entre los doce idiomas soportados usando el chat template con el idioma destino indicado, integrandose en pipelines de localizacion automatizados.
-- Atencion al cliente multilingue: permite traducir en tiempo real mensajes de soporte entre ingles, arabe, ruso, chino y otros idiomas cubiertos, con el runtime CTranslate2 ofreciendo baja latencia en servidores.
-- Localizacion de productos de software: traduccion de cadenas de interfaz y textos de ayuda a los mercados cubiertos (por ejemplo, checo, estonio, serbio o bhojpuri), idiomas con menor cobertura en modelos genericos.
-- Subtitulado y traduccion de contenido audiovisual: procesamiento por lotes de segmentos de texto con `generate_batch`, adecuado para flujos de postproduccion.
-- Traduccion juridica o administrativa asistida: apoyo a traductores profesionales para pares como ingles-ucraniano o ingles-ruso, con revision humana posterior dado el riesgo de alucinacion.
-- Despliegue en infraestructura con recursos limitados: el uso de `compute_type="int8"` en CPU permite servir traduccion en entornos sin GPU, util para organismos o proyectos con presupuesto reducido.
-- Investigacion en traduccion automatica: modelo de referencia bajo Apache 2.0 para experimentos de evaluacion y comparacion de sistemas NMT.
+- Traduccion de documentacion tecnica: el modelo puede traducir manuales y guias del ingles a ucraniano, ruso, checo o aleman usando el prompt de traduccion documentado, con BLEU 30,44 en en-uk sobre FLORES-200.
+- Localizacion de productos para mercados de Europa del Este y Asia: cubre simultaneamente ruso, ucraniano, checo, serbio, chino, japones y coreano, lo que permite un unico modelo para multiples mercados.
+- Traduccion de contenido para comunidades de idiomas de bajos recursos: el soporte de bhojpuri (bho) es poco comun en modelos comerciales y resulta util para preservacion linguistica y acceso a contenido.
+- Servicio de traduccion de alto rendimiento en CPU: al estar en formato CTranslate2, puede desplegarse en servidores sin GPU usando el backend optimizado de OpenNMT, reduciendo costes de infraestructura.
+- Traduccion de soporte al cliente multilingue: integrado en un pipeline de atencion al cliente, traduce tickets y conversaciones entre ingles y los 11 idiomas restantes con decodificacion greedy determinista.
+- Traduccion de articulos periodisticos y contenido web: el modelo acepta texto libre en el prompt y devuelve la traduccion, adecuado para procesamiento por lotes de parrafos cortos (max_length=256 en el ejemplo).
+- Investigacion en traduccion automatica: al ser Apache 2.0 y estar disponible en formato ct2, sirve como baseline reproducible para experimentos de MT multilingue.
 
 ## Benchmarks y rendimiento
 
-La model card reporta un unico resultado de evaluacion, en la direccion ingles-ucraniano sobre FLORES-200 devtest (primeras 400 frases, decodificacion greedy):
+| Benchmark | Metrica | Valor |
+|---|---|---|
+| FLORES-200 devtest, en-uk, primeras 400 frases, greedy | BLEU | 30,44 |
+| FLORES-200 devtest, en-uk, primeras 400 frases, greedy | chrF | 59,09 |
 
-| Benchmark | Direccion | Metrica | Resultado |
-|---|---|---|---|
-| FLORES-200 devtest (400 frases) | en → uk | BLEU | 29,86 |
-| FLORES-200 devtest (400 frases) | en → uk | chrF | 58,89 |
-
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otras direcciones de traduccion) en la informacion disponible.
+No se han publicado resultados de benchmarks adicionales (otros pares de idiomas, MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 29,5 GB en bfloat16, por lo que la inferencia completa en esa precision requiere aproximadamente 30 GB o mas de memoria, dependiendo de la longitud de secuencia y del tamano de lote.
-- Con `compute_type="int8"` o `int8_float16` el consumo de memoria se reduce sustancialmente, aunque no se especifica la cifra exacta en la documentacion.
-- GPU recomendadas: A100 (40/80 GB) o H100 para inferencia en bfloat16 sin cuantizar; GPU con 24 GB (RTX 3090, RTX 4090) podrian ser viables solo con cuantizacion int8 y secuencias cortas, aunque no se confirma en la informacion disponible.
-- Ejecucion en CPU posible mediante CTranslate2 con `device="cpu"` y `compute_type="int8"`, adecuada para traduccion por lotes sin requisitos de latencia estricta.
-- Opciones de despliegue: runtime CTranslate2 (Python API `ctranslate2.Generator`) y servidor de traduccion de CTranslate2. No se documenta soporte nativo para vLLM, llama.cpp, Ollama o TGI en este formato.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: el repositorio ocupa 29,5 GB en bfloat16; la inferencia completa requiere aproximadamente 30 GB de VRAM o RAM si se carga el modelo entero. No se dispone de datos de cuantizacion a int8 o int4 para esta conversion.
+- GPU recomendadas: A100 40GB/80GB, H100, o GPUs con al menos 32 GB de VRAM para cargar el modelo en bfloat16. En GPUs consumer de 24 GB (RTX 4090) no cabe el modelo completo en bfloat16.
+- CPU: CTranslate2 permite inferencia en CPU con cuantizacion adicional (int8) generada por el usuario, aunque no se documenta en la model card; el rendimiento en CPU no esta medido en la informacion disponible.
+- Opciones de despliegue: CTranslate2 (libreria nativa), servidor de traduccion de OpenNMT, y potencialmente integracion con transformers para el tokenizador. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| Marco-MT-Algharb-ct2 | no disponible | no disponible | 12 | Apache 2.0 | CTranslate2 |
-| ATH-MaaS/Marco-MT-Algharb (original) | no disponible | no disponible | 12 | Apache 2.0 | safetensors (transformers) |
-| NLLB-200 (Meta) | hasta 54B (variantes) | 512 tokens | 200 | CC-BY-NC 4.0 (no comercial) | safetensors, CTranslate2 |
-| M2M-100 (Meta) | hasta 12B | 1024 tokens | 100 | MIT | safetensors |
+| Marco-MT-Algharb-ct2 | no disponible | no disponible | 12 | Apache 2.0 | CTranslate2 (bfloat16) |
+| NLLB-200 (Meta) | 600M a 54B | 512 tokens | 200 | CC-BY-NC 4.0 | transformers, ct2 |
+| M2M-100 (Meta) | 418M a 10B | 1024 tokens | 100 | MIT | transformers |
+| Qwen3 base | variable | variable | multilingue | Apache 2.0 | safetensors |
 
-La comparativa con NLLB-200 y M2M-100 se ofrece como referencia de categoria (traduccion multilingue), pero no se dispone de datos de rendimiento comparativo entre ellos y Marco-MT-Algharb en la informacion proporcionada. La ventaja principal de Marco-MT-Algharb-ct2 frente a NLLB-200 es la licencia Apache 2.0, que permite uso comercial sin las restricciones de CC-BY-NC.
+Marco-MT-Algharb-ct2 se distingue por su licencia Apache 2.0 (frente a la restriccion no comercial de NLLB-200) y por incluir bhojpuri, idioma ausente en la mayoria de modelos de traduccion. La comparativa de rendimiento con NLLB o M2M-100 no esta disponible porque solo se publica BLEU/chrF en en-uk.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinacion: como modelo generativo, puede producir traducciones plausibles pero incorrectas, especialmente en textos largos, ambiguos o con terminologia especializada; se recomienda revision humana en contextos criticos.
-- Cobertura limitada a doce idiomas; no se garantiza calidad uniforme en todas las direcciones, y solo se ha publicado una evaluacion cuantitativa (en → uk).
-- El benchmark publicado usa solo 400 frases de FLORES-200 devtest con decodificacion greedy, una muestra reducida que no refleja el rendimiento en dominios especializados.
-- La cuantizacion a int8 o int8_float16 reduce la precision de las traducciones; la model card advierte de "cierto coste en precision" sin cuantificar.
-- Requiere CTranslate2 >= 4.9.2; versiones anteriores no son compatibles con el formato del modelo.
-- El formato CTranslate2 no es directamente compatible con ecosistemas como transformers, vLLM o llama.cpp; el tokenizador debe cargarse por separado con transformers.
-- Licencia Apache 2.0: permite uso comercial, modificacion y redistribucion con atribucion; no se identifican restricciones adicionales, pero conviene revisar los terminos del modelo base ATH-MaaS/Marco-MT-Algharb.
-- No se documentan sesgos especificos ni evaluaciones de seguridad en la informacion disponible.
+- No se documentan sesgos conocidos ni evaluaciones de sesgo en la informacion disponible.
+- Riesgo de alucinacion en traduccion: como todo modelo generativo, puede producir traducciones fluidas pero infieles, especialmente en pares de idiomas poco representados como bhojpuri.
+- Cobertura limitada a 12 idiomas; no es un modelo multilingue universal como NLLB-200.
+- La longitud de contexto no esta documentada, lo que dificulta planificar la traduccion de documentos largos sin fragmentacion.
+- La cuantizacion bfloat16 del repositorio (29,5 GB) impide su despliegue en GPUs consumer de 24 GB sin cuantizacion adicional.
+- La model card de la conversion remite a la del modelo original para terminos de uso y licencia; la licencia Apache 2.0 permite uso comercial, pero conviene verificar la model card de ATH-MaaS/Marco-MT-Algharb.
+- Solo se evalua en un par de idiomas (en-uk) con 400 frases; el rendimiento en el resto de pares es desconocido.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/CTranslate2HQ/Marco-MT-Algharb-ct2
 - Modelo base: https://huggingface.co/ATH-MaaS/Marco-MT-Algharb
-- Repositorio CTranslate2: https://github.com/OpenNMT/CTranslate2
-- Documentacion de CTranslate2: https://opennmt.net/CTranslate2/
+- CTranslate2 (GitHub): https://github.com/OpenNMT/CTranslate2
+- OpenNMT: https://opennmt.net

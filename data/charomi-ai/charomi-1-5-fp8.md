@@ -2,80 +2,86 @@
 
 ## Resumen
 
-Charomi-1.5-FP8 es un modelo publicado por Charomi-AI en Hugging Face bajo licencia Apache 2.0. El sufijo "FP8" del identificador sugiere que se distribuye en formato de punto flotante de 8 bits, una cuantizacion habitual para reducir el uso de memoria y acelerar la inferencia en GPUs con soporte nativo (por ejemplo, arquitecturas Hopper o Ada Lovelace).
+Charomi 1.5 FP8 es una variante multimodal de tipo mixture-of-experts (MoE) publicada por Charomi-AI, derivada del modelo base Qwen/Qwen3.5-122B-A10B-FP8. El modelo combina entrada de imagen y texto (pipeline `image-text-to-text`) y se distribuye en formato FP8 para reducir el coste de memoria frente a pesos en precision completa, con pesos en safetensors y soporte declarado para vLLM. Su tamano de pesos completos en el Hub es de 125.086.497.008 parametros, con aproximadamente 10B parametros activos por token segun la propia model card.
 
-La model card asociada al repositorio no contiene informacion tecnica: se limita a la declaracion de licencia. No se especifican arquitectura, numero de parametros, longitud de contexto, idiomas soportados ni datos de entrenamiento. Tampoco constan descargas ni "likes" en el momento de la consulta, lo que indica que el repositorio es muy reciente y practicamente sin adopcion publica.
+La relevancia actual del modelo radica en su orientacion a razonamiento complejo, arquitectura y desarrollo de software, ademas de tareas multimodales. La model card es muy escueta: el propio autor indica que "no es el modelo final" y que se actualizara, y que los benchmarks, pruebas y detalles se publicaran mas adelante. En el momento de redactar esta ficha no hay informacion publicada sobre datos de entrenamiento, composicion del dataset ni resultados de evaluacion.
 
-Por todo ello, esta ficha recoge los datos verificables del repositorio y marca explicitamente como "no disponible" cualquier especificacion no documentada. Cualquier evaluacion de idoneidad para produccion requerira consultar directamente al autor o inspeccionar los archivos de pesos del repositorio.
+La licencia es Apache 2.0, lo que facilita el uso comercial, aunque la ausencia de documentacion tecnica y de evaluaciones publicadas obliga a tratar el modelo como una version preliminar que requiere validacion propia antes de llevarlo a produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | MoE multimodal (familia Qwen3.5, tag `qwen3_5_moe`); detalles internos no disponibles |
+| Parametros totales | 125.086.497.008 (segun metadatos del Hub) |
+| Parametros activos | ~10B (segun la model card: "120B / 10B activos") |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 (segun el identificador del modelo) |
+| Tipos de cuantizacion | FP8 (formato de publicacion); otras cuantizaciones no disponibles |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (el sufijo FP8 sugiere pesos en punto flotante de 8 bits) |
+| Formato de pesos | safetensors (FP8); repo de 127,2 GB |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. No consta si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura hibrida o un modelo de espacio de estados. Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
+El modelo sigue la arquitectura de la familia Qwen3.5 en su variante MoE, con un total de aproximadamente 125.000 millones de parametros y unos 10.000 millones activos por token. Al ser un modelo derivado del checkpoint Qwen/Qwen3.5-122B-A10B-FP8, hereda la estructura multimodal de entrada imagen-texto de su base, pero la model card no detalla el numero de capas, dimensiones de atencion, mecanismos de enrutamiento ni el componente de vision.
 
-El unico dato tecnico inferible es el sufijo "FP8" del nombre del repositorio, que indica una cuantizacion a 8 bits en punto flotante. Esta precision se emplea habitualmente para reducir el consumo de memoria a la mitad respecto a FP16/BF16 y para aprovechar las unidades de calculo de baja precision de GPUs recientes. No obstante, no se documenta el metodo de cuantizacion (por ejemplo, si es por tensor, por canal o con escalas dinamicas) ni si el modelo original se entreno en otra precision y se convirtio posteriormente.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron etapas de RLHF, DPO u otras tecnicas de alineacion. Tampoco se documentan innovaciones tecnicas especificas (decodificacion especulativa, atencion lineal, etc.) mas alla del formato FP8. El autor declara explicitamente que el modelo no es la version final y que los detalles tecnicos se publicaran mas adelante.
 
 ## Capacidades
 
-- No hay informacion publicada sobre las capacidades del modelo.
-- No consta soporte de generacion de texto, razonamiento, codigo o matematicas.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes o razonamiento multi-paso.
-- No consta capacidad multilingue ni lista de idiomas.
-- No consta ningun modo especial (modo de razonamiento extendido, vision, audio, etc.).
+- Generacion de texto y razonamiento complejo, segun la model card orientada a "razonamiento, arquitectura y desarrollo".
+- Procesamiento multimodal de imagen y texto (pipeline `image-text-to-text`): el modelo acepta imagenes como entrada junto con texto.
+- Generacion y asistencia en codigo y tareas de desarrollo de software, segun la descripcion del autor.
+- Conversacion multi-turno (tag `conversational`).
+- Soporte de despliegue con vLLM (tag `vllm`), lo que sugiere compatibilidad con inferencia de alto rendimiento.
+- Capacidades de tool calling, agentes, modo de razonamiento extendido o audio: no disponibles en la informacion proporcionada.
+- Cobertura multilingue: no disponible.
 
 ## Casos de uso
 
-No es posible detallar casos de uso concretos y realistas sin informacion sobre las capacidades del modelo. A continuacion se indican escenarios genericos que solo serian aplicables si el modelo resultara ser un modelo de lenguaje de proposito general, algo que no se puede confirmar con los datos disponibles:
-
-- Generacion de texto: solo aplicable si el modelo es un LLM; no confirmado.
-- Asistencia en codigo: solo aplicable si el modelo se ha entrenado en codigo; no confirmado.
-- Clasificacion o extraccion de informacion: no confirmado.
-- Resumen de documentos: no confirmado.
-- Conversacion multi-turno: no confirmado.
-- Integracion en pipelines de inferencia con vLLM o TGI: tecnicamente posible si los pesos son compatibles con dichos motores, pero no documentado.
-
-Se recomienda al interesado inspeccionar el repositorio de Hugging Face para obtener la configuracion (`config.json`), el tokenizador y la model card actualizada antes de plantear cualquier uso.
+- Atencion al cliente multimodal: el modelo puede gestionar conversaciones multi-turno con imagenes adjuntas (capturas, fotos de productos o documentos) gracias a su pipeline `image-text-to-text`, aunque la longitud de contexto no esta documentada y debe medirse en pruebas propias.
+- Asistencia a desarrollo de software: integrado en un IDE o pipeline de revision de codigo, el modelo puede analizar fragmentos de codigo y diagramas de arquitectura en imagen para proponer cambios o detectar errores, aprovechando la orientacion declarada a "arquitectura y desarrollo".
+- Revision de documentacion tecnica con imagenes: extraccion de informacion de diagramas, esquemas y capturas para generar resumenes o documentacion en texto.
+- Prototipado de agentes de razonamiento: con 10B parametros activos por token, el coste de inferencia por peticion es menor que el de un modelo denso de 120B, lo que lo hace adecuado para flujos de razonamiento multi-paso siempre que se valide su calidad con benchmarks propios.
+- Analisis de imagenes en aplicaciones de soporte interno: clasificacion y descripcion de capturas o documentos escaneados combinando texto e imagen en una sola llamada.
+- Despliegue en vLLM para servicios de inferencia: el tag `vllm` y el formato FP8 permiten servirlo con Tensor Parallelism en GPUs con soporte FP8 (H100/H200, L40S), reduciendo el numero de GPUs frente a BF16.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que los benchmarks, pruebas y detalles se publicaran mas adelante.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el numero de parametros. Como referencia general, un modelo en FP8 ocupa aproximadamente 1 byte por parametro, de modo que un modelo de 7.000 millones de parametros requeriria en torno a 7 GB solo para los pesos, mas memoria para el contexto y el estado de atencion.
-- GPUs recomendadas: no disponible. La cuantizacion FP8 suele requerir GPUs con soporte nativo de FP8 (por ejemplo, H100, L40S o RTX 4090 con kernels compatibles) para aprovechar la aceleracion; en GPUs sin soporte nativo puede ser necesario descomprimir a BF16/FP16.
-- Compatibilidad con GPU de consumo: no confirmada.
-- Opciones de despliegue: no documentadas. Los motores habituales para FP8 son vLLM y TensorRT-LLM; llama.cpp y Ollama no soportan FP8 de forma nativa en la mayoria de configuraciones.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: el repo de pesos ocupa 127,2 GB en FP8, por lo que se necesita al menos esa cantidad de VRAM mas margen para KV cache y activaciones; en la practica, un despliegue en una sola GPU requiere ~140-160 GB, lo que apunta a H200 (141 GB) o a configuraciones multi-GPU.
+- GPU recomendadas: H100 80 GB en configuracion de 2 GPUs con Tensor Parallelism (2 x 80 GB = 160 GB), o H200 de 141 GB para una sola GPU con margen limitado; L40S (48 GB) en configuracion de 4 GPUs.
+- GPU de consumo: no cabe en GPUs consumer (RTX 4090 de 24 GB) ni en configuraciones multi-GPU consumer razonables por el tamano total de pesos; seria necesario cuantizar a formatos de 4 bits o inferiores, no disponibles en el repo.
+- Opciones de despliegue: vLLM (soporte declarado mediante tag), TGI y otros motores compatibles con safetensors FP8; llama.cpp/Ollama no estan confirmados para este formato.
+- Latencia y throughput estimados: no disponibles; con 10B parametros activos se espera un throughput superior al de un modelo denso de 120B, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de informacion suficiente sobre Charomi-1.5-FP8 (parametros, contexto, benchmarks) para establecer una comparativa rigurosa con modelos alternativos de la misma categoria.
+| Modelo | Parametros | Activos | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Charomi 1.5 FP8 | ~125B | ~10B | no disponible | Apache 2.0 | Hugging Face (75 descargas, 1 like) |
+| Qwen/Qwen3.5-122B-A10B-FP8 (base) | ~122B | ~10B | no disponible | Apache 2.0 | Hugging Face |
+| Otros MoE multimodales de ~100B+ | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La comparativa se limita al modelo base declarado, ya que no se dispone de datos de benchmarks ni de especificaciones detalladas de alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: la model card solo declara la licencia, por lo que no se puede verificar la calidad, el entrenamiento ni el comportamiento del modelo.
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinacion: no evaluado.
-- Limitaciones de contexto o idioma: no disponible.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion, pero conviene revisar si el autor anade terminos adicionales en el repositorio.
-- Adopcion nula: cero descargas y cero "likes" en el momento de la consulta; el repositorio es reciente y no cuenta con validacion de la comunidad.
-- La cuantizacion FP8 puede degradar ligeramente la calidad respecto al modelo original en BF16/FP16; no se han publicado evaluaciones al respecto.
-- Para uso en produccion se recomienda auditar los archivos de pesos y la configuracion antes de desplegar el modelo.
+- Version preliminar: el propio autor indica que "no es el modelo final" y que se actualizara; la API, el comportamiento y los pesos pueden cambiar sin aviso.
+- Ausencia de benchmarks: no hay evaluaciones publicadas, por lo que no se puede verificar el rendimiento en razonamiento, codigo, matematicas ni vision.
+- Sesgos conocidos: no documentados; al derivar de Qwen3.5, hereda los sesgos de su base, pero no hay analisis publicado.
+- Riesgo de alucinacion: no evaluado; en tareas de codigo y arquitectura conviene validar las salidas con pruebas automatizadas.
+- Idioma: no se documentan los idiomas soportados; la model card esta en ruso e ingles, pero no hay confirmacion de cobertura multilingue.
+- Contexto: la longitud de contexto no esta disponible, lo que impide planificar casos de uso con ventanas largas sin medirla previamente.
+- Licencia: Apache 2.0 permite uso comercial, pero al ser un modelo derivado conviene revisar tambien las condiciones del modelo base Qwen3.5-122B-A10B-FP8.
+- Hardware: el tamano de 127,2 GB en FP8 excluye su despliegue en GPUs consumer y exige infraestructura de datacenter.
+- Madurez del proyecto: 75 descargas y 1 like en el Hub indican una adopcion muy baja y poca validacion por parte de la comunidad.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Charomi-AI/Charomi-1.5-FP8
+- Hugging Face: https://huggingface.co/Charomi-AI/Charomi-1.5-FP8
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-122B-A10B-FP8
+- Repositorio, paper, blog o demo adicionales: no disponibles en la informacion proporcionada.

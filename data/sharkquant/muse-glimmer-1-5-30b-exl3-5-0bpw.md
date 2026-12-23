@@ -2,84 +2,94 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-EXL3-5.0bpw es una cuantizacion EXL3 a 5,0 bits por peso del checkpoint BF16 de Muse-Glimmer-1.5-30B, un modelo multimodal imagen-texto desarrollado por Meta Superintelligence Labs. La conversion la firma SharkQuant y se ha realizado con ExLlamaV3 1.7.4 sin entrenamiento adicional, sin fusion de adaptadores ni edicion de pesos mas alla de la propia cuantizacion.
+Muse-Glimmer-1.5-30B-EXL3-5.0bpw es una cuantización EXL3 de 5,0 bits por peso (bpw) del modelo multimodal Muse-Glimmer-1.5-30B de Meta, publicada por SharkQuant. Se trata de una conversión directa de los pesos BF16 originales sin entrenamiento adicional, sin fusión de adaptadores y sin ediciones direccionales de pesos: únicamente cuantización. El resultado son cinco shards safetensors que suman 20,89 GB (19,46 GiB), con `lm_head` y el codificador de visión cuantizados a 6 bits y los embeddings `embed_tokens` sin cuantizar en BF16.
 
-El modelo conserva tanto el componente de lenguaje como el de vision del original: 52 capas de lenguaje y 50 capas de vision, segun la validacion del export. El repositorio ocupa 20,9 GB repartidos en cinco shards (19,46 GiB), con un peso total declarado en metadatos de 10.446.330.240 parametros. La cuantizacion emplea 5,0 bpw para los pesos de lenguaje, 6 bits para la cabeza de salida y 6 bits para el codificador de vision, calibrada con 128 secuencias de 2.048 tokens.
+El modelo es relevante porque reduce un modelo multimodal de clase 30B a un tamaño manejable en GPUs de gama alta de consumo y profesional, manteniendo tanto el componente de lenguaje como el de visión. Además, su arquitectura de atención híbrida (13 capas de atención global completa y 39 capas de ventana deslizante de 2.048 tokens) produce un crecimiento de caché KV muy contenido: 13 KiB por token en FP16, con un coste fijo de aproximadamente 0,08 GB para las capas de ventana deslizante. Esto permite escalar el contexto hasta 1M de tokens con 13,96 GB de KV en FP16 o 6,98 GB en Q8.
 
-Su relevancia practica es que permite ejecutar un modelo multimodal de esta escala en GPUs con menos de 24 GB de VRAM efectiva mediante el runtime ExLlamaV3, a cambio de asumir la perdida de precision inherente a la cuantizacion y la ausencia de validacion publicada de calidad frente al BF16.
+La ficha corresponde a una cuantización de terceros, no al modelo base oficial. Los metadatos del Hub declaran 10.446.330.240 parámetros de pesos, aunque el nombre comercial del checkpoint lo etiqueta como 30B.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (lenguaje + vision), base Muse-Glimmer-1.5-30B |
-| Parametros totales | 10.446.330.240 (metadatos del Hub); 52 capas de lenguaje y 50 de vision |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (la prueba de validacion usa una cache de 4.096 tokens, no es la ventana oficial) |
-| Tipos de cuantizacion | EXL3 a 5,0 bits por peso (pesos de lenguaje), cabeza de salida a 6 bits, codificador de vision a 6 bits |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (formato EXL3, libreria exllamav3) |
+| Arquitectura | Transformer multimodal (lenguaje + visión ViT-G/14), atención híbrida: 13 capas de atención global completa y 39 capas de ventana deslizante (2.048 tokens) |
+| Parametros totales | 10.446.330.240 (según metadatos del Hub); etiquetado comercialmente como 30B |
+| Parametros activos | No aplica (no es MoE según la información disponible) |
+| Longitud de contexto | Hasta 1.048.576 tokens (1M), según la tabla de escalado de KV cache de la model card |
+| Tipos de cuantizacion | EXL3 5,0 bpw (`mul1`) en pesos de lenguaje (52 capas); 6 bits en `lm_head`; 6 bits en codificador de visión (50 capas ViT-G/14 + adaptador y proyección); embeddings en BF16 sin cuantizar |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (5 shards, 20,89 GB / 19,46 GiB), librería `exllamav3` |
 
 ## Arquitectura y entrenamiento
 
-La ficha no documenta la arquitectura interna del modelo base mas alla de que se trata de un modelo multimodal con pipeline `image-text-to-text`, compuesto por un stack de lenguaje y un codificador de vision. La validacion del export confirma la presencia de las 52 capas de lenguaje y las 50 capas de vision del checkpoint original. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni sobre si el modelo base paso por fases de RLHF o DPO.
+La model card describe el modelo base como un transformer multimodal con codificador de visión ViT-G/14 de 50 capas y un backbone de lenguaje de 52 capas. La innovación estructural clave es la atención híbrida: solo 13 de las 52 capas emplean atención global completa (2 cabezas KV, `head_dim=128`), mientras que las 39 restantes usan ventana deslizante de 2.048 tokens. Esto reduce drásticamente el coste de memoria de la caché KV frente a modelos de tamaño comparable.
 
-La innovacion tecnica relevante de esta publicacion es exclusivamente la cuantizacion: conversion directa de BF16 a EXL3 con ExLlamaV3 1.7.4 (commit 01194eba), calibracion con 128 secuencias de 2.048 tokens, escalas de codebook y salida configuradas como `mul1` y `auto`, y ejecucion de la conversion en una NVIDIA RTX PRO 6000 Blackwell Server Edition. El asistente de decodificacion especulativa del modelo original queda excluido de este repositorio. El autor verifico los 12 shards de origen contra sus hashes SHA-256 y comprobo que todos los nombres de tensor exportados coinciden con el indice de shards.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo base. La cuantización se realizó con ExLlamaV3 1.7.4 (commit `01194eba`) sobre el checkpoint BF16 verificado por SHA-256, con calibración de 128 secuencias de 2.048 tokens, escalas y codebook en modo `mul1`/`auto`, y ejecutada en una NVIDIA RTX PRO 6000 Blackwell Server Edition.
+
+El ecosistema incluye un asistente de decodificación especulativa DFlash-2 en un repositorio separado (`Muse-Glimmer-1.5-30B-assistant-EXL3-5.0bpw`, 1,88 GB). El autor recomienda empezar con `k=7` tokens de borrador, indicando que es más rápido que `k=15` en prompts de texto corto sobre RTX PRO 6000.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato multimodal imagen-texto.
-- Comprension de imagenes mediante el codificador de vision incluido (50 capas, cuantizado a 6 bits).
-- Razonamiento y generacion de codigo: capacidades esperables del modelo base, no verificadas en esta cuantizacion.
-- Soporte de tool calling y function calling: no verificado en esta cuantizacion, aunque el modelo base lo contempla segun la nomenclatura de la ficha.
-- Razonamiento multi-paso y uso en agentes: no verificado.
-- Capacidades multilingues: no disponibles en los metadatos.
-- Decodificacion especulativa: el asistente especulativo del modelo original no esta incluido en este repositorio.
+- Generación de texto conversacional y razonamiento, con pipeline `image-text-to-text` y etiqueta `conversational`.
+- Comprensión de imágenes mediante el codificador ViT-G/14 cuantizado a 6 bits, con adaptador y proyección preservados.
+- Contexto extensible hasta 1M de tokens con un perfil de KV cache reducido (13 KiB/token en FP16).
+- Decodificación especulativa mediante el asistente DFlash-2 opcional, con recomendación de `k=7` tokens de borrador.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Soporte de tool calling, function calling y agentes multi-paso: no disponible en la información proporcionada.
+- Modo de razonamiento extendido o etiquetas think: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Atencion al cliente multimodal: el modelo puede recibir capturas de pantalla o fotos de producto junto con texto y responder en conversaciones multi-turno, siempre que se configure una cache de KV acorde al contexto real necesario.
-- Analisis de documentos con imagenes: extraccion de informacion de facturas, formularios o tickets escaneados combinando el codificador de vision con la generacion de texto estructurado.
-- Asistentes de soporte tecnico con capturas de error: el usuario envia una captura de pantalla de un fallo y el modelo describe el error y propone pasos de resolucion.
-- Generacion de codigo asistida por imagenes: a partir de un mockup o diagrama de arquitectura, el modelo puede producir esqueletos de codigo o descripciones tecnicas.
-- Despliegue en estaciones de trabajo con GPU de consumo: al ocupar 20,9 GB en disco y requerir memoria adicional para cache KV y activaciones, es viable en GPUs de 24 GB o superiores con ExLlamaV3, lo que permite prototipado local sin infraestructura de servidor.
-- Clasificacion y etiquetado de imagenes con instrucciones en lenguaje natural: el modelo puede describir o categorizar imagenes segun un prompt, util para pipelines de moderacion o catalogacion.
-- Evaluacion comparativa de cuantizaciones: sirve como referencia para medir la degradacion de calidad de EXL3 a 5,0 bpw frente al BF16 original en tareas de vision y lenguaje.
+- Atención al cliente multimodal: el modelo puede procesar conversaciones multi-turno con imágenes adjuntas (capturas, documentos, productos) gracias al pipeline `image-text-to-text` y a un contexto escalable hasta 1M de tokens con solo 13,96 GB de KV en FP16.
+- Análisis de documentos extensos con imágenes: informes, contratos o manuales técnicos de cientos de miles de tokens donde se intercalan figuras y tablas, aprovechando la ventana de 1M y el bajo crecimiento de KV.
+- Generación asistida de código y texto en producción con decodificación especulativa: desplegando el asistente DFlash-2 en una carpeta separada con `k=7`, se acelera la generación en prompts cortos sobre GPUs RTX PRO 6000.
+- Inferencia local en estaciones de trabajo con GPU profesional: el checkpoint de 20,89 GB cabe en una única GPU de 48 GB o 96 GB, permitiendo despliegue en un solo nodo sin paralelismo tensorial.
+- Evaluación de modelos multimodales en investigación: al ser una cuantización fiel de los pesos BF16 sin ediciones direccionales, sirve para comparar el impacto de EXL3 5,0 bpw frente al modelo original en tareas de visión y lenguaje.
+- Prototipado de asistentes con contexto largo y memoria limitada: la arquitectura híbrida de atención (39 capas de ventana deslizante) reduce el coste por token a 13 KiB FP16, frente a los 20 KiB/token de Qwen4-35B-A3B o los 64 KiB/token de Qwen3.8-27B citados en la model card.
+- Servicio de chat con imágenes en entornos con presupuesto de VRAM ajustado: con KV en Q8 el contexto de 256K consume 1,74 GB, lo que permite mantener sesiones largas en GPUs de 48 GB junto con los 20,89 GB de pesos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que la precision en contexto largo, el throughput y la calidad relativa frente al BF16 no han sido probados. La unica validacion reportada es una recarga en CUDA que produjo texto no vacio con una prueba de completado corta y una cache de 4.096 tokens.
+No se han publicado resultados de benchmarks en la información disponible.
+
+La model card únicamente aporta datos de memoria y de comparación de KV cache: 13 KiB/token en FP16 (un 35 % menor que Qwen4-35B-A3B a 20 KiB/token y 4,9 veces menor que Qwen3.8-27B a 64 KiB/token), y una recomendación de `k=7` tokens de borrador para el asistente DFlash-2 por ser más rápido que `k=15` en prompts de texto corto sobre RTX PRO 6000. No se incluyen cifras de MMLU, HumanEval, GSM8K ni de ninguna otra evaluación.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos ocupan 20,89 GB (19,46 GiB); hay que sumar cache KV, activaciones y sobrecarga del runtime, por lo que el consumo real supera los 20,9 GB.
-- GPU recomendadas: NVIDIA RTX PRO 6000 Blackwell (usada para la conversion), A100 40/80 GB, H100, y en general GPUs con 24 GB o mas de VRAM.
-- Cabe en GPU de consumo: si, en tarjetas de 24 GB como la RTX 4090 o la RTX 3090, siempre que se limite la longitud de contexto para contener la cache KV.
-- Opciones de despliegue: ExLlamaV3 (libreria nativa del formato EXL3, build con soporte para Muse Glimmer, revision 01194eba o posterior). No hay soporte declarado para llama.cpp, Ollama, vLLM ni TGI en esta ficha.
-- Latencia y throughput estimados: no disponibles; el autor no ha publicado mediciones.
+- VRAM estimada para inferencia: 20,89 GB (19,46 GiB) de pesos en EXL3 5,0 bpw, más caché KV, activaciones y sobrecarga del runtime. Con contexto de 128K en FP16 se añaden 1,74 GB de KV global; a 256K, 3,49 GB; a 512K, 6,98 GB; a 1M, 13,96 GB. En Q8 esas cifras se reducen a la mitad (0,87 GB a 128K, 3,49 GB a 512K, 6,98 GB a 1M).
+- GPU recomendadas: NVIDIA RTX PRO 6000 Blackwell Server Edition es la GPU usada por el autor para la conversión y las pruebas de decodificación especulativa. Cualquier GPU con al menos 24 GB de VRAM puede cargar los pesos, pero el contexto práctico quedará limitado; para contextos de 128K o superiores se recomienda una GPU de 48 GB o 96 GB.
+- Cabe en GPU de consumo: sí, en GPUs de 24 GB o más (por ejemplo, RTX 4090 o RTX 5090) con contexto moderado y KV cuantizada; en GPUs de 16 GB no cabe el checkpoint completo.
+- Opciones de despliegue: ExLlamaV3 1.7.4 con soporte de Muse Glimmer (requiere PyTorch con CUDA). La model card solo documenta el flujo con ExLlamaV3; no se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato EXL3.
+- Latencia y throughput estimados: no disponibles. Solo se indica cualitativamente que `k=7` tokens de borrador con el asistente DFlash-2 es más rápido que `k=15` en prompts de texto corto sobre RTX PRO 6000.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento ni comparativas con otros modelos multimodales de escala similar, por lo que no es posible establecer una comparacion cuantitativa fiable.
+| Modelo | Parametros | Contexto | Cuantizacion / formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| Muse-Glimmer-1.5-30B-EXL3-5.0bpw (este) | 10.446.330.240 (metadatos Hub) | Hasta 1M | EXL3 5,0 bpw, safetensors, 20,89 GB | Apache 2.0 | Cuantización directa de Meta BF16, multimodal, KV 13 KiB/token FP16 |
+| Muse-Glimmer-1.5-30B (base, Meta) | No disponible en la información | Hasta 1M (según la model card de la cuantización) | BF16, 12 shards | Apache 2.0 | Modelo original sin cuantizar; referencia de fidelidad |
+| Muse-Glimmer-1.5-30B-Abliterated-EXL3-5.0bpw | No disponible | No disponible | EXL3 5,0 bpw, 20,89 GB | Apache 2.0 | Misma receta EXL3 con edición direccional de rechazo de OpenUncensored |
+| Qwen4-35B-A3B (citado en la model card) | No disponible | No disponible | No disponible | No disponible | Referencia de KV cache: 20 KiB/token FP16 frente a 13 KiB/token de este modelo |
+| Qwen3.8-27B (citado en la model card) | No disponible | No disponible | No disponible | No disponible | Referencia de KV cache: 64 KiB/token FP16, 4,9 veces mayor que este modelo |
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 5,0 bpw introduce perdida de precision frente al BF16 original; no hay evaluacion publicada de esa degradacion en tareas de vision ni de lenguaje.
-- La inferencia de vision, el tool calling, la precision en contexto largo y el throughput estan explicitamente sin probar por el autor.
-- La ventana de contexto oficial no esta documentada; la cache de 4.096 tokens de la prueba es solo un ajuste de test y no debe interpretarse como limite del modelo.
-- El asistente de decodificacion especulativa del modelo original no esta incluido, por lo que no se puede usar esa optimizacion de latencia.
-- No se dispone de informacion sobre sesgos, idiomas soportados ni riesgo de alucinacion especifico de esta cuantizacion.
-- La licencia es Apache 2.0, pero el autor remite a una politica de uso (`USAGE_POLICY.md`) del modelo original que conviene revisar antes de un despliegue comercial.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica una validacion comunitaria practicamente nula.
-- Requiere una build de ExLlamaV3 con soporte para Muse Glimmer; versiones anteriores del runtime no cargaran el modelo.
+- Es una cuantización de terceros: no es el checkpoint oficial de Meta y no ha pasado por entrenamiento adicional ni por validación de calidad publicada. La fidelidad frente al BF16 original no está cuantificada con benchmarks.
+- La cuantización EXL3 5,0 bpw introduce pérdida de precisión en pesos de lenguaje, `lm_head` (6 bits) y codificador de visión (6 bits); los embeddings permanecen en BF16.
+- Riesgo de alucinación: no hay datos publicados sobre tasas de alucinación del modelo base ni de esta cuantización.
+- Idiomas soportados: no disponibles en la información proporcionada; no se puede garantizar cobertura multilingüe.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base de Meta y de los componentes de visión.
+- Dependencia de ExLlamaV3 1.7.4 o superior con soporte de Muse Glimmer; no se documentan alternativas de runtime para este formato.
+- El asistente de decodificación especulativa DFlash-2 es un repositorio separado de 1,88 GB y debe mantenerse en su propia carpeta; la ganancia depende del hardware y de la longitud del prompt.
+- La memoria total en ejecución supera los 20,89 GB de pesos: hay que reservar espacio para KV cache, activaciones y sobrecarga del runtime, especialmente con contextos largos.
+- El número de parámetros declarado en los metadatos del Hub (10.446.330.240) no coincide con la etiqueta comercial de 30B; conviene tenerlo en cuenta al planificar el despliegue.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/SharkQuant/Muse-Glimmer-1.5-30B-EXL3-5.0bpw
+- Hugging Face (este checkpoint): https://huggingface.co/SharkQuant/Muse-Glimmer-1.5-30B-EXL3-5.0bpw
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Checkpoint BF16 de origen: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/tree/4bc2b4050e6e7ea0d989131dbe55d7eb5b1a72aa
-- ExLlamaV3 (revision usada): https://github.com/turboderp-org/exllamav3/tree/01194eba7a506a160ec9e05c8e172f2361a0b519
-- Licencia Apache 2.0: https://huggingface.co/SharkQuant/Muse-Glimmer-1.5-30B-EXL3-5.0bpw/blob/main/LICENSE
-- Politica de uso: https://huggingface.co/SharkQuant/Muse-Glimmer-1.5-30B-EXL3-5.0bpw/blob/main/USAGE_POLICY.md
-- Manifiesto de checksums: https://huggingface.co/SharkQuant/Muse-Glimmer-1.5-30B-EXL3-5.0bpw/blob/main/SHA256SUMS
+- Asistente DFlash-2: https://huggingface.co/SharkQuant/Muse-Glimmer-1.5-30B-assistant-EXL3-5.0bpw
+- Variante Abliterated: https://huggingface.co/SharkQuant/Muse-Glimmer-1.5-30B-Abliterated-EXL3-5.0bpw
+- Variante Fusion Abliterated: https://huggingface.co/SharkQuant/Mako-Glimmer-1.5-30B-Fusion-Abliterated-EXL3-5.0bpw
+- ExLlamaV3 (commit usado para la conversión): https://github.com/turboderp-org/exllamav3/tree/01194eba7a506a160ec9e05c8e172f2361a0b519

@@ -2,89 +2,88 @@
 
 ## Resumen
 
-GLCNet-Plus-PRW es un modelo de búsqueda de personas (*person search*) desarrollado por ZhengPeng7, que combina detección de personas y re-identificación en un único pipeline. Dada una consulta (una imagen con una caja que delimita a una persona) y una galería de imágenes de escena, el modelo detecta todas las personas presentes en la galería y ordena las imágenes según la similitud de su mejor coincidencia con la persona consultada.
+GLCNet-Plus-PRW es un modelo de búsqueda de personas (person search) desarrollado por ZhengPeng7, que combina detección de personas y re-identificación en un único pipeline. Dada una consulta (una persona delimitada por una caja en una imagen) y una galería de imágenes de escena, el modelo detecta a todas las personas de la galería y ordena las imágenes según la similitud de su mejor coincidencia con la consulta. Está construido sobre la arquitectura GLCNet+ con un backbone DINOv3-L y se distribuye como pesos completos en formato safetensors dentro del repositorio de Hugging Face.
 
-El modelo emplea como *backbone* DINOv3-L y la arquitectura GLCNet+ (una evolución de GLCNet, arXiv:2112.02500), con 257.009.277 parámetros y un repositorio de 1,0 GB en formato safetensors. Está entrenado específicamente sobre el conjunto de entrenamiento de PRW (5.704 imágenes, 482 identidades) durante 12 épocas.
+El modelo se ha entrenado específicamente sobre el conjunto de entrenamiento de PRW (5.704 imágenes, 482 identidades) durante 12 épocas, y se evalúa sobre el conjunto de test de PRW (6.112 imágenes, 2.057 consultas). Con 257 millones de parámetros, ocupa 1,0 GB en el repositorio y se integra en el ecosistema transformers mediante código remoto (`trust_remote_code=True`). Su relevancia radica en que ofrece un pipeline de búsqueda de personas listo para usar, con pesos completos que incluyen el backbone, lo que permite inferencia offline sin descargas adicionales.
 
-Su relevancia radica en que ofrece un pipeline completo de búsqueda de personas con pesos autocontenidos (el backbone DINOv3 va incluido en `model.safetensors`), licencia MIT y una API de alto nivel (`search`, `detect_people`, `embed_query`, `rank`) que simplifica su integración en sistemas de videovigilancia y análisis forense.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | GLCNet+ con backbone DINOv3-L (detector de personas con RPN y RoI heads + proyecciones de embeddings de re-ID) |
-| Parametros totales | 257.009.277 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de visión; entrada de imagen con lado corto a 900 px y lado largo máximo de 1500 px) |
-| Tipos de cuantizacion | no disponible (soporte de bfloat16 para los módulos de cómputo intensivo en GPU; float32 por defecto) |
-| Idiomas soportados | no disponible (modelo de visión, sin capacidades de texto) |
+| Arquitectura | GLCNet+ con backbone DINOv3-L (detección + re-identificación) |
+| Parámetros totales | 257.009.277 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión; entrada de imagen con lado corto 900 px y lado largo máximo 1500 px) |
+| Tipos de cuantización | bfloat16 (inferencia en GPU) y float32; no se documentan otras |
+| Idiomas soportados | no disponible (modelo de visión, sin componente de texto) |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (modelo completo, backbone incluido) |
 
 ## Arquitectura y entrenamiento
 
-GLCNet-Plus-PRW es un modelo de visión por computador para *person search* que unifica detección y re-identificación. La arquitectura GLCNet+ utiliza un backbone DINOv3-L como extractor de características, una *region proposal network* (RPN) y *RoI heads* para detectar personas, y proyecciones de embeddings para generar representaciones de re-identificación. El modelo devuelve, para cada imagen de la galería, la caja de la persona más parecida a la consulta, una puntuación de similitud (producto interno de los embeddings de re-ID) y una puntuación de detección.
+GLCNet+ es un modelo de visión para búsqueda de personas que unifica detección y re-identificación. Utiliza un backbone DINOv3-L como extractor de características, junto con una red de propuesta de regiones (RPN), cabezas RoI y proyecciones de embeddings de re-identificación. El pipeline detecta personas en las imágenes de la galería y calcula embeddings de re-identificación tanto para la consulta como para cada detección, ordenando las coincidencias por el producto interno de dichos embeddings.
 
-El entrenamiento se realizó sobre el conjunto de entrenamiento de PRW (5.704 imágenes, 482 identidades, capturadas con 6 cámaras en la Universidad de Tsinghua en el verano de 2014) durante 12 épocas, siguiendo el calendario de entrenamiento del código de GLCNet+ para este dataset. Los pesos publicados corresponden a la época 12. No se dispone de información sobre el uso de RLHF, DPO u otras técnicas de ajuste, ni sobre innovaciones adicionales como decodificación especulativa o atención lineal.
+El entrenamiento se realizó sobre el conjunto de entrenamiento de PRW durante 12 épocas, siguiendo el schedule del código de GLCNet+ para este dataset. Los pesos publicados corresponden a la época 12. No se documenta en la información disponible el uso de RLHF, DPO ni otras técnicas de alineación, ni el número total de tokens o composición detallada del dataset más allá de las 5.704 imágenes y 482 identidades de PRW train. Como innovación destacable, el modelo incluye un método `use_bf16_weights_for_inference()` que almacena en bfloat16 las partes computacionalmente intensivas (backbone DINOv3, RPN, cabezas RoI y proyecciones de embeddings) manteniendo BatchNorm y la aritmética de cajas en float32.
 
 ## Capacidades
 
-- Detección de personas en imágenes de escena mediante RPN y RoI heads.
-- Re-identificación de personas: genera embeddings de re-ID para consultas y para las detecciones de la galería.
-- Búsqueda de personas: ordena imágenes de galería según la similitud con la persona consultada (`model.search`).
-- Detección reutilizable: permite detectar las personas de una galería una sola vez (`model.detect_people`) y reutilizar esas detecciones para múltiples consultas (`model.rank`).
-- Salida estructurada por imagen: índice de imagen, caja de la mejor coincidencia (x1, y1, x2, y2), puntuación de similitud y puntuación de detección.
-- Inferencia en GPU con pesos en bfloat16 para los módulos de cómputo intensivo (backbone DINOv3, RPN, RoI heads y proyecciones de embeddings), manteniendo BatchNorm y aritmética de cajas en float32.
-- Funcionamiento offline una vez descargado `model.safetensors`, ya que incluye el backbone DINOv3.
-- No dispone de capacidades de generación de texto, tool calling, agentes ni multilingüismo.
+- Detección de personas en imágenes de escena (pipeline object-detection).
+- Re-identificación de personas mediante embeddings comparables por producto interno.
+- Búsqueda de personas: dada una consulta (imagen + caja) y una galería, devuelve una entrada por imagen con persona, ordenada por similitud, incluyendo índice de imagen, caja de la mejor coincidencia, puntuación de similitud y puntuación de detección.
+- Procesamiento por lotes de múltiples consultas sobre una misma galería: permite detectar personas una vez (`detect_people`) y rankear para cada consulta (`rank`).
+- Extracción de embeddings de consulta (`embed_query`) y de detecciones.
+- Inferencia offline una vez descargado el repositorio, sin dependencias externas de pesos.
+- No dispone de capacidades de generación de texto, razonamiento, código, matemáticas, visión general, tool calling, agentes ni multilingüismo, al ser un modelo exclusivamente de visión para búsqueda de personas.
 
 ## Casos de uso
 
-- Vigilancia y seguridad en espacios públicos: el modelo permite localizar a una persona concreta (definida por una caja en una imagen de consulta) a lo largo de una galería de fotogramas de cámaras, ordenando los resultados por similitud de apariencia. Es adecuado porque integra detección y re-identificación en un único pipeline con 76,1 de mAP en PRW.
-- Análisis forense de vídeo: dado un fotograma con la persona de interés, se puede procesar una secuencia de imágenes extraídas de grabaciones para identificar los fotogramas donde aparece y obtener las cajas de localización, gracias a la salida estructurada con `box`, `score` y `detection_score`.
-- Búsqueda de personas en archivos fotográficos: en aplicaciones de gestión de imágenes o archivos históricos, el modelo permite recuperar imágenes que contienen a una persona a partir de una consulta, reutilizando las detecciones de la galería con `detect_people` y `rank` para múltiples consultas.
-- Sistemas de control de accesos y seguimiento: combinado con un pipeline de captura, el modelo puede generar embeddings de re-ID de las personas detectadas y compararlos con consultas registradas, aprovechando la inferencia en bfloat16 en GPU para reducir el coste de cómputo.
-- Investigación en re-identificación y person search: sirve como punto de partida reproducible (licencia MIT, pesos safetensors autocontenidos) para evaluar o ajustar modelos sobre PRW u otros datasets de person search.
-- Integración en aplicaciones de análisis de multitudes: el modelo detecta todas las personas de una escena y puntúa cada imagen de la galería por su mejor coincidencia, lo que permite priorizar fotogramas con mayor probabilidad de contener a la persona buscada en escenas con muchas personas.
-- Prototipado rápido con la API de alto nivel: `model.search(query, box, gallery)` devuelve directamente las coincidencias ordenadas, lo que facilita demos y validaciones sin implementar el pipeline de detección y re-ID por separado.
+- Videovigilancia y seguridad: localizar a una persona concreta en un conjunto de fotogramas de escena mediante una consulta con caja delimitadora; el modelo detecta y ordena coincidencias en galerías de miles de imágenes (PRW test contiene 6.112 imágenes), lo que permite revisiones forenses rápidas.
+- Control de accesos y verificación de identidad en entornos controlados: comparar la captura de una persona con una galería de imágenes de acceso para confirmar o descartar coincidencias, usando la puntuación de similitud como umbral configurable.
+- Búsqueda retrospectiva en archivos audiovisuales: indexar detecciones de personas en fotogramas extraídos de vídeo y consultar por una persona concreta para recuperar todos los fotogramas donde aparece, aprovechando la capacidad de procesar la galería una vez y rankear múltiples consultas.
+- Análisis de afluencia y seguimiento en espacios públicos: detectar personas en imágenes de cámara y agruparlas por similitud con consultas de referencia para estudiar patrones de presencia, sin necesidad de reconocimiento facial.
+- Integración en pipelines de visión por computador: usar `detect_people`, `embed_query` y `rank` como componentes dentro de un sistema mayor de análisis de imagen, por ejemplo para prefiltrar candidatos antes de una verificación humana.
+- Investigación en re-identificación y búsqueda de personas: servir como baseline reproducible sobre PRW con pesos públicos y licencia MIT, útil para comparar métodos de re-ranking (como CBGM) o nuevas estrategias de detección.
+- Demostraciones interactivas: el modelo alimenta la demo online "needle-in-the-crowd" en Hugging Face Spaces, donde se puede probar la búsqueda con imágenes de ejemplo de PRW.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo en el conjunto de test de PRW (en %, mayor es mejor, sin re-ranking en tiempo de test como CBGM):
+Resultados declarados por el autor en el conjunto de test de PRW (en %, mayor es mejor), sin re-ranking en tiempo de test (como CBGM), evaluados con el código de GLCNet+ en su configuración de inferencia por defecto (pesos bf16):
 
 | Conjunto de test | mAP | top-1 |
 |---|---:|---:|
-| PRW | 76,1 | 94,7 |
+| PRW | 76.1 | 94.7 |
 
-El conjunto de test de PRW contiene 6.112 imágenes y 2.057 consultas, cada una buscada en todos los fotogramas de test.
+Nota del autor: el log de evaluación guardado con estos pesos se escribió durante el entrenamiento, con pesos float32 bajo autocast bf16, por lo que sus números difieren de la tabla en hasta 0,5. Los resultados del model-index están marcados como no verificados (`verified: false`).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. Con 257 millones de parámetros, los pesos en float32 ocupan aproximadamente 1,0 GB y en bfloat16 aproximadamente 0,5 GB; a ello hay que sumar la memoria de activaciones para imágenes de entrada de 900 px de lado corto y hasta 1500 px de lado largo.
-- GPU recomendadas: no disponible. El modelo soporta inferencia en GPU con `use_bf16_weights_for_inference()` y también puede ejecutarse en CPU en float32.
-- Cabe en GPU de consumo: no disponible de forma explícita; por el tamaño de los pesos (alrededor de 1 GB en float32) es compatible con GPU de consumo con suficiente VRAM para las activaciones, aunque no se han publicado requisitos concretos.
-- Opciones de despliegue: `transformers` con `AutoModel.from_pretrained(..., trust_remote_code=True)`; Hugging Face Inference Endpoints (instala automáticamente `requirements.txt`); el repositorio incluye `requirements.txt` con versiones fijadas (`torch==2.14.1`, `torchvision==0.29.1`, `timm==1.0.30`, `transformers==5.25.1`, `numpy==2.5.5`, `pillow==13.0.0`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 257 millones de parámetros, en float32 los pesos ocupan aproximadamente 1,0 GB y en bfloat16 aproximadamente 0,5 GB, a lo que hay que sumar activaciones y memoria de las imágenes de entrada (lado corto 900 px, lado largo máximo 1500 px).
+- GPU recomendadas: no disponible; el modelo soporta ejecución en GPU con bfloat16 mediante `use_bf16_weights_for_inference()` y también en CPU en float32.
+- Cabe en GPU de consumo: no disponible de forma explícita, aunque por tamaño de pesos (≈1 GB en float32) es compatible con GPUs de consumo con suficiente VRAM para las activaciones; no se especifican modelos concretos.
+- Opciones de despliegue: transformers con `trust_remote_code=True`; compatible con Hugging Face Inference Endpoints (que instala automáticamente `requirements.txt`); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput estimados: no disponible.
+- Dependencias verificadas: `torch==2.14.1`, `torchvision==0.29.1`, `timm==1.0.30`, `transformers==5.25.1`, `numpy==2.5.5`, `pillow==13.0.0`.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado datos de modelos comparables en la información disponible. El modelo pertenece a la categoría de *person search* (detección + re-identificación) y se evalúa sobre PRW; no se dispone de resultados de otros modelos de la misma categoría para establecer una comparativa.
+No se dispone en la información proporcionada de datos de modelos comparables de búsqueda de personas sobre PRW (parámetros, contexto, rendimiento, licencia y disponibilidad). Por tanto, la comparativa se considera no disponible.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible. El entrenamiento se realizó únicamente sobre PRW, capturado con 6 cámaras en la Universidad de Tsinghua en el verano de 2014, por lo que el rendimiento puede degradarse en dominios, condiciones de iluminación o cámaras distintas.
-- Riesgo de alucinación: no aplica en el sentido de generación de texto; el riesgo principal es la identificación errónea de personas (falsos positivos en la coincidencia), especialmente en escenas con muchas personas o apariencias similares.
-- Limitaciones de contexto o idioma: el modelo no procesa texto ni tiene capacidades multilingües; su entrada son imágenes con un tamaño configurado (lado corto a 900 px, lado largo máximo de 1500 px, `model.config.input_size`).
-- Restricciones de licencia: los pesos tienen licencia MIT, pero la licencia de los datos de PRW no está declarada por sus autores ("not stated"), lo que debe tenerse en cuenta para uso comercial o redistribución de datos derivados.
-- Caveats para producción: los resultados de benchmarks no están verificados (`verified: false`); el modelo requiere `trust_remote_code=True`; `use_bf16_weights_for_inference()` debe llamarse en CPU antes de `model.to('cuda')` y no se puede deshacer; el modelo funciona en float32 si no se activa bfloat16; la model card indica que el enlace al paper y al código de GLCNet+ aún no están públicos (TODO de release).
-- El modelo está orientado a búsqueda de personas en imágenes; no es un modelo de propósito general y no debe usarse fuera de esa tarea.
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; al entrenarse solo con PRW (capturado en 6 cámaras en la Universidad de Tsinghua en verano de 2014), el rendimiento puede degradarse en dominios, condiciones de iluminación o resoluciones distintas.
+- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero sí existe riesgo de falsos positivos en la re-identificación, especialmente con personas de apariencia similar; la puntuación de similitud debe calibrarse con umbrales.
+- Limitaciones de contexto o idioma: no es un modelo de lenguaje; no procesa texto ni tiene soporte multilingüe. La entrada de imagen está restringida a lado corto de 900 px y lado largo máximo de 1500 px.
+- Restricciones de licencia: los pesos tienen licencia MIT, pero la licencia de los datos de PRW no está declarada por sus autores ("not stated"), lo que puede afectar al uso comercial de modelos entrenados con esos datos.
+- Caveat de producción: el modelo requiere `trust_remote_code=True`, lo que implica ejecutar código del repositorio; conviene auditar dicho código antes de desplegarlo. `use_bf16_weights_for_inference()` debe llamarse en CPU antes de mover el modelo a CUDA y no se puede deshacer. Los resultados de benchmarks están marcados como no verificados y el log de evaluación difiere de la tabla en hasta 0,5.
+- El número de descargas (81) y likes (0) indica una adopción muy limitada, por lo que la validación comunitaria es escasa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ZhengPeng7/GLCNet-Plus-PRW
+- Código: https://github.com/ZhengPeng7/GLCNet-Plus
 - Demo online: https://huggingface.co/spaces/ZhengPeng7/needle-in-the-crowd
 - Todos los pesos GLCNet+: https://huggingface.co/models?search=ZhengPeng7/GLCNet-Plus
 - Backbone DINOv3: https://github.com/facebookresearch/dinov3
-- Dataset PRW (repositorio base): https://github.com/liangzheng06/PRW-baseline
+- Dataset PRW (baseline): https://github.com/liangzheng06/PRW-baseline
 - Paper de PRW (CVPR 2017): https://openaccess.thecvf.com/content_cvpr_2017/html/Zheng_Person_Re-Identification_in_CVPR_2017_paper.html
-- Paper de GLCNet (arXiv:2112.02500): https://arxiv.org/abs/2112.02500
+- arXiv referenciado en tags: https://arxiv.org/abs/2112.02500

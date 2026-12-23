@@ -2,17 +2,17 @@
 
 ## Resumen
 
-El modelo `minseo25/2dsd-inkling-2-mini-varloop-dflash2-drafter` es un drafter de decodificacion especulativa bidimensional (2DSD, *Two-Dimensional Speculative Decoding*) desarrollado por Minseo Kim y colaboradores del SqueezeAILab (UC Berkeley y colaboradores), disenado para acelerar la inferencia de modelos de lenguaje con bucles (*looped language models*). No es un modelo generativo autonomo: es un componente auxiliar que propone tokens candidatos que el modelo objetivo verifica, manteniendo la distribucion de salida del objetivo.
+El modelo `minseo25/2dsd-inkling-2-mini-varloop-dflash2-drafter` es un drafter de decodificacion especulativa entrenado para el modelo objetivo `thinkingmachines/TML-d24-varloop-research`, la variante de bucle variable de Inkling 2 Mini. Lo desarrolla el autor de Hugging Face minseo25 en el contexto del proyecto 2DSD (Two-Dimensional Speculative Decoding for Looped Language Models) de SqueezeAILab, y su funcion es acelerar la generacion de texto del modelo objetivo mediante decodificacion especulativa en dos dimensiones.
 
-El modelo objetivo es `thinkingmachines/TML-d24-varloop-research`, la variante de bucle variable de Inkling 2 Mini, con 24 capas y un ancho oculto de 2304. El drafter tiene 555,8 millones de parametros, emplea una columna vertebral DFlash de 5 capas Transformer con convoluciones causales dentro de bloque y un selector de candidatos (rango 256, top 16 tokens) con tamano de bloque k = 8. Un unico drafter sirve para todas las profundidades de bucle r = 1, ..., R (R = 3 por defecto).
+El drafter cuenta con 555.830.528 parametros y un backbone DFlash de 5 capas Transformer con ancho oculto de 2304, convoluciones causales dentro de bloque y un selector de candidatos (rango 256, top 16 tokens) con tamano de bloque k = 8. Un unico drafter sirve para todas las profundidades de bucle r = 1, ..., R, con R = 3 durante el entrenamiento. La relevancia actual radica en que la decodificacion especulativa es una de las tecnicas mas efectivas para reducir la latencia de inferencia de modelos grandes, y este drafter logra aceleraciones de hasta 3,71x de media sobre el motor autoregresivo oficial en H100 NVL.
 
-Su relevancia radica en que acelera la decodificacion de modelos con bucles entre 2,45x y 3,40x respecto a la decodificacion autorregresiva en tareas de razonamiento, matematicas y codigo, y lo hace sin degradar la precision (78,2 % frente a 79,2 % del autorregresivo en el promedio de siete tareas a R = 3). Ademas, el mismo drafter entrenado a R = 3 funciona sin reentrenamiento para R = 4 y R = 5.
+El modelo se distribuye bajo licencia Apache 2.0, no incluye pesos del modelo objetivo y se integra mediante el repositorio 2DSD de SqueezeAILab.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DFlash: 5 capas Transformer con convoluciones causales dentro de bloque y selector de candidatos (rango 256, top 16 tokens); tamano de bloque k = 8 |
+| Arquitectura | DFlash: backbone de 5 capas Transformer con ancho oculto 2304, convoluciones causales dentro de bloque y selector de candidatos (rango 256, top 16 tokens) |
 | Parametros totales | 555.830.528 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
@@ -23,99 +23,100 @@ Su relevancia radica en que acelera la decodificacion de modelos con bucles entr
 
 ## Arquitectura y entrenamiento
 
-El drafter es un modulo de decodificacion especulativa que combina una columna vertebral DFlash de 5 capas Transformer con el ancho oculto del objetivo (2304), convoluciones causales dentro de bloque y un selector de candidatos de rango 256 y top 16 tokens, con tamano de bloque k = 8. Recibe como entrada contextos de bucle procedentes de cinco capas del objetivo por cada bucle (las entradas de las capas 2, 7, 12, 17 y 22 de las 24 capas): al redactar en el bucle r, el contexto combina caracteristicas del bucle R de los tokens confirmados con caracteristicas del bucle r de los tokens en vuelo. Reutiliza los embeddings y la cabeza LM congelados del checkpoint objetivo, mientras que el embedding de mascara es aprendido.
+El drafter sigue la arquitectura DFlash-2: un backbone de 5 capas Transformer con el mismo ancho oculto que el modelo objetivo (2304), convoluciones causales dentro del bloque y un selector de candidatos de rango 256 que elige los 16 tokens mas probables, con tamano de bloque k = 8. Utiliza las embeddings y la LM head congeladas del modelo objetivo, leidas desde su checkpoint, mientras que la embedding de mascara es aprendida.
 
-El entrenamiento se realizo sobre rollouts de 13.000 prompts durante veinte epocas con tamano de bloque 8, muestreando profundidades de entrenamiento r en {1, 2, 3} con probabilidades (0,5, 0,25, 0,25). La verificacion 2DSD se realiza con el ultimo bucle, por lo que conserva las salidas greedy y la distribucion de muestreo del objetivo. El drafter no incluye pesos del modelo objetivo y se distribuye bajo la misma licencia Apache 2.0 que `TML-d24-varloop-research`.
+El entrenamiento se realizo sobre rollouts de 13.000 prompts durante veinte epocas con tamano de bloque 8, muestreando profundidades de entrenamiento r en {1, 2, 3} con probabilidades (0,5, 0,25, 0,25). Las entradas de contexto de bucle provienen de cinco capas del objetivo por bucle (las entradas de las capas 2, 7, 12, 17 y 22 de 24, con indexacion desde 0): al hacer drafting en el bucle r, el contexto combina caracteristicas del bucle R de los tokens confirmados con caracteristicas del bucle r de los tokens en vuelo. Un unico drafter sirve para todas las profundidades r = 1, ..., R con R = 3.
 
 ## Capacidades
 
-- Decodificacion especulativa para modelos de lenguaje con bucles: propone bloques de hasta k = 8 tokens candidatos que el objetivo verifica.
-- Soporte de multiples profundidades de bucle: un unico drafter sirve para r = 1, ..., R (R = 3 por defecto; funciona sin reentrenamiento para R = 4 y R = 5).
-- Preservacion de salidas: mantiene las salidas greedy y la distribucion de muestreo del objetivo (soporta decodificacion greedy por defecto y muestreo con `--temperature 0.6 --top-p 0.95`).
-- Aplicable a tareas de razonamiento matematico (GSM8K, MATH-500, AIME24/25, OlympiadBench), codigo (HumanEval+, MBPP+) y conocimiento cientifico (GPQA-Diamond).
-- No es un modelo autonomo: no genera texto por si mismo ni soporta tool calling, function calling, agentes, vision ni audio. Todas estas capacidades dependen del modelo objetivo `TML-d24-varloop-research`.
+- Decodificacion especulativa para el modelo objetivo `thinkingmachines/TML-d24-varloop-research` con R = 3, R = 4 y R = 5 bucles sin reentrenamiento.
+- Generacion de borradores de tokens con tamano de bloque k = 8, verificados contra el modelo objetivo en el ultimo bucle.
+- Preserva las salidas greedy y la distribucion de muestreo del modelo objetivo, ya que 2DSD verifica con el ultimo bucle.
+- Soporte de decodificacion greedy por defecto y muestreo con temperatura y top-p (por ejemplo, `--temperature 0.6 --top-p 0.95`).
+- Integracion con el repositorio 2DSD de SqueezeAILab mediante el flag `--drafter` y el modelo `--model inkling-2-mini-varloop`.
+- No es un modelo de proposito general: no genera texto de forma autonoma ni soporta tool calling, agentes o capacidades multilingues propias.
 
 ## Casos de uso
 
-- Aceleracion de inferencia en produccion para modelos con bucles: desplegar el drafter junto al objetivo en el repositorio 2DSD permite multiplicar por 2,45x-3,40x el throughput de decodificacion en tareas de razonamiento, manteniendo la precision del objetivo (78,2 % frente a 79,2 % a R = 3).
-- Servicio de resolucion de problemas matematicos: con un throughput de 318,5 tok/s en GSM8K y 377,7 tok/s en MATH-500 (H100 NVL, concurrencia 1), es adecuado para aplicaciones interactivas de tutoria o resolucion de ejercicios donde la latencia importa.
-- Generacion de codigo asistida: alcanza 407,9 tok/s en HumanEval+ y 355,1 tok/s en MBPP+ con 2DSD, lo que lo hace util en asistentes de programacion que necesitan respuestas largas y verificadas.
-- Evaluacion de modelos de razonamiento a gran escala: al acelerar la decodificacion de benchmarks como AIME24/25 u OlympiadBench (344,8 y 322,5 tok/s), reduce el coste de ejecutar suites de evaluacion sobre el objetivo.
-- Investigacion en decodificacion especulativa: sirve como referencia reproducible para estudiar el impacto de la profundidad de bucle (R = 3, 4, 5) en el rendimiento y la precision, con codigo y paper publicos.
-- Despliegue en entornos con vLLM: el drafter permite obtener speedups de 3,71x, 4,38x y 4,20x sobre la decodificacion autorregresiva en el motor oficial vLLM a R = 3, 4 y 5 respectivamente, integrable en infraestructura existente de servido de modelos.
+- Aceleracion de inferencia en produccion para el modelo objetivo: el drafter se integra en el motor 2DSD para reducir la latencia de generacion en tareas de razonamiento y codigo, logrando una media de 3,71x de speedup sobre el motor autoregresivo oficial con R = 3.
+- Servicio de matematicas y razonamiento con baja latencia: en tareas como GSM8K, MATH-500 o AIME24/25, el drafter alcanza entre 3,42x y 4,07x de aceleracion, adecuado para aplicaciones interactivas donde el tiempo de respuesta es critico.
+- Generacion de codigo asistida: en HumanEval+ y MBPP+, las aceleraciones de 4,38x y 3,82x respectivamente permiten integrar el modelo objetivo en asistentes de codigo o pipelines de CI/CD con requisitos de latencia estrictos.
+- Despliegue con presupuesto de computo ajustado: al servir el drafter para R = 3, 4 y 5 sin reentrenamiento, un unico checkpoint acelera el modelo objetivo en configuraciones de distinto numero de bucles, simplificando el mantenimiento de infraestructura.
+- Evaluacion de tecnicas de decodificacion especulativa: investigadores pueden reproducir los experimentos del paper 2DSD comparando el drafter DFlash-2 con el drafter MTP incluido en el checkpoint oficial.
+- Benchmarking de motores de inferencia: el drafter permite medir el rendimiento de 2DSD frente a vLLM en las siete tareas del paper (GSM8K, MATH-500, HumanEval+, MBPP+, AIME24/25, GPQA-Diamond y OlympiadBench) bajo condiciones controladas.
 
 ## Benchmarks y rendimiento
 
-Throughput de decodificacion en tokens de salida por segundo (speedup frente a autorregresivo), con respuestas repetitivas filtradas. Media geometrica sobre siete tareas, concurrencia 1, decodificacion greedy, R = 3, H100 NVL.
+Throughput de decodificacion en tokens de salida por segundo (speedup frente a autoregresivo), con respuestas repetitivas filtradas, concurrencia 1, decodificacion greedy, R = 3, H100 NVL:
 
-| Tarea | Autorregresivo | MTP (motor oficial) | 2DSD |
+| Tarea | Autoregresivo (motor oficial) | MTP (motor oficial) | 2DSD |
 |---|---:|---:|---:|
-| GSM8K | 121,3 | 225,1 (1,86x) | 318,5 (2,63x) |
-| MATH-500 | 120,2 | 243,7 (2,03x) | 377,7 (3,14x) |
-| HumanEval+ | 120,0 | 298,5 (2,49x) | 407,9 (3,40x) |
-| MBPP+ | 121,2 | 284,5 (2,35x) | 355,1 (2,93x) |
-| AIME24/25 | 117,1 | 257,9 (2,20x) | 344,8 (2,95x) |
-| GPQA-Diamond | 116,9 | 240,2 (2,05x) | 286,6 (2,45x) |
-| OlympiadBench | 116,4 | 250,4 (2,15x) | 322,5 (2,77x) |
-| Media | 119,0 | 256,1 (2,15x) | 342,7 (2,88x) |
+| GSM8K | 93,1 | 225,1 (2,42x) | 318,5 (3,42x) |
+| MATH-500 | 92,8 | 243,7 (2,63x) | 377,7 (4,07x) |
+| HumanEval+ | 93,0 | 298,5 (3,21x) | 407,9 (4,38x) |
+| MBPP+ | 93,0 | 284,5 (3,06x) | 355,1 (3,82x) |
+| AIME24/25 | 91,8 | 257,9 (2,81x) | 344,8 (3,76x) |
+| GPQA-Diamond | 91,8 | 240,2 (2,62x) | 286,6 (3,12x) |
+| OlympiadBench | 91,5 | 250,4 (2,74x) | 322,5 (3,52x) |
+| Media | 92,4 | 256,1 (2,77x) | 342,7 (3,71x) |
 
-El mismo drafter, entrenado a R = 3, tambien redacta para el objetivo ejecutado con R = 4 y R = 5 sin reentrenamiento:
+El mismo drafter, entrenado con R = 3, tambien funciona con R = 4 y R = 5 sin reentrenamiento:
 
-| Tarea | Autorregresivo (R = 4) | 2DSD (R = 4) | Autorregresivo (R = 5) | 2DSD (R = 5) |
+| Tarea | Autoregresivo (R = 4) | 2DSD (R = 4) | Autoregresivo (R = 5) | 2DSD (R = 5) |
 |---|---:|---:|---:|---:|
-| GSM8K | 96,2 | 288,6 (3,00x) | 79,8 | 234,0 (2,93x) |
-| MATH-500 | 95,4 | 356,3 (3,73x) | 79,1 | 283,0 (3,58x) |
-| HumanEval+ | 95,3 | 364,2 (3,82x) | 79,0 | 263,4 (3,33x) |
-| MBPP+ | 96,3 | 327,5 (3,40x) | 79,7 | 267,1 (3,35x) |
-| AIME24/25 | 93,0 | 329,8 (3,55x) | 77,1 | 271,9 (3,53x) |
-| GPQA-Diamond | 93,1 | 273,8 (2,94x) | 77,0 | 213,0 (2,76x) |
-| OlympiadBench | 92,7 | 311,0 (3,36x) | 77,0 | 246,4 (3,20x) |
-| Media | 94,6 | 320,1 (3,39x) | 78,4 | 253,1 (3,23x) |
-
-Speedup sobre decodificacion autorregresiva en el motor oficial vLLM: 3,71x, 4,38x y 4,20x a R = 3, 4 y 5 respectivamente.
+| GSM8K | 73,6 | 288,6 (3,92x) | 60,7 | 234,0 (3,86x) |
+| MATH-500 | 73,3 | 356,3 (4,86x) | 60,5 | 283,0 (4,68x) |
+| HumanEval+ | 73,4 | 364,2 (4,96x) | 60,5 | 263,4 (4,35x) |
+| MBPP+ | 73,4 | 327,5 (4,46x) | 60,6 | 267,1 (4,41x) |
+| AIME24/25 | 72,6 | 329,8 (4,54x) | 60,0 | 271,9 (4,54x) |
+| GPQA-Diamond | 72,6 | 273,8 (3,77x) | 59,9 | 213,0 (3,55x) |
+| OlympiadBench | 72,4 | 311,0 (4,30x) | 59,7 | 246,4 (4,13x) |
+| Media | 73,0 | 320,1 (4,38x) | 60,3 | 253,1 (4,20x) |
 
 Precision media (%) sobre las siete tareas, decodificacion greedy:
 
-| Bucles | Autorregresivo (motor oficial) | MTP (motor oficial) | 2DSD |
+| Bucles | Autoregresivo (motor oficial) | MTP (motor oficial) | 2DSD |
 |---|---:|---:|---:|
 | R = 3 | 79,2 | 79,7 | 78,2 |
-| R = 4 | 79,9 | no disponible | 80,0 |
-| R = 5 | 79,0 | no disponible | 80,1 |
+| R = 4 | 79,9 | – | 80,0 |
+| R = 5 | 79,0 | – | 80,1 |
 
 Las pequenas diferencias respecto al motor oficial provienen de las distintas rutas de kernels GPU que utiliza 2DSD.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita en la informacion proporcionada. El repositorio ocupa 1,1 GB, lo que da una referencia del tamano de los pesos del drafter (555,8 M de parametros), pero la VRAM total depende del modelo objetivo `TML-d24-varloop-research` y de su cuantizacion.
-- GPU recomendadas: los benchmarks se han ejecutado en H100 NVL. No se especifican otras GPU en la informacion disponible.
-- Cabe en GPU consumer: no disponible; no se indica si el drafter o el objetivo caben en GPU de consumo.
-- Opciones de despliegue: repositorio 2DSD (`scripts/inkling-python scripts/generate.py --model inkling-2-mini-varloop --drafter minseo25/2dsd-inkling-2-mini-varloop-dflash2-drafter`) y motor oficial vLLM (imagen publicada para Inkling 2). No se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: 342,7 tok/s de media a R = 3 (2,88x), 320,1 tok/s a R = 4 (3,39x) y 253,1 tok/s a R = 5 (3,23x) en H100 NVL, concurrencia 1, decodificacion greedy.
+- VRAM estimada para inferencia: no disponible de forma aislada; el drafter pesa 555,8 millones de parametros (repo de 1,1 GB en safetensors) y debe ejecutarse junto al modelo objetivo, cuyo requisito de VRAM no se detalla en la informacion disponible.
+- GPU recomendadas: el rendimiento publicado se midio en H100 NVL; no se han publicado mediciones en otras GPU.
+- Cabe en GPU de consumo: no disponible; el modelo objetivo es el que condiciona el requisito de memoria.
+- Opciones de despliegue: exclusivamente mediante el repositorio 2DSD de SqueezeAILab (`scripts/inkling-python scripts/generate.py --model inkling-2-mini-varloop --drafter minseo25/2dsd-inkling-2-mini-varloop-dflash2-drafter`). No hay soporte indicado para vLLM, llama.cpp, Ollama o TGI con este drafter.
+- Latencia y throughput estimados: 342,7 tok/s de media con R = 3, 320,1 tok/s con R = 4 y 253,1 tok/s con R = 5 en H100 NVL, concurrencia 1 y decodificacion greedy.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Throughput (media, R = 3) | Precision (media, R = 3) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| 2DSD DFlash-2 drafter (este modelo) | 555,8 M | no disponible | 342,7 tok/s (2,88x) | 78,2 % | Apache 2.0 | Hugging Face + repo 2DSD |
-| MTP (drafter incluido en el checkpoint oficial) | no disponible | no disponible | 256,1 tok/s (2,15x) | 79,7 % | no disponible | Motor oficial vLLM |
-| Decodificacion autorregresiva (sin drafter) | no disponible | no disponible | 119,0 tok/s (1,00x) | 79,2 % | no disponible | Motor oficial vLLM |
+| Modelo | Parametros | Contexto | Throughput medio (R = 3) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| 2DSD DFlash-2 drafter (este modelo) | 555,8 M | no disponible | 342,7 tok/s (3,71x) | Apache 2.0 | Hugging Face + repo 2DSD |
+| MTP drafter oficial de Inkling 2 | no disponible | no disponible | 256,1 tok/s (2,77x) | Apache 2.0 (heredada del objetivo) | incluido en el checkpoint oficial, motor vLLM |
+| Decodificacion autoregresiva (motor oficial vLLM) | no disponible | no disponible | 92,4 tok/s (1x) | Apache 2.0 | motor vLLM oficial de Inkling 2 |
 
-El drafter 2DSD supera al MTP oficial en throughput (2,88x frente a 2,15x de media a R = 3) y es el unico que soporta R = 4 y R = 5 sin reentrenamiento; el MTP incluido en el checkpoint solo admite R = 3. La precision es ligeramente inferior a R = 3 (78,2 % frente a 79,7 % del MTP) y ligeramente superior a R = 4 y R = 5 (80,0 % y 80,1 % frente a 79,9 % y 79,0 % del autorregresivo).
+El drafter DFlash-2 supera al MTP oficial en todas las tareas con R = 3 (342,7 frente a 256,1 tok/s de media) y es el unico que soporta R = 4 y R = 5, mientras que el MTP incluido solo admite R = 3. La precision media es ligeramente inferior con 2DSD en R = 3 (78,2 frente a 79,7 del MTP), pero superior en R = 4 y R = 5.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: requiere el modelo objetivo `thinkingmachines/TML-d24-varloop-research` y el repositorio 2DSD o el motor vLLM para funcionar; no genera texto por si mismo.
-- Dependencia de la arquitectura del objetivo: esta disenado especificamente para `TML-d24-varloop-research` con 24 capas y ancho oculto 2304; no es portable a otros modelos sin reentrenamiento.
-- Ligera perdida de precision a R = 3: 78,2 % frente a 79,2 % del autorregresivo y 79,7 % del MTP en la media de siete tareas, atribuida a diferencias en las rutas de kernels GPU.
-- El MTP oficial solo soporta R = 3; el drafter 2DSD cubre R = 3, 4 y 5, pero no se documentan otros valores de R.
-- Datos no disponibles: no se especifican sesgos conocidos, riesgo de alucinacion, longitud de contexto, idiomas soportados, tipos de cuantizacion ni requisitos de VRAM.
-- Restricciones de licencia: Apache 2.0, igual que el modelo objetivo; no se mencionan restricciones adicionales para uso comercial.
-- El modelo no incluye pesos del objetivo y se entrena sobre sus salidas, por lo que su comportamiento esta ligado al del objetivo subyacente.
-- No se documentan resultados de benchmarks de precision estandar (MMLU, HumanEval, GSM8K en formato de exactitud) mas alla de las medias por tarea reportadas en la model card.
+- No es un modelo autonomo: solo funciona como drafter del modelo objetivo `thinkingmachines/TML-d24-varloop-research` y no genera texto por si mismo.
+- Dependencia de infraestructura: requiere el repositorio 2DSD y sus scripts; no hay integracion documentada con motores estandar como vLLM, llama.cpp u Ollama.
+- Precision ligeramente inferior en R = 3: 78,2 % frente a 79,2 % del autoregresivo y 79,7 % del MTP, atribuida a las distintas rutas de kernels GPU.
+- El drafter MTP oficial solo soporta R = 3, por lo que las comparativas en R = 4 y R = 5 no tienen contraparte MTP.
+- Sesgos conocidos: no disponibles; al heredar las embeddings y la LM head del modelo objetivo, cualquier sesgo de este se traslada al drafter.
+- Riesgo de alucinacion: no disponible de forma especifica; la verificacion con el ultimo bucle de 2DSD preserva las salidas greedy y la distribucion de muestreo del objetivo.
+- Restricciones de licencia: Apache 2.0, compatible con uso comercial, pero el modelo no incluye pesos del objetivo y su uso requiere obtener el checkpoint objetivo por separado.
+- Idiomas soportados: no disponibles en los metadatos del Hub.
+- Longitud de contexto: no disponible.
+- Datos de entrenamiento: 13.000 prompts con rollouts durante veinte epocas; no se detalla la composicion del dataset ni si hubo tecnicas de alineacion como RLHF o DPO.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/minseo25/2dsd-inkling-2-mini-varloop-dflash2-drafter
-- Paper 2DSD: https://github.com/SqueezeAILab/2DSD/blob/main/paper/2DSD.pdf
-- Codigo 2DSD: https://github.com/SqueezeAILab/2DSD
 - Modelo objetivo: https://huggingface.co/thinkingmachines/TML-d24-varloop-research
+- Repositorio de codigo 2DSD: https://github.com/SqueezeAILab/2DSD
+- Paper 2DSD: https://github.com/SqueezeAILab/2DSD/blob/main/paper/2DSD.pdf

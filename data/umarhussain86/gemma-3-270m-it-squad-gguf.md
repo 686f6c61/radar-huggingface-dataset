@@ -2,87 +2,88 @@
 
 ## Resumen
 
-`UmarHussain86/gemma-3-270m-it-squad-GGUF` es un ajuste fino del modelo Gemma 3 270M instruct de Google, publicado por el usuario UmarHussain86 en formato GGUF para su uso con llama.cpp y Ollama. El sufijo "squad" indica que el ajuste se ha realizado sobre el conjunto de datos SQuAD (Stanford Question Answering Dataset), orientado a tareas de respuesta a preguntas extractiva y generativa sobre contexto.
+`UmarHussain86/gemma-3-270m-it-squad-GGUF` es un ajuste fino (fine-tuning) del modelo Google Gemma 3 270M IT, realizado por el usuario UmarHussain86 mediante LoRA y SFT con Unsloth sobre el dataset Stanford Question Answering Dataset (SQuAD). El objetivo declarado es mejorar la respuesta extractiva a preguntas, el seguimiento de instrucciones y la generacion de respuestas concisas y ancladas al contexto.
 
-El modelo parte de la arquitectura Gemma 3 text con 268.098.176 parametros (aproximadamente 270 millones), lo que lo situa en la categoria de modelos ultraligeros aptos para ejecucion en CPU y dispositivos con recursos muy limitados. El repositorio ocupa 0,3 GB e incluye un unico archivo cuantizado en Q8_0, ademas de un Modelfile para Ollama.
+El modelo se distribuye unicamente en formato GGUF (cuantizacion Q8_0), lo que permite ejecutarlo con llama.cpp y Ollama en hardware muy modesto. Con 268.098.176 parametros (aproximadamente 270 millones), es un modelo de texto de tipo `gemma3_text` orientado a generacion de texto conversacional en ingles.
 
-Su relevancia es practica: demuestra el flujo de trabajo de ajuste fino y conversion a GGUF mediante Unsloth, ofreciendo una alternativa compacta para tareas de QA sobre documentos en entornos donde no es viable desplegar modelos de mayor tamano. La informacion publicada por el autor es muy escasa y no incluye datos de entrenamiento, licencia ni evaluacion.
+Su relevancia practica es limitada pero concreta: sirve como ejemplo reproducible de fine-tuning ligero (2.000 ejemplos, 500 pasos, una Tesla T4) y como modelo de juguete para probar pipelines de QA extractiva en local. No se ha publicado evaluacion cuantitativa frente al modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Gemma 3 text (transformer decoder-only), segun el tag `gemma3_text` |
-| Parametros totales | 268.098.176 |
-| Parametros activos | no disponible (no es un modelo MoE) |
+| Arquitectura | gemma3_text (transformer, segun tag del Hub); detalles internos no disponibles |
+| Parametros totales | 268.098.176 (aproximadamente 270M) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | Q8_0 (unico archivo publicado) |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | ingles (`en` en la model card) |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (llama.cpp / Ollama) |
+| Formato de pesos | GGUF (`gemma-3-270m-it.Q8_0.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura Gemma 3 text de Google, un transformer decoder-only con 268 millones de parametros. El autor indica que el ajuste fino y la conversion a GGUF se realizaron con Unsloth, y que el entrenamiento fue "2x faster" gracias a dicha libreria. No se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF, DPO o SFT adicionales.
+El modelo parte de `google/gemma-3-270m-it`, un modelo de texto de la familia Gemma 3 de Google con 268 millones de parametros. La model card no detalla la arquitectura interna (numero de capas, dimensiones, mecanismos de atencion) ni el contexto maximo, por lo que esos datos figuran como no disponibles.
 
-El unico detalle tecnico relevante aportado es que el comportamiento del token BOS fue ajustado para compatibilidad con GGUF. El nombre del repositorio sugiere un ajuste sobre SQuAD, pero no se documenta el procedimiento, los hiperparametros ni el conjunto de evaluacion.
+El ajuste se realizo con LoRA y Supervised Fine-Tuning sobre `rajpurkar/squad`, con 2.000 ejemplos de entrenamiento, batch size 4, 500 pasos, learning rate 5e-5, 25 pasos de warmup y cuantizacion Q8_0, en una NVIDIA Tesla T4 dentro de Google Colab. El proceso se ejecuto con Unsloth y la conversion a GGUF tambien se hizo con Unsloth. La model card indica que el comportamiento del token BOS se ajusto para compatibilidad con GGUF. No se menciona RLHF, DPO ni datos adicionales fuera de SQuAD.
 
 ## Capacidades
 
-- Generacion de texto conversacional, segun el tag `conversational`.
-- Respuesta a preguntas sobre contexto (presuntamente, por el ajuste sobre SQuAD).
-- Compatibilidad con llama.cpp mediante `llama-cli` y con modelos multimodales mediante `llama-mtmd-cli` (aunque el modelo es de texto).
-- Soporte de plantilla de chat Jinja (`--jinja`).
-- Despliegue en Ollama mediante Modelfile incluido.
-- Compatibilidad con endpoints (`endpoints_compatible`).
-- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento extendido.
+- Generacion de texto en ingles con estilo conversacional (tag `conversational`).
+- Respuesta extractiva a preguntas sobre un contexto proporcionado, orientada por el ajuste con SQuAD.
+- Seguimiento de instrucciones basicas y respuestas concisas ancladas al contexto, segun el objetivo declarado del autor.
+- Compatibilidad con llama.cpp y Ollama mediante el archivo GGUF y el Modelfile incluido.
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- No se documenta soporte de tool calling, function calling, agentes, modo de razonamiento, vision ni audio.
+- Capacidades multilingues no documentadas; solo se declara ingles.
 
 ## Casos de uso
 
-- Respuesta a preguntas sobre documentos cortos: el ajuste sobre SQuAD lo orienta a extraer respuestas de un contexto proporcionado, util en asistentes de consulta sobre manuales o FAQ.
-- Clasificacion y extraccion en entornos con CPU: al ser un modelo de 270M en Q8_0, puede ejecutarse en servidores sin GPU para tareas de extraccion de informacion estructurada.
-- Prototipado rapido de pipelines RAG ligeros: sirve como componente de generacion en sistemas de recuperacion aumentada donde la latencia y el coste son criticos.
-- Educacion y experimentacion: permite a desarrolladores estudiar el flujo completo de ajuste fino con Unsloth y conversion a GGUF sin requerir hardware de gama alta.
-- Despliegue en dispositivos edge: su tamano reducido facilita la integracion en aplicaciones de escritorio o moviles mediante llama.cpp.
-- Evaluacion comparativa de cuantizaciones: al publicarse en Q8_0, puede servir de referencia para medir el impacto de cuantizaciones mas agresivas en modelos Gemma 3 pequenos.
-- Chat conversacional basico offline: con el Modelfile de Ollama, puede ejecutarse localmente para asistencia simple sin conexion.
+- Extraccion de respuestas en documentos: dado un parrafo y una pregunta, el modelo devuelve un fragmento conciso del contexto; es el escenario para el que fue ajustado con SQuAD.
+- Prototipado de sistemas de QA en local: permite validar un pipeline de pregunta-respuesta con llama.cpp u Ollama antes de escalar a un modelo mayor, con un unico archivo Q8_0 de aproximadamente 0,3 GB.
+- Educacion y demos de fine-tuning: sirve como ejemplo reproducible de LoRA + SFT con Unsloth en una GPU T4, documentado paso a paso en la model card.
+- Clasificacion o extraccion de campos en formularios: al estar ajustado a respuestas cortas y ancladas, puede emplearse para extraer valores concretos de texto estructurado, siempre con validacion posterior.
+- Asistente de lectura de articulos cortos: integrado en una aplicacion que pase el texto como contexto, responde preguntas factuales sobre ese texto en ingles.
+- Pruebas de despliegue en entornos con recursos minimos: por su tamano, cabe en CPU y en GPUs de gama baja, lo que permite testear infraestructura de inferencia (llama.cpp, Ollama) sin coste elevado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que la evaluacion cuantitativa frente al modelo original sobre el conjunto de validacion de SQuAD esta pendiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 0,3 GB para el archivo Q8_0 (268M parametros a 8 bits), mas overhead de contexto y runtime; en la practica, menos de 1 GB.
-- GPU recomendadas: cualquier GPU consumer es suficiente; el modelo cabe holgadamente en RTX 3060, RTX 4090 o incluso iGPU.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna y tambien en CPU.
-- Opciones de despliegue: llama.cpp (`llama-cli`), Ollama (Modelfile incluido), y cualquier runtime compatible con GGUF.
-- Latencia y throughput estimados: no disponibles; por el tamano, se espera una generacion muy rapida en CPU y GPU, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: aproximadamente 0,3-0,5 GB con Q8_0 (el repositorio ocupa 0,3 GB); el modelo cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM libre; el propio autor lo entreno en una NVIDIA Tesla T4.
+- Cabe en GPU consumer: si, en practicamente todas (RTX 3060, RTX 4090, incluso GPUs integradas con suficiente memoria compartida).
+- Tambien es viable en CPU con llama.cpp.
+- Opciones de despliegue: llama.cpp (`llama-cli -hf UmarHussain86/gemma-3-270m-it-squad-GGUF --jinja`), Ollama (Modelfile incluido) y endpoints compatibles.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Ajuste | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| UmarHussain86/gemma-3-270m-it-squad-GGUF | 268M | no disponible | no disponible | GGUF (Q8_0) | Ajuste sobre SQuAD, sin benchmarks |
-| Gemma 3 270M IT (Google) | 270M | no disponible en esta ficha | Gemma Terms of Use | safetensors / GGUF | Modelo base oficial del que deriva |
-| Qwen2.5-0.5B-Instruct | 500M | 32K (segun documentacion publica del modelo) | Apache 2.0 | safetensors / GGUF | Alternativa ligera con licencia permisiva |
-| SmolLM2-360M-Instruct | 360M | 8K (segun documentacion publica del modelo) | Apache 2.0 | safetensors / GGUF | Alternativa de Hugging Face para edge |
+| UmarHussain86/gemma-3-270m-it-squad-GGUF | 268M | no disponible | LoRA/SFT sobre SQuAD | no disponible | GGUF, Hub |
+| google/gemma-3-270m-it (base) | 268M | no disponible | instructivo oficial | no disponible en esta ficha | Hub (safetensors y GGUF) |
+| Otros modelos de ~270M ajustados a QA | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Nota: los datos de contexto y licencia de los modelos comparables provienen de documentacion publica general y no de la informacion proporcionada en esta busqueda; deben verificarse antes de su uso en produccion.
+La comparativa se limita al modelo base, ya que no se dispone de datos verificados de alternativas equivalentes en la informacion proporcionada. Frente al base, la diferencia es el ajuste con 2.000 ejemplos de SQuAD y la distribucion en GGUF Q8_0; no hay datos de rendimiento que cuantifiquen la mejora.
 
 ## Limitaciones y advertencias
 
-- La licencia no esta declarada en el repositorio; el modelo deriva de Gemma 3, por lo que probablemente hereda los Gemma Terms of Use, pero debe confirmarse antes de uso comercial.
-- No hay informacion sobre sesgos, datos de entrenamiento ni evaluacion; el riesgo de alucinacion en un modelo de 270M es alto, especialmente fuera del dominio SQuAD.
-- La longitud de contexto no esta documentada; no debe asumirse la ventana nativa de Gemma 3 sin verificar la configuracion del GGUF.
-- Solo se publica una cuantizacion (Q8_0); no hay variantes Q4/Q5 para entornos con menos memoria.
-- El ajuste del token BOS para GGUF puede introducir diferencias de comportamiento respecto al modelo original.
-- El repositorio tiene 0 descargas y 0 likes, sin evidencia de uso o validacion por la comunidad.
-- No se documentan idiomas soportados; el ajuste sobre SQuAD (en ingles) sugiere un rendimiento pobre en castellano.
-- No apto para tareas que requieran razonamiento complejo, codigo o tool calling sin validacion previa.
+- No hay evaluacion publicada: no existe evidencia cuantitativa de que el fine-tuning mejore al modelo base en SQuAD ni en otros conjuntos.
+- Entrenamiento muy pequeno (2.000 ejemplos, 500 pasos): riesgo alto de sobreajuste al formato de SQuAD y de degradacion de capacidades generales del modelo base.
+- Solo ingles declarado; no se garantiza comportamiento en castellano ni en otros idiomas.
+- Riesgo de alucinacion propio de un modelo de 270M, agravado por el ajuste a respuestas extractivas: puede inventar fragmentos que no estan en el contexto.
+- Licencia no disponible: antes de uso comercial debe verificarse la licencia del modelo base `google/gemma-3-270m-it` y los terminos aplicables al ajuste.
+- Unica cuantizacion publicada (Q8_0); no hay versiones Q4, Q5 u otras para reducir aun mas el consumo.
+- El ajuste del token BOS para GGUF puede provocar diferencias de comportamiento respecto al modelo original en algunos entornos.
+- Contexto maximo no documentado: no debe asumirse una ventana larga.
+- Repositorio con 455 descargas y 0 likes: no hay senales de validacion por parte de la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/UmarHussain86/gemma-3-270m-it-squad-GGUF
-- Unsloth (libreria usada para el ajuste y conversion): https://github.com/unslothai/unsloth
-- llama.cpp (runtime GGUF): https://github.com/ggml-org/llama.cpp
+- Modelo base: https://huggingface.co/google/gemma-3-270m-it
+- Dataset SQuAD: https://huggingface.co/datasets/rajpurkar/squad
+- Unsloth (repositorio): https://github.com/unslothai/unsloth

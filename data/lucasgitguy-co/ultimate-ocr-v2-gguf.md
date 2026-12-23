@@ -2,95 +2,97 @@
 
 ## Resumen
 
-Ultimate-OCR-v2-GGUF es la version cuantizada en formato GGUF de Ultimate-OCR-v2, un modelo de vision-lenguaje especializado en reconocimiento optico de caracteres (OCR) desarrollado por Lucasgitguy-co. El modelo resuelve el problema de extraer texto de imagenes y documentos escaneados mediante una arquitectura image-text-to-text, y su publicacion en GGUF permite ejecutarlo localmente con llama.cpp en hardware de consumo, sin depender de servicios en la nube.
+Ultimate-OCR-v2-GGUF es la version cuantizada en formato GGUF del modelo Ultimate-OCR-v2, desarrollado por Lucasgitguy-co. Se trata de un modelo multimodal de tipo image-text-to-text especializado en reconocimiento optico de caracteres (OCR), con 752.393.024 parametros de pesos completos y un tamano de repositorio de 3,4 GB. El modelo esta etiquetado como derivado de Qwen3.5 y se distribuye bajo licencia Apache 2.0.
 
-El modelo base cuenta con 752.393.024 parametros (aproximadamente 752 millones, es decir, 0,75 mil millones) y se distribuye bajo licencia Apache 2.0, lo que facilita su uso comercial. La model card lo etiqueta con el tag "qwen3.5", lo que sugiere que la arquitectura del language model deriva de la familia Qwen, aunque no se detalla la variante exacta. El repositorio GGUF ocupa 3,4 GB e incluye tanto los pesos del language model como el proyector de vision (mmproj) necesario para el procesamiento de imagenes.
+El modelo resuelve el problema de extraer texto de imagenes (escaneos, documentos) mediante un pipeline de vision-lenguaje que combina un modelo de lenguaje cuantizado con un proyector de vision (mmproj). Su relevancia actual radica en que permite ejecutar OCR basado en IA de forma local con llama.cpp, sin necesidad de infraestructura en la nube, gracias a las cuantizaciones dinamicas que reducen el tamano del modelo manteniendo baja divergencia KL respecto a BF16.
 
-La relevancia actual del modelo radica en su enfoque practico: ofrece cuantizaciones dinamicas propias (metodo abierto inspirado en las dynamic quants de Unsloth, sin afiliacion) que mejoran la fidelidad respecto a las cuantizaciones planas del mismo tipo, con divergencia KL medida sobre texto retenido. Esto lo convierte en una opcion interesante para pipelines de digitalizacion de documentos en entornos con recursos limitados.
+El autor ha publicado tambien una version MLX y una version original en BF16, ademas de una version posterior denominada Ultimate-OCR-4-GGUF. El modelo fue entrenado usando el dataset nielsr/funsd como referencia y dispone de scripts de entrenamiento y evaluacion en un repositorio de GitHub publico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Image-text-to-text (vision-lenguaje), language model de la familia Qwen (tag "qwen3.5"), con proyector de vision (mmproj) |
+| Arquitectura | no disponible (etiquetado como qwen3.5, multimodal image-text-to-text) |
 | Parametros totales | 752.393.024 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF dinamicas: Q3_K_M, Q4_K_M, Q5_K_M (con variantes dyn); tambien cuantizaciones planas del mismo tipo |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (language model) + mmproj GGUF (proyector de vision); repositorio original en safetensors |
+| Tipos de cuantizacion | Q3_K_M, Q4_K_M, Q5_K_M (versiones dinamicas con imatrix) |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (modelo de lenguaje + mmproj para vision) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura de vision-lenguaje de tipo image-text-to-text: un codificador de vision conectado mediante un proyector (mmproj) a un language model basado en la familia Qwen (segun el tag "qwen3.5" de la model card). El repositorio original contiene 752 millones de parametros en safetensors, y la version GGUF separa el language model del proyector de vision, que se mantiene sin cuantizar en todas las variantes.
+La arquitectura concreta no se detalla en la informacion disponible. El modelo esta etiquetado con el tag `qwen3.5` y se describe como un modelo image-text-to-text, lo que implica un componente de lenguaje (cuantizado en GGUF) acoplado a un proyector de vision (mmproj) que permite procesar imagenes junto con texto. El modelo base es Lucasgitguy-co/Ultimate-OCR-v2, del cual esta version GGUF es una cuantizacion.
 
-En cuanto al entrenamiento, la model card referencia el dataset nielsr/funsd (Form Understanding in Noisy Scanned Documents) y remite a la carpeta `training/` del repositorio para los detalles sobre como se entreno el modelo y como hacer fine-tuning. No se especifica el numero de tokens de entrenamiento, la composicion completa del dataset ni si se aplicaron tecnicas de RLHF o DPO. La innovacion tecnica destacable de esta version GGUF son las cuantizaciones dinamicas: usan una importance matrix (imatrix.gguf) generada a partir del propio conjunto de calibracion del modelo y asignan mas bits a los embeddings, la salida, la atencion V, el FFN down y los bloques de borde. La calibracion y la medicion de divergencia KL se hicieron solo con texto, por lo que la calidad image-to-text de las cuantizaciones no se midio.
+El entrenamiento utilizo el dataset nielsr/funsd (form understanding in noisy scanned documents) como referencia. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion completa del dataset ni si se aplicaron tecnicas de RLHF o DPO. La innovacion tecnica destacable es el uso de cuantizaciones dinamicas con una importance matrix (imatrix.gguf) generada a partir del propio conjunto de calibracion del modelo, que asigna mas bits a los embeddings, la salida, la atencion V, el FFN down y los bloques de borde. Segun la model card, esto reduce la divergencia KL respecto a BF16 en texto no visto por la imatrix: por ejemplo, el Q4_K_M dinamico obtiene KLD de 0,017638 frente a 0,025324 del Q4_K_M plano, con un tamano de 516,5 MiB frente a 509,9 MiB. El autor indica que este metodo es propio y no esta afiliado a Unsloth. La calibracion y la divergencia KL se midieron solo con texto, por lo que la calidad imagen-a-texto no fue evaluada.
 
 ## Capacidades
 
-- Reconocimiento optico de caracteres (OCR): extraccion de texto a partir de imagenes y documentos escaneados, segun el pipeline image-text-to-text.
-- Procesamiento de documentos ruidosos: el dataset de referencia (FUNSD) esta orientado a documentos escaneados con ruido, lo que sugiere robustez ante escaneos de baja calidad.
-- Generacion de texto condicionada por imagen: el modelo responde a prompts textuales sobre la imagen de entrada (por ejemplo, "Read the text.").
-- Ejecucion local multimodal: compatible con la CLI multimodal de llama.cpp (`llama-mtmd-cli`) con soporte de imagenes.
-- Conversacional: la model card incluye la etiqueta "conversational", lo que indica soporte de interaccion por turnos.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible; no se declaran idiomas soportados.
-- Capacidades especiales (thinking mode, audio): no disponible en la informacion proporcionada.
+- Reconocimiento optico de caracteres (OCR) sobre imagenes y documentos escaneados.
+- Generacion de texto a partir de imagenes (image-text-to-text).
+- Procesamiento multimodal: entrada de imagen mas prompt de texto.
+- Capacidad conversacional (tag `conversational`).
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- Soporte de ejecucion local mediante llama.cpp con `llama-mtmd-cli`.
+- No se dispone de informacion sobre tool calling, razonamiento multi-paso, modo thinking, audio u otras capacidades especiales.
+- Capacidad multilingue limitada al ingles segun el tag de idioma.
 
 ## Casos de uso
 
-- Digitalizacion de facturas y albaranes: el modelo puede extraer el texto de documentos escaneados y alimentar un pipeline de contabilidad automatizada; su tamano de 752 millones de parametros permite ejecutarlo en local sin enviar documentos sensibles a terceros.
-- Procesamiento de formularios escaneados: dado que se entreno con el dataset FUNSD, orientado a formularios con ruido, es adecuado para extraer campos de formularios administrativos digitalizados.
-- Archivado y busqueda documental: integrado en un sistema de indexacion, puede convertir lotes de PDFs e imagenes en texto buscable ejecutandose en servidores modestos o incluso en portatiles.
-- Automatizacion de entrada de datos en back office: el modelo puede leer tickets, recibos y notas manuscritas o impresas y devolver el texto para su validacion humana, reduciendo el trabajo manual de tecleo.
-- OCR en el borde (edge computing): gracias a las cuantizaciones Q3_K_M y Q4_K_M (427,8 MiB y 516,5 MiB respectivamente), puede desplegarse en dispositivos con poca memoria para tareas de lectura de texto en tiempo real.
-- Prototipado rapido de pipelines OCR: con llama.cpp y la CLI `llama-mtmd-cli` se puede montar un prototipo funcional en minutos, usando `mirage_ocr.py` como referencia de preparacion de prompt e imagen.
-- Investigacion en cuantizacion: las cuantizaciones dinamicas con imatrix y los datos de divergencia KL publicados sirven como caso de estudio reproducible para investigar el impacto de la cuantizacion en modelos vision-lenguaje pequenos.
+- Digitalizacion de documentos escaneados: el modelo puede extraer texto de escaneos (como los del dataset FUNSD) ejecutandose localmente con llama.cpp, lo que resulta adecuado para entornos con requisitos de privacidad donde no se quiere enviar documentos a la nube.
+- Procesamiento de formularios: dado el uso del dataset FUNSD (form understanding in noisy scanned documents), el modelo es adecuado para extraer texto de formularios y documentos con ruido de escaneo.
+- Automatizacion de archivo documental: integracion en pipelines que convierten imagenes de documentos en texto indexable, aprovechando el formato GGUF para despliegue en CPU o GPU de consumo.
+- OCR en dispositivos con recursos limitados: las cuantizaciones Q3_K_M (427,8 MiB) y Q4_K_M (516,5 MiB) permiten ejecutar el modelo en hardware modesto, adecuado para estaciones de trabajo sin GPU dedicada.
+- Procesamiento por lotes de imagenes en servidores: el modelo puede servir como componente de un pipeline de extraccion de texto en servidores con llama.cpp, con el proyector de vision (mmproj) acoplado.
+- Prototipado de aplicaciones de lectura de documentos: gracias a la licencia Apache 2.0 y a la disponibilidad de scripts de entrenamiento y evaluacion en GitHub, es adecuado para experimentar y ajustar el modelo a dominios especificos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible (MMLU, HumanEval, GSM8K u otros). La unica metrica publicada es la divergencia KL de las cuantizaciones dinamicas frente a BF16 sobre texto retenido, comparada con cuantizaciones planas del mismo tipo:
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye datos de divergencia KL de las cuantizaciones dinamicas respecto a BF16 en texto no visto por la imatrix:
 
-| Archivo | MiB | KLD | Planar MiB | Planar KLD |
+| Archivo | MiB | KLD | Plain MiB | Plain KLD |
 |---|---:|---:|---:|---:|
-| `Ultimate-OCR-v2-dyn-Q3_K_M.gguf` | 427,8 | 0,063874 | 449,9 | 0,093761 |
-| `Ultimate-OCR-v2-dyn-Q4_K_M.gguf` | 516,5 | 0,017638 | 509,9 | 0,025324 |
-| `Ultimate-OCR-v2-dyn-Q5_K_M.gguf` | 634,8 | 0,003778 | 553,9 | 0,008512 |
-
-En los tres casos la cuantizacion dinamica obtiene menor divergencia KL que la plana equivalente, a costa de un tamano ligeramente mayor en Q4 y Q5. La medicion se hizo solo con texto; no se evaluo la calidad image-to-text.
+| Ultimate-OCR-v2-dyn-Q3_K_M.gguf | 427,8 | 0,063874 | 449,9 | 0,093761 |
+| Ultimate-OCR-v2-dyn-Q4_K_M.gguf | 516,5 | 0,017638 | 509,9 | 0,025324 |
+| Ultimate-OCR-v2-dyn-Q5_K_M.gguf | 634,8 | 0,003778 | 553,9 | 0,008512 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el language model cuantizado ocupa entre 427,8 MiB (Q3_K_M) y 634,8 MiB (Q5_K_M); a ello hay que sumar el proyector de vision (mmproj), cuyo tamano no se detalla en la informacion disponible, y el overhead de contexto de llama.cpp. En la practica, un presupuesto de 2-4 GB de VRAM o memoria unificada es suficiente para las variantes cuantizadas.
-- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM (por ejemplo, GTX 1650, RTX 3050, RTX 4060) deberia poder ejecutar las cuantizaciones Q4_K_M y Q5_K_M; para Q3_K_M basta con menos. En GPUs de datacenter (A100, H100) el modelo es sobredimensionado para su tamano y se ejecutaria con holgura, pero no aporta ventajas frente a hardware consumer.
-- Cabe en GPU consumer: si, en la mayoria de GPUs consumer modernas e incluso en CPU con llama.cpp.
-- Opciones de despliegue: llama.cpp mediante la CLI multimodal `llama-mtmd-cli` (con `-m model.gguf --mmproj mmproj.gguf --image scan.png`); tambien existe una version MLX para Apple Silicon (Ultimate-OCR-v2-MLX). No se mencionan vLLM, TGI ni Ollama en la informacion disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: aproximadamente 0,43 GB para Q3_K_M, 0,52 GB para Q4_K_M y 0,63 GB para Q5_K_M (solo el modelo de lenguaje; hay que sumar el proyector de vision mmproj, cuyo tamano no se especifica).
+- GPU recomendadas: no se especifican; por el tamano reducido, cualquier GPU consumer con al menos 1-2 GB de VRAM libre deberia ser suficiente, aunque no hay datos confirmados.
+- Cabe en GPU consumer: si, dado el tamano de las cuantizaciones (menos de 1 GB para el modelo de lenguaje).
+- Opciones de despliegue: llama.cpp mediante `llama-mtmd-cli` con los archivos `model.gguf` y `mmproj.gguf`; el tag `endpoints_compatible` sugiere compatibilidad con endpoints. No se mencionan vLLM, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento ni especificaciones de modelos alternativos de OCR (como Donut, TrOCR o PaddleOCR) que permitan una comparacion rigurosa. Como referencia estructural, el modelo se posiciona en la categoria de vision-lenguaje pequenos (aproximadamente 752 millones de parametros) con licencia Apache 2.0 y distribucion en GGUF, pero no se dispone de cifras comparativas verificadas.
+No se dispone de datos suficientes en la informacion proporcionada para establecer una comparativa con modelos similares. El propio autor publica versiones alternativas del mismo modelo (Ultimate-OCR-v2 original en BF16, Ultimate-OCR-v2-MLX y Ultimate-OCR-4-GGUF), pero no se incluyen especificaciones comparativas de terceros.
+
+| Modelo | Parametros | Contexto | Licencia | Formato |
+|---|---|---|---|---|
+| Ultimate-OCR-v2-GGUF | 752.393.024 | no disponible | apache-2.0 | GGUF |
+| Ultimate-OCR-v2 (original) | no disponible | no disponible | apache-2.0 (segun repo base) | no disponible |
+| Ultimate-OCR-v2-MLX | no disponible | no disponible | no disponible | MLX |
+| Ultimate-OCR-4-GGUF | no disponible | no disponible | no disponible | GGUF |
 
 ## Limitaciones y advertencias
 
-- La calidad image-to-text de las cuantizaciones no se ha medido: la calibracion y la divergencia KL se calcularon solo con texto, por lo que el impacto real de la cuantizacion en tareas OCR es desconocido.
-- El proyector de vision (mmproj) no se cuantiza; todas las variantes comparten el mismo proyector, cuyo rendimiento no se detalla.
-- No se declaran idiomas soportados: se desconoce si el modelo funciona correctamente en castellano u otros idiomas distintos del ingles, dado que el dataset de referencia (FUNSD) es en ingles.
-- Riesgo de alucinacion: como todo modelo generativo, puede inventar texto que no aparece en la imagen, especialmente en documentos con ruido, baja resolucion o caligrafia dificil.
-- Sesgos conocidos: no disponible; no se documentan sesgos especificos.
-- Longitud de contexto: no disponible, lo que impide planificar su uso con documentos de muchas paginas sin trocearlos.
-- Licencia Apache 2.0: permite uso comercial y modificacion, pero conviene revisar las condiciones del modelo base y de los datasets de entrenamiento (FUNSD) por si imponen restricciones adicionales.
-- El autor indica que el metodo de cuantizacion dinamica es propio y no esta afiliado a Unsloth; la reproducibilidad depende del repositorio lvw-calibrate.
-- Modelo de nicho con 0 likes y sin benchmarks publicados: la validacion en produccion debe hacerse con un conjunto de evaluacion propio antes de adoptarlo.
+- El modelo esta etiquetado solo para ingles; no hay soporte multilingue confirmado.
+- La calibracion de las cuantizaciones dinamicas y la medicion de divergencia KL se realizaron solo con texto, por lo que la calidad de imagen-a-texto de las versiones cuantizadas no fue evaluada.
+- Riesgo de alucinacion en OCR: al ser un modelo generativo de vision-lenguaje, puede producir texto incorrecto en imagenes de baja calidad o con ruido; no hay datos de evaluacion que lo cuantifiquen.
+- No se dispone de informacion sobre sesgos conocidos, longitud de contexto ni restricciones adicionales de licencia mas alla de Apache 2.0.
+- El proyecto tiene 0 likes y 2082 descargas en el momento de la consulta, lo que indica una adopcion limitada y poca validacion comunitaria.
+- Existe una version posterior (Ultimate-OCR-4-GGUF) indicada en la model card como `new_version`, lo que sugiere que esta version puede estar superada.
+- El proyector de vision (mmproj) no se modifica en las cuantizaciones dinamicas y su tamano no se detalla.
 
 ## Enlaces
 
-- Repositorio GGUF en Hugging Face: https://huggingface.co/Lucasgitguy-co/Ultimate-OCR-v2-GGUF
-- Modelo base (original): https://huggingface.co/Lucasgitguy-co/Ultimate-OCR-v2
-- Version MLX: https://huggingface.co/Lucasgitguy-co/Ultimate-OCR-v2-MLX
-- Codigo, scripts de entrenamiento y evaluacion: https://github.com/Gitguy268/ultimate-ocr-v2
+- Hugging Face (GGUF): https://huggingface.co/Lucasgitguy-co/Ultimate-OCR-v2-GGUF
+- Hugging Face (modelo base): https://huggingface.co/Lucasgitguy-co/Ultimate-OCR-v2
+- Hugging Face (MLX): https://huggingface.co/Lucasgitguy-co/Ultimate-OCR-v2-MLX
+- Hugging Face (nueva version): https://huggingface.co/Lucasgitguy-co/Ultimate-OCR-4-GGUF
+- Conjunto de calibracion: https://huggingface.co/Lucasgitguy-co/Ultimate-OCR-v2/tree/main/calibration
+- Repositorio GitHub (codigo, entrenamiento y evaluacion): https://github.com/Gitguy268/ultimate-ocr-v2
 - Herramienta de calibracion: https://github.com/Gitguy268/lvw-calibrate
-- Conjunto de calibracion y resultados: https://huggingface.co/Lucasgitguy-co/Ultimate-OCR-v2/tree/main/calibration
-- Dataset de referencia: https://huggingface.co/datasets/nielsr/funsd
+- Dataset: https://huggingface.co/datasets/nielsr/funsd

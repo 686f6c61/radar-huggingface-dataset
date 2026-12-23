@@ -2,103 +2,103 @@
 
 ## Resumen
 
-`loom-draft/lmstudio-community-gpt-oss-20b-loom` es un paquete de despliegue en formato Loom (programas `.loom` y una tarjeta `model.json`) generado por la herramienta `loom-port` a partir del checkpoint GGUF sin modificar `lmstudio-community/gpt-oss-20b-GGUF`, en concreto el fichero `gpt-oss-20b-MXFP4.gguf` (cuantizacion MXFP4). No es un modelo entrenado ni un fine-tune: es un artefacto de runtime que traduce los pesos del modelo base a programas ejecutables sobre el stack AMD Loom (ROCm/hrx-system), orientado a aceleradores como el Ryzen AI Max+ 395 "Strix Halo" (gfx1151).
+`loom-draft/lmstudio-community-gpt-oss-20b-loom` es un paquete de despliegue en formato Loom (programas `.loom` y una tarjeta `model.json`) generado a partir del checkpoint GGUF `gpt-oss-20b-MXFP4.gguf` de `lmstudio-community/gpt-oss-20b-GGUF`. No es un modelo nuevo ni un fine-tune: es una reempaquetado del checkpoint original para el runtime Loom de AMD (ROCm/hrx-system), pensado para ejecutarse sobre GPU AMD, en particular Ryzen AI Max+ 395 "Strix Halo" (gfx1151).
 
-El modelo subyacente es `gpt-oss-20b`, un modelo de la familia GPT-OSS de 20 mil millones de parametros en su variante MXFP4, con una ventana de contexto configurada de 40.960 tokens por peticion y un limite de salida de 4.096 tokens. La relevancia de este paquete concreto es que permite servir ese checkpoint con una API compatible con OpenAI (`/v1/chat/completions`) sobre hardware AMD mediante `loom-serve` o Lemonade, sin depender de llama.cpp.
+El paquete se genero con `loom-port` (commit `85a695125d`), compilado contra ROCm/hrx-system `cffb8e5e85`, sin intervencion de un LLM en el proceso de generacion. Segun la model card, se trata de un runtime en estado de borrador: las versiones publicadas de hrx-loom 0.3.0 y Lemonade todavia no pueden servirlo, y es necesario compilar `loom-serve` desde el mismo commit de loom-port.
 
-Se trata de un borrador (draft): el autor advierte de que los programas se generaron contra una revision concreta de `hrx-system` con backports de runtime, y que las versiones publicadas de `hrx-loom` 0.3.0 y Lemonade todavia no pueden servirlos sin recompilar `loom-serve` desde el commit indicado. Ademas, las mediciones de rendimiento y las puertas de correctitud en Strix Halo figuran como "no re-medidas".
+Su relevancia es acotada pero especifica: permite servir el modelo gpt-oss-20b en cuantizacion MXFP4 sobre hardware AMD con una API compatible con OpenAI (`/v1/chat/completions`), con un contexto declarado de 40.960 tokens por peticion y una concurrencia de una sola peticion simultanea.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base `gpt-oss-20b`, checkpoint GGUF MXFP4; el paquete Loom no documenta la arquitectura interna) |
-| Parametros totales | 20B (segun el nombre del modelo base `gpt-oss-20b`) |
+| Arquitectura | no disponible (heredada del checkpoint base gpt-oss-20b; el paquete Loom no la documenta) |
+| Parametros totales | no disponible (el nombre del checkpoint indica 20B) |
 | Parametros activos | no disponible |
 | Longitud de contexto | 40.960 tokens por peticion |
-| Tipos de cuantizacion | MXFP4 (fichero `gpt-oss-20b-MXFP4.gguf`) |
+| Tipos de cuantizacion | MXFP4 (checkpoint `gpt-oss-20b-MXFP4.gguf`) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF de origen; empaquetado como programas `.loom` y `weights.loom` |
-| Tokens maximos de salida | 4.096 (preset `max_tokens`) |
-| Concurrencia | 1 peticion concurrente |
-| API | Estilo OpenAI `/v1/chat/completions` |
-| Esquema de tarjeta | `loom-card/3` |
-| Generador | `loom-port` commit `c78994a957` |
+| Formato de pesos | GGUF de origen, empaquetado como programas Loom (`program/*.loom`, `weights.loom`) mas `tokenizer.json` y `llm_config.json` |
+| Salida maxima | 4.096 tokens (preset `max_tokens`) |
+| Concurrencia | 1 peticion simultanea |
+| API | OpenAI-style `/v1/chat/completions` |
+| Runtime | Loom (hrx-loom / loom-serve), GPU AMD (amdgpu) |
+| Hardware objetivo | AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151) |
 
 ## Arquitectura y entrenamiento
 
-Este repositorio no contiene un modelo entrenado, sino un paquete de ejecucion. El flujo es: se toma el GGUF `gpt-oss-20b-MXFP4.gguf` de `lmstudio-community/gpt-oss-20b-GGUF` (revision `21f8a86`), y `loom-port` genera, sin intervencion de un LLM en el bucle, un conjunto de programas `.loom` (`program/*.loom`) mas `weights.loom`, junto con `tokenizer.json`, `llm_config.json`, `info.json` y `REPORT.md`. Esos programas se compilan y ejecutan sobre el stack `hrx-system` de ROCm.
+La informacion disponible no describe la arquitectura interna del modelo base: la model card solo documenta el proceso de empaquetado, no la red neuronal. El checkpoint de origen es `gpt-oss-20b-MXFP4.gguf` de `lmstudio-community/gpt-oss-20b-GGUF`, fijado en el commit `21f8a86`, y el paquete se genero con `loom-port` en el commit `85a695125d` contra ROCm/hrx-system `cffb8e5e85`.
 
-La arquitectura interna del modelo base (tipo transformer, atencion, posible mezcla de expertos) no se detalla en la informacion disponible. Tampoco hay datos sobre tokens de entrenamiento, composicion del dataset ni tecnicas de alineacion (RLHF/DPO) en la model card proporcionada. La innovacion tecnica destacable de este paquete es el propio pipeline de generacion y el runtime Loom: ejecucion de kernels generados sobre AMD GPU con API compatible con OpenAI, con opciones como `completion_spin_ns=4294967295` (espera activa de finalizaciones de GPU) y `--pool_backing=fixed` (reserva fija del pool de memoria).
+El proceso de generacion es mecanico: `loom-port` traduce el GGUF a programas Loom (`.loom`) y un fichero de pesos (`weights.loom`), acompanados de `tokenizer.json`, `llm_config.json`, `model.json` con hashes sha256 verificados por `loom-fetch`, e `info.json` con las mediciones y evidencias de gates. No hay datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de alineacion (RLHF/DPO) en la informacion proporcionada. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa: la tabla de features marca "speculative decoding" como no aplicable.
 
 ## Capacidades
 
-- Generacion de texto mediante API compatible con OpenAI (`/v1/chat/completions`).
-- Contexto de 40.960 tokens por peticion y hasta 4.096 tokens de salida.
-- Concurrencia de 1 peticion simultanea.
-- Tool calling: estado "no determinado" en la tarjeta del autor.
-- Razonamiento / thinking: marcado como "no aplicable" en la tabla de caracteristicas del paquete.
-- Esfuerzo de razonamiento: "no determinado".
-- Decodificacion especulativa: "no aplicable".
-- Entrada de imagen: "no aplicable".
-- Entrada/salida de audio: "no aplicable".
-- Muestreo (temperatura, top_k, semilla): "no determinado".
-- Capacidades multilingues: no disponible.
+- Generacion de texto mediante API compatible con OpenAI (`/v1/chat/completions`), con modelo expuesto como `openai/gpt-oss-20b`.
+- Contexto de 40.960 tokens por peticion y salida maxima de 4.096 tokens.
+- Tool calling: estado "not determined" en la tabla de features del paquete.
+- Razonamiento / thinking: marcado como "not applicable" en la tabla de features; "reasoning effort" como "not determined".
+- Decodificacion especulativa: no aplicable.
+- Entrada de imagen: no aplicable. Entrada/salida de audio: no aplicable.
+- Muestreo (temperature, top_k, seed, penalizaciones): estado "not determined".
+- Concurrencia: una unica peticion simultanea.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Servicio local de chat sobre hardware AMD: desplegar `loom-serve` en un Ryzen AI Max+ 395 (gfx1151) y exponer un endpoint compatible con OpenAI para aplicaciones internas que ya consumen la API de OpenAI, cambiando solo la URL base.
-- Integracion en Lemonade: usar `lemonade pull loom-draft/lmstudio-community-gpt-oss-20b-loom` para incorporar el modelo al catalogo local de Lemonade (con la salvedad de que la version publicada de Lemonade aun no sirve estos programas).
-- Procesamiento de documentos largos: con 40.960 tokens de contexto, resumir o extraer informacion de contratos, informes o articulos de hasta decenas de miles de tokens en una sola peticion.
-- Prototipado de asistentes conversacionales: el limite de 1 peticion concurrente lo hace adecuado para entornos de desarrollo y pruebas de un solo usuario, no para produccion con trafico concurrente.
-- Evaluacion de la cadena de herramientas Loom: el paquete sirve para validar el pipeline `loom-port` -> `loom-serve` y comparar su salida frente a llama.cpp mediante las puertas de correctitud (`golden`, `compare`, `kl`).
-- Generacion de texto por lotes en local: con un unico flujo concurrente y 4.096 tokens de salida, es viable para tareas de resumen o clasificacion secuenciales en una estacion de trabajo AMD.
-- Base para desarrollo de kernels: `program/*.loom` y `REPORT.md` permiten inspeccionar como se traducen las operaciones del GGUF a programas Loom, util para quien desarrolle o audite el runtime.
+- Servicio local de chat sobre GPU AMD: el paquete expone un endpoint compatible con OpenAI en `http://127.0.0.1:8080/v1/chat/completions`, util para integrar un asistente conversacional en una estacion de trabajo con Ryzen AI Max+ 395 sin depender de CUDA.
+- Procesamiento de documentos largos: con 40.960 tokens de contexto por peticion, el modelo puede recibir articulos, informes o ficheros de codigo extensos en una sola llamada, siempre que la salida se mantenga por debajo de los 4.096 tokens del preset.
+- Evaluacion de runtime Loom frente a llama.cpp: el paquete incluye gates de correccion (`kernel_tests`, `golden`, `compare`, `kl`, `agent`, `sampling`, `logits`, `decision`) pensados para comparar la salida de Loom con la referencia de llama.cpp sobre el mismo GGUF; es un caso de uso de validacion de infraestructura, no de aplicacion final.
+- Prototipado de agentes con tool calling: la feature esta marcada como "not determined", por lo que solo es adecuado para experimentacion controlada y no para produccion hasta que se verifique el gate `agent` y `agent_think_off`.
+- Integracion via Lemonade: la model card documenta `lemonade pull loom-draft/lmstudio-community-gpt-oss-20b-loom`, aunque advierte de que las versiones publicadas de Lemonade todavia no pueden servir estos programas; sirve para preparar el flujo de distribucion una vez disponible el runtime.
+- Reproduccion de inferencia con cuantizacion MXFP4: al conservar el checkpoint `gpt-oss-20b-MXFP4.gguf` sin modificar, el paquete permite comparar la fidelidad numerica de Loom frente a llama.cpp (gate `kl`, comparacion de probabilidades de siguiente palabra).
+- Despliegue en un unico equipo con `--pool_backing=fixed`: la opcion reserva de antemano el pool de memoria del preset, util en entornos donde se quiere evitar crecimiento elastico de memoria durante la inferencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La tarjeta del autor indica explicitamente que los resultados de rendimiento frente a llama.cpp en Strix Halo (gfx1151) "no se han vuelto a medir" y que todas las puertas de correctitud (`kernel_tests`, `golden`, `compare`, `kl`, `vision`, `consistency`, `spec`, `agent`, `agent_think_off`, `sampling`, `logits`, `decision`) figuran como "no re-medidas". Una puerta sin ejecucion registrada no aporta evidencia.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que los resultados de rendimiento frente a llama.cpp en Strix Halo (gfx1151) "not yet re-measured", y que todos los gates de correccion figuran como "not yet re-measured". No hay datos de MMLU, HumanEval, GSM8K ni de throughput o latencia.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia, el modelo base tiene 20B parametros en cuantizacion MXFP4, pero la tarjeta no publica cifras de memoria del paquete Loom.
-- GPU objetivo: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151), segun las mediciones previstas en la tarjeta.
-- Compatibilidad con GPU consumer: no disponible; el stack Loom depende de ROCm/hrx-system y no se documenta soporte para GPUs NVIDIA ni para otras AMD.
-- Opciones de despliegue: `loom-serve` (instalado via `pipx install "hrx-loom[hf]==0.3.0"`, con la salvedad del borrador) y Lemonade (`lemonade pull`). No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI para estos programas `.loom`.
-- Requisito de compilacion: hasta que una release de `hrx-loom` incluya la revision `4804a0259e`, hay que compilar `loom-serve` desde el commit `c78994a9570a94d0da032681a66503a79bf138f7` de `loom-port` con `bazel build -c opt --features=-thin_lto @hrx_system//loom/src/loom/tools/loom-serve`.
-- Latencia y throughput: no disponibles.
+- GPU objetivo: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151), con dispositivo `amdgpu://`.
+- VRAM estimada: no disponible en la informacion proporcionada. El checkpoint es de 20B en MXFP4, pero la model card no publica cifras de memoria.
+- GPU recomendadas: unicamente se documenta Strix Halo (gfx1151); no hay datos para A100, H100 ni RTX 4090, y el runtime Loom esta orientado a AMD (ROCm/hrx-system).
+- Cabe en GPU de consumo: no disponible; no se confirma compatibilidad con GPUs consumer distintas de Strix Halo.
+- Opciones de despliegue: `loom-serve` (instalado con `pipx install "hrx-loom[hf]==0.3.0"`), `loom-fetch` para descargar el paquete, y Lemonade (`lemonade pull loom-draft/lmstudio-community-gpt-oss-20b-loom`), con la advertencia de que las versiones publicadas de hrx-loom 0.3.0 y Lemonade no pueden servir estos programas todavia. Es necesario compilar `loom-serve` desde el commit `85a695125d` de loom-port con `bazel build -c opt --features=-thin_lto @hrx_system//loom/src/loom/tools/loom-serve`.
+- Opciones de aceleracion: `completion_spin_ns=4294967295` activa espera activa de finalizaciones de GPU (consume CPU mientras hay trabajo en GPU en curso); `--pool_backing=fixed` reserva el pool de memoria por adelantado.
+- Latencia y throughput: no disponibles; la model card no publica mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Estado |
 |---|---|---|---|---|---|
-| `loom-draft/lmstudio-community-gpt-oss-20b-loom` | 20B | 40.960 tokens | `.loom` + `weights.loom` | MIT | Borrador; runtime AMD Loom; sin mediciones publicadas |
-| `lmstudio-community/gpt-oss-20b-GGUF` | 20B | no disponible en esta ficha | GGUF (MXFP4) | MIT (heredada) | Modelo base sin modificar; ejecutable con llama.cpp/LM Studio |
-| Otros modelos de 20B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
+| loom-draft/lmstudio-community-gpt-oss-20b-loom | 20B (segun nombre del checkpoint) | 40.960 tokens | Loom (AMD, Strix Halo) | MIT | Borrador; gates sin re-medir |
+| lmstudio-community/gpt-oss-20b-GGUF | 20B (segun nombre del checkpoint) | no disponible | GGUF (llama.cpp y afines) | MIT (heredada del base) | Checkpoint de origen, commit `21f8a86` |
+| gpt-oss-20b (modelo original) | 20B (segun nombre) | no disponible | no disponible | MIT | no disponible |
 
-La comparativa relevante es frente al propio GGUF de origen: mismo checkpoint y mismos pesos, pero distinto runtime. El paquete Loom anade un servidor con API OpenAI sobre AMD, a costa de ser un borrador sin puertas de correctitud re-medidas y con concurrencia limitada a 1 peticion.
+La comparativa se limita al propio checkpoint de origen y al modelo base referenciado; no hay datos de rendimiento ni de arquitectura para establecer diferencias cuantitativas con alternativas de la misma categoria. Cualquier comparacion con otros modelos de 20B requeriria datos que no estan en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Estado de borrador: los programas provienen de un commit concreto de `loom-port` y no los sirven las versiones publicadas de `hrx-loom` 0.3.0 ni Lemonade; es necesario compilar `loom-serve` desde ese commit.
-- Sin evidencia de correctitud: todas las puertas (`golden`, `compare`, `kl`, `agent`, `sampling`, etc.) estan sin re-medir en Strix Halo, por lo que no hay garantia publicada de que la salida coincida con la referencia de llama.cpp.
-- Concurrencia de 1 peticion: no apto para cargas con usuarios simultaneos.
-- Tool calling, esfuerzo de razonamiento y muestreo: estados "no determinado"; no se debe asumir su funcionamiento en produccion.
-- Sin vision, audio ni decodificacion especulativa: marcados como "no aplicable" en el paquete.
-- Idiomas soportados: no disponibles; no hay declaracion de cobertura multilingue.
-- Riesgo de alucinacion: no se documenta ninguna evaluacion al respecto en la informacion disponible.
-- Sesgos: no disponibles.
-- Licencia MIT: permite uso comercial, pero conviene verificar las condiciones del modelo base `gpt-oss-20b` y del stack `hrx-system`/ROCm por separado.
-- Dependencia de hardware: orientado a AMD Strix Halo (gfx1151); no se documenta funcionamiento en otras GPUs.
-- Nota de desambiguacion: las busquedas web devuelven resultados sobre Loom (la herramienta de grabacion de pantalla de Atlassian y la marca de ropa francesa), que no guardan relacion con este paquete; el "Loom" relevante aqui es el runtime de ROCm/hrx-system.
+- Runtime en estado de borrador: los programas se generaron con loom-port `85a695125d` y hrx-loom 0.3.0 publicado y Lemonade no pueden servirlos; hay que compilar `loom-serve` desde ese commit.
+- Todos los gates de correccion (`kernel_tests`, `golden`, `compare`, `kl`, `vision`, `consistency`, `spec`, `agent`, `agent_think_off`, `sampling`, `logits`, `decision`) figuran como "not yet re-measured": no hay evidencia registrada de correccion frente a llama.cpp.
+- Rendimiento en Strix Halo sin re-medir: no hay cifras de latencia ni throughput.
+- Tool calling, reasoning effort y muestreo marcados como "not determined"; no se recomienda su uso en produccion para flujos de agentes hasta verificarlos.
+- Concurrencia limitada a una peticion simultanea.
+- Salida maxima de 4.096 tokens por defecto (preset `max_tokens`), lo que acota respuestas largas aunque el contexto de entrada sea de 40.960 tokens.
+- Sin soporte de imagen ni de audio; decodificacion especulativa no aplicable.
+- Idiomas soportados no documentados; no se puede asumir cobertura multilingue.
+- Riesgo de alucinacion y sesgos: no evaluados en la informacion proporcionada; al ser un reempaquetado del checkpoint original, hereda los del modelo base, de los que no hay datos aqui.
+- Licencia MIT declarada en el paquete; conviene verificar las condiciones del checkpoint de origen antes de uso comercial.
+- El repo ocupa 0.0 GB segun los metadatos de Hugging Face, lo que no refleja el tamano real de los pesos; hay que descargar con `loom-fetch` y comprobar los sha256 de `model.json.lock`.
+- El termino "Loom" de las busquedas web corresponde a productos no relacionados (grabacion de pantalla, moda); no aportan informacion tecnica sobre este runtime.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/loom-draft/lmstudio-community-gpt-oss-20b-loom
-- Modelo base GGUF: https://huggingface.co/lmstudio-community/gpt-oss-20b-GGUF
-- Runtime ROCm/hrx-system: https://github.com/ROCm/hrx-system
+- Hugging Face: https://huggingface.co/loom-draft/lmstudio-community-gpt-oss-20b-loom
+- Checkpoint de origen: https://huggingface.co/lmstudio-community/gpt-oss-20b-GGUF
+- Repositorio ROCm/hrx-system: https://github.com/ROCm/hrx-system
 - Generador loom-port: https://github.com/loom-fun/loom-port
-- Commit de loom-port usado: https://github.com/loom-fun/loom-port/tree/c78994a9570a94d0da032681a66503a79bf138f7
-- Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/
-- Lemonade: https://lemonade-server.ai/docs/guide/install/
+- Commit de loom-port usado: https://github.com/loom-fun/loom-port/tree/85a695125d5336f3c8181ad08d9732ee4263f94f
+- Ecosistema Loom: https://loom-fun.github.io/loom-dev/
+- Lemonade (instalacion): https://lemonade-server.ai/docs/guide/install/

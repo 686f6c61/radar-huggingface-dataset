@@ -2,116 +2,121 @@
 
 ## Resumen
 
-Torus 0.4 es un modelo de investigación multimodal de 495,9 millones de parámetros desarrollado por Xerv-AI. Se presenta como un modelo "cuadrimodal" (texto, visión, audio y documentos) construido sobre Torus 0.2 (360,4M de parámetros, 10 bloques circulares de 2 capas y contexto de 1024 tokens), al que se añaden un codificador visual SigLIP (`google/siglip-base-patch16-384`) y un códec de audio SNAC (`hubertsiuzdak/snac_24khz`) dentro de un único vocabulario de 62.608 tokens.
+Torus 0.4 es un modelo de investigación multimodal de 495,9 millones de parámetros desarrollado por Xerv-AI, distribuido en un único fichero `model.safetensors` de aproximadamente 1,03 GB en BF16. Integra cuatro modalidades (texto, imagen, documento y audio) en una arquitectura propia denominada "circular transformer", construida sobre Torus 0.2 (360,4M, 10 bloques circulares con 2 iteraciones y contexto de 1024 tokens) y ampliada con un codificador visual `google/siglip-base-patch16-384` (pooling 2×2 que produce 144 tokens visuales) y el códec de audio `hubertsiuzdak/snac_24khz` (3 codebooks RVQ, 12.288 tokens discretos de audio), todo dentro de un vocabulario único de 62.608 tokens.
 
-El modelo resuelve la integración de varias modalidades en una arquitectura compacta: enrutamiento por modo (texto, anotación visual, audio, dual, documento), detección visual con salida en formato set-of-marks, OCR/QA de documentos de una sola página y generación de voz a 24 kHz. Su relevancia radica en ser un experimento abierto (licencia Apache 2.0) sobre transformers circulares con salida temprana adaptativa, orientado a despliegue en el borde ("edge") y a investigación reproducible.
+El modelo está pensado como una "preview" de borde (edge preview) para investigación: no sintetiza píxeles nuevos, sino que anota cajas delimitadoras sobre la imagen de entrada mediante set-of-marks, compila salidas de documentos a PDF/DOCX/CSV y genera audio de 24 kHz. Su relevancia radica en que demuestra un enfoque unificado de bajo coste computacional (entrenamiento conjunto en 25.000 pasos, ~2,3 h en MI300X) con enrutado por modos y salida temprana condicionada por confianza, aunque sus métricas de texto y audio son todavía muy limitadas.
 
-Los pesos se distribuyen en un único `model.safetensors` de aproximadamente 1,03 GB en BF16. El modelo está entrenado únicamente en inglés y su ventana de contexto es de 1024 tokens.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer circular (10 bloques circulares de 2 capas) + proyector visual SigLIP + códec de audio SNAC |
-| Parámetros totales | 495.905.378 (~495,9M) |
-| Parámetros activos | No aplica (no es MoE) |
+| Arquitectura | Circular transformer (Torus 0.2: 10 bloques circulares × 2 iteraciones) + encoder SigLIP-base-patch16-384 + códec SNAC-24kHz |
+| Parametros totales | 495.905.378 |
+| Parametros activos | No es MoE (no disponible) |
 | Longitud de contexto | 1024 tokens |
-| Tipos de cuantización | No disponible (pesos publicados en BF16) |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (archivo único `model.safetensors`, ~1,03 GB en BF16) |
+| Tipos de cuantizacion | No disponible (pesos publicados en BF16; el repo ocupa 1,0 GB) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (fichero único `model.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-Torus 0.4 parte de Torus 0.2, un transformer circular de 10 bloques de 2 capas con 360,4M de parámetros y 1024 tokens de contexto. Sobre esa base se integran dos codificadores: SigLIP base patch16-384, con pooling 2×2 que produce 144 tokens visuales por imagen de 384×384, y el códec SNAC de 24 kHz con 3 codebooks RVQ que generan 12.288 tokens de audio discretos. Todo se unifica en un vocabulario de 62.608 tokens con tokens especiales de enrutamiento de modo (`<|mode_text|>`, `<|mode_annotate|>`, `<|mode_audio|>`, `<|mode_dual|>`, `<|mode_doc|>`). El modelo incorpora salida temprana (*early exit*) con umbral de confianza configurable (`early_exit_conf=0.35`).
+Torus 0.4 parte del backbone de Torus 0.2, un transformer con bloques "circulares" (10 bloques aplicados en 2 iteraciones) de 360,4M de parámetros y 1024 tokens de contexto. Sobre ese backbone se añaden un proyector visual que consume `siglip-base-patch16-384` con pooling 2×2 (144 tokens visuales por imagen de 384×384) y un códec SNAC de 24 kHz con 3 codebooks RVQ que discretiza el audio en 12.288 tokens. Todo se unifica en un vocabulario de 62.608 tokens con etiquetas especiales de modo (`<|mode_text|>`, `<|mode_annotate|>`, `<|mode_audio|>`, `<|mode_dual|>`, `<|mode_doc|>`).
 
-El entrenamiento se realizó en una GPU MI300X con 138.521 ejemplos en caché: 35.000 de detección COCO (formato `[box: ...]`), 33.521 de `the_cauldron` (DocVQA, OCRVQA, TextVQA), 25.000 clips de LibriSpeech a 24 kHz codificados con SNAC (ASR, TTS y dual) y 45.000 de Alpaca para SFT de texto. Se dividió en dos fases: una etapa 1 de alineación de 3.000 pasos que entrenó `vision_proj`, `tok_emb`, `norm_f` y `loop_gates` (loss de 4,54 a EMA 4,40), y una etapa 2 de ajuste conjunto cuadrimodal de 25.000 pasos (~2,3 horas) con retropropagación completa sobre Torus 0.2, `vision_proj`, `tok_emb` y las 4 capas superiores de SigLIP (EMA de 4,20 a 3,15).
+El entrenamiento se realizó en GPU AMD MI300X con 138.521 ejemplos en caché: 35.000 de detección COCO, 33.521 de `the_cauldron` (DocVQA, OCRVQA, TextVQA), 25.000 clips LibriSpeech de 24 kHz vía SNAC (ASR/TTS/Dual) y 45.000 de Alpaca para SFT de texto. La etapa 1 de alineamiento (3.000 pasos) entrenó `vision_proj`, `tok_emb`, `norm_f` y `loop_gates` (loss 4,54 → EMA 4,40). La etapa 2 de ajuste conjunto cuatrimodal (25.000 pasos, ~2,3 h) aplicó backprop completo sobre Torus 0.2, `vision_proj`, `tok_emb` y las 4 capas superiores de SigLIP (EMA 4,20 → 3,15). No se menciona RLHF ni DPO. La innovación destacable es la salida temprana condicionada por confianza (`early_exit_conf=0.35`), que activa en un 25,78% de los pasos y reduce el consumo energético un 10,5%.
 
 ## Capacidades
 
-- Generación de texto en inglés con enrutamiento de modo y salida temprana adaptativa.
-- Detección visual y set-of-marks: acepta imágenes de 384×384 y devuelve cajas `[box: x1, y1, x2, y2 | label]` con coordenadas normalizadas 0..1000, dibujadas sobre la imagen mediante `annotate_image()` (no sintetiza píxeles nuevos).
-- Document I/O (`<|mode_doc|>`): OCR, QA sobre gráficos y documentos de una sola página dentro de 1024 tokens, con exportación a `.pdf`, `.docx` y `.csv` mediante `compile_doc()`.
-- Audio acústico con SNAC a 24 kHz: síntesis de voz (`mode_audio`) y generación simultánea de texto y audio (`mode_dual`).
-- Reconocimiento de voz (ASR) en modo audio, con calidad limitada (ver benchmarks).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible de forma explícita.
-- Capacidades multilingües: limitadas al inglés.
+- Generación de texto en inglés con enrutado por modo y salida temprana adaptativa.
+- Detección visual mediante set-of-marks: recibe imágenes de 384×384 y emite cajas `[box: x1, y1, x2, y2 | label]` con coordenadas normalizadas 0..1000, dibujadas sobre la imagen con `annotate_image()` (no genera píxeles nuevos).
+- Procesamiento de documentos de una página: OCR, preguntas sobre gráficos y QA documental dentro de 1024 tokens, con exportación a `.pdf`, `.docx` o `.csv` mediante `compile_doc()`.
+- Audio acústico con SNAC a 24 kHz: generación de voz (modo audio) y salida simultánea de texto y audio (modo dual).
+- Reconocimiento de voz (ASR) en modo audio, con calidad limitada (WER medio de 1,5639).
+- No se menciona soporte de tool calling ni de function calling.
+- No se menciona razonamiento multi-paso ni capacidades de agente.
+- Soporte multilingüe limitado al inglés.
 
 ## Casos de uso
 
-- Detección de objetos ligera en el borde: el modelo procesa imágenes de 384×384 y devuelve cajas normalizadas con etiquetas, adecuado para prototipos de anotación automática o preetiquetado en dispositivos con poca memoria (pesos BF16 de ~1 GB).
-- Anotación asistida de datasets: `annotate_image()` dibuja las cajas sobre la imagen de entrada, lo que permite generar vistas de revisión para validación humana en pipelines de etiquetado.
-- OCR y QA de documentos de una página: con `<|mode_doc|>` y 1024 tokens de contexto, puede extraer respuestas sobre gráficos y texto y compilar la salida a `.pdf`, `.docx` o `.csv` para informes estructurados.
-- Síntesis de voz en inglés: `mode_audio` genera formas de onda reales a 24 kHz (195-228 tokens SNAC por clip), útil para prototipos de TTS en local sin dependencias de servicios en la nube.
-- Generación conjunta de texto y audio: `mode_dual` produce simultáneamente transcripción y voz, aplicable a asistentes de lectura o narración sincronizada.
-- Investigación en arquitecturas circulares y salida temprana: el modelo expone `loop_gates` y el umbral `early_exit_conf`, lo que permite estudiar el compromiso entre velocidad y calidad (hasta un 25,78 % de salida temprana con un 10,5 % menos de energía por millón de tokens).
-- Experimentos académicos de multimodalidad unificada: al combinar texto, visión y audio en un único vocabulario y checkpoint, sirve como banco de pruebas reproducible para comparar estrategias de alineación.
+- Anotación automática de conjuntos de datos de detección: el modelo puede preetiquetar imágenes con cajas `[box: ...]` normalizadas y etiquetas, sirviendo como paso previo a revisión humana en pipelines de etiquetado de COCO o dominios similares; su tasa de parseo del 100% garantiza salida estructurada, aunque el Recall@0,5 del 15,48% exige validación.
+- Prototipado de asistentes documentales de una página: con `compile_doc()` puede extraer contenido de gráficos y documentos y exportarlo a PDF, DOCX o CSV, útil para demos de QA documental en entornos de investigación con documentos cortos (≤1024 tokens).
+- Investigación en arquitecturas circulares y salida temprana: el modelo expone `loop_gates` y `early_exit_conf`, lo que permite estudiar el compromiso entre latencia, consumo energético y calidad en GPUs de borde.
+- Generación de voz sintética para pruebas de pipeline: el modo audio produce waveforms reales de 24 kHz (195–228 tokens SNAC, RMS 0,0114–0,0540), suficiente para validar integraciones de TTS antes de sustituir por un modelo de producción.
+- Experimentos de modelos multimodales unificados: al compartir vocabulario entre texto, visión y audio, es una base para estudiar enrutado por modos (`<|mode_text|>`, `<|mode_dual|>`, etc.) en un único checkpoint de ~1 GB.
+- Evaluación comparativa de bajo presupuesto: con 495,9M de parámetros y 1 GB en BF16, cabe en GPUs de consumo y permite reproducir experimentos de alineamiento multimodal sin infraestructura de gran escala.
+- Demostraciones de ASR/TTS dual: el modo dual genera texto y audio simultáneamente, útil para prototipos de interfaces conversacionales, aunque el WER de 1,5639 lo descarta para transcripción fiable.
 
 ## Benchmarks y rendimiento
 
 Resultados de texto y razonamiento (`lm-eval==0.4.13`):
 
-| Modelo | Parámetros | ARC-Easy (acc_norm) | HellaSwag (acc_norm) | PIQA (acc_norm) | LAMBADA Acc | WikiText PPL |
+| Modelo | Params | ARC-Easy (acc_norm) | HellaSwag (acc_norm) | PIQA (acc_norm) | LAMBADA Acc | WikiText PPL |
 |---|---:|---:|---:|---:|---:|---:|
-| Torus 0.1 (Base) | 128,6M | 43,06 % | 28,68 % | 59,58 % | 17,87 % | 71,52 |
-| GPT-2 Small | 124,4M | 39,90 % | 31,23 % | 62,73 % | 30,80 % | 37,79 |
-| Torus 0.2 (Base) | 360,4M | 52,74 % | 39,37 % | 66,76 % | 30,45 % | 35,18 |
-| Torus 0.3 (SFT) | 500,4M | 38,22 % | 29,36 % | 58,11 % | 33,94 % | 47,74 |
-| Torus 0.4 (Quad-Modal) | 495,9M | 44,44 % | 36,09 % | 59,96 % | 15,51 % | 161,88 |
-| Pythia-410M @ step4000 | 405,3M | 38,76 % | 29,19 % | 60,77 % | 28,55 % | 39,92 |
-| GPT-2 Medium | 354,8M | 43,35 % | 39,32 % | 66,16 % | 41,45 % | 27,07 |
-| OPT-350M | 331,2M | 40,28 % | 36,83 % | 64,04 % | 46,75 % | 25,48 |
+| Torus 0.1 (Base) | 128,6M | 43,06% | 28,68% | 59,58% | 17,87% | 71,52 |
+| GPT-2 Small | 124,4M | 39,90% | 31,23% | 62,73% | 30,80% | 37,79 |
+| Torus 0.2 (Base) | 360,4M | 52,74% | 39,37% | 66,76% | 30,45% | 35,18 |
+| Torus 0.3 (SFT) | 500,4M | 38,22% | 29,36% | 58,11% | 33,94% | 47,74 |
+| Torus 0.4 (Quad-Modal) | 495,9M | 44,44% | 36,09% | 59,96% | 15,51% | 161,88 |
+| Pythia-410M @ step4000 | 405,3M | 38,76% | 29,19% | 60,77% | 28,55% | 39,92 |
+| GPT-2 Medium | 354,8M | 43,35% | 39,32% | 66,16% | 41,45% | 27,07 |
+| OPT-350M | 331,2M | 40,28% | 36,83% | 64,04% | 46,75% | 25,48 |
 
-El propio autor señala que la etapa 2, entrenada solo con pares multimodal prompt→respuesta enmascarados y tokens de audio discretos, mejoró ARC-Easy y HellaSwag respecto a Torus 0.3 pero degradó WikiText y LAMBADA.
+El propio autor señala que la etapa 2, entrenada solo con pares multimodales enmascarados prompt→respuesta y tokens de audio discretos sin continuación de documento, mejoró ARC-Easy y HellaSwag respecto a Torus 0.3 pero degradó WikiText y LAMBADA.
 
 Benchmarks multimodales (splits no vistos):
 
-| Tarea | Métrica | Resultado |
+| Tarea | Conjunto | Resultado |
 |---|---|---|
-| Detección visual SoM (COCO val, 60 imágenes) | Tasa de parseo de cajas / IoU medio mejor / Recall@0.5 | 100,0 % / 0,2591 / 15,48 % |
-| Document / Chart QA (`the_cauldron/chartqa`, 60 páginas) | Exactitud relajada | 15,0 % |
-| Audio TTS y Dual (LibriSpeech test-clean, 30 clips) | Tokens SNAC / RMS | 195-228 / 0,0505-0,0540 (Dual), 0,0114 (TTS) |
-| ASR (LibriSpeech test-clean, 30 clips) | WER medio | 1,5639 |
+| Detección visual SoM | COCO val, 60 imágenes | 100,0% tasa de parseo de cajas; IoU medio mejor 0,2591; Recall@0,5 15,48% |
+| Documento / Chart QA | the_cauldron/chartqa, 60 páginas | 15,0% exactitud relajada; exportación a PDF/DOCX/CSV verificada |
+| TTS y modo dual | LibriSpeech test-clean, 30 clips | Waveforms reales de 24 kHz no silenciosas (195–228 tokens SNAC; RMS 0,0505–0,0540 dual, 0,0114 TTS) |
+| ASR | LibriSpeech test-clean, 30 clips | WER medio 1,5639 |
 
-Telemetría de sistemas (MI300X, `batch_size=1`):
+Telemetría de sistemas y salida temprana (MI300X, `batch_size = 1`):
 
 | Modo | Velocidad | Potencia media | Energía / 1M tokens | Tasa de salida temprana |
 |---|---:|---:|---:|---:|
-| Torus 0.4 (20 capas completas) | 112,5 tok/s | 266,7 W | 2.370,2 kJ | 0,0 % |
-| Torus 0.4 (salida temprana ≥ 0,35) | 122,5 tok/s | 259,9 W | 2.122,3 kJ (-10,5 %) | 25,78 % |
+| Torus 0.4 (20 capas completas) | 112,5 tok/s | 266,7 W | 2.370,2 kJ | 0,0% |
+| Torus 0.4 (salida temprana ≥ 0,35) | 122,5 tok/s | 259,9 W | 2.122,3 kJ (-10,5%) | 25,78% |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos en BF16 ocupan ~1,03 GB; con activaciones y el códec de audio, el consumo es muy reducido y cabe holgadamente en cualquier GPU de consumo con más de 4 GB de VRAM.
-- GPU recomendadas: el entrenamiento se hizo en AMD MI300X; para inferencia basta con una RTX 3060 o superior, aunque también puede ejecutarse en CPU en float32.
-- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4090 o similares.
-- Opciones de despliegue: el autor proporciona código PyTorch propio (`models.torus_04.Torus04LM` con `safetensors.torch.load_model` y `tiktoken`). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 112,5 tok/s en modo completo y 122,5 tok/s con salida temprana (batch 1, MI300X); no hay datos para GPU de consumo.
+- VRAM estimada para inferencia: ~1 GB en BF16 para los pesos (el repo ocupa 1,0 GB); el códec de audio se ejecuta en `float32` según el ejemplo de carga, lo que añade algo de memoria. No se publica una cifra oficial de VRAM pico.
+- GPU recomendadas: el entrenamiento y la telemetría se hicieron en AMD MI300X; el código soporta CUDA (`torch.cuda.is_available()`) y CPU como alternativa.
+- Cabe en GPU de consumo: con ~1 GB en BF16 es compatible con tarjetas de 8 GB o inferiores (RTX 3060, RTX 4060, etc.), y en CPU en `float32`.
+- Opciones de despliegue: el ejemplo oficial usa `safetensors.torch.load_model` con el módulo `models.torus_04` y `tiktoken` (encoding `gpt2`); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 112,5 tok/s en modo completo y 122,5 tok/s con salida temprana en MI300X a `batch_size = 1`; consumo de 266,7 W y 259,9 W respectivamente.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Modalidades | Rendimiento destacado |
+| Modelo | Params | Contexto | Rendimiento texto (referencia) | Licencia | Disponibilidad |
 |---|---:|---:|---|---|---|
-| Torus 0.4 | 495,9M | 1024 | Apache 2.0 | Texto, visión, audio, documentos | ARC-Easy 44,44 %, HellaSwag 36,09 %, WikiText PPL 161,88 |
-| GPT-2 Medium | 354,8M | 1024 | MIT | Texto | ARC-Easy 43,35 %, HellaSwag 39,32 %, WikiText PPL 27,07 |
-| OPT-350M | 331,2M | 2048 | Apache 2.0 | Texto | ARC-Easy 40,28 %, HellaSwag 36,83 %, WikiText PPL 25,48 |
-| Pythia-410M | 405,3M | 2048 | Apache 2.0 | Texto | ARC-Easy 38,76 %, HellaSwag 29,19 %, WikiText PPL 39,92 |
+| Torus 0.4 | 495,9M | 1024 | ARC-Easy 44,44%; HellaSwag 36,09%; WikiText PPL 161,88 | Apache-2.0 | Hugging Face (Xerv-AI/Torus-0.4) |
+| Torus 0.2 (Base) | 360,4M | 1024 | ARC-Easy 52,74%; HellaSwag 39,37%; WikiText PPL 35,18 | No disponible | Hugging Face (mismo autor) |
+| GPT-2 Medium | 354,8M | 1024 | ARC-Easy 43,35%; HellaSwag 39,32%; WikiText PPL 27,07 | No disponible en la información | Ampliamente disponible |
+| OPT-350M | 331,2M | 2048 | ARC-Easy 40,28%; HellaSwag 36,83%; WikiText PPL 25,48 | No disponible en la información | Ampliamente disponible |
 
-Frente a los modelos de texto comparables, Torus 0.4 ofrece multimodalidad (visión, audio, documentos) en un tamaño similar, pero con un rendimiento de lenguaje claramente inferior en LAMBADA y WikiText. No se dispone de comparativas con otros modelos multimodales de tamaño equivalente en la información proporcionada.
+La comparativa se limita a métricas de texto porque no se han publicado resultados multimodales de los modelos alternativos en la información disponible. Torus 0.4 es el único de la tabla con capacidades de visión, documento y audio integradas, pero su perplejidad en WikiText (161,88) es muy superior a la de GPT-2 Medium (27,07) y OPT-350M (25,48).
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos; al estar entrenado solo en inglés y con datasets como Alpaca, hereda los sesgos de esas fuentes.
-- Riesgo de alucinación: elevado en generación de lenguaje libre (WikiText PPL 161,88 y LAMBADA 15,51 %), y en ASR el modelo produce inglés fluido en lugar de transcripción literal (WER 1,5639).
-- Limitaciones de contexto e idioma: contexto de solo 1024 tokens, insuficiente para documentos largos o conversaciones extensas; únicamente inglés.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo es de investigación y no se han publicado evaluaciones de seguridad ni de robustez en producción.
-- Caveats para producción: la detección visual tiene un Recall@0.5 de solo 15,48 % y el Document QA un 15,0 % de exactitud relajada; el modelo no sintetiza imágenes nuevas (solo anota sobre la entrada); no hay soporte documentado de tool calling ni de agentes; el código de inferencia es propio del autor y no está integrado en frameworks estándar de despliegue.
+- Calidad de texto degradada: WikiText PPL de 161,88 y LAMBADA Acc de 15,51%, peores que Torus 0.2 y Torus 0.3, según reconoce el propio autor.
+- ASR poco fiable: WER medio de 1,5639 en LibriSpeech test-clean; el modelo produce inglés fluido en lugar de transcripción literal.
+- Detección visual de baja precisión: Recall@0,5 del 15,48% e IoU medio de 0,2591 en COCO val con solo 60 imágenes evaluadas.
+- QA documental limitado: 15,0% de exactitud relajada en chartqa no visto, con 60 páginas evaluadas.
+- Contexto muy corto: 1024 tokens, insuficiente para documentos largos o conversaciones multi-turno extensas.
+- Solo inglés: no hay soporte multilingüe declarado.
+- No sintetiza imágenes: `annotate_image()` solo dibuja cajas sobre la imagen de entrada.
+- Sin tool calling, function calling ni capacidades de agente documentadas.
+- Modelo de investigación ("Edge Preview") con 68 descargas y 0 likes en el Hub; no hay evidencia de uso en producción.
+- Licencia Apache-2.0: permite uso comercial, pero el modelo se distribuye como preview de investigación y sin garantías de calidad.
+- Riesgo de alucinación no cuantificado en la información disponible; las métricas de QA documental y ASR sugieren baja fidelidad factual.
+- El código de inferencia requiere el módulo `models.torus_04` y dependencias específicas (`tiktoken`, `soundfile`, `safetensors`, `PIL`), no incluidas en un formato estándar de despliegue.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xerv-AI/Torus-0.4
-- Codificador visual SigLIP: `google/siglip-base-patch16-384` (no se proporciona URL directa en la información disponible)
-- Códec de audio SNAC: `hubertsiuzdak/snac_24khz` (no se proporciona URL directa en la información disponible)
-- Datasets citados: `detection-datasets/coco`, `HuggingFaceM4/the_cauldron`, `openslr/librispeech_asr`, `yahma/alpaca-cleaned` (no se proporcionan URLs directas en la información disponible)
-- Paper, blog, repositorio y demo: no disponible
+- Encoder visual: https://huggingface.co/google/siglip-base-patch16-384
+- Códec de audio: https://huggingface.co/hubertsiuzdak/snac_24khz
+- Datasets citados: https://huggingface.co/datasets/detection-datasets/coco, https://huggingface.co/datasets/HuggingFaceM4/the_cauldron, https://huggingface.co/datasets/openslr/librispeech_asr, https://huggingface.co/datasets/yahma/alpaca-cleaned
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información proporcionada.

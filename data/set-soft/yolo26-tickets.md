@@ -2,85 +2,88 @@
 
 ## Resumen
 
-`set-soft/yolo26-tickets` es un repositorio publicado en Hugging Face por el usuario set-soft bajo licencia AGPL-3.0. Por su identificador, el repositorio parece estar orientado a la deteccion de objetos sobre imagenes de tickets o recibos mediante una variante de la familia YOLO, presumiblemente una version denominada "yolo26". No obstante, la model card asociada no contiene mas que la declaracion de licencia, sin descripcion del modelo, arquitectura, entrenamiento ni capacidades.
+`set-soft/yolo26-tickets` es un modelo de segmentación de instancias de una sola clase, obtenido por ajuste fino (*fine-tuning*) de Ultralytics YOLO26s-seg, que localiza tickets y recibos de compra en fotografías y devuelve su contorno como polígono. Lo publica el usuario `set-soft` en Hugging Face y está pensado como primera etapa de una cadena de procesamiento documental: detectar el ticket, recortarlo, corregir la perspectiva y, por último, extraer el texto con OCR.
 
-El repositorio registra cero descargas y cero likes en el momento de la consulta, y fue creado y actualizado el 18 de diciembre de 2026. No se ha publicado informacion sobre parametros, contexto, idiomas soportados, formato de pesos ni resultados de evaluacion. Toda la ficha se limita, por tanto, a los datos verificables del repositorio y a las advertencias derivadas de la ausencia de documentacion.
+El modelo trabaja con imágenes de 640 px de entrada, una única clase (`receipt`) y pesos en formato `.pt` de Ultralytics. Se entrenó sobre el conjunto ReceiptExtractorIS de Roboflow Universe (7.758 imágenes de entrenamiento, 1.291 de validación y 431 de test tras eliminar algunas etiquetas con bounding boxes en lugar de polígonos) durante 60 épocas con paciencia 15, lote 16, sobre una única NVIDIA RTX 3060 y Ultralytics 8.4.244.
 
-La relevancia actual del modelo es muy limitada desde el punto de vista de evaluacion tecnica: sin model card, sin benchmarks y sin pipeline declarado, no es posible determinar su rendimiento ni su idoneidad para produccion. Se recomienda tratar el repositorio como un artefacto experimental o de uso interno del autor hasta que se publique documentacion adicional.
+Su relevancia es práctica: resuelve un paso concreto y bien delimitado de los pipelines de digitalización de gastos y facturas, con métricas publicadas sobre el split de test del propio dataset (Mask mAP50 de 0,935 y Mask mAP50-95 de 0,876) y una licencia AGPL-3.0 que condiciona su uso comercial cerrado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el identificador sugiere familia YOLO, sin confirmar) |
+| Arquitectura | YOLO26s-seg (Ultralytics), red de detección y segmentación de instancias en una etapa |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión; entrada de imagen de 640 px) |
+| Tipos de cuantizacion | no disponible (pesos `.pt` de Ultralytics; no se documentan variantes cuantizadas) |
+| Idiomas soportados | no aplica (modelo de imagen; no procesa texto) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | `.pt` (Ultralytics), fichero `yolo26-tickets.pt` |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. El nombre del repositorio, `yolo26-tickets`, sugiere que podria tratarse de un modelo de deteccion de objetos de la familia YOLO aplicado a tickets o recibos, pero esta inferencia no esta confirmada por ninguna fuente oficial asociada al repositorio.
+El modelo parte de `yolo26s-seg.pt`, la variante *small* de segmentación de instancias de la familia YOLO26 de Ultralytics, y se ajusta con la API de segmentación de Ultralytics (`yolo segment train`) con `imgsz=640`, `epochs=60`, `patience=15`, `batch=16`, `workers=4` y `device=0`. No se documenta en la información disponible el número total de parámetros ni detalles internos de la arquitectura (backbone, neck, cabezas de máscara) más allá de la referencia a YOLO26s-seg.
 
-Tampoco se dispone de datos sobre el conjunto de entrenamiento, el numero de tokens o imagenes utilizadas, la composicion del dataset, ni sobre si se aplicaron tecnicas de ajuste fino supervisado, RLHF o DPO. No hay informacion sobre innovaciones tecnicas como decodificacion especulativa, atencion lineal u otros mecanismos.
+Los datos de entrenamiento proceden del dataset ReceiptExtractorIS de Ilai K en Roboflow Universe (versión 1, licencia CC BY 4.0), con 7.758 imágenes de entrenamiento, 1.295 de validación y 431 de test publicadas originalmente; las imágenes de entrenamiento ya venían aumentadas por el autor del dataset. El ajuste realizado por `set-soft` consistió en eliminar algunas imágenes cuyas etiquetas eran bounding boxes en lugar de polígonos, porque el entrenamiento de segmentación de Ultralytics no admite tipos de etiqueta mezclados, lo que dejó 1.291 imágenes de validación y mantuvo el conjunto de test sin cambios. No se indica en la información disponible si hubo entrenamiento adicional con RLHF, DPO u otras técnicas de alineación, algo que no aplica a un modelo de visión de este tipo.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la model card.
-- No hay informacion sobre generacion de texto, razonamiento, codigo, matematicas o vision.
-- No hay informacion sobre soporte de tool calling o function calling.
-- No hay informacion sobre soporte de agentes o razonamiento multi-paso.
-- No hay informacion sobre capacidades multilingues.
-- No hay informacion sobre modos especiales como thinking mode, vision o audio.
-- El identificador del repositorio sugiere una posible tarea de deteccion de objetos sobre tickets, sin confirmar.
+- Segmentación de instancias de una sola clase (`receipt`) sobre fotografías: devuelve máscaras y polígonos en coordenadas de píxel de la imagen original cuando se usa `retina_masks=True`.
+- Detección de múltiples tickets en una misma imagen: cada ticket presente genera su propia detección.
+- Salida compatible con la API de Ultralytics (`model.predict(...)`), con acceso a `res.masks.xy`, `res.boxes.conf` y el resto de campos estándar.
+- No realiza OCR ni lectura de texto: el modelo solo localiza y delimita el ticket.
+- No dispone de soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingües, por su naturaleza de modelo de visión.
+- No se documentan capacidades de visión más allá de la segmentación de tickets (no hay clasificación de tipo de documento ni detección de texto).
 
 ## Casos de uso
 
-- Procesamiento de tickets o recibos: si el modelo confirma ser un detector YOLO entrenado sobre tickets, podria emplearse para localizar campos relevantes (importe total, fecha, numero de ticket) en imagenes de recibos dentro de un pipeline de digitalizacion documental. La ausencia de documentacion impide confirmar esta aplicacion.
-- Automatizacion de contabilidad: un detector de tickets podria integrarse en flujos de extraccion de gastos para pequenas y medianas empresas, siempre que se validen previamente su precision y su licencia.
-- Digitalizacion de archivos historicos: el modelo podria aplicarse a la localizacion de documentos de tipo ticket en lotes escaneados, aunque no hay evidencia publicada de su rendimiento en este escenario.
-- Clasificacion previa en pipelines OCR: un detector de tickets podria actuar como etapa de preprocesado para recortar regiones de interes antes de pasar las imagenes a un motor OCR. No hay datos que respalden esta integracion.
-- Investigacion sobre deteccion de documentos: el repositorio podria servir como referencia para experimentos academicos sobre deteccion de campos en documentos financieros, dado que la licencia AGPL-3.0 permite uso academico con las obligaciones correspondientes.
-- Evaluacion comparativa de modelos YOLO: el repositorio podria utilizarse como punto de partida para comparar variantes de la familia YOLO en tareas de deteccion documental, aunque sin model card ni benchmarks la comparacion carece de base solida.
+- Digitalización de gastos en aplicaciones móviles: el modelo localiza el ticket en una foto tomada con el teléfono y devuelve su polígono; a partir de ahí se recorta, se corrige la perspectiva y se pasa a OCR para extraer importe, fecha y comercio.
+- Automatización de contabilidad y notas de gastos: en un pipeline de subida de facturas, el modelo actúa como filtro y localizador previo, de modo que el OCR solo procesa la región del ticket y no la foto completa, reduciendo errores y coste de cómputo.
+- Procesamiento por lotes de archivos de tickets: con `retina_masks=True` y umbral de confianza ajustado (por ejemplo 0,25), se puede procesar un lote de fotos para quedarse con la mejor detección por imagen, útil en digitalizaciones masivas de archivos físicos.
+- Preprocesado para sistemas de OCR existentes: integrar el modelo como etapa de detección antes de un motor OCR (Tesseract, PaddleOCR, etc.) para mejorar la tasa de acierto en fotos con fondo complejo o tickets girados, aplicando rotaciones de 0°, 90°, 270° y 180° y eligiendo la orientación con mejor resultado posterior.
+- Verificación de calidad en capturas de tickets: usar la máscara devuelta para comprobar que el ticket está completo y no recortado antes de aceptar la imagen en un flujo de reembolso o justificación de gastos.
+- Investigación y prototipado en visión por computador: como ejemplo reproducible de ajuste fino de YOLO26s-seg sobre un dataset público de Roboflow, útil para comparar estrategias de segmentación documental o para construir variantes con más clases (facturas, albaranes, etiquetas).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados publicados por el autor sobre el dataset ReceiptExtractorIS:
+
+| Split | Imagenes | Instancias | Box P | Box R | Box mAP50 | Box mAP50-95 | Mask P | Mask R | Mask mAP50 | Mask mAP50-95 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Validación | 1291 | 1788 | 0,979 | 0,891 | 0,950 | 0,901 | 0,980 | 0,893 | 0,940 | 0,891 |
+| Test | 431 | 594 | 0,984 | 0,874 | 0,953 | 0,894 | 0,980 | 0,870 | 0,935 | 0,876 |
+
+No se han publicado resultados de benchmarks comparativos con otros modelos en la información disponible. El autor indica que en pruebas informales con algunas fotos de tickets de supermercado el modelo funcionó bien, pero no se ha medido sobre un conjunto etiquetado de esas características.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
-- Al no conocerse el formato de pesos ni el tamano del modelo, no es posible estimar requisitos de memoria ni de computo.
+- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño de la variante *small* de YOLO26 a 640 px, el modelo es ligero y cabe holgadamente en GPU de consumo, aunque no se publican cifras concretas.
+- GPU recomendadas: el entrenamiento se realizó en una NVIDIA RTX 3060, por lo que una GPU de gama media de consumo es suficiente tanto para entrenar como para inferir.
+- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060 o superiores; no se documentan requisitos mínimos exactos.
+- Opciones de despliegue: la librería `ultralytics` es la vía principal (`YOLO(path).predict(...)`); también es posible exportar los pesos a otros formatos soportados por Ultralytics (ONNX, TensorRT, etc.), aunque no se documenta en la información disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion suficiente para identificar modelos comparables. El identificador sugiere una variante de la familia YOLO, pero sin datos de parametros, contexto, rendimiento ni formato de pesos no es posible establecer una comparativa rigurosa con alternativas como YOLOv8, YOLOv9, YOLOv10 o YOLO11.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| set-soft/yolo26-tickets | no disponible | no disponible | no disponible | AGPL-3.0 | Hugging Face |
-| Alternativas YOLO | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se han publicado comparativas con modelos alternativos en la información disponible. Como referencia estructural, el modelo es un ajuste fino de Ultralytics YOLO26s-seg; no se dispone de datos de otros detectores o segmentadores de tickets (por ejemplo, variantes basadas en YOLOv8-seg o en modelos de segmentación de documentos) para comparar parámetros, contexto, rendimiento o licencia.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay descripcion de arquitectura, entrenamiento, datos ni capacidades.
-- Sin benchmarks publicados: no es posible evaluar la precision, el recall ni la robustez del modelo.
-- Sin informacion sobre sesgos: no se conocen los sesgos potenciales derivados del dataset de entrenamiento.
-- Riesgo de alucinacion o falsos positivos: en tareas de deteccion de objetos, la ausencia de evaluacion impide estimar la tasa de errores.
-- Sin informacion sobre idiomas ni sobre el dominio de aplicacion real.
-- La licencia AGPL-3.0 impone obligaciones de copyleft: cualquier uso en red o distribucion derivada requiere publicar el codigo fuente correspondiente, lo que puede ser restrictivo para uso comercial propietario.
-- Cero descargas y cero likes: no hay evidencia de uso comunitario ni de validacion externa.
-- No se ha declarado pipeline en Hugging Face, lo que dificulta la integracion automatica con herramientas estandar.
-- Se recomienda no utilizar el modelo en produccion sin una evaluacion independiente y sin documentacion adicional del autor.
+- Recall de aproximadamente 0,87–0,89: alrededor de uno de cada ocho tickets etiquetados no se detecta con la confianza por defecto, incluyendo tickets parcialmente visibles o solapados. Bajar `conf` (por ejemplo a 0,25) ayuda si solo se necesita la mejor detección por foto.
+- La orientación importa: el modelo puede fallar o devolver solo parte del ticket cuando la foto está rotada; se recomienda probar 0°, 90°, 270° y 180° y quedarse con la orientación cuyo resultado posterior (por ejemplo el OCR) sea mejor.
+- Tickets curvados: para tickets con forma de barril, el contorno a partir de cuatro esquinas puede cortar texto en el centro; conviene encerrar el polígono completo de la máscara con un pequeño margen.
+- Dominio: las imágenes de entrenamiento mezclan fuentes del dataset y muchas parecen escaneos o fotos limpias; tickets sobre fondos muy similares (papel blanco sobre mesa blanca) o muy arrugados pueden ser más difíciles.
+- Una sola clase: una foto con varios tickets devuelve varias detecciones, sin distinción entre tipos de documento.
+- Licencia AGPL-3.0: al ser un derivado de pesos de Ultralytics YOLO26, Ultralytics establece que los modelos entrenados con su código son AGPL-3.0 por defecto; el uso en productos cerrados o comerciales exige cumplir la AGPL-3.0 o disponer de una Ultralytics Enterprise License.
+- No se documentan sesgos específicos ni tasas de alucinación (no aplica a un modelo de segmentación), pero sí la limitación de dominio y de orientación descrita.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/set-soft/yolo26-tickets
-- No se han encontrado otros enlaces relevantes (papers, blogs, repositorios o demos) en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/set-soft/yolo26-tickets
+- Documentación de Ultralytics YOLO26: https://docs.ultralytics.com/models/yolo26/
+- Dataset ReceiptExtractorIS (Roboflow Universe, v1): https://universe.roboflow.com/ilai-k-pp5lo/receiptextractoris/dataset/1
+- Perfil del autor del dataset en Roboflow Universe: https://universe.roboflow.com/ilai-k-pp5lo
+- Roboflow Universe: https://universe.roboflow.com/
+- Licencia CC BY 4.0 del dataset: https://creativecommons.org/licenses/by/4.0/deed.en
+- Licencia Enterprise de Ultralytics: https://www.ultralytics.com/license

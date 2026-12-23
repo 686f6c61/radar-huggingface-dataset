@@ -2,94 +2,85 @@
 
 ## Resumen
 
-Inkling2-Mini-MoE-N8 es una distribucion cuantizada del modelo multimodal Inkling 2 Mini de Thinking Machines Lab, publicada por mavis-ai para su motor de inferencia local R.E.V.I.S. sobre Apple silicon. Se trata de un derivado sin entrenamiento (data-free) que preserva byte a byte los expertos enrutados del release original (NVFP4 en las capas 0-19 y MXFP8 en las 20-23) y recodifica a 8 bits afines (grupo 64) la parte densa que el modelo base almacena en BF16. El paquete incluye ademas DSpark-Q8, un drafter de decodificacion especulativa de 0,36 GB.
+Inkling2-Mini-MoE-N8 es una derivada cuantizada del modelo multimodal Inkling 2 Mini de Thinking Machines Lab, publicada por mavis-ai. Se trata de una cuantizacion sin datos (data-free) en formato N8: la parte densa del modelo original, almacenada en BF16, se codifica en 8 bits afines con grupos de 64, mientras que los expertos enrutados se conservan byte a byte en sus contenedores originales NVFP4 (capas 0-19) y MXFP8 (capas 20-23).
 
-El modelo base es un transformer de mezcla de expertos (MoE) multimodal con 24 capas (20 locales con ventana deslizante de 1024 tokens y 4 globales), un nucleo con bucle ejecutado 3 pasadas, tamano oculto 2304, 128 expertos enrutados con 8 activos por token, vocabulario de 201024 tokens y contexto de 1048576 tokens. Los pesos suman 28.039.301.160 parametros y el repositorio ocupa 18,4 GB (18,03 GB decimales, 16,8 GiB).
+El modelo base es un MoE multimodal de 24 capas (20 locales con ventana deslizante de 1024 tokens y 4 globales), con un nucleo en bucle ejecutado 3 veces, tamano oculto de 2304, 128 expertos enrutados con 8 activos por token, vocabulario de 201024 y una longitud de contexto de 1048576 tokens. Acepta texto e imagenes como entrada.
 
-Su relevancia es doble: por un lado demuestra una ruta de cuantizacion sin calibracion sobre un MoE multimodal de contexto muy largo; por otro, esta empaquetado para un motor concreto (formato `qelvari-inkling2-pack`), lo que limita su portabilidad fuera de R.E.V.I.S. v1.3.4 o superior.
+Su relevancia radica en que no existe una version de precision completa de Inkling 2 Mini: esta build reduce el peso total a 18,03 GB e incluye un drafter de decodificacion especulativa (DSpark-Q8, 0,36 GB), todo empaquetado para el motor de inferencia Q.E.L.V.A.R.I. de R.E.V.I.S., un sistema operativo cognitivo local para Mac con Apple Silicon.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (20 capas locales con sliding window de 1024 + 4 globales, nucleo con bucle de 3 pasadas, hidden size 2304) |
-| Parametros totales | 28.039.301.160 |
-| Parametros activos | 8 expertos enrutados de 128 por token (numero de parametros activos no disponible) |
+| Arquitectura | Mixture-of-Experts multimodal con capas locales (ventana deslizante de 1024 tokens) y globales, y nucleo en bucle (3 pasadas) |
+| Parametros totales | no disponible (el recuento de parametros no esta verificado) |
+| Parametros activos | 8 expertos activos por token de 128 enrutados (no se indica el numero total de parametros activos) |
 | Longitud de contexto | 1048576 tokens |
-| Tipos de cuantizacion | Densa: 8-bit affine grupo 64; expertos enrutados: NVFP4 (capas 0-19) y MXFP8 (capas 20-23); router, normas y torre de vision en BF16/F32 |
+| Tipos de cuantizacion | 8-bit affine (grupo 64) en la parte densa; expertos enrutados en NVFP4 (capas 0-19) y MXFP8 (capas 20-23); drafter DSpark-Q8 en 8-bit affine |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (layout `qelvari-inkling2-pack`), mas drafter DSpark-Q8 en 8-bit affine g64 |
-| Vocabulario | 201024 tokens |
-| Modalidades de entrada | texto e imagenes |
-| Cache KV en runtime | 8 bits |
-| Drafter incluido | DSpark-Q8 (0,36 GB) |
+| Formato de pesos | safetensors, empaquetado para Q.E.L.V.A.R.I. (formato `qelvari-inkling2-pack`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base combina atencion local con ventana deslizante de 1024 tokens en 20 de sus 24 capas y atencion global en las 4 restantes, lo que permite sostener un contexto de 1048576 tokens con un coste de atencion contenido. El nucleo esta configurado como bucle (`loop_config`) que se ejecuta 3 pasadas, y la capa MoE enruta cada token a 8 de sus 128 expertos. Incorpora ademas sumideros por cabeza (per-head sinks), convoluciones cortas en las capas globales y controladores de bucle (down/forget/gain). La torre de vision se mantiene intacta en BF16.
+El modelo base Inkling 2 Mini es un transformer MoE multimodal con 24 capas: 20 locales que emplean una ventana deslizante de 1024 tokens y 4 globales. El nucleo se ejecuta en bucle 3 pasadas segun `loop_config`. La dimension oculta es de 2304, con 128 expertos enrutados y 8 activos por token, y un vocabulario de 201024 tokens. El modelo procesa texto e imagenes.
 
-No se ha aplicado ningun entrenamiento ni ajuste fino en esta distribucion: es exclusivamente una recodificacion de pesos. La parte densa (322 tensores: proyecciones q/k/v/o y puerta de salida, estados relativos `wr_du`, sumideros y taps convolucionales, controladores de bucle, embedding y cabeza de salida) se cuantiza a 8 bits afines con grupo 64, reajustando escala y sesgo por minimos cuadrados sin conjunto de calibracion. Los expertos enrutados conservan exactamente los bytes del release original. El paquete incluye DSpark, un drafter de bloques para decodificacion especulativa.
+Esta build N8 no aplica ningun tipo de entrenamiento ni ajuste fino: es una cuantizacion data-free de la revision `ed40e7da625f594fc9c4990f5f66be24873c22d7` del modelo oficial. La parte densa (322 tensores: proyecciones de atencion q/k/v/o y output gate, estados relativos `wr_du`, sinks por cabeza, taps convolucionales de capas globales, controladores del bucle, embedding de tokens y cabeza de salida) se codifica en 8-bit affine con grupo 64, reajustando escala y sesgo por minimos cuadrados. Los expertos enrutados, el router, las tablas de logits relativos, las convoluciones cortas, las normas, las escalas de clip, las consultas F32 de profundidad y las torres de vision se mantienen tal cual se distribuyen. La build incluye un drafter de decodificacion especulativa DSpark-Q8 de 0,36 GB.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multimodal: acepta texto e imagenes como entrada (pipeline `image-text-to-text`).
-- Comprension de imagenes integrada mediante torre de vision mantenida en BF16.
-- Contexto muy largo: hasta 1048576 tokens, adecuado para documentos extensos o historiales conversacionales largos.
-- Razonamiento multi-paso y flujos agenticos, segun el diseno del modelo base.
-- Decodificacion especulativa nativa mediante el drafter DSpark incluido en el paquete.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Modo de razonamiento explicito (etiquetas think): no disponible en la informacion proporcionada.
+- Generacion de texto conversacional en pipeline image-text-to-text.
+- Comprension de imagenes y texto combinados (torre de vision en BF16).
+- Razonamiento multi-paso y modo de pensamiento, segun la etiqueta `base_model:thinkingmachines/Inkling-2-Mini` y la plantilla de chat.
+- Decodificacion especulativa mediante el drafter DSpark-Q8 incluido.
+- Contexto muy largo: hasta 1048576 tokens.
+- Soporte de agentes y sistemas multiagente a traves del ecosistema R.E.V.I.S.
+- Capacidades multilingues: no disponible (los idiomas no estan declarados).
 
 ## Casos de uso
 
-- Analisis de documentos extensos con imagenes: gracias a su contexto de 1048576 tokens y a la torre de vision, puede procesar informes con graficos, tablas escaneadas y texto largo en una sola pasada sin troceado.
-- Asistentes locales en Mac: el empaquetado para R.E.V.I.S. y el tamano de 18,03 GB lo orientan a despliegues 100% locales en Apple silicon, utiles cuando no se permite enviar datos a la nube.
-- Agentes multi-paso sobre Mac: la decodificacion especulativa con DSpark reduce la latencia por token, lo que favorece bucles agenticos con muchas llamadas cortas.
-- Revision de capturas y diagramas tecnicos: la entrada image-text-to-text permite extraer y razonar sobre contenido visual en flujos de documentacion o soporte.
-- Procesamiento de historiales conversacionales largos: el contexto de un millon de tokens permite mantener sesiones prolongadas sin resumen intermedio.
-- Prototipado de investigacion sobre cuantizacion de MoE: el paquete documenta politica de cuantizacion, manifiesto de tensores y sumas SHA-256, lo que facilita reproducir y auditar el proceso.
-- Inferencia con memoria ajustada: la cache KV en 8 bits y la codificacion densa reducen el consumo frente al modelo base en BF16.
+- Asistente local en Mac con Apple Silicon: el modelo esta empaquetado para el motor Q.E.L.V.A.R.I. de R.E.V.I.S. v1.3.4 o superior, lo que permite ejecutar un MoE multimodal de contexto largo de forma 100 % local sin conexion a la nube.
+- Analisis de documentos extensos con imagenes: gracias a los 1048576 tokens de contexto y a la torre de vision, se pueden procesar informes con tablas, graficos y texto en una sola pasada.
+- Agentes multi-paso orquestados: R.E.V.I.S. esta disenado para IA multiagente, y el modelo puede actuar como cerebro de planificacion con contexto persistente largo.
+- Generacion de codigo asistida con imagenes: al aceptar entradas de imagen y texto, puede interpretar capturas de pantalla o diagramas para generar codigo o explicaciones tecnicas.
+- Prototipado de investigacion en cuantizacion: la build documenta el manifiesto de cuantizacion (`dense_affine_manifest.json`, `quantization_policy.json`) y sirve como referencia reproducible de cuantizacion data-free sobre un MoE con expertos NVFP4/MXFP8.
+- Despliegue con memoria reducida: el peso total de 18,03 GB y la cache KV en 8 bits permiten ejecutar el modelo en equipos con memoria unificada de 24-32 GB, algo inviable con la version BF16 de la parte densa.
+- Aceleracion de inferencia con decodificacion especulativa: el drafter DSpark-Q8 incluido permite reducir la latencia en generacion autoregresiva en entornos locales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card senala que no existe un release en precision completa de Inkling 2 Mini, por lo que no hay referencia para medir la perdida de calidad de la cuantizacion.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/unificada estimada: los pesos ocupan 18,03 GB (16,8 GiB); con cache KV en 8 bits y contexto largo, se recomienda al menos 24-32 GB de memoria unificada.
-- Plataforma objetivo: Apple silicon, con el motor R.E.V.I.S. v1.3.4 o superior, que aporta los kernels del formato `qelvari-inkling2-pack`.
-- GPU dedicadas (A100, H100, RTX 4090): no disponible; el layout no es compatible con vLLM, llama.cpp, Ollama ni TGI sin conversion previa.
-- Cabe en GPU de consumo: no confirmado; el formato empaquetado esta pensado para memoria unificada de Mac, no para CUDA.
-- Opciones de despliegue: R.E.V.I.S. v1.3.4+ (unica via soportada segun la model card).
+- VRAM/memoria estimada: 18,03 GB de pesos (16,8 GiB) mas 0,36 GB del drafter, mas cache KV en 8 bits en tiempo de ejecucion; el total depende de la longitud de contexto utilizada.
+- GPU recomendadas: no disponible de forma explicita; el empaquetado esta dirigido a Apple Silicon (memoria unificada).
+- Cabe en GPU de consumo: si, en equipos Apple Silicon con memoria unificada de al menos 24-32 GB; no se especifican modelos de GPU NVIDIA/AMD.
+- Opciones de despliegue: R.E.V.I.S. v1.3.4 o superior con el motor Q.E.L.V.A.R.I. (formato `qelvari-inkling2-pack`); no se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Inkling2-Mini-MoE-N8 (este) | 28,0 B (MoE, 8 de 128 activos) | 1048576 | texto + imagen | Apache 2.0 | safetensors empaquetado para R.E.V.I.S. |
-| Inkling-2-Mini (base) | no disponible | 1048576 | texto + imagen | Apache 2.0 | safetensors BF16 + expertos NVFP4/MXFP8 |
-| Alternativas de mismo tamano | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos de benchmarks ni de otros modelos comparables en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Inkling2-Mini-MoE-N8 (esta build) | no disponible (MoE, 8/128 activos) | 1048576 | Apache 2.0 | Hugging Face, empaquetado para Q.E.L.V.A.R.I. |
+| Inkling 2 Mini (base, Thinking Machines Lab) | no disponible (MoE, 8/128 activos) | 1048576 | Apache 2.0 | Hugging Face, pesos BF16 + expertos NVFP4/MXFP8 |
+| Otros modelos comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Portabilidad restringida: el layout `qelvari-inkling2-pack` solo lo interpreta R.E.V.I.S. v1.3.4 o posterior; no es cargable directamente en vLLM, llama.cpp, Ollama o TGI.
-- Dependencia de plataforma: disenado para Apple silicon; el rendimiento en otras plataformas no esta documentado.
-- Sin calibracion: la cuantizacion densa a 8 bits es data-free y reajusta escalas por minimos cuadrados, lo que puede introducir degradacion no medida al no existir referencia en precision completa.
-- Riesgo de alucinacion: inherente a los modelos generativos; no se documentan evaluaciones de fidelidad.
-- Sesgos: no disponible; la model card no incluye analisis de sesgos.
-- Idiomas: no se especifica la cobertura linguistica.
-- Licencia: Apache 2.0 declarada en el modelo base, aunque el repositorio upstream no incluye un fichero LICENSE separado; conviene verificar antes de uso comercial.
-- Madurez: 22 descargas y 0 likes en el momento de la ficha; es una distribucion reciente y poco validada por la comunidad.
-- El autor declara no tener derechos sobre el modelo subyacente y no haber aplicado entrenamiento alguno.
+- La cuantizacion N8 es data-free: no se uso conjunto de calibracion, por lo que la perdida de calidad frente al modelo base no esta medida ni documentada.
+- Los idiomas soportados no estan declarados; no se puede garantizar cobertura multilingue concreta.
+- La build solo es compatible con R.E.V.I.S. v1.3.4 o superior y su motor Q.E.L.V.A.R.I.; no se garantiza su uso en otros runners de inferencia.
+- El autor de la build (mavis-ai) no reclama la propiedad del modelo; los derechos pertenecen a Thinking Machines Lab y se redistribuye bajo Apache 2.0 segun la model card original (el repositorio upstream no incluye archivo LICENSE separado).
+- Riesgo de alucinacion: no disponible (no se han publicado evaluaciones).
+- Sesgos: no disponible.
+- La cache KV en 8 bits en tiempo de ejecucion puede introducir degradacion adicional en contextos muy largos.
+- El recuento de parametros no esta verificado; no se debe inferir el tamano de los pesos ni la VRAM a partir de el.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mavis-ai/Inkling2-Mini-MoE-N8
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
 - Web oficial de R.E.V.I.S.: https://mavis-ai.co.jp/revis/
-- Cuenta de X de mavis-ai: https://x.com/mavis_ai_jp
+- Perfil en X de mavis-ai: https://x.com/mavis_ai_jp

@@ -2,57 +2,59 @@
 
 ## Resumen
 
-`Mrbizarro/gemma4-12b-ltx25-q4` es la torre de texto (text encoder) que utiliza el modelo de generación de vídeo LTX-2.5 de Lightricks, convertida a MLX y cuantizada a 4 bits para su ejecución local en Apple Silicon. No se trata de un modelo conversacional ni de un LLM de propósito general: es un componente auxiliar que transforma los prompts de texto en embeddings que el motor de difusión de LTX-2.5 consume para generar vídeo con audio. El autor, Mrbizarro, lo publica como parte del ecosistema de la aplicación Phosphene, una app de escritorio para macOS de código abierto orientada a generación de vídeo, imagen, música y voz en local y sin conexión.
+`Mrbizarro/gemma4-12b-ltx25-q4` es el codificador de texto (text encoder) que acompaña a LTX-2.5, el modelo de generación de vídeo de Lightricks. Se trata de una torre Gemma 4 de 12B parámetros afinada por Lightricks (`model_type: gemma4_unified`), convertida a MLX y cuantizada a 4 bits con tamaño de grupo 64 por el proyecto Phosphene, lo que reduce el peso del repositorio a unos 6,7 GB en un único fichero `safetensors`.
 
-El modelo base es un Gemma 4 de 12B (`model_type: gemma4_unified`) afinado por Lightricks específicamente para LTX-2.5. La conversión a MLX y la cuantización a 4 bits con tamaño de grupo 64 reducen el peso a aproximadamente 6,7 GB, lo que permite cargarlo en Macs con memoria unificada moderada. El repositorio contiene un único archivo `safetensors` con los pesos cuantizados, junto con configuración, tokenizer, plantilla de chat y un manifiesto con los hashes SHA-256 de cada archivo.
+El modelo no es un modelo conversacional ni de propósito general: su única función es codificar prompts de texto para el motor de vídeo LTX-2.5 en Apple Silicon. Es relevante porque LTX-2.5 no funciona correctamente con el encoder Gemma 3 que usaba LTX-2.3 (carga, pero codifica los prompts de forma errónea), de modo que este paquete es un requisito para ejecutar LTX-2.5 en local en macOS de forma offline.
 
-Su relevancia es práctica: LTX-2.5 no funciona correctamente con el encoder Gemma 3 que usaba LTX-2.3 (carga, pero codifica los prompts de forma incorrecta), por lo que este paquete es el que permite ejecutar el pipeline completo de vídeo en hardware Apple sin depender de la nube. El modelo está publicado bajo la LTX-2.x Community License Agreement, con restricciones de uso comercial para entidades con ingresos anuales iguales o superiores a 10 millones de dólares.
+La distribución se realiza bajo la LTX-2.x Community License Agreement, con acceso restringido mediante aceptación de licencia en Hugging Face y restricciones comerciales para entidades con ingresos anuales iguales o superiores a 10 millones de dólares.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Gemma 4, `model_type: gemma4_unified`), torre de texto para LTX-2.5 |
-| Parametros totales | 11.907.350.320 (~11,9B) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer Gemma 4 (`gemma4_unified`), torre de codificación de texto; detalles de capas y atención no disponibles |
+| Parametros totales | 12B (según el nombre del repositorio; el recuento de parámetros de Hugging Face no está verificado) |
+| Parametros activos | No aplica (no es MoE según la información disponible) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 4-bit, tamaño de grupo 64 (MLX) |
-| Idiomas soportados | Ingles (`en`) |
-| Licencia | LTX-2.x Community License Agreement (`ltx-2.x-community-license-agreement`) |
-| Formato de pesos | Safetensors (MLX, un unico archivo `model-00001-of-00001.safetensors`) |
+| Tipos de cuantizacion | 4-bit, group size 64 (MLX) |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | LTX-2.x Community License Agreement (`license: other`) |
+| Formato de pesos | `safetensors` (MLX), fichero único `model-00001-of-00001.safetensors`; incluye `config.json`, tokenizer, `chat_template.jinja` y `phosphene_quant_manifest.json` con sha256 |
+| Tamano del repositorio | 6,7 GB |
+| Modelo base | `Lightricks/LTX-2.5` (relación: quantized) |
+| Libreria / runtime | MLX (Apple Silicon, macOS) |
+| Pipeline | `feature-extraction` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer Gemma 4 de 12B, en su variante `gemma4_unified`, afinado por Lightricks como torre de texto del pipeline LTX-2.5. El autor del repositorio no ha entrenado ni modificado los pesos: según el `NOTICE.md` citado en la model card, los cambios se limitan a la conversión de formato (layout MLX) y a la cuantización a 4 bits, sin eliminar componentes ni reentrenar. El proceso se realiza con los scripts `scripts/convert_ltx_mlx.py` y `scripts/quantize_ltx.py` del proyecto Phosphene, y el layout resultante es el que carga el runtime MLX `dgrauet/ltx-2-mlx`.
+La arquitectura corresponde a la torre de texto Gemma 4 de 12B parámetros con `model_type: gemma4_unified`, afinada por Lightricks como componente del sistema LTX-2.5. El proceso aplicado por Phosphene ha sido únicamente de conversión de layout a MLX y cuantización a 4 bits (grupo 64), sin entrenamiento adicional ni eliminación de componentes, tal como se documenta en `NOTICE.md`. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni innovaciones técnicas específicas del encoder más allá de su función como extractor de características para difusión. La cuantización a 4 bits con grupo de 64 es la innovación práctica relevante: reduce el peso a ~6,7 GB manteniendo, según el autor, la calidad suficiente para que LTX-2.5 codifique los prompts correctamente, a diferencia del encoder Gemma 3 de la generación anterior.
+No hay innovaciones técnicas documentadas a nivel de arquitectura interna (atención lineal, decodificación especulativa, etc.) en la información proporcionada. La innovación práctica del paquete es la cuantización 4-bit en MLX que permite ejecutar el encoder junto con el motor de vídeo en memoria unificada de Apple Silicon, incluyendo equipos de 16 GB.
 
 ## Capacidades
 
-- Extracción de características de texto (pipeline `feature-extraction`): convierte prompts en embeddings para el motor de difusión LTX-2.5.
-- Codificación de prompts para generación de vídeo texto-a-vídeo e imagen-a-vídeo con audio, en combinación con los paquetes `Mrbizarro/ltx-2.5-mlx-q4` o `Mrbizarro/ltx-2.5-mlx-q8`.
-- Ejecución local y offline en Apple Silicon mediante MLX.
-- Soporte de tokenizer y plantilla de chat (`chat_template.jinja`) incluidos en el repositorio.
-- No es un modelo de chat: no debe usarse para generación de texto, razonamiento, código ni diálogo.
-- Sin soporte documentado de tool calling, function calling, agentes ni razonamiento multi-paso.
+- Codificación de prompts de texto para el motor de generación de vídeo LTX-2.5 (text-to-video e image-to-video con audio).
+- Extracción de características (`feature-extraction`) como tarea declarada del pipeline.
+- Ejecución local y offline en macOS sobre Apple Silicon mediante MLX.
+- Incluye `chat_template.jinja`, aunque el autor indica explícitamente que no es un modelo de chat.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: no es su propósito.
 - Capacidades multilingües limitadas al inglés.
-- Sin capacidades de visión, audio o modo "thinking" propias; el audio del pipeline lo genera el motor de vídeo, no este encoder.
+- No se documentan capacidades de visión, audio, modo thinking ni etiquetas think.
 
 ## Casos de uso
 
-- Generación de vídeo local en macOS: el encoder transforma el prompt del usuario en embeddings que LTX-2.5 usa para renderizar clips de 5 segundos con sonido; es el componente que hace posible el pipeline completo sin conexión en un Mac.
-- Integración en la app Phosphene: la aplicación descarga y verifica estos archivos automáticamente e instala el encoder junto al motor LTX-2.5, por lo que el usuario final no necesita configurar nada.
-- Despliegue con el runtime `dgrauet/ltx-2-mlx`: desarrolladores que quieran usar LTX-2.5 fuera de Phosphene apuntan el runtime al paquete de modelo y a este encoder como torre de texto.
-- Investigación sobre cuantización MLX: sirve como referencia de conversión de un encoder de 12B a 4 bits (grupo 64) para pipelines de difusión, con manifiesto de hashes para verificar integridad.
-- Prototipado de texto-a-vídeo en hardware de consumo: permite probar prompts y ajustar descripciones en Macs con 16 GB o más de memoria unificada antes de escalar a equipos mayores.
-- Pipelines de creación de contenido con restricciones de privacidad: al ejecutarse offline, los prompts no salen del equipo, lo que encaja en flujos con material sensible.
-- Evaluación comparativa de encoders: útil para medir el impacto de sustituir el encoder Gemma 3 de LTX-2.3 por el Gemma 4 de LTX-2.5 en la calidad de codificación de prompts.
+- Generación de vídeo local en Mac: usar este encoder junto con `Mrbizarro/ltx-2.5-mlx-q4` o `Mrbizarro/ltx-2.5-mlx-q8` para producir clips de 5 segundos con sonido a 1024x576 o 768x448 sin conexión a internet.
+- Flujos de trabajo offline y privacidad: al ejecutarse íntegramente en local, permite generar vídeo a partir de prompts que no deben salir de la máquina, algo relevante en entornos editoriales o de investigación con material sensible.
+- Integración en la app Phosphene: la aplicación de escritorio para macOS descarga y verifica estos ficheros (sha256 en `phosphene_quant_manifest.json`) e instala el encoder automáticamente con el motor LTX-2.5.
+- Automatización de pipelines de vídeo en CI/local: mediante el runtime `dgrauet/ltx-2-mlx` se puede apuntar el motor al directorio del modelo y al del encoder para generar clips de forma programática en estaciones de trabajo Mac.
+- Prototipado de prompts para producción: permite iterar localmente sobre la redacción de prompts antes de lanzar renders en infraestructura mayor, reduciendo coste de GPU en la nube.
+- Evaluación de requisitos de hardware: sirve para comprobar qué configuración de memoria (16 GB en M5/M4, 24 GB en M4 Pro, 48-96 GB en M4 Pro/M5 Pro/M3 Ultra) es suficiente para un flujo de vídeo concreto antes de invertir en equipos.
 
 ## Benchmarks y rendimiento
 
-La model card no publica benchmarks de calidad del encoder (MMLU, HumanEval, GSM8K, etc.), ya que no es un modelo de lenguaje evaluable de esa forma. Sí incluye tiempos de render reales de usuarios de Phosphene para un clip de 5 segundos con sonido a calidad "Balanced" en 1024x576 (o 768x448 en equipos de 16-24 GB), con el paquete base 4-bit y este encoder, incluyendo la carga del modelo. Datos recogidos entre el 10 de agosto y el 22 de octubre de 2026 sobre 36.699 renders en 1.106 Macs:
+No se han publicado resultados de benchmarks de calidad del modelo (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor publica tiempos de render reales de usuarios de Phosphene para un clip de 5 segundos de LTX-2.5 con sonido en calidad Balanced, sobre el paquete base 4-bit con este encoder, incluyendo la carga del modelo:
 
-| Mac | Memoria | Resolucion | Tiempo mediano |
+| Mac | Memoria | Resolución | Tiempo mediano |
 |---|---|---|---|
 | M5 Max | 64 GB | 1024x576 | 1 min 20 s |
 | M3 Ultra | 96 GB | 1024x576 | 1 min 55 s |
@@ -64,49 +66,48 @@ La model card no publica benchmarks de calidad del encoder (MMLU, HumanEval, GSM
 | M5 | 16 GB | 768x448 (480p) | 4 min 55 s |
 | M4 | 16 GB | 768x448 (480p) | 10 min 40 s |
 
-No hay datos de latencia o throughput aislados del encoder, ni comparativas con otros encoders en la información disponible.
-
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el repositorio ocupa 6,7 GB en disco; en memoria unificada hay que sumar el peso del encoder más el del modelo de difusión LTX-2.5 (paquete q4 o q8) y los buffers de inferencia.
-- Hardware objetivo: Apple Silicon exclusivamente (M1, M2, M3, M4, M5 en variantes base, Pro, Max y Ultra). No hay soporte CUDA documentado.
-- Cabe en equipos de consumo: los benchmarks incluyen un M5 de 16 GB y un M4 de 16 GB generando clips a 480p, y un M4 Pro de 24 GB a 480p.
-- Configuración recomendada para 1024x576: 48-64 GB de memoria unificada (M5 Pro, M4 Max, M5 Max, M3 Ultra).
-- Despliegue: runtime MLX `dgrauet/ltx-2-mlx` o la app Phosphene (instalación directa o vía Pinokio). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este componente.
-- Descarga: `hf download Mrbizarro/gemma4-12b-ltx25-q4 --local-dir gemma4-12b-ltx25-q4` tras aceptar la licencia y autenticarse con `hf auth login`.
+- Plataforma: exclusivamente Apple Silicon (macOS) con runtime MLX; no hay soporte documentado para CUDA ni CPU x86.
+- Peso del repositorio: 6,7 GB en disco para el encoder 4-bit; hay que sumar el paquete del modelo de vídeo LTX-2.5 (4-bit o 8-bit).
+- Memoria unificada: los datos de usuarios indican que el flujo completo funciona desde 16 GB (M5 y M4 a 768x448) hasta 96 GB (M3 Ultra a 1024x576).
+- GPU recomendadas: no aplica en el sentido de GPU dedicada; los chips Apple Silicon documentados son M1 Max, M4, M4 Pro, M4 Max, M5, M5 Pro, M5 Max y M3 Ultra.
+- Despliegue: app Phosphene (macOS, también instalable mediante Pinokio) o el runtime MLX `dgrauet/ltx-2-mlx`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: los tiempos medianos de render de la tabla anterior son la única referencia de rendimiento disponible; no se publican métricas aisladas del encoder.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Funcion | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Función | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `Mrbizarro/gemma4-12b-ltx25-q4` (este) | ~11,9B | No disponible | Encoder de texto para LTX-2.5, 4-bit MLX | LTX-2.x Community License | Hugging Face, MLX |
-| Encoder Gemma 3 de LTX-2.3 | No disponible | No disponible | Encoder de texto para LTX-2.3 | LTX-2.x Community License | Hugging Face; no válido para LTX-2.5 según el autor |
-| `Mrbizarro/ltx-2.5-mlx-q8` (modelo de difusión, no encoder) | No disponible | No disponible | Motor de vídeo LTX-2.5 en 8 bits | LTX-2.x Community License | Hugging Face, MLX |
+| `Mrbizarro/gemma4-12b-ltx25-q4` | 12B (según nombre) | No disponible | Text encoder para LTX-2.5 en MLX 4-bit | LTX-2.x Community License | Hugging Face, acceso restringido |
+| Encoder Gemma 3 de LTX-2.3 | No disponible | No disponible | Text encoder para LTX-2.3 | No disponible | No disponible en la información |
+| `Mrbizarro/gemma4-12b-ltx25-q8` | 12B (según nombre) | No disponible | Text encoder para LTX-2.5 en MLX 8-bit | LTX-2.x Community License | Hugging Face, acceso restringido |
 
-No se dispone de datos de rendimiento comparativo entre encoders en la información proporcionada. La comparativa relevante es funcional: este paquete es el encoder correcto para LTX-2.5, mientras que el Gemma 3 de LTX-2.3 carga pero codifica mal los prompts.
+La alternativa más directa es la variante q8 del mismo encoder, que sacrifica tamaño en disco y memoria a cambio de mayor fidelidad de pesos. El encoder Gemma 3 de LTX-2.3 no es intercambiable: el autor advierte que LTX-2.5 lo carga pero codifica los prompts incorrectamente.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de chat ni de propósito general: usarlo fuera del pipeline LTX-2.5 produce resultados sin sentido.
-- Solo soporta inglés; los prompts en otros idiomas pueden codificarse de forma deficiente.
-- Riesgo de alucinación no aplica en el sentido habitual, pero una codificación incorrecta del prompt se traduce en vídeos que no reflejan la descripción.
-- Licencia restrictiva: entidades con ingresos anuales iguales o superiores a 10 millones de dólares necesitan una licencia de pago de Lightricks para cualquier uso que no sea no comercial (contacto: ltxv-licensing@lightricks.com).
-- Obligación de propagar la licencia LTX-2.x Community License con cualquier redistribución, incluida la política de uso aceptable del Anexo A.
-- Dependencia estricta del runtime MLX `dgrauet/ltx-2-mlx` y del layout de archivos de Phosphene; no es portable a otros runtimes sin conversión.
-- Exclusivo de Apple Silicon; sin soporte para GPU NVIDIA, AMD o CPU convencional documentado.
-- El autor no es Lightricks y no está afiliado a la compañía; el soporte y las garantías dependen del proyecto Phosphene.
-- Los tiempos de render publicados son medianas de uso real, no mediciones controladas de laboratorio.
+- No es un modelo de chat ni de propósito general: solo es útil como encoder de LTX-2.5; usarlo para generación de texto o razonamiento no está soportado.
+- Solo admite inglés; los prompts en otros idiomas no están cubiertos por la declaración de idiomas del modelo.
+- La cuantización 4-bit (grupo 64) introduce pérdida de precisión respecto a los pesos originales; no se publican métricas de degradación.
+- Licencia restrictiva: es una obra derivada de LTX-2.5 bajo la LTX-2.x Community License Agreement, con política de uso aceptable en el Anexo A; cualquier redistribución debe incluir la licencia.
+- Uso comercial: las entidades con ingresos anuales iguales o superiores a 10 millones de dólares necesitan una licencia de pago de Lightricks para cualquier uso que no sea no comercial.
+- Acceso restringido en Hugging Face: requiere aceptar la licencia y autenticarse con `hf auth login`.
+- Dependencia de plataforma: solo Apple Silicon con MLX; no hay rutas documentadas para Linux, Windows o GPUs NVIDIA.
+- El recuento de parámetros de Hugging Face no está verificado; el tamaño de 12B procede del nombre del repositorio.
+- No se dispone de información sobre sesgos, riesgo de alucinación en la codificación de prompts ni límites de longitud de contexto.
+- Phosphene es un proyecto independiente y no está afiliado a Lightricks.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Mrbizarro/gemma4-12b-ltx25-q4
-- Modelo base: https://huggingface.co/Lightricks/LTX-2.5
-- Codigo de LTX-2: https://github.com/Lightricks/LTX-2
-- Licencia LTX-2.x Community License: https://github.com/Lightricks/LTX-2/blob/main/LICENSE-2_x
-- Runtime MLX: https://github.com/dgrauet/ltx-2-mlx
-- Proyecto Phosphene: https://github.com/mrbizarro/Phosphene
-- App Phosphene: https://phosphene.video
-- Requisitos por Mac: https://phosphene.video/mac-requirements/
+- Modelo base LTX-2.5: https://huggingface.co/Lightricks/LTX-2.5
+- Código de LTX-2: https://github.com/Lightricks/LTX-2
+- Licencia LTX-2.x Community License Agreement: https://github.com/Lightricks/LTX-2/blob/main/LICENSE-2_x
+- Runtime MLX para LTX-2: https://github.com/dgrauet/ltx-2-mlx
+- Aplicación Phosphene: https://phosphene.video
+- Requisitos de memoria en Mac: https://phosphene.video/mac-requirements
 - Benchmarks de Phosphene: https://phosphene.video/benchmarks/
-- Paquete de difusion 4-bit: https://huggingface.co/Mrbizarro/ltx-2.5-mlx-q4
-- Paquete de difusion 8-bit: https://huggingface.co/Mrbizarro/ltx-2.5-mlx-q8
+- Repositorio de Phosphene: https://github.com/mrbizarro/Phosphene
+- Paquete de vídeo LTX-2.5 MLX 4-bit: https://huggingface.co/Mrbizarro/ltx-2.5-mlx-q4
+- Paquete de vídeo LTX-2.5 MLX 8-bit: https://huggingface.co/Mrbizarro/ltx-2.5-mlx-q8

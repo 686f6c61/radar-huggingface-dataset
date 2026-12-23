@@ -2,107 +2,119 @@
 
 ## Resumen
 
-Hemmingway-1 es un modelo de generacion de texto de 27.000 millones de parametros desarrollado por Altworld, obtenido mediante ajuste fino del modelo base Qwen/Qwen3.8-27B. Su propuesta es especializarse en escritura cotidiana (mensajes, correos, notas delicadas) con un estilo que suene humano y sin preambulos ni opciones multiples, un problema que el autor considera mal resuelto por los modelos generalistas.
+Hemmingway-1 es un modelo de generacion de texto de 27.000 millones de parametros desarrollado por Altworld, afinado a partir del modelo base Qwen/Qwen3.8-27B. Su objetivo declarado es la escritura cotidiana: mensajes, correos electronicos, notas delicadas y comunicaciones profesionales, con un estilo que el autor presenta como indistinguible del de una persona. La model card lo posiciona explicitamente como un modelo de chat y escritura creativa orientado a la concision: frente a otros modelos que devuelven varias opciones, preambulos y explicaciones, Hemmingway-1 pretende entregar directamente el texto solicitado.
 
-El modelo se distribuye con pesos abiertos bajo licencia CC-BY-NC-4.0 (uso no comercial) y se publica en formato transformers/safetensors, con soporte para endpoints compatibles con la API de OpenAI. La model card reporta resultados propios de evaluacion (CommunicationBench, Human-Likeness, StoryBench) y un tercer puesto en EQ-Bench 4, ademas de datos de velocidad de generacion en su infraestructura alojada.
+El modelo se distribuye con pesos abiertos en formato safetensors bajo licencia CC BY-NC 4.0, lo que restringe su uso a fines no comerciales. El repositorio ocupa 54,7 GB y la arquitectura declarada en las etiquetas es qwen3_5_text, con pipeline de text-generation y libreria transformers. Solo declara soporte para ingles. Su relevancia actual radica en que compite en tareas de comunicacion humana contra modelos frontera mucho mayores en parametros, y en que el autor ofrece tambien una API alojada compatible con OpenAI y un servidor MCP para integrarlo en clientes como Claude o Cursor.
 
-Es relevante ahora porque el autor ha publicado una version posterior (Hemmingway-1.5) y una variante sin censura para ficcion, y porque el modelo sirve como caso de estudio de ajuste fino de un base Qwen de 27B orientado a una tarea concreta de estilo y utilidad conversacional.
+La informacion disponible procede casi integramente de la model card del autor, con afirmaciones de rendimiento no verificadas de forma independiente salvo en el caso de EQ-Bench 4, que el propio autor indica que se ejecuta con su arnes publico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiqueta `qwen3_5_text`; ajuste fino de Qwen/Qwen3.8-27B) |
-| Parametros totales | 27B (segun la model card; recuento de parametros no verificado) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (ingles) |
-| Licencia | cc-by-nc-4.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Arquitectura | Familia Qwen3.5 (etiqueta `qwen3_5_text`); detalles internos no disponibles |
+| Parametros totales | 27B (segun la model card; recuento no verificado) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible para los pesos abiertos; la API alojada de la familia Hemmingway declara 262k de contexto |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | CC BY-NC 4.0 (no comercial) |
+| Formato de pesos | safetensors |
+| Modelo base | Qwen/Qwen3.8-27B |
+| Libreria | transformers |
+| Tamano del repositorio | 54,7 GB |
+| Descargas / likes | 2.378 / 884 |
+| Fecha de creacion / actualizacion | 2026-09-20 / 2026-12-22 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de detalles tecnicos sobre la arquitectura interna ni sobre el proceso de entrenamiento en la informacion proporcionada. La model card indica que Hemmingway-1 es un ajuste fino (finetune) de Qwen/Qwen3.8-27B, con 27.000 millones de parametros, y que esta orientado a generacion de texto conversacional y escritura creativa. No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
+La informacion disponible no detalla la arquitectura interna mas alla de la etiqueta `qwen3_5_text` y del modelo base Qwen/Qwen3.8-27B, del que Hemmingway-1 es un afinado (finetune). No se publican el numero de capas, la dimension de atencion, el tipo de atencion (completa, lineal o hibrida) ni si emplea mezcla de expertos. El tamano declarado de 27B parametros y el repositorio de 54,7 GB son coherentes con pesos en precision de 16 bits, aunque no se confirma el tipo de dato exacto.
 
-La unica innovacion destacable documentada es de producto y evaluacion, no de arquitectura: el modelo esta entrenado para responder directamente con el texto solicitado, sin preambulos, listas de opciones ni comentarios envolventes. El autor afirma que en su benchmark interno de noviembre de 2026 la aplicacion alojada reporto una tasa mediana de generacion de 382 tokens por segundo para Hemmingway-1.
+Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset de afinado ni si se aplicaron tecnicas de RLHF, DPO u otras. La model card describe el entrenamiento de forma cualitativa: el modelo se construyo para responder directamente a peticiones de escritura cotidiana sin preambulos ni listas de alternativas, y se evaluo mediante comparaciones cara a cara con jurado ciego contra otros modelos. No se mencionan innovaciones tecnicas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, con enfasis en mensajes cotidianos, correos y comunicaciones informales o delicadas.
-- Escritura creativa y narrativa (StoryBench), aunque el propio autor reconoce que pierde frente a modelos de historia en narrativa hostil y turnos largos de historia.
-- Razonamiento emocional y social, con un tercer puesto reportado en EQ-Bench 4.
-- Respuestas directas sin envoltorio: el modelo tiende a devolver el texto pedido en lugar de opciones y explicaciones.
-- Compatibilidad con endpoints estilo OpenAI (etiqueta `endpoints_compatible`).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: solo ingles declarado.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generacion de texto en ingles orientada a mensajes y comunicaciones cotidianas: correos, mensajes de texto, notas a colegas, gestiones administrativas y financieras.
+- Escritura creativa y narrativa, con rendimiento declarado en StoryBench a la altura de Kimi K3 y por encima del modelo base.
+- Razonamiento conversacional y empatia: la model card reporta un tercer puesto en EQ-Bench 4, por delante de GPT-5.5, Opus 4.7 y Opus 4.8.
+- Respuestas directas sin envoltorio: el autor mide especificamente la tasa de respuestas en las que el texto solicitado queda enterrado entre comentarios y opciones.
+- Integracion como herramienta: el ecosistema del autor ofrece un servidor MCP para conectar el modelo desde Claude, Cursor, Codex y otros clientes MCP.
+- API compatible con OpenAI en `https://hemmingway.io/v1`, con modelos `hemmingway-1`, `hemmingway-1.5` y `hemmingway-script`.
+- Soporte multilingue: no disponible; solo se declara ingles.
+- Vision, audio, modo de razonamiento extendido y capacidades de agente multi-paso: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Redaccion de mensajes cotidianos: el modelo devuelve directamente el texto para enviar a un casero, un companero o un proveedor, sin preambulos ni alternativas, lo que reduce la edicion manual en flujos de mensajeria.
-- Correos profesionales y comunicaciones de trabajo: adecuado para borradores de correo y notas internas gracias a su entrenamiento especifico en "work" y "money and admin", categorias donde el autor reporta ventaja.
-- Asistencia en conversaciones dificiles: el modelo destaca en "talking someone round" y en peticiones que requieren reescritura, por lo que encaja en herramientas de ayuda para negociar, reclamar o pedir favores.
-- Generacion de ficcion y narrativa breve: con buen rendimiento reportado en StoryBench, puede usarse para relatos y dialogos, aunque no es la mejor opcion para narrativa hostil o tramas largas.
-- Integracion via API compatible con OpenAI: permite sustituir llamadas a otros proveedores en aplicaciones existentes cambiando `base_url` y nombre de modelo, sin reescribir el cliente.
-- Prototipado de asistentes de escritura en ingles: util para equipos que quieran evaluar un modelo de 27B especializado en estilo humano antes de decidir entre despliegue local o alojado.
-- Evaluacion de deteccion de texto IA: el autor lo presenta como referencia de escritura "humana"; la version 1.5 afirma superar detectores como GPTZero y Pangram en 9 de cada 10 casos, lo que lo hace relevante para estudios comparativos (con las cautelas correspondientes).
+- Redaccion de mensajes cotidianos en produccion: el modelo esta afinado para devolver directamente el texto pedido, sin preambulos ni alternativas, lo que lo hace adecuado para integrarlo en asistentes de correo o mensajeria donde el usuario espera un borrador listo para enviar.
+- Atencion al cliente y comunicaciones profesionales: la model card reporta ventaja en categorias de trabajo, gestiones administrativas y financieras, y en peticiones dificiles que requieren reescritura; encaja en flujos de soporte donde se necesita un tono humano y conciso.
+- Generacion de contenido narrativo y creativo en ingles: con rendimiento declarado en StoryBench comparable a Kimi K3, puede emplearse en herramientas de escritura de ficcion, guiones o narrativa interactiva, aunque el autor reconoce que pierde frente a modelos especializados en narrativa hostil y turnos largos de historia.
+- Asistente personal integrado via MCP: el servidor MCP del autor permite conectar el modelo a clientes como Claude o Cursor para tareas de redaccion asistida dentro de entornos de desarrollo o productividad.
+- Prototipado de aplicaciones de escritura sin GPU propia: la API compatible con OpenAI, con precios de 0,72 USD por millon de tokens de entrada y 2,70 USD por millon de salida, permite evaluar el modelo antes de desplegar pesos locales.
+- Simulacion y juegos de texto: el autor, Altworld, opera juegos de simulacion de vida y sandbox narrativo en los que un modelo de este perfil puede gestionar respuestas de mundo y personajes en ingles.
+- Evaluacion comparativa de estilo humano: util como referencia en estudios de deteccion de texto generado y de naturalidad estilistica, dado que el autor publica comparativas ciegas de "parece escrito por una persona".
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son benchmarks propios del autor y un benchmark publico (EQ-Bench 4). No se han publicado resultados de benchmarks estandar como MMLU, HumanEval o GSM8K en la informacion proporcionada.
+Los datos disponibles son declaraciones del autor en la model card, no verificaciones independientes, salvo EQ-Bench 4, que el autor indica que se ejecuta con su propio arnes publico. No se proporcionan cifras numericas concretas para la mayoria de pruebas, solo posiciones relativas.
 
-| Benchmark | Resultado reportado | Notas |
+| Benchmark | Resultado declarado | Notas |
 |---|---|---|
-| CommunicationBench (propio, 80 peticiones reales) | Primer puesto | Supera a Fable 5.1 y a GPT-6 Astra por 50 puntos; por delante de Kimi K3, GLM-5.3, Grok 4.6 y DeepSeek V4 Pro |
-| Human-Likeness (propio) | Primer puesto | 26 puntos por delante del siguiente modelo |
-| Categoria "hard asks" | 72% | Frente al 9% de GPT-6 Astra |
-| EQ-Bench 4 (publico) | Tercer puesto | Por delante de GPT-5.5, Opus 4.7 y Opus 4.8; a 12 puntos del mejor |
-| StoryBench (propio) | Nivel de Kimi K3 | Por delante de Qwen3.8-Max y DeepSeek V4 Pro; 504 puntos por encima del modelo base |
-| Velocidad (app alojada, noviembre 2026) | 382 tok/s mediana | Medido en la infraestructura del autor |
+| CommunicationBench (interno, 80 peticiones, juicio ciego por pares) | Primer puesto | Por delante de Fable 5.1, GPT-6 Astra, Kimi K3, GLM-5.3, Grok 4.6 y DeepSeek V4 Pro; "50 puntos" por encima de GPT-6 Astra |
+| Human-Likeness (interno, mismos enfrentamientos) | Primer puesto | "26 puntos" por delante del siguiente modelo |
+| Categoria "hard asks" (interno) | 72% | GPT-6 Astra: 9% |
+| Tasa de respuestas envueltas en comentarios (interno) | Inferior a Fable 5, GLM-5.3 y Kimi K3 | Estos "entierran" el texto en mas de 9 de cada 10 respuestas |
+| EQ-Bench 4 (publico) | Tercer puesto | Por delante de GPT-5.5, Opus 4.7 y Opus 4.8; a menos de 12 puntos del mejor |
+| StoryBench | Nivel de Kimi K3 | Por encima de Qwen3.8-Max y DeepSeek V4 Pro; +504 puntos respecto al modelo base |
+| Velocidad de generacion (app alojada, noviembre de 2026) | 382 tokens/s de mediana | Medido en la aplicacion alojada del autor, no en pesos locales |
+
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. El tamano del repositorio es de 54,7 GB, lo que da una referencia del peso en disco de los pesos publicados, pero no se detallan cuantizaciones ni requisitos oficiales.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; no se confirma que quepa en RTX 4090 u otras tarjetas consumer.
-- Opciones de despliegue: transformers (libreria declarada) y endpoints compatibles con la API de OpenAI; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 382 tokens por segundo de mediana en la aplicacion alojada del autor (noviembre de 2026); no hay datos de latencia en local.
+- VRAM estimada para inferencia: no disponible de forma oficial. Con 27B parametros y pesos safetensors en el repositorio de 54,7 GB, la inferencia en 16 bits requeriria del orden de 54 GB de VRAM mas overhead de contexto; en cuantizacion de 8 bits, aproximadamente 27-30 GB; en 4 bits, aproximadamente 14-16 GB. Estas cifras son estimaciones basadas en el tamano del repositorio y no en datos publicados por el autor.
+- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano, el modelo en precision completa encaja en A100 80 GB o H100 80 GB; en cuantizacion 4 bits podria caber en una RTX 4090 de 24 GB.
+- Cabe en GPU de consumo: probablemente en RTX 4090 (24 GB) o superiores solo con cuantizacion agresiva; no confirmado por el autor.
+- Opciones de despliegue: transformers (libreria declarada); no se mencionan vLLM, llama.cpp, Ollama ni TGI. El autor ofrece despliegue gestionado mediante API compatible con OpenAI, aplicaciones web/escritorio/Android y Hemmingway Studio.
+- Latencia y throughput: 382 tokens/s de mediana en la aplicacion alojada segun el benchmark interno del autor (noviembre de 2026); no hay datos de throughput en hardware propio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Rendimiento declarado | Disponibilidad |
 |---|---|---|---|---|---|
-| Hemmingway-1 | 27B | no disponible | 1.º en CommunicationBench y Human-Likeness propios; 3.º en EQ-Bench 4 | CC-BY-NC-4.0 | Pesos en Hugging Face y API alojada |
-| Qwen/Qwen3.8-27B (base) | 27B | no disponible | 504 puntos por debajo en StoryBench segun el autor | no disponible | Hugging Face |
-| Hemmingway-1.5 | no disponible | no disponible | El autor afirma superar detectores de IA en 9 de 10 casos | no disponible | Hugging Face (HemingwayAI/Hemmingway-1.5) |
-| Hemmingway-1-Unlocked | no disponible | no disponible | Variante sin censura para ficcion 18+ y SillyTavern | no disponible | Hugging Face (HemingwayAI/Hemmingway-1-Unlocked) |
+| Hemmingway-1 | 27B | No disponible en pesos abiertos; 262k en API de la familia | CC BY-NC 4.0 | 1.º en CommunicationBench y Human-Likeness; 3.º en EQ-Bench 4; nivel de Kimi K3 en StoryBench | Pesos en Hugging Face, API alojada y apps |
+| Hemmingway-1.5 | No disponible | 262k en API | No disponible | Segun el autor, pasa GPTZero y Pangram y los principales detectores 9 de cada 10 veces | Hugging Face (HemingwayAI/Hemmingway-1.5) y API |
+| Qwen3.8-27B (modelo base) | 27B | No disponible | No disponible | 504 puntos por debajo de Hemmingway-1 en StoryBench | Hugging Face (Qwen/Qwen3.8-27B) |
+| Kimi K3 | No disponible | No disponible | No disponible | Nivel similar en StoryBench; por delante en narrativa hostil y turnos largos | No disponible en la informacion |
+| GPT-6 Astra | No disponible | No disponible | Propietaria | 50 puntos por debajo en CommunicationBench; 9% en "hard asks" | API propietaria |
 
-Las comparaciones con modelos como Fable 5.1, GPT-6 Astra, Kimi K3, GLM-5.3, Grok 4.6, DeepSeek V4 Pro, Qwen3.8-Max, GPT-5.5 y Opus 4.7/4.8 provienen exclusivamente de benchmarks declarados por el autor y no se acompanan de cifras detalladas por modelo.
+Las comparaciones con Fable 5.1, GLM-5.3, Grok 4.6, DeepSeek V4 Pro, GPT-5.5, Opus 4.7 y Opus 4.8 se mencionan en la model card pero sin datos de parametros, contexto ni licencia en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Licencia CC-BY-NC-4.0: prohibido el uso comercial sin autorizacion expresa; esto afecta a cualquier producto o servicio que integre el modelo.
-- Solo ingles declarado: no hay soporte multilingue verificado ni datos para castellano.
-- Los benchmarks principales (CommunicationBench, Human-Likeness, StoryBench) son propios del autor y no han sido replicados de forma independiente; deben interpretarse con cautela.
-- El autor reconoce debilidad en narrativa hostil y en turnos largos de historia frente a modelos especializados en historia.
-- Riesgo de alucinacion no cuantificado; no se publican evaluaciones de factualidad ni de seguridad.
-- No se dispone de informacion sobre sesgos, filtros de contenido ni comportamiento en dominios sensibles.
-- No se documentan requisitos de hardware ni cuantizaciones oficiales, lo que dificulta planificar un despliegue local.
-- El autor promociona en la propia model card su API de pago y su aplicacion, por lo que los datos de rendimiento y velocidad provienen de su infraestructura.
-- Existe una version posterior (Hemmingway-1.5) y una variante sin censura; conviene evaluar cual usar antes de fijar la version 1 en produccion.
+- Licencia CC BY-NC 4.0: prohibido el uso comercial de los pesos abiertos sin acuerdo adicional con el autor. Para uso comercial solo se ofrece la API alojada de pago.
+- Solo ingles: no se declara soporte de otros idiomas, lo que limita su uso en entornos en castellano.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; el modelo esta orientado a escritura y no se documentan capacidades de verificacion factual.
+- Rendimiento debil reconocido por el autor en narrativa hostil y turnos largos de historia, donde los modelos especializados en historia son superiores.
+- Los benchmarks de CommunicationBench, Human-Likeness, StoryBench y la tasa de respuestas envueltas son internos del autor y no han sido verificados de forma independiente; solo EQ-Bench 4 procede de un arnes publico.
+- El recuento de parametros no esta verificado y no debe inferirse el tamano de pesos ni la VRAM a partir de el.
+- Longitud de contexto de los pesos abiertos no documentada; el dato de 262k corresponde a la API alojada de la familia Hemmingway, no necesariamente a este modelo concreto.
+- Existe un modelo mas reciente, Hemmingway-1.5, que el autor recomienda como predeterminado, y una variante Hemmingway-1-Unlocked para ficcion 18+ y SillyTavern; conviene evaluar si Hemmingway-1 sigue recibiendo mantenimiento.
+- No se documentan cuantizaciones oficiales (GGUF, AWQ, GPTQ) ni recetas de despliegue local, lo que anade riesgo operativo en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Altworld/Hemmingway-1
-- Version posterior Hemmingway-1.5: https://huggingface.co/HemmingwayAI/Hemmingway-1.5
-- Variante sin censura: https://huggingface.co/HemmingwayAI/Hemmingway-1-Unlocked
-- Codigo en GitHub: https://github.com/lukeckprobierts/Hemmingway-1
-- Aplicacion: https://hemmingway.io
-- Benchmark de velocidad de escritura: https://hemmingway.io/speed/
-- API en la nube: https://cloud.hemmingway.io/
-- Chat en la nube: https://cloud.hemmingway.io/chat/
-- Precios de la nube: https://cloud.hemmingway.io/pricing/
-- Aplicacion web: https://hemmingway.io/app/
-- Sitio de la variante sin censura: https://wise.hemmingway.io/
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Hemmingway-1.5: https://huggingface.co/HemmingwayAI/Hemmingway-1.5
+- Hemmingway-1-Unlocked: https://huggingface.co/HemmingwayAI/Hemmingway-1-Unlocked
+- Aplicacion: https://hemmingway.io/app/
+- Plataforma y API: https://hemmingway.io/platform/
+- Documentacion de la API: https://hemmingway.io/docs/
+- Hemmingway Studio: https://hemmingway.io/studio/
+- Servidor MCP: https://hemmingway.io/mcp/
+- Benchmark de velocidad: https://hemmingway.io/speed/
+- Codigo: https://github.com/lukeckprobierts/Hemmingway-1
+- Variante 18+: https://wise.hemmingway.io/
+- Altworld (juegos de simulacion del autor): https://altworld.io/
+- Altworld en itch.io: https://altworld.itch.io/altworld

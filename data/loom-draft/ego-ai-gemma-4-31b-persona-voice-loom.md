@@ -2,123 +2,115 @@
 
 ## Resumen
 
-`loom-draft/ego-ai-Gemma-4-31B-Persona-Voice-loom` es un paquete de despliegue en formato Loom (programas `.loom` y una tarjeta `model.json`) generado a partir del checkpoint GGUF `ego-ai/Gemma-4-31B-Persona-Voice-GGUF` (cuantizacion Q4_K_M). No es un modelo nuevo: es un artefacto de runtime que empaqueta el GGUF sin modificar para ejecutarlo con `loom-serve`, el servidor de inferencia de ROCm/hrx-system, sobre GPU AMD Strix Halo (APU integrada con memoria unificada).
+`loom-draft/ego-ai-Gemma-4-31B-Persona-Voice-loom` es un paquete de ejecucion en formato Loom (programas `.loom` mas una tarjeta `model.json`) para el checkpoint GGUF sin modificar `ego-ai/Gemma-4-31B-Persona-Voice-GGUF`, en su variante cuantizada Q4_K_M. Lo publica el usuario `loom-draft` y se genera con la herramienta `loom-port`, sin intervencion de un LLM en el bucle. No es, por tanto, un modelo nuevo: es un artefacto de portabilidad que permite servir ese GGUF concreto sobre el runtime Loom en GPUs AMD, en particular Strix Halo.
 
-El paquete lo publica `loom-draft` y se genera con `loom-port` (solo el generador, sin LLM en el bucle). Su relevancia es acotada pero tecnica: demuestra un runtime alternativo a llama.cpp ROCm sobre hardware AMD de consumo con memoria unificada, con mejoras medidas de hasta +41 % en prefill a 1k tokens y +8 % en decode a 2k de contexto, a cambio de un estado de calidad sin verificar (las cuatro puertas de correccion del autor aparecen sin evidencia) y de un runtime en estado de borrador.
+El interes practico esta en que Loom, el runtime de ROCm/hrx-system, reporta mejoras de rendimiento frente a llama.cpp ROCm sobre el mismo GGUF y el mismo hardware: entre un 4 % y un 8 % mas de decodificacion y entre un 8 % y un 41 % mas de prefill segun la longitud del documento. El paquete expone una API compatible con OpenAI (`/v1/chat/completions`), con contexto de 40 960 tokens por peticion, un maximo de 4 096 tokens de salida y una sola peticion concurrente.
 
-El modelo subyacente es Gemma-4 de 31B en una variante "Persona-Voice" con capacidades de imagen y audio en el modelo original, aunque el runtime Loom no las soporta. El repo ocupa 0,1 GB, lo que confirma que contiene solo los programas y metadatos, no los pesos.
+Es relevante ahora porque el ecosistema de inferencia en GPUs AMD integradas de gran ancho de banda (Strix Halo) esta creciendo y este paquete documenta con mediciones reproducibles una alternativa a llama.cpp. Conviene tratarlo como un borrador de runtime: requiere compilar `loom-serve` desde un commit concreto de `loom-port`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo subyacente Gemma-4; detalles de arquitectura no publicados en la informacion disponible) |
-| Parametros totales | 31B (segun el nombre del modelo) |
+| Arquitectura | no disponible (el paquete es un port del GGUF base; la arquitectura del modelo base no se detalla en la informacion proporcionada) |
+| Parametros totales | 31B (segun el nombre del modelo base) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 40.960 tokens por peticion (limite del preset de Loom) |
+| Longitud de contexto | 40 960 tokens por peticion |
 | Tipos de cuantizacion | Q4_K_M (GGUF) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF empaquetado como programas `.loom` + `model.json` (repo de 0,1 GB, sin pesos) |
-| Modelo base | ego-ai/Gemma-4-31B-Persona-Voice-GGUF |
-| Runtime | hrx-loom 0.3.0 / loom-serve (compilacion de loom-port `c78994a957`) |
-| Hardware objetivo | AMD Strix Halo (ROCm) |
-| API | OpenAI-style `/v1/chat/completions` |
-| Concurrencia | 1 peticion concurrente |
-| Maximo de tokens de salida | 4.096 (preset `max_tokens`) |
+| Formato de pesos | GGUF (empaquetado como programas `.loom` y `model.json`) |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion sobre la arquitectura del modelo Gemma-4 subyacente en los datos proporcionados: no se especifica si es transformer denso, MoE o hibrido, ni el numero de capas, dimensiones o cabezas de atencion. Tampoco se documentan datos de entrenamiento, numero de tokens, composicion del dataset ni si hubo RLHF, DPO u otra fase de alineamiento. El nombre "Persona-Voice" sugiere un ajuste orientado a personaje y voz, pero no hay confirmacion tecnica en la informacion disponible.
+La informacion disponible no describe la arquitectura interna del modelo base `Gemma-4-31B-Persona-Voice` (tipo de transformer, atencion, datos de entrenamiento, numero de tokens, uso de RLHF o DPO). Lo unico que se indica es que el checkpoint GGUF se usa sin modificar y que no incluye cabeza MTP ni drafter publicado, por lo que no hay decodificacion especulativa disponible para este modelo exacto.
 
-Lo que si esta documentado es la capa de runtime: el paquete Loom traduce el GGUF a programas `.loom` ejecutables por `loom-serve`, con un preset que fija contexto de 40.960 tokens, `max_tokens` de 4.096 y concurrencia de 1. El preset usa `completion_spin_ns=4294967295` (espera activa de finalizacion en GPU, consumiendo CPU mientras hay trabajo en vuelo) y `--pool_backing=fixed` (reserva fija del pool de memoria). No hay cabecera MTP en el GGUF ni drafter publicado para este modelo exacto, por lo que la decodificacion especulativa no aplica.
+El artefacto publicado es un port generado por `loom-port` (commit `85a695125d`), construido contra ROCm/hrx-system (`cffb8e5e85`) con backports de runtime. El paquete contiene programas `.loom` y una tarjeta `model.json` que definen el preset de ejecucion: pool de memoria fijo (`--pool_backing=fixed`), espera activa de completions en GPU (`completion_spin_ns=4294967295`), contexto de 40 960 tokens, `max_tokens` de 4 096 y una sola peticion concurrente. El modelo base se etiqueta como "Persona-Voice", lo que sugiere capacidades de persona y voz en el modelo original, pero Loom no soporta entrada de audio ni de imagen.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno mediante API compatible con OpenAI (`/v1/chat/completions`).
-- Contexto efectivo de 40.960 tokens por peticion, suficiente para documentos largos y conversaciones extensas.
-- Tool calling / function calling: no determinado en la informacion disponible.
+- Generacion de texto mediante API compatible con OpenAI (`/v1/chat/completions`).
+- Contexto de hasta 40 960 tokens por peticion.
+- Salida maxima de 4 096 tokens (valor del preset `max_tokens`).
+- Concurrencia limitada a 1 peticion simultanea.
+- Tool calling: no determinado en la informacion disponible.
 - Razonamiento / modo thinking: no determinado en la informacion disponible.
-- Razonamiento multi-paso y agentes: no determinado.
-- Capacidades multilingues: no disponibles.
-- Vision (entrada de imagen): el modelo original la soporta, pero Loom no la implementa.
-- Audio (entrada/salida): el modelo original lo soporta, pero Loom no lo implementa.
-- Decodificacion especulativa: no aplica (sin cabecera MTP ni drafter).
-- Muestreo: no determinado.
+- Sampling: no determinado en la informacion disponible.
+- Entrada de imagen: no soportada por Loom (el modelo upstream si la tiene).
+- Entrada y salida de audio: no soportadas por Loom (el modelo upstream si las tiene).
+- Decodificacion especulativa: no aplicable (sin cabeza MTP en el GGUF ni drafter publicado).
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional local en un equipo con APU AMD Strix Halo: el paquete se sirve con `loom-serve` y expone un endpoint OpenAI, de modo que cualquier cliente compatible (Lemonade, librerias OpenAI) puede consumirlo sin reescribir codigo; encaja en entornos donde no se quiere depender de GPU NVIDIA ni de servicios en la nube.
-- Procesado de documentos largos de hasta 40k tokens: informes, contratos o transcripciones que caben en una sola peticion, aprovechando el prefill medido de 210,6 tok/s a 32k tokens, el mejor margen relativo del paquete frente a llama.cpp en documentos grandes.
-- Experimentacion con runtimes alternativos de inferencia sobre ROCm: util para ingenieros que comparan `loom-serve` frente a llama.cpp ROCm con el mismo GGUF y las mismas peticiones, usando las cifras del autor como referencia de partida.
-- Chat de personaje con contexto largo: el nombre "Persona-Voice" indica un ajuste orientado a personaje; con 40k de contexto se pueden mantener perfiles extensos y memoria de conversacion, aunque las capacidades de voz no estan disponibles en Loom.
-- Generacion de codigo y texto en un flujo de trabajo de un solo usuario: con 4.096 tokens de salida maxima y una sola peticion concurrente, es adecuado para asistencia interactiva individual, no para servir a varios usuarios.
-- Banco de pruebas de cuantizacion Q4_K_M en memoria unificada: permite medir el impacto de la cuantizacion de un modelo de 31B en un APU con memoria compartida y decidir si la calidad es aceptable antes de invertir en hardware dedicado.
+- Servicio local de chat sobre GPU AMD Strix Halo: el paquete se despliega con `loom-serve` o Lemonade y expone un endpoint OpenAI, adecuado para prototipos de asistente conversacional en hardware integrado con 40 960 tokens de contexto.
+- Procesamiento de documentos largos en local: el prefill de 216 a 381 tok/s en documentos de 1k a 32k tokens permite resumir o extraer informacion de documentos extensos sin salir del equipo.
+- Evaluacion comparativa de runtimes: sirve como banco de pruebas reproducible para comparar Loom frente a llama.cpp ROCm con el mismo GGUF, mismo runner y mismos prompts.
+- Integracion en aplicaciones con cliente OpenAI: al exponer `/v1/chat/completions`, se puede conectar a librerias y frameworks que ya hablan el protocolo de OpenAI sin adaptadores.
+- Experimentacion con modelos de persona: el nombre del modelo base indica un ajuste orientado a persona, util para probar consistencia de personaje en conversaciones multi-turno dentro del limite de contexto.
+- Inferencia de un solo flujo en produccion ligera: con una concurrencia de 1 peticion y 9,3 a 11,4 tok/s de decodificacion, encaja en escenarios de un unico usuario o tareas por lotes secuenciales, no en servicios de alta concurrencia.
 
 ## Benchmarks y rendimiento
 
-El autor publica mediciones de rendimiento del runtime (no de calidad del modelo) en AMD DevLab Dispatch Strix Halo a 85 W, frente a llama.cpp ROCm `llamacpp-rocm/b1410` con el mismo GGUF y las mismas peticiones:
+Mediciones del autor sobre AMD DevLab Dispatch Strix Halo a 85 W, comparando Loom frente a llama.cpp ROCm `llamacpp-rocm/b1412` con el mismo GGUF y los mismos prompts. Margen positivo significa que Loom es mas rapido; un margen dentro de +-3 % se considera empate.
 
-| Metrica | Loom | Margen vs mejor llama.cpp |
+| Metrica | Loom (tok/s) | Margen vs mejor llama.cpp |
 |---|---|---|
-| Decode tok/s, prompt corto | 11,4 | +4 % |
-| Decode tok/s, contexto 2k | 10,8 | +8 % |
-| Decode tok/s, contexto 32k | 9,1 | +6 % |
-| Prefill tok/s, documento 1k | 379,5 | +41 % |
-| Prefill tok/s, documento 2k | 387,8 | +34 % |
-| Prefill tok/s, documento 8k | 342,2 | +22 % |
-| Prefill tok/s, documento 16k | 282,7 | +13 % |
-| Prefill tok/s, documento 32k | 210,6 | +3 % |
-| 4 streams, decode agregado | no medido | no medido |
-| Decodificacion especulativa | no aplica | no aplica |
+| Decodificacion, prompt corto | 11,4 | +4 % |
+| Decodificacion, contexto 2k | 10,8 | +8 % |
+| Decodificacion, contexto 32k | 9,3 | +8 % |
+| Prefill, documento 1k | 371,7 | +41 % |
+| Prefill, documento 2k | 381,4 | +35 % |
+| Prefill, documento 8k | 342,8 | +24 % |
+| Prefill, documento 16k | 286,4 | +17 % |
+| Prefill, documento 32k | 216,0 | +8 % |
+| 4 flujos, decodificacion agregada | no medido | no medido |
+| Decodificacion especulativa, tokens aceptados | no aplicable | no aplicable |
 
-No se han publicado resultados de benchmarks de calidad del modelo (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Las puertas de correccion del autor (`kernel_tests`, `golden`, `compare`, `kl`) figuran como "sin evidencia", por lo que la fidelidad numerica frente a llama.cpp no esta verificada.
+Metodologia: valores medianos de 3 sesiones (mediana de 4 muestras para `decode_2k`, una muestra para el resto); Loom cronometrado por el cliente y llama.cpp por su servidor; sin barrido de ajuste en ninguno de los dos motores; llama.cpp con `-ngl 99 -cram 0 -c 65536 -np 1`. Medicion del 2026-12-20 en el runner X2-LA05-S01-D04. Roofline no calculado.
+
+No hay resultados de benchmarks de calidad del modelo (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Las puertas de correctitud del paquete (`kernel_tests`, `golden`, `compare`, `kl`) aparecen como "sin evidencia" en la parte de la model card proporcionada.
 
 ## Requisitos de hardware
 
-- GPU objetivo documentada: AMD Strix Halo (APU con memoria unificada), medido en runners AMD DevLab Dispatch a 85 W de limite de potencia.
-- VRAM estimada: no disponible de forma explicita; un modelo de 31B en Q4_K_M ronda los 18-19 GB de pesos, mas overhead de contexto y pool fijo, lo que exige una APU o GPU con al menos 24 GB de memoria unificada o dedicada.
-- GPU recomendadas: Strix Halo (unico hardware validado por el autor). No hay validacion publicada en A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: si, en APUs Strix Halo con memoria unificada suficiente; no hay datos para RTX 4090 ni otras consumer GPU.
-- Opciones de despliegue: `loom-serve` (hrx-loom 0.3.0 o compilacion de loom-port `c78994a957`), Lemonade (`lemonade pull loom-draft/ego-ai-Gemma-4-31B-Persona-Voice-loom`), y `loom-fetch` para descargar el paquete. llama.cpp no consume el paquete Loom, aunque si puede cargar el GGUF base.
-- Latencia y throughput: decode de 9,1-11,4 tok/s y prefill de 210,6-387,8 tok/s segun longitud, medidos en Strix Halo a 85 W.
-- Nota de despliegue: el autor advierte que las versiones publicadas de hrx-loom 0.3.0 y Lemonade aun no pueden servir estos programas; hay que compilar `loom-serve` desde el commit indicado de loom-port.
+- VRAM estimada: no disponible de forma explicita en la informacion proporcionada. Un checkpoint de 31B en Q4_K_M ocupa del orden de 18-20 GB de pesos, pero el paquete no publica la cifra exacta.
+- GPU objetivo: AMD Strix Halo (medido en runners AMD DevLab Dispatch a 85 W). El runtime es ROCm/hrx-system, orientado a `amdgpu://`.
+- GPU consumer: no hay datos de compatibilidad con GPUs NVIDIA ni con GPUs AMD de escritorio; el paquete esta etiquetado `strix-halo`.
+- Despliegue: `loom-serve` (via `pipx install "hrx-loom[hf]==0.3.0"` y `loom-fetch`) o Lemonade (`lemonade pull loom-draft/ego-ai-Gemma-4-31B-Persona-Voice-loom`). Las versiones publicadas de hrx-loom 0.3.0 y Lemonade no pueden servir estos programas todavia: hay que compilar `loom-serve` desde el commit `85a695125d` de `loom-port` con `bazel build -c opt --features=-thin_lto @hrx_system//loom/src/loom/tools/loom-serve`.
+- Latencia y throughput: 11,4 tok/s de decodificacion en prompt corto, 9,3 tok/s a 32k de contexto, y 216-381 tok/s de prefill segun la longitud del documento, en Strix Halo a 85 W.
+- Opciones de memoria: `--pool_backing=fixed` reserva el pool por adelantado; `completion_spin_ns=4294967295` activa la espera activa en GPU, que consume CPU mientras hay trabajo en vuelo.
 
 ## Comparativa con modelos similares
 
-No hay datos suficientes para comparar el modelo subyacente con alternativas de la misma categoria (no se dispone de benchmarks de calidad ni de especificaciones de arquitectura). La comparativa posible es de runtime, sobre el mismo GGUF:
+| Modelo / artefacto | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `loom-draft/ego-ai-Gemma-4-31B-Persona-Voice-loom` | 31B (Q4_K_M) | 40 960 tokens | 11,4 tok/s decode, 371,7 tok/s prefill (Strix Halo, 85 W) | MIT | Hugging Face, runtime Loom en borrador |
+| `ego-ai/Gemma-4-31B-Persona-Voice-GGUF` (modelo base) | 31B (Q4_K_M) | no disponible | mismo GGUF; el paquete Loom reporta +4 % a +8 % en decode frente a llama.cpp ROCm | no disponible en la informacion proporcionada | Hugging Face |
+| llama.cpp ROCm `b1412` sirviendo el mismo GGUF | 31B (Q4_K_M) | configurado a 65 536 en el benchmark | referencia del benchmark (Loom es hasta 41 % mas rapido en prefill) | MIT (llama.cpp) | disponible |
 
-| Aspecto | Loom (este paquete) | llama.cpp ROCm b1410 |
-|---|---|---|
-| Modelo cargado | Gemma-4-31B-Persona-Voice Q4_K_M | El mismo GGUF |
-| Hardware | Strix Halo, 85 W | Strix Halo, 85 W |
-| Decode (contexto corto) | 11,4 tok/s | ~11,0 tok/s (inferido del +4 %) |
-| Prefill 1k | 379,5 tok/s | ~269 tok/s (inferido del +41 %) |
-| Contexto por peticion | 40.960 tokens (preset) | 65.536 tokens (`-c 65536`) |
-| Concurrencia | 1 | 1 (`-np 1`) |
-| Estado de calidad | Sin evidencia en las puertas de correccion | Referencia del autor |
-| Madurez | Runtime en borrador | Version estable |
+No se dispone de datos de otros modelos comparables de 31B en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Runtime en estado de borrador: el autor indica explicitamente que hrx-loom 0.3.0 y Lemonade no pueden servir estos programas todavia; requiere compilar `loom-serve` desde un commit concreto.
-- Calidad sin verificar: las cuatro puertas de correccion (`kernel_tests`, `golden`, `compare`, `kl`) aparecen como "sin evidencia", por lo que no hay garantia de que la salida coincida con la referencia de llama.cpp.
-- Sin soporte de vision ni audio en Loom, aunque el modelo original si las tiene; el nombre "Voice" no implica capacidad de voz en este paquete.
-- Concurrencia limitada a 1 peticion y salida maxima de 4.096 tokens: no apto para servir a multiples usuarios ni para generaciones muy largas.
-- Tool calling, razonamiento y muestreo no determinados: no se puede asumir su funcionamiento en produccion.
-- Idiomas soportados no disponibles; no hay evaluacion multilingue publicada.
-- Sesgos y riesgo de alucinacion: no documentados en la informacion disponible, pero al ser un modelo de lenguaje de 31B en cuantizacion Q4_K_M cabe esperar degradacion respecto al checkpoint original y alucinaciones propias de la familia.
-- Licencia MIT declarada en el paquete, pero la licencia del modelo base Gemma-4 debe verificarse por separado antes de uso comercial, ya que las condiciones de Gemma pueden imponer restricciones adicionales.
-- Hardware validado unico: Strix Halo; no hay evidencia de funcionamiento en otras GPU AMD o NVIDIA.
-- Repo de 0,1 GB: no contiene los pesos; hay que descargar el GGUF base o usar `loom-fetch`.
+- Runtime en borrador: los programas se generaron con `loom-port` `85a695125d` y las versiones publicadas de hrx-loom 0.3.0 y Lemonade no los sirven; es necesario compilar `loom-serve` desde ese commit.
+- Sin evidencia de correctitud: las puertas `kernel_tests`, `golden`, `compare` y `kl` figuran como "sin evidencia", por lo que no hay garantia publicada de que la salida coincida con la referencia de llama.cpp.
+- Concurrencia de 1 peticion: no apto para servicios con multiples usuarios simultaneos.
+- Sin soporte de imagen ni audio en Loom, aunque el modelo upstream si los tiene.
+- Tool calling, razonamiento y sampling sin determinar: no conviene asumir su funcionamiento en produccion.
+- Sin decodificacion especulativa: no hay cabeza MTP en el GGUF ni drafter publicado para este modelo.
+- Idiomas soportados no disponibles: no se puede confirmar el comportamiento multilingue.
+- Sesgos y riesgo de alucinacion: no hay informacion especifica en la documentacion proporcionada; son riesgos generales de los modelos de lenguaje de 31B.
+- Licencia MIT declarada en el paquete, pero la licencia del modelo base no se detalla en la informacion disponible; conviene verificar la del checkpoint `ego-ai/Gemma-4-31B-Persona-Voice-GGUF` antes de uso comercial.
+- Mediciones en hardware concreto (Strix Halo a 85 W, runner X2-LA05-S01-D04) y con ruido de +-3 % entre ejecuciones; los runners varian entre sesiones.
+- Roofline no calculado: no hay techo teorico publicado para interpretar el margen frente a llama.cpp.
 
 ## Enlaces
 
-- Paquete en Hugging Face: https://huggingface.co/loom-draft/ego-ai-Gemma-4-31B-Persona-Voice-loom
+- Hugging Face: https://huggingface.co/loom-draft/ego-ai-Gemma-4-31B-Persona-Voice-loom
 - Modelo base GGUF: https://huggingface.co/ego-ai/Gemma-4-31B-Persona-Voice-GGUF
-- Repositorio ROCm/hrx-system: https://github.com/ROCm/hrx-system
+- Repositorio Loom (ROCm/hrx-system): https://github.com/ROCm/hrx-system
 - Generador loom-port: https://github.com/loom-fun/loom-port
-- Commit de loom-port usado: https://github.com/loom-fun/loom-port/tree/c78994a9570a94d0da032681a66503a79bf138f7
+- Commit de loom-port usado: https://github.com/loom-fun/loom-port/tree/85a695125d5336f3c8181ad08d9732ee4263f94f
 - Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/
-- Lemonade (servidor): https://lemonade-server.ai/docs/guide/install/
-- Ejecucion de benchmarks (DevLab Dispatch): https://github.com/loom-fun/loom-port/actions/runs/50072167409
+- Documentacion de Lemonade: https://lemonade-server.ai/docs/guide/install/
+- Ejecucion de benchmark (DevLab Dispatch): https://github.com/loom-fun/loom-port/actions/runs/50550261973

@@ -2,82 +2,92 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-Deckard-Uncensored-Fine-Tune-THREE es un ajuste fino (fine-tune) del modelo multimodal base meta-models/Muse-Glimmer-1.5-30B, publicado por el usuario DavidAU en Hugging Face. Se trata de una variante "uncensored" y "abliterated" orientada a eliminar las restricciones de rechazo y moderacion del modelo original, manteniendo la capacidad de procesar entradas de imagen y texto (pipeline image-text-to-text). El modelo tiene 30.000 millones de parametros en arquitectura densa y se distribuye bajo licencia Apache 2.0, con acceso restringido (gated) que exige aceptar condiciones en la plataforma.
+Muse-Glimmer-1.5-30B-Deckard-Uncensored-Fine-Tune-THREE es un ajuste fino (fine-tune) del modelo base meta-models/Muse-Glimmer-1.5-30B, publicado por el usuario DavidAU en Hugging Face. Se trata de un modelo denso de aproximadamente 29.776 millones de parámetros, entrenado por el autor sobre el conjunto de datos "THE DECKARD" (cinco datasets) mediante Unsloth en hardware local, y posteriormente fusionado con el sistema "Turbo Brilliance V2.0 200x AGI edition".
 
-La relevancia de esta ficha es limitada pero informativa: se trata de un modelo derivado de un base poco documentado publicamente, con cero descargas y cero likes en el momento de la consulta, y sin datos de entrenamiento, benchmarks ni composicion del dataset publicados en la informacion disponible. Esto lo convierte en un caso de estudio sobre fine-tunes comunitarios de modelos multimodales de gran tamano, mas que en una opcion recomendable para produccion sin una evaluacion independiente previa.
+El modelo se presenta como una variante "uncensored" y "abliterated" orientada a eliminar restricciones de seguridad del modelo base, con soporte declarado de hasta 1 millón de tokens de contexto y capacidades multimodales de tipo image-text-to-text. Su propuesta diferencial es la incorporación de un sistema de "constructos" (AI Constructs, Super AI Constructs y AGI Constructs) y múltiples modos de razonamiento e instrucción seleccionables mediante prompts.
 
-El modelo se etiqueta como compatible con endpoints de transformers y con la libreria Unsloth para fine-tuning, lo que sugiere que el ajuste se realizo con tecnicas de entrenamiento eficiente en memoria sobre el modelo base.
+Es relevante como ejemplo de la práctica de fine-tuning comunitario sobre modelos de gran tamaño, combinando datasets propios, técnicas de ablación de alineamiento y sistemas de prompting estructurado. La model card incluye afirmaciones de rendimiento ("SOTA", "IQ+") sin respaldo en benchmarks publicados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso multimodal (image-text-to-text); detalles internos no disponibles |
-| Parametros totales | 30B (segun el nombre del modelo) |
-| Parametros activos | No aplica (arquitectura densa) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (formato de pesos no especificado; compatible con transformers y Unsloth) |
+| Arquitectura | Transformer denso con capacidades multimodales (image-text-to-text); la model card menciona etiquetas de Mixture of Experts y MOE, pero también "dense", por lo que la arquitectura exacta no está confirmada |
+| Parametros totales | 29.776.626.688 (~29,8 mil millones) |
+| Parametros activos | No disponible (el modelo se describe como denso) |
+| Longitud de contexto | 1 millón de tokens según la model card ("1m context") |
+| Tipos de cuantizacion | No disponible (pesos en bfloat16; el autor menciona generaciones de ejemplo en q4km) |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No disponible (se infiere safetensors por el uso de transformers, pero no se confirma en la informacion) |
+| Formato de pesos | safetensors (library: transformers) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica que el modelo es un fine-tune del base meta-models/Muse-Glimmer-1.5-30B, un modelo multimodal de 30B parametros en arquitectura densa. El pipeline declarado es image-text-to-text, lo que implica un codificador visual acoplado a un decoder de lenguaje, aunque no se especifican detalles del componente de vision (tipo de encoder, resolucion de imagen soportada, numero de tokens visuales por imagen).
+El modelo parte de meta-models/Muse-Glimmer-1.5-30B, un modelo denso de ~30B parámetros con pipeline image-text-to-text y contexto declarado de 1 millón de tokens. Sobre esa base, DavidAU realizó un fine-tune con Unsloth sobre el grupo de datasets "THE DECKARD" (cinco datasets), en lo que la model card denomina "tune #3", y después fusionó el resultado con "Turbo Brilliance V2.0 200x AGI edition".
 
-El ajuste se realizo con Unsloth, segun las etiquetas del repositorio, lo que apunta a tecnicas de fine-tuning eficiente (LoRA/QLoRA o similar) sobre el modelo base. Las etiquetas "uncensored" y "abliterated" indican que el entrenamiento tuvo como objetivo reducir los comportamientos de rechazo del modelo original, tipicamente mediante tecnicas de abliteration (modificacion de direcciones de activacion asociadas a la negativa) combinadas con datos de ajuste sin filtros. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o similares.
+La model card describe el ajuste como de nivel moderado con un dataset grande, y justifica el uso de una base "uncensored" por los "altos niveles de safety maxing" del modelo original. El sistema Turbo Brilliance añade, según el autor, 27 modos de razonamiento, 27 modos de instrucción y 9 modos xhigh, además de 15 AI Constructs, 5 Super AI Constructs y 21 AGI Constructs. Cada constructo se describe como un bloque de 2000-4000+ tokens con patrones de comportamiento y habilidades del personaje representado, que se activa mediante el prompt. No se detallan hiperparámetros de entrenamiento, número de tokens vistos ni composición exacta de los datasets.
 
 ## Capacidades
 
-- Generacion de texto condicionada por imagen (image-text-to-text): descripcion de imagenes, respuesta a preguntas visuales y conversacion multimodal.
-- Generacion de texto libre y razonamiento, heredados del modelo base.
-- Comportamiento "uncensored": el ajuste busca reducir negativas y filtros de contenido, lo que permite respuestas mas directas en dominios sensibles.
-- Compatibilidad con la libreria transformers y con endpoints compatibles de Hugging Face.
-- Soporte de fine-tuning adicional mediante Unsloth.
-- Tool calling, function calling, modo thinking, audio o capacidades de agente: no disponibles en la informacion proporcionada.
+- Generación de texto conversacional y de instrucciones en múltiples modos seleccionables mediante prompt (instruct, low reasoning, high reasoning, xhigh reasoning).
+- Razonamiento explícito con etiquetas think, activable o desactivable a nivel de prompt o de API.
+- Capacidad multimodal image-text-to-text (entrada de imagen y texto), según el pipeline declarado.
+- Soporte declarado de tool calling, function calling y uso en agentes ("tools", "agents", "harness" en las etiquetas).
+- Escritura creativa, ficción, narrativa y roleplaying, con énfasis en la ausencia de filtros de contenido ("uncensored", "abliterated").
+- Sistemas de "constructos" (AI, Super AI y AGI Constructs) para especializar el comportamiento del modelo en tareas o personajes concretos.
+- Sistema de ayuda interactivo: escribir "help" en un chat nuevo activa la ayuda del sistema Turbo Brilliance.
+- Capacidades multilingües: no disponible (no se especifican idiomas).
 
 ## Casos de uso
 
-- Investigacion sobre abliteration y alineacion: el modelo sirve como objeto de estudio para analizar como los fine-tunes "uncensored" afectan a la tasa de rechazo y a la calidad general de las respuestas en modelos multimodales de 30B.
-- Evaluacion comparativa de fine-tunes comunitarios: util para medir la degradacion o mejora de capacidades visuales y linguisticas respecto al base meta-models/Muse-Glimmer-1.5-30B en tareas controladas.
-- Prototipado de asistentes visuales sin restricciones de rechazo: en entornos de investigacion cerrados, para explorar respuestas a consultas sobre imagenes que el modelo base rechazaria por politica de contenido.
-- Generacion de descripciones de imagen en pipelines internos: con 30B parametros densos, puede emplearse en tareas de captioning y VQA en infraestructura propia, siempre que se acepte la licencia y las condiciones de acceso.
-- Base para fine-tuning especifico de dominio: al estar etiquetado como compatible con Unsloth, puede partirse de este checkpoint para adaptarlo a un dominio concreto (por ejemplo, documentacion tecnica con imagenes) mediante LoRA.
-- Analisis de sesgos y seguridad en modelos abliterated: util para auditar que tipo de contenido se desbloquea y disenar mitigaciones antes de desplegar variantes similares en produccion.
+- Escritura creativa y narrativa sin filtros: el modelo está ajustado para ficción, guiones y roleplaying sin las restricciones de seguridad del modelo base, lo que lo hace adecuado para proyectos donde se requiere libertad creativa sobre temas sensibles.
+- Generación de código asistida por agentes: las etiquetas declaran soporte de tools, agents y harness, lo que permite integrarlo en pipelines con function calling para tareas de programación y automatización.
+- Análisis de imágenes con descripción textual: el pipeline image-text-to-text permite usarlo en tareas de captioning, extracción de información de capturas o documentos escaneados.
+- Simulación de personajes y entrenamiento conversacional: los constructos de 2000-4000 tokens permiten mantener personajes con habilidades definidas en sesiones de roleplay o formación.
+- Investigación sobre alineamiento y seguridad: al ser una variante "abliterated", sirve como objeto de estudio para evaluar cómo el fine-tuning comunitario modifica los comportamientos de rechazo del modelo base.
+- Procesamiento de documentos largos: el contexto declarado de 1 millón de tokens permite resumir o consultar corpus extensos en una sola pasada, siempre que el hardware lo permita.
+- Generación de ideas y brainstorming estructurado: los modos de razonamiento y los constructos "Brainstorm" y "Brainstorm Business" están pensados para sesiones de ideación con pasos de razonamiento configurables.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye afirmaciones cualitativas ("ULTIMATE SOTA, IQ+ and SPEED") sin cifras de MMLU, HumanEval, GSM8K ni comparaciones medidas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo denso de 30B, la inferencia en FP16 requeriria aproximadamente 60 GB de VRAM, en 8 bits unos 30 GB y en 4 bits unos 15-18 GB, pero estos calculos son estimaciones generales y no datos publicados del modelo.
-- GPU recomendadas: no disponibles en la informacion. Por tamano, un modelo de 30B en precision completa o media requiere GPU de clase A100/H100 de 80 GB o configuraciones multi-GPU; en cuantizacion 4 bits podria caber en una RTX 4090 de 24 GB, aunque no hay confirmacion.
-- Cabe en consumer GPU: posiblemente en RTX 4090 (24 GB) con cuantizacion agresiva, no confirmado.
-- Opciones de despliegue: transformers (declarado), endpoints compatibles de Hugging Face; vLLM, llama.cpp, Ollama o TGI no estan confirmados en la informacion.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 60 GB de pesos, más overhead de contexto; se necesitan al menos 2 GPU de 80 GB o cuantización para hardware menor.
+- Cuantización a 4 bits (q4km, mencionada por el autor): el modelo ocuparía del orden de 17-18 GB, lo que permite ejecutarlo en una RTX 4090 (24 GB) con contexto moderado.
+- GPU recomendadas: A100 80 GB, H100 80 GB o configuraciones multi-GPU para bfloat16; RTX 4090 o similar para cuantizado.
+- Despliegue: compatible con transformers y endpoints; la model card menciona cambios de palabra clave mediante protocolos estándar de vLLM. No se confirma soporte de llama.cpp u Ollama, aunque el autor usa formato q4km en sus ejemplos.
+- Latencia y throughput: no disponibles.
+- Tamaño del repositorio en el Hub: 59,6 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-Deckard-Uncensored-Fine-Tune-THREE | 30B (denso) | No disponible | Image-text-to-text | Apache 2.0 | Gated en Hugging Face, 0 descargas |
-| meta-models/Muse-Glimmer-1.5-30B (base) | 30B (denso) | No disponible | Image-text-to-text | No disponible | No disponible |
-| Otros fine-tunes uncensored de 30B | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Muse-Glimmer-1.5-30B-Deckard-Uncensored-Fine-Tune-THREE | ~29,8B (denso) | 1M tokens (declarado) | Apache 2.0 | Hugging Face |
+| meta-models/Muse-Glimmer-1.5-30B (base) | ~30B (denso) | 1M tokens (según el fine-tune) | No disponible en la información | Hugging Face |
+| Otros fine-tunes comunitarios de 30B "uncensored" | Variable | Variable | Variable | Hugging Face |
 
-No se dispone de datos suficientes para una comparativa cuantitativa con alternativas concretas; la informacion proporcionada solo identifica el modelo base y las etiquetas del repositorio.
+No se dispone de datos de rendimiento comparativo ni de otros modelos concretos verificables en la información proporcionada; la comparativa se limita al modelo base y a la categoría genérica de fine-tunes comunitarios.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; los fine-tunes "uncensored" y "abliterated" suelen aumentar la probabilidad de generar contenido sensible, ofensivo o no seguro, pero no hay evaluacion publicada para este checkpoint.
-- Riesgo de alucinacion: no evaluado; al ser un fine-tune sobre un base de 30B sin benchmarks publicados, se desconoce su tasa de alucinacion.
-- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no estan disponibles.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el acceso al repositorio es gated y requiere aceptar condiciones en Hugging Face; ademas, el uso de un modelo "uncensored" puede incumplir politicas de contenido de plataformas de despliegue.
-- Caveats para produccion: cero descargas y cero likes en el momento de la consulta, sin documentacion de entrenamiento ni evaluacion independiente; no se recomienda su uso en produccion sin una auditoria propia de calidad y seguridad.
-- El modelo base meta-models/Muse-Glimmer-1.5-30B no esta documentado en la informacion disponible, lo que impide verificar su procedencia y condiciones originales.
+- Al estar "abliterated" y "uncensored", el modelo puede generar contenido dañino, ilegal o sesgado que el modelo base rechazaría; no es adecuado para aplicaciones de cara al público sin filtros adicionales.
+- Riesgo de alucinación no evaluado: no hay benchmarks ni evaluaciones de fidelidad publicadas.
+- Las afirmaciones de rendimiento de la model card ("SOTA", "IQ+", "200x") no están respaldadas por mediciones reproducibles.
+- La arquitectura exacta es ambigua: las etiquetas mezclan "dense" y "Mixture of Experts"/"MOE".
+- El contexto de 1 millón de tokens es una declaración del autor; no se aportan pruebas de evaluación en contextos largos.
+- Idiomas soportados no especificados; el comportamiento multilingüe es desconocido.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base y los datasets de entrenamiento pueden tener condiciones adicionales no detalladas en la información disponible.
+- El tamaño del repositorio (59,6 GB) implica requisitos de almacenamiento y descarga considerables.
+- El sistema de constructos y modos depende de prompts extensos y de seguir instrucciones específicas; su eficacia en producción no está verificada.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/DavidAU/Muse-Glimmer-1.5-30B-Deckard-Uncensored-Fine-Tune-THREE
-- Modelo base referenciado: meta-models/Muse-Glimmer-1.5-30B (sin URL directa en la informacion proporcionada)
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/DavidAU/Muse-Glimmer-1.5-30B-Deckard-Uncensored-Fine-Tune-THREE
+- Perfil del autor: https://huggingface.co/DavidAU
+- Colecciones del autor: https://huggingface.co/DavidAU/collections
+- Modelos del autor ordenados por tendencia: https://huggingface.co/models?sort=trending&search=DavidAU
+- FAQ del autor: https://huggingface.co/DavidAU/support
+- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B

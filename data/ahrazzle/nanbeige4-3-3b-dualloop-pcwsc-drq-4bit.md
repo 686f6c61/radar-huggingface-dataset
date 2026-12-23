@@ -2,101 +2,101 @@
 
 ## Resumen
 
-Nanbeige4.3-3B-DualLoop-PCWSC-DRQ-4bit es una versión cuantizada a 4 bits del modelo Nanbeige4.3-3B de Nanbeige, un transformer "con bucles" (looped transformer) que ejecuta sus 22 capas físicas dos veces por pasada hacia delante, comportándose como 44 capas efectivas con parámetros compartidos. La cuantización la ha realizado Moissanite Labs / Foundation-0 (publicada bajo el usuario ahrazzle) mediante una técnica de cuantización post-entrenamiento (PTQ) específicamente diseñada para modelos recurrentes con pesos compartidos: Joint Dual-Loop Wishart-Damped PC-WSC combinada con refinamiento Distributionally Robust (DRQ).
+Nanbeige4.3-3B-DualLoop-PCWSC-DRQ-4bit es una copia cuantizada a 4 bits del modelo Nanbeige/Nanbeige4.3-3B, publicada por ahrazzle (Moissanite Labs / Foundation-0). El modelo base es un transformer "looped" (recurrente con pesos compartidos) que ejecuta las mismas 22 capas fisicas dos veces por pasada, comportandose como 44 capas efectivas, con un vocabulario de 166.144 tokens.
 
-El problema que resuelve es que la cuantización post-entrenamiento estándar asume una única covarianza de entrada estacionaria por matriz de pesos, lo cual falla en un transformer con pesos reutilizados en dos pasadas con distribuciones de entrada distintas. Esta versión empaqueta las 154 matrices lineales del decodificador a 4,125 bits por peso (int4 simétrico en grupos de 128) manteniendo embeddings, cabeza de salida y normalizaciones en 16 bits, reduciendo el checkpoint de 8,34 GB a 3,6655 GB (2,275x menor) con una pérdida mínima de calidad (perplejidad WikiText-2 de 31,8153 frente a 31,7334 del original en 16 bits).
+El checkpoint aplica cuantizacion post-entrenamiento (PTQ) sobre las 154 matrices lineales del decodificador, empaquetadas a 4,125 bits por peso (int4 simetrico en grupos de 128) mientras embeddings, cabeza de salida y normalizaciones permanecen en 16 bits. La innovacion tecnica principal es el metodo PC-WSC con Hessianos duales conjuntos (promediando la covarianza de las dos pasadas del bucle), amortiguamiento Wishart y refinamiento DRQ, acompanado de un kernel Triton fusionado para decodificacion en CUDA.
 
-Es relevante ahora porque permite ejecutar un modelo de ~4,17B parámetros únicos en GPUs pequeñas (3,44 GiB de memoria residente) con un kernel Triton incluido que acelera la decodificación en CUDA, y porque documenta una metodología reproducible de PTQ para arquitecturas con bucles, un caso poco cubierto por las herramientas estándar.
+Es relevante para quienes necesitan ejecutar un modelo de ~4B parametros unicos en GPU de consumo (3,44 GiB residentes frente a 7,83 GiB en 16 bits) y para investigacion sobre cuantizacion de transformers recurrentes. Se trata de una iteracion de investigacion preservada por reproducibilidad, no de un lanzamiento insignia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con bucles (looped transformer): 22 capas físicas ejecutadas 2 veces (44 capas efectivas), pesos compartidos |
-| Parametros totales | 2.619.964.416 según metadatos del Hub; 4,17B parámetros únicos según la model card |
+| Arquitectura | Transformer looped (22 capas fisicas ejecutadas 2 veces, 44 capas efectivas) |
+| Parametros totales | 2.619.964.416 (metadatos Hub); 4,17B unicos segun model card |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | int4 simétrico en grupos de 128 (4,125 bits por peso) en 154 matrices lineales del decodificador; embeddings, cabeza de salida y normas en 16 bits |
-| Idiomas soportados | Inglés (en) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | int4 simetrico en grupos de 128 (4,125 bpw) en 154 matrices lineales; embeddings, cabeza y normas en 16 bits |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 (heredada del modelo base) |
-| Formato de pesos | safetensors (checkpoint de 3,6655 GB / 3,4138 GiB) |
+| Formato de pesos | safetensors (repo de 3,7 GB; checkpoint de 3,6655 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con bucles: 22 capas físicas de decodificador que se ejecutan dos veces por pasada hacia delante (`num_loops = 2`, 44 capas efectivas) con parámetros compartidos entre iteraciones. El vocabulario es de 166.144 tokens. La cuantización no implica entrenamiento alguno: es PTQ pura, sin QAT, sin destilación y sin capas de respaldo en 8 bits, construida en 6,3 minutos sobre una única GPU L4.
+El modelo base Nanbeige4.3-3B es un transformer con pesos compartidos entre iteraciones del bucle: las 22 capas fisicas se ejecutan dos veces por forward pass (`num_loops = 2`), dando 44 capas efectivas con 88 sitios unicos de capa/proyeccion. El vocabulario es de 166.144 tokens. La model card indica 4,17B parametros unicos, de los cuales 3,15B (3.148.873.728 pesos) estan en las 154 matrices cuantizadas.
 
-La innovación técnica principal es el tratamiento conjunto de las dos pasadas. La covarianza de calibración de la segunda pasada se desplaza respecto a la primera en 2,27x en distancia de Frobenius y 7,44x en ratio de condición generalizada (87 de 88 sitios por encima del nulo), por lo que el método promedia los Hessianos de ambos bucles ($H_{joint} = \frac{1}{2}(H^{(1)} + H^{(2)}) + 0,15\,\bar{h}\,I$, con amortiguamiento Wishart ridge) antes de redondear. Después aplica refinamiento DRQ, que prueba a invertir valores individuales y pares que suman cero, aceptando el cambio solo si reduce una combinación de error medio y error en el peor caso con una guarda de no incrementar el error de calibración. Los pesos se almacenan como nibbles de 4 bits con desplazamiento de 8 más escalas de grupo en 16 bits, y un kernel Triton fusionado multiplica directamente sin desempaquetar a 16 bits, logrando 11,66x más velocidad que la desquantización eager en decodificación.
+La cuantizacion es puramente post-entrenamiento, sin QAT, sin destilacion y sin capas de respaldo en 8 bits. El metodo combina: (1) Hessianos duales conjuntos, promediando las covarianzas de entrada de la primera y la segunda pasada del bucle (la covarianza de Loop-2 se desplaza 2,27x en distancia de Frobenius respecto a Loop-1, con 87/88 sitios por encima del nulo); (2) amortiguamiento Wishart (`H_joint = 0,5·(H1 + H2) + 0,15·h̄·I`) para evitar divisiones por valores cercanos a cero; (3) refinamiento DRQ, que prueba inversiones de valores individuales y pares que suman cero, aceptando solo si reduce el error medio y el peor caso sin aumentar el error de calibracion. El proceso completo se ejecuto en 6,3 minutos sobre una L4. Se incluye un kernel Triton fusionado que multiplica directamente los nibbles int4 sin desempaquetar a 16 bits.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés (pipeline `text-generation`, etiqueta `conversational`).
-- Razonamiento y generación de código y matemáticas heredados del modelo base Nanbeige4.3-3B (no se detallan capacidades específicas en la información disponible).
-- Carga nativa mediante `transformers` con `trust_remote_code=True` (`custom_code`).
-- Kernel Triton incluido para acelerar la decodificación con batch único en CUDA.
-- Soporte de cuantización int4 empaquetada con escalas de grupo.
-- No se documenta soporte de tool calling, agentes, visión, audio ni modo de razonamiento explícito en la información disponible.
+- Generacion de texto conversacional en ingles (pipeline `text-generation`).
+- Razonamiento multi-paso limitado por la arquitectura recurrente de doble pasada.
+- Carga mediante `transformers` con `trust_remote_code=True` (requiere codigo personalizado).
+- Aceleracion de decodificacion en CUDA con el kernel Triton incluido (single-batch).
+- No se documentan capacidades de tool calling, function calling, vision, audio ni modo de pensamiento (etiquetas think) en la informacion disponible.
+- Soporte multilingue: solo ingles.
 
 ## Casos de uso
 
-- Inferencia en GPU de gama baja: el checkpoint ocupa 3,44 GiB residentes (3,69 GiB de pico), por lo que cabe en GPUs consumer de 8 GB o incluso 6 GB, permitiendo servir el modelo en entornos con VRAM limitada donde el original de 16 bits (7,83 GiB) no entra.
-- Investigación en cuantización post-entrenamiento de modelos con bucles: la model card documenta la metodología completa (Hessianos duales, amortiguamiento Wishart, DRQ) y las métricas de degradación, sirviendo como referencia reproducible para estudiar PTQ en arquitecturas recurrentes con pesos compartidos.
-- Despliegue de chat conversacional en inglés en entornos embebidos o edge con CUDA: el kernel Triton alcanza 13,64 tok/s en una L4 con batch único, suficiente para asistentes interactivos de baja concurrencia.
-- Prototipado rápido de aplicaciones de generación de texto: el modelo se carga con `AutoModelForCausalLM` estándar y `trust_remote_code=True`, sin necesidad de pipelines de cuantización adicionales.
-- Evaluación comparativa de técnicas de cuantización: permite medir el impacto de PC-WSC + DRQ frente a QAD + RL-QAT (la versión INT4 oficial de Nanbeige, 3,73 GiB) con métricas de perplejidad y acuerdo de tokens (81,81% top-1, KL de 0,1931).
-- Servicio de decodificación de baja latencia en una sola GPU: la combinación de pesos int4 y kernel fusionado reduce el ancho de banda de memoria necesario, adecuado para aplicaciones de un solo usuario o cargas de trabajo con batch pequeño.
+- Investigacion en cuantizacion de transformers recurrentes: el checkpoint permite reproducir los experimentos de PC-WSC y DRQ sobre un modelo looped real, comparando perplejidad y acuerdo de tokens frente al original en 16 bits.
+- Inferencia en GPU de consumo: con 3,44 GiB residentes y 3,69 GiB de pico, cabe en tarjetas de 8 GB (RTX 3060/4060) y deja margen para el contexto y el runtime.
+- Prototipado de asistentes conversacionales en ingles: el modelo esta etiquetado como conversacional y puede usarse para generar respuestas en demos y pruebas de concepto donde el presupuesto de VRAM es limitado.
+- Evaluacion de kernels Triton para decodificacion cuantizada: el kernel fusionado (13,64 tok/s en L4 frente a 1,17 tok/s en PyTorch eager) sirve como referencia para medir el impacto de kernels personalizados en modelos int4.
+- Benchmarking de degradacion por cuantizacion: la diferencia de perplejidad en WikiText-2 (+0,258%) y el acuerdo top-1 del 81,81% permiten calibrar umbrales de calidad aceptables en pipelines PTQ.
+- Reproducibilidad de investigacion: al ser un checkpoint preservado para reproducibilidad, es adecuado como punto de partida fijo en estudios comparativos de metodos de cuantizacion.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Este modelo (4-bit) | Original 16-bit |
+| Metrica | 4-bit (este modelo) | 16-bit (original) |
 |---|---|---|
 | Perplejidad WikiText-2 | 31,8153 | 31,7334 (+0,258%) |
 | Suite de 16 prompts (exact match) | 9/16 | 9/16 |
 | Divergencia KL | 0,1931 | — |
-| Acuerdo top-1 de tokens | 81,81% | — |
-| Tamaño del checkpoint | 3,6655 GB (3,4138 GiB) | 8,34 GB |
+| Acuerdo top-1 | 81,81% | — |
+| Tamano del checkpoint | 3,6655 GB | 8,34 GB |
 | Memoria GPU residente | 3,442 GiB | 7,832 GiB |
 | Memoria GPU pico | 3,686 GiB | — |
-| Velocidad de decodificación (L4) | 13,64 tok/s (kernel Triton); 1,17 tok/s (PyTorch eager) | — |
+| Velocidad de decodificacion (L4) | 13,64 tok/s (Triton) / 1,17 tok/s (PyTorch eager) | no disponible |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 3,442 GiB residentes y 3,686 GiB de pico en inferencia (frente a 7,832 GiB del original en 16 bits).
-- GPU recomendadas: NVIDIA L4 (medida de referencia con 13,64 tok/s usando el kernel Triton); cualquier GPU CUDA con al menos 4 GB de VRAM libre para el kernel Triton.
-- Cabe en GPU consumer: sí, en tarjetas de 6 GB o más (RTX 2060 6GB, RTX 3060, RTX 4060, RTX 4090, etc.); en 4 GB el margen es muy ajustado.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True` (soporte nativo); el kernel Triton requiere CUDA. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput: 13,64 tok/s en decodificación con batch único en L4 usando el kernel Triton; 1,17 tok/s en PyTorch eager (11,66x más lento).
+- VRAM estimada para inferencia: 3,44 GiB residentes y 3,69 GiB de pico con el checkpoint int4; el original en 16 bits requiere 7,83 GiB.
+- GPU recomendadas: NVIDIA L4 (medida de referencia, 13,64 tok/s con kernel Triton); cualquier GPU CUDA con al menos 4-6 GB libres para el modelo.
+- Cabe en GPU de consumo: si, en tarjetas de 8 GB o superiores (RTX 3060, RTX 4060, RTX 4070); en 6 GB con margen ajustado para contexto.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True` y el kernel Triton incluido para CUDA. No se documentan soportes para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 13,64 tok/s en decodificacion single-batch sobre L4 con Triton; 1,17 tok/s en PyTorch eager (11,66x mas lento).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Perplejidad WikiText-2 | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Nanbeige4.3-3B-DualLoop-PCWSC-DRQ-4bit | 4,17B únicos (2,62B en metadatos Hub) | No disponible | 31,8153 | Apache 2.0 | Hugging Face (34 descargas) |
-| Nanbeige/Nanbeige4.3-3B (original 16-bit) | 4,17B únicos | No disponible | 31,7334 | Apache 2.0 | Hugging Face |
-| Nanbeige4.3-3B-INT4 (QAD + RL-QAT oficial) | 4,17B únicos | No disponible | No disponible | Apache 2.0 | Hugging Face (3,73 GiB) |
+| Nanbeige4.3-3B-DualLoop-PCWSC-DRQ-4bit | 2,62B (Hub) / 4,17B unicos | no disponible | safetensors int4 | Apache 2.0 | 3,67 GB, 13,64 tok/s en L4 |
+| Nanbeige/Nanbeige4.3-3B (base 16-bit) | 4,17B unicos | no disponible | safetensors 16-bit | Apache 2.0 | 8,34 GB, 7,83 GiB VRAM |
+| Nanbeige4.3-3B-DualLoop-PCWSC-DRQ-4bit-mlabs | no disponible | no disponible | no disponible | Apache 2.0 | Variante enlazada en la model card |
 
-La versión cuantizada ocupa 0,32 GiB menos que la INT4 oficial de Nanbeige y reduce la memoria de 7,832 GiB a 3,442 GiB respecto al original, con una degradación de perplejidad del 0,258%.
+No se dispone de datos de benchmarks ni de especificaciones de otras alternativas de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no se declara multilingüismo.
-- La longitud de contexto no está documentada en la información disponible.
-- Riesgo de alucinación inherente a un modelo de 3B parámetros; no se han publicado evaluaciones de fidelidad factual.
-- La cuantización int4 introduce una degradación medible (perplejidad +0,258%, 81,81% de acuerdo top-1), aceptable para uso general pero no recomendable para tareas que requieran precisión numérica extrema.
-- La licencia Apache 2.0 se hereda del modelo base; no hay restricciones comerciales adicionales conocidas, pero conviene verificar los términos del modelo base Nanbeige4.3-3B.
-- Requiere `trust_remote_code=True`, lo que implica ejecutar código personalizado del repositorio; auditar antes de usar en producción.
-- El kernel Triton solo acelera decodificación con batch único en CUDA; en CPU o sin Triton la velocidad cae a 1,17 tok/s.
-- El modelo está orientado a investigación en PTQ de modelos con bucles, no a servir como benchmark de razonamiento completo, según la propia model card.
-- Con 34 descargas y 0 likes, el ecosistema y el soporte de la comunidad son mínimos.
+- Solo soporta ingles; no hay evidencia de capacidades multilingues.
+- Riesgo de alucinacion no evaluado en la informacion disponible; no se han publicado benchmarks de razonamiento o fidelidad.
+- La cuantizacion introduce una perdida medible: +0,258% de perplejidad en WikiText-2 y 81,81% de acuerdo top-1, con divergencia KL de 0,1931.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo personalizado del repositorio; revisar el codigo antes de desplegar en produccion.
+- Es una iteracion de investigacion preservada por reproducibilidad, explicitamente no un lanzamiento insignia; el autor advierte de que no debe usarse como referencia completa de razonamiento.
+- La longitud de contexto no esta documentada, lo que impide planificar casos de uso con ventanas largas.
+- El rendimiento en PyTorch eager es muy bajo (1,17 tok/s en L4); el uso practico depende del kernel Triton en CUDA.
+- Licencia Apache 2.0 heredada: permite uso comercial, pero conviene verificar las condiciones del modelo base Nanbeige4.3-3B.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ahrazzle/Nanbeige4.3-3B-DualLoop-PCWSC-DRQ-4bit
-- Modelo base: https://huggingface.co/Nanbeige/Nanbeige4.3-3B
-- Colección del autor: https://huggingface.co/collections/ahrazzle/best-in-class-standard-stack-6b060e6988afd65942cd7769
+- Modelo en Hugging Face: https://huggingface.co/ahrazzle/Nanbeige4.3-3B-DualLoop-PCWSC-DRQ-4bit
+- Variante mlabs: https://huggingface.co/ahrazzle/Nanbeige4.3-3B-DualLoop-PCWSC-DRQ-4bit-mlabs
+- Coleccion del autor: https://huggingface.co/collections/ahrazzle/best-in-class-standard-stack-6b060e6988afd65942cd7768
 - Repositorio PC-WSC: https://github.com/Moissanite-Labs/pc-wsc
 - Repositorio Aletheia: https://github.com/Foundation-0/aletheia
-- Licencia: https://huggingface.co/ahrazzle/Nanbeige4.3-3B-DualLoop-PCWSC-DRQ-4bit/blob/main/LICENSE
+- Licencia: https://huggingface.co/ahrazzle/Nanbeige4.3-3B-DualLoop-PCWSC-DRQ-4bit-mlabs/blob/main/LICENSE
+- Modelo base: https://huggingface.co/Nanbeige/Nanbeige4.3-3B
 - Paper DMO (arXiv:2612.14712): https://arxiv.org/abs/2612.14712
 - Paper DRQ (arXiv:2610.11226): https://arxiv.org/abs/2610.11226

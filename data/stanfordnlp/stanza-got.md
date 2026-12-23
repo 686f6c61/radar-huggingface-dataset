@@ -2,50 +2,49 @@
 
 ## Resumen
 
-Stanza-got es el paquete de modelos de procesamiento del lenguaje natural de Stanza para el gótico (código ISO `got`), una lengua germánica oriental extinta. Lo desarrolla el grupo Stanford NLP y se distribuye como parte del ecosistema Stanza, una colección de herramientas para el análisis lingüístico de más de 70 idiomas que cubre desde la tokenización hasta el análisis sintáctico y el reconocimiento de entidades. Este repositorio concreto contiene los pesos del pipeline lingüístico completo para gótico, empaquetados para su uso directo con la librería Stanza.
+Stanza-got es el paquete de modelos de procesamiento del lenguaje natural que la Universidad de Stanford (grupo stanfordnlp) publica para el gótico, una lengua germánica oriental extinta documentada principalmente en la Biblia de Wulfila (siglo IV). Forma parte de la suite Stanza, una colección de herramientas de análisis lingüístico que cubre desde la tokenización hasta el análisis sintáctico y el reconocimiento de entidades, y que se distribuye mediante la librería Python homónima.
 
-El modelo se publica bajo licencia Apache 2.0 y la versión empaquetada es la 1.16.0. El repositorio ocupa 2,4 GB, un tamano coherente con un pipeline que incluye varios componentes (tokenización, lematización, etiquetado POS, análisis de dependencias y NER) en lugar de un único transformer. La etiqueta de pipeline en Hugging Face es `token-classification`, que corresponde al componente de etiquetado morfosintáctico y reconocimiento de entidades.
+El repositorio corresponde a la versión 1.16.0 del paquete y se etiqueta en Hugging Face como `token-classification`, con el identificador de idioma `got` y licencia Apache 2.0. No es un modelo generativo de propósito general, sino un conjunto de modelos especializados (tokenizador, etiquetador morfosintáctico, lematizador, parser de dependencias y NER) entrenados específicamente para el gótico. Su relevancia radica en que ofrece análisis lingüístico de alta precisión para una lengua histórica con recursos escasos, algo poco común en el ecosistema NLP.
 
-Su relevancia es acotada pero específica: cubre una lengua histórica con pocos recursos digitales, lo que lo convierte en una herramienta útil para humanistas digitales, lingüistas históricos y proyectos de corpus de lenguas germánicas antiguas. No es un modelo generativo ni un LLM, sino un conjunto de clasificadores y analizadores entrenados para una tarea concreta.
+El tamaño del repositorio es de 2,6 GB, lo que refleja el conjunto completo de pesos y recursos del pipeline. La información pública disponible no detalla la arquitectura interna de cada componente ni los datos de entrenamiento empleados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline Stanza (tokenizador, etiquetador POS, lematizador, parser de dependencias y NER basados en redes neuronales; arquitectura interna no detallada en la informacion disponible) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (procesa a nivel de frase/oracion, no de ventana fija) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | gótico (`got`) |
+| Arquitectura | No disponible (pipeline Stanza con componentes de tokenización, etiquetado y parsing; detalles internos no publicados) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Gótico (`got`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | pesos propios de Stanza (no safetensors ni GGUF; se cargan via la libreria `stanza`) |
+| Formato de pesos | Pesos propios de Stanza (no se especifica safetensors ni GGUF); tamaño del repo 2,6 GB |
 
 ## Arquitectura y entrenamiento
 
-Stanza es un toolkit de análisis lingüístico que encadena varios componentes: segmentación de frases, tokenización, lematización, etiquetado de partes de la oración, análisis de dependencias y reconocimiento de entidades nombradas. Cada componente se implementa con redes neuronales (historicamente BiLSTM con embeddings, y en versiones recientes variantes basadas en transformers) y se entrena de forma supervisada sobre treebanks y corpus anotados. El repositorio `stanza-got` empaqueta el conjunto de modelos entrenados para gótico en la versión 1.16.0.
+La model card no describe la arquitectura interna de los componentes. Stanza, como framework, combina tradicionalmente modelos neuronales basados en redes recurrentes y transformers para las distintas tareas del pipeline (tokenización, POS tagging, lematización, parsing de dependencias y NER), pero la información proporcionada no confirma qué arquitectura concreta emplea este paquete para el gótico ni el número de parámetros de cada componente.
 
-No se detalla en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de ajuste como RLHF o DPO; en un toolkit de análisis lingüístico estos pasos no son habituales. La fuente de datos principal para gótico sería presumiblemente el treebank anotado disponible para esa lengua, aunque el detalle no se especifica en la model card.
+Tampoco se detallan el volumen de tokens de entrenamiento, la composición del corpus (presumiblemente textos del gótico, como la Biblia de Wulfila, aunque no se confirma en la información disponible) ni si se aplicaron técnicas de ajuste como RLHF o DPO. El paquete se genera automáticamente mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`, lo que indica que es una exportación estandarizada de los modelos de Stanza para su distribución en Hugging Face.
 
 ## Capacidades
 
-- Tokenización y segmentación de frases en texto gótico.
-- Lematización de formas verbales y nominales.
-- Etiquetado de partes de la oración (POS tagging) con rasgos morfológicos.
-- Análisis de dependencias sintácticas (parseo).
-- Reconocimiento de entidades nombradas (NER).
-- Procesamiento por lotes mediante la API de Stanza (`stanza.Pipeline`).
-- No soporta generación de texto, tool calling, agentes ni razonamiento multi-paso.
-- No es multilingüe: está especializado exclusivamente en gótico.
+- Análisis lingüístico completo de texto en gótico: tokenización, segmentación de frases y palabras.
+- Etiquetado morfosintáctico (POS tagging) y análisis morfológico.
+- Lematización de formas góticas.
+- Análisis sintáctico de dependencias.
+- Reconocimiento de entidades nombradas (NER), según el pipeline `token-classification` declarado.
+- Integración con la librería Python Stanza para su uso programático.
+- No dispone de generación de texto, razonamiento, código, matemáticas, visión, tool calling ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Análisis de corpus de textos góticos (por ejemplo, la Biblia de Wulfila): el pipeline permite tokenizar, lematizar y anotar sintácticamente pasajes completos para su estudio lingüístico.
-- Humanidades digitales: investigadores pueden procesar colecciones de inscripciones y manuscritos góticos y obtener anotaciones morfosintácticas estructuradas para análisis estadísticos.
-- Construcción de treebanks aumentados: el parser de dependencias permite preanotar nuevos textos que luego se corrigen manualmente, acelerando la creación de corpus anotados.
-- Búsqueda lematizada en archivos históricos: la lematización permite recuperar todas las formas de una palabra gótica independientemente de su flexión.
-- Docencia de lingüística histórica: el etiquetado POS y el parseo sirven como herramienta de apoyo para ilustrar estructuras gramaticales del gótico.
-- Extracción de entidades en textos históricos: el componente NER puede identificar nombres propios y topónimos en corpus góticos para su catalogación.
+- Procesamiento de corpus históricos en gótico: investigadores pueden aplicar el pipeline completo de Stanza sobre transcripciones de la Biblia de Wulfila u otros textos góticos para obtener análisis morfológico y sintáctico automatizado, acelerando la anotación lingüística.
+- Filología y lingüística histórica: uso del etiquetado POS y la lematización para estudiar la evolución morfológica del gótico y compararla con otras lenguas germánicas.
+- Construcción de treebanks y corpus anotados: el parser de dependencias permite generar anotaciones sintácticas iniciales que después se revisan manualmente, reduciendo el coste de creación de recursos para una lengua de bajos recursos.
+- Búsqueda y recuperación de información en textos góticos: la tokenización y el lematizado facilitan la indexación y búsqueda de formas léxicas en corpus digitalizados.
+- Docencia universitaria de lenguas germánicas antiguas: los estudiantes pueden analizar pasajes góticos con asistencia automática de segmentación y etiquetado.
+- Integración en pipelines de humanidades digitales: el paquete puede encadenarse con otras herramientas de Stanza o scripts propios para procesar lotes de documentos góticos de forma reproducible.
 
 ## Benchmarks y rendimiento
 
@@ -53,36 +52,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión; el repositorio ocupa 2,4 GB en disco y los componentes neuronales son de tamano moderado, por lo que la inferencia cabe previsiblemente en GPUs de consumo, aunque no se confirma en la información disponible.
-- GPU recomendadas: no especificadas; por el tamano del paquete, una GPU consumer moderna (por ejemplo, RTX 3060 o superior) debería ser suficiente, pero es una estimación no verificada.
-- Cabe en GPU de consumo: probablemente sí, sin dato oficial.
-- Opciones de despliegue: librería Python `stanza` (instalable con pip); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; el tamaño del repositorio (2,6 GB) sugiere que el conjunto completo de pesos ocupa varios gigabytes en disco, pero no se detalla el consumo en memoria durante la inferencia.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no confirmada en la información disponible; al tratarse de modelos de análisis lingüístico de tamaño moderado, es plausible que se ejecuten en CPU, aunque no se especifica.
+- Opciones de despliegue: la librería Stanza (Python) es la vía oficial; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de pipeline.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma | Tipo | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| stanfordnlp/stanza-got | Gótico | Pipeline Stanza (POS, lematización, dependencias, NER) | no disponible | Apache 2.0 | Hugging Face |
-| stanfordnlp/stanza-* (otros idiomas) | Varios | Pipeline Stanza | no disponible | Apache 2.0 | Hugging Face |
-| spaCy models | Varios (no gótico) | Pipeline NLP | no disponible | MIT / propietaria según modelo | spaCy |
-| UDPipe | Varios (incluye lenguas históricas) | Pipeline NLP | no disponible | varía | LINDAT |
+| Modelo | Idioma | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| stanfordnlp/stanza-got | Gótico | Pipeline lingüístico (tokenización, POS, lematización, parsing, NER) | Apache 2.0 | Hugging Face / Stanza |
+| stanfordnlp/stanza-* (otros idiomas) | Diversas lenguas | Mismo pipeline Stanza | Apache 2.0 | Hugging Face / Stanza |
+| Modelos UDPipe para lenguas históricas | Diversas lenguas | Tokenización, POS, parsing | Varía | GitHub / UFAL |
 
-No se dispone de datos de rendimiento comparativo en la información proporcionada.
+No se dispone de datos comparativos de rendimiento entre estos modelos en la información proporcionada. La principal diferencia de stanza-got frente a otros paquetes Stanza es el idioma objetivo (gótico), una lengua con muy pocos recursos NLP disponibles.
 
 ## Limitaciones y advertencias
 
-- Especializado exclusivamente en gótico; no sirve para otros idiomas.
-- No es un modelo generativo: no produce texto, no razona y no soporta tool calling ni agentes.
-- La calidad depende del corpus anotado disponible para gótico, que es limitado; puede haber menor precisión que en lenguas con más recursos.
-- Riesgo de errores en textos con ortografía no normalizada o variantes manuscritas.
-- No se documentan sesgos específicos, pero al entrenarse sobre un corpus histórico puede reflejar las convenciones de ese corpus.
-- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones de los datos de entrenamiento subyacentes, no detalladas.
-- El repositorio se actualiza automáticamente; la versión empaquetada (1.16.0) debe fijarse explícitamente en producción para evitar cambios inesperados.
+- El modelo está especializado exclusivamente en gótico; no debe esperarse un rendimiento válido en otras lenguas.
+- Al tratarse de una lengua extinta con corpus limitado, la cobertura léxica y la calidad de las anotaciones pueden degradarse ante vocabulario o construcciones poco representadas en los datos de entrenamiento.
+- No se han publicado métricas de evaluación en la información disponible, por lo que no es posible cuantificar la precisión esperada.
+- Riesgo de errores en la segmentación y el etiquetado de textos con ortografía no normalizada o ediciones críticas divergentes.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo no está pensado para aplicaciones comerciales de NLP general; su uso es principalmente académico y filológico.
+- El repositorio se actualiza automáticamente (última actualización 2026-12-20) y el paquete corresponde a la versión 1.16.0; conviene fijar la versión en producción para garantizar reproducibilidad.
+- No se especifican sesgos conocidos ni limitaciones de contexto en la información disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/stanfordnlp/stanza-got
+- Hugging Face: https://huggingface.co/stanfordnlp/stanza-got
 - Web de Stanza: https://stanfordnlp.github.io/stanza
 - Repositorio GitHub de Stanza: https://github.com/stanfordnlp/stanza
-- Repositorio de preparación de modelos: https://github.com/stanfordnlp/huggingface-models
+- Repositorio de exportación a Hugging Face: https://github.com/stanfordnlp/huggingface-models

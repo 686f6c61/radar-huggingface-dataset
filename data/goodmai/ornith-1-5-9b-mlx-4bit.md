@@ -1,99 +1,89 @@
 # goodmai/Ornith-1.5-9B-MLX-4bit
 
 ## Resumen
+Ornith-1.5-9B es un modelo de lenguaje denso de 9.000 millones de parámetros desarrollado por Ornith AI, presentado como el miembro más ligero de la familia Ornith-1.5. Se construye sobre Ornith-1.0 (a su vez derivado de Qwen3.5 y Gemma4 con preentrenamiento continuado y postentrenamiento adicional) y amplía el bucle de auto-mejora del autor para optimizar conjuntamente la generación de tareas, la construcción de andamiajes (scaffolds) y los rollouts de solución mediante aprendizaje por refuerzo.
 
-Ornith-1.5-9B es un modelo de lenguaje denso de aproximadamente 8.950 millones de parámetros (8,95 B) desarrollado por ornith-ai, distribuido originalmente en el repositorio `ornith-ai/Ornith-1.5-9B-MLX-4bit` y reempaquetado aquí por el usuario goodmai como una conversión a 4 bits para MLX. Se trata del miembro más ligero de la familia Ornith-1.5, pensado para despliegue eficiente en una sola GPU y, mediante su variante Mobile cuantizada, en dispositivos móviles. La arquitectura declarada es `qwen3_5`, lo que indica que parte de la base de Qwen3.5 con entrenamiento continuado y post-entrenamiento adicionales.
+La ficha corresponde a una conversión comunitaria de 4 bits en formato MLX, publicada por el usuario `goodmai` para ejecución en Apple Silicon. El modelo está orientado a generación de texto y conversación, con un enfoque declarado en tareas de código y agentes (Terminal-Bench, SWE-bench). Su relevancia actual radica en que ofrece un modelo de 9B con resultados competitivos frente a alternativas de mayor tamaño en benchmarks de agentes de código, y en que la cuantización MLX de 4 bits facilita su despliegue local en equipos Mac.
 
-El modelo se enmarca en una propuesta de auto-mejora de extremo a extremo: Ornith-1.5 amplía el bucle de auto-mejora de Ornith-1.0 (que ya partía de Qwen3.5 y Gemma4) para optimizar conjuntamente la generación de tareas, la construcción de andamiajes (scaffolds) y los rollouts de soluciones mediante aprendizaje por refuerzo, en lugar de depender de un conjunto fijo de tareas curadas manualmente. Es relevante ahora porque combina un tamaño contenido (apto para hardware de consumo) con resultados competitivos en tareas de codificación agéntica, un nicho tradicionalmente dominado por modelos mucho más grandes.
+No se dispone de información sobre la longitud de contexto, los datos de entrenamiento ni la licencia del modelo en la información proporcionada.
 
-Esta ficha documenta específicamente la conversión MLX de 4 bits (repo de 5,1 GB), orientada a Apple Silicon. La model card original está en inglés y no incluye todos los detalles técnicos de entrenamiento ni de licencia.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia `qwen3_5`) |
-| Parámetros totales | 8.953.803.264 (≈8,95 B) |
-| Parámetros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | 4 bits (esta conversión MLX); variante Mobile cuantizada mencionada, sin detalle |
-| Idiomas soportados | en (inglés) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (librería `mlx`) |
+| Arquitectura | Transformer denso (familia Qwen3.5/Gemma4, según la model card) |
+| Parametros totales | 9B (según nombre y descripción del modelo; recuento no verificado) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 4-bit (formato MLX); existe una variante Ornith-1.5-9B-Mobile cuantizada |
+| Idiomas soportados | Inglés (en) |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (MLX, 4-bit); tamaño del repo: 5,1 GB |
 
 ## Arquitectura y entrenamiento
+La model card describe Ornith-1.5 como una extensión de Ornith-1.0, que se desarrolló sobre Qwen3.5 y Gemma4 con preentrenamiento continuado, mid-training y post-entrenamiento adicionales. La innovación principal declarada es la ampliación del bucle de auto-mejora: en lugar de depender de un conjunto fijo de tareas curadas por humanos y arneses diseñados manualmente, Ornith-1.5 genera continuamente nuevas tareas de entrenamiento, descubre estrategias eficaces para resolverlas y mejora la política mediante aprendizaje por refuerzo (RL). La model card remite a un blog del autor para detalles sobre el diseño de tareas, arneses y recompensas de rollout.
 
-La arquitectura es un transformer denso de la familia `qwen3_5`, según la etiqueta del repositorio. La model card indica que Ornith-1.5 se construye sobre Ornith-1.0, que a su vez partió de Qwen3.5 y Gemma4 con preentrenamiento continuado, mid-training y post-entrenamiento adicionales. La innovación declarada de Ornith-1.5 es metodológica: en lugar de un conjunto fijo de tareas humanas y andamiajes diseñados a mano, el modelo genera continuamente nuevas tareas de entrenamiento, descubre estrategias efectivas para resolverlas y mejora la política mediante aprendizaje por refuerzo (RL). No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon RLHF o DPO convencionales.
-
-No se dispone de detalles sobre innovaciones de inferencia (decodificación especulativa, atención lineal, etc.). La conversión aquí documentada aplica cuantización a 4 bits para el framework MLX de Apple, reduciendo el peso del repositorio a 5,1 GB.
+No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas concretas como RLHF o DPO. Tampoco se detalla la arquitectura interna más allá de su carácter denso y su base en Qwen3.5/Gemma4.
 
 ## Capacidades
-
-- Generación de texto y conversación multi-turno (pipeline `text-generation`, `conversational`).
-- Codificación y trabajo en terminal: los benchmarks reportados se centran en Terminal-Bench 2.1 y SWE-bench Verified, lo que sugiere capacidades de resolución de tareas de software y uso de herramientas de línea de comandos.
-- Razonamiento agéntico multi-paso: el diseño de auto-mejora vía rollouts apunta a tareas con andamiaje y ejecución de varios pasos.
-- Soporte de tool calling / function calling: no confirmado explícitamente en la información disponible.
-- Capacidades multilingües: limitadas al inglés según la etiqueta `en`.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles en la información proporcionada.
+- Generación de texto y conversación en inglés.
+- Razonamiento y resolución de tareas de código, con resultados publicados en benchmarks de agentes (Terminal-Bench 2.1, SWE-bench Verified).
+- Uso en entornos de agentes de código: los benchmarks se evalúan con arneses como Terminus-2 y Claude Code, lo que indica soporte para flujos multi-paso y uso de herramientas en ese contexto.
+- Ejecución local en Apple Silicon mediante MLX y la aplicación Basalt (macOS, Swift, sin Python).
+- Variante móvil cuantizada (Ornith-1.5-9B-Mobile) para despliegue en dispositivos.
+- No se mencionan capacidades de visión, audio ni modo de razonamiento explícito (etiquetas think) en la información disponible.
 
 ## Casos de uso
-
-- Automatización de tareas de terminal: el modelo puede ejecutar y encadenar comandos en un entorno de línea de comandos, dado su rendimiento reportado en Terminal-Bench 2.1, integrándose en flujos de administración de sistemas y scripts.
-- Resolución de incidencias de software: con resultados en SWE-bench Verified, es adecuado para localizar y proponer parches en repositorios, dentro de pipelines de revisión asistida.
-- Asistente de codificación local en Mac: al ser una conversión MLX de 4 bits (5,1 GB), puede ejecutarse en Apple Silicon sin GPU dedicada, sirviendo para autocompletado y explicación de código en el escritorio del desarrollador.
-- Agentes de CI/CD: puede emplearse como motor de razonamiento para tareas de construcción y prueba automatizadas, aprovechando su orientación a andamiajes y ejecución multi-paso.
-- Prototipado rápido de agentes: su tamaño contenido permite iterar sobre diseños de harness y recompensas en local antes de escalar a modelos mayores de la familia.
-- Educación y experimentación en RL: útil para estudiar bucles de auto-mejora y generación de tareas en un modelo de 9 B desplegable en una sola máquina.
-- Chat conversacional en inglés: para asistentes de texto general en inglés, aunque con las cautelas de licencia y sesgos indicadas más abajo.
+- Agentes de código en terminal: el modelo obtiene 46,2 en Terminal-Bench 2.1 con Terminus-2 y 47 con Claude Code, por lo que es adecuado para tareas de automatización de shell y edición de código en entornos de agente.
+- Resolución de incidencias de software: con 47 puntos en Terminal-Bench y resultados en SWE-bench Verified, puede integrarse en pipelines que reciben un issue y generan un parche, siempre que se valide con tests.
+- Asistente de programación local en Mac: la cuantización MLX de 4 bits (5,1 GB de repo) permite ejecutar el modelo en Apple Silicon sin GPU dedicada, útil para desarrollo offline.
+- Despliegue en dispositivos móviles: la existencia de la variante Mobile cuantizada lo hace apto para asistentes embebidos en aplicaciones.
+- Evaluación de estrategias de auto-mejora: investigadores pueden reproducir el bucle de generación de tareas y RL descrito en el blog del autor para estudiar auto-mejora de políticas.
+- Chat conversacional en inglés: el pipeline declarado es text-generation con etiqueta conversational, adecuado para asistentes de texto en inglés.
+- Prototipado de agentes multi-paso: su tamaño de 9B permite iterar rápidamente en local antes de escalar a modelos mayores.
 
 ## Benchmarks y rendimiento
-
-Resultados reportados en la model card (modelo base Ornith-1.5-9B; la conversión MLX de 4 bits puede degradar ligeramente estos valores):
 
 | Benchmark | Ornith-1.5-9B | Ornith-1.0-9B | Qwen3.5-9B | Qwen3.6-35B-A3B | Gemma-4-31B |
 |---|---|---|---|---|---|
 | Terminal-Bench 2.1 (Terminus-2) | 46,2 | 43,1 | 21,3 | 52,5 | 42,1 |
-| Terminal-Bench 2.1 (Claude Code) | 47,0 | 40,6 | 18,9 | 49,2 | no disponible |
-| SWE-bench Verified | dato truncado en la información | — | — | — | — |
+| Terminal-Bench 2.1 (Claude Code) | 47 | 40,6 | 18,9 | 49,2 | - |
+| SWE-bench Verified | No disponible (tabla truncada en la información) | No disponible | No disponible | No disponible | No disponible |
 
-El dato de SWE-bench Verified aparece cortado en la información proporcionada y no se reproduce para no inventar cifras.
+Los datos proceden de la tabla de la model card; el resto de filas de la tabla original no estaban disponibles en la información proporcionada.
 
 ## Requisitos de hardware
-
-- VRAM/memoria unificada: el repo de 4 bits ocupa 5,1 GB, por lo que se necesita al menos ~6 GB de memoria libre para cargar los pesos, más margen para el contexto y el KV cache.
-- GPU recomendadas: en el ecosistema MLX, Apple Silicon (series M1/M2/M3/M4, idealmente con 16 GB o más de memoria unificada). Para el modelo base en precisión completa se requeriría una GPU con ~18-20 GB (A100 40 GB, RTX 4090 24 GB, L40S).
-- GPU de consumo: sí cabe en GPUs de consumo de 24 GB (RTX 4090) en el modelo base, y en Macs con 8-16 GB de memoria unificada en esta versión de 4 bits.
-- Opciones de despliegue: MLX (librería nativa de este repo), y el runtime Basalt v0.11.0 para macOS/Apple Silicon citado en la model card. Para el modelo base, vLLM, TGI o llama.cpp según disponibilidad de conversiones.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: el repo MLX 4-bit ocupa 5,1 GB, por lo que la inferencia en memoria unificada de Apple Silicon requiere aproximadamente 6-8 GB considerando overhead de contexto y runtime.
+- GPU recomendadas: Apple Silicon (M-series) con memoria unificada suficiente; no se indica soporte CUDA en esta conversión MLX.
+- Cabe en GPU de consumo: sí, en Mac con 8 GB o más de memoria unificada; no se indica compatibilidad con GPUs NVIDIA de consumo en esta variante.
+- Opciones de despliegue: MLX, aplicación Basalt v0.11.0 (macOS 27+, Swift 6.4, sin Python) con `basalt serve --model goodmai/Ornith-1.5-9B-MLX-4bit --rest`; no se mencionan vLLM, llama.cpp, Ollama ni TGI para esta conversión.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Terminal-Bench 2.1 (Terminus-2) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ornith-1.5-9B | 8,95 B denso | no disponible | 46,2 | no disponible | HF (MLX 4 bits aquí) |
-| Ornith-1.0-9B | ~9 B denso | no disponible | 43,1 | no disponible | HF |
-| Qwen3.5-9B | ~9 B denso | no disponible | 21,3 | no disponible | HF |
-| Qwen3.6-35B-A3B | 35 B (MoE, 3 B activos) | no disponible | 52,5 | no disponible | HF |
-| Gemma-4-31B | ~31 B denso | no disponible | 42,1 | no disponible | HF |
-
-Ornith-1.5-9B supera a su predecesor y a Qwen3.5-9B en tareas de terminal, y se acerca a modelos mucho mayores como Gemma-4-31B, aunque queda por debajo del MoE Qwen3.6-35B-A3B.
+| Ornith-1.5-9B (esta ficha, MLX 4-bit) | 9B denso | No disponible | 46,2 | No disponible | Hugging Face (goodmai) |
+| Ornith-1.0-9B | 9B denso | No disponible | 43,1 | No disponible | No disponible en la información |
+| Qwen3.5-9B | 9B | No disponible | 21,3 | No disponible | No disponible en la información |
+| Qwen3.6-35B-A3B | 35B MoE (A3B) | No disponible | 52,5 | No disponible | No disponible en la información |
+| Gemma-4-31B | 31B | No disponible | 42,1 | No disponible | No disponible en la información |
 
 ## Limitaciones y advertencias
-
-- Licencia no disponible: no se puede confirmar el uso comercial; verificar antes de producción.
-- Idiomas: soporte declarado únicamente en inglés; el rendimiento en castellano no está garantizado.
-- Longitud de contexto no documentada: planificar con cautela para casos de contexto largo.
-- Cuantización a 4 bits: puede introducir degradación en razonamiento fino y en la fidelidad de código respecto al modelo base.
-- Riesgo de alucinación: inherente a modelos generativos; no se documentan mitigaciones específicas.
-- Sesgos: no se detallan evaluaciones de sesgo ni de seguridad en la información disponible.
-- Dependencia del ecosistema Apple: esta conversión concreta está atada a MLX y a macOS/Apple Silicon.
-- Datos de benchmarks parciales: la tabla original está truncada y no se han podido verificar todos los resultados.
+- Licencia no disponible: no puede confirmarse el uso comercial; debe verificarse antes de producción.
+- Solo inglés: la model card declara únicamente `en`; no hay soporte multilingüe documentado.
+- Longitud de contexto desconocida: no se puede planificar el uso en conversaciones largas o documentos extensos sin verificarlo.
+- Recuento de parámetros no verificado: el tamaño de 9B proviene del nombre y la descripción, no de un recuento confirmado.
+- Conversión comunitaria: `goodmai/Ornith-1.5-9B-MLX-4bit` es una cuantización de terceros sobre `ornith-ai/Ornith-1.5-9B-MLX-4bit`; puede introducir degradación respecto al modelo original.
+- Riesgo de alucinación: no se documentan tasas ni mitigaciones; como modelo de código y agentes, los parches generados deben validarse con tests.
+- Benchmarks parciales: la tabla de la model card está truncada en la información disponible; no hay datos de SWE-bench Verified ni de otras categorías.
+- Dependencia de ecosistema Apple: la variante MLX está orientada a Apple Silicon y Basalt; no se documenta despliegue en CUDA.
+- Sesgos: no se proporciona información sobre sesgos conocidos.
 
 ## Enlaces
-
-- Repositorio de esta conversión: https://huggingface.co/goodmai/Ornith-1.5-9B-MLX-4bit
-- Repositorio upstream: https://huggingface.co/ornith-ai/Ornith-1.5-9B-MLX-4bit
+- Hugging Face: https://huggingface.co/goodmai/Ornith-1.5-9B-MLX-4bit
+- Upstream source: https://huggingface.co/ornith-ai/Ornith-1.5-9B-MLX-4bit
 - Blog de Ornith-1.5: https://ornith.ai/ornith_1_5.html
-- Runtime Basalt (GitHub, v0.11.0): https://github.com/goodmai/basalt/releases/tag/v0.11.0
-- Sitio de Basalt: https://bas-alt.vercel.app
-- Demo de ejecución (Basalt): https://goodmai-run-with-basalt.static.hf.space/?model=goodmai%2FOrnith-1.5-9B-MLX-4bit&role=chat
+- Basalt (repositorio): https://github.com/goodmai/basalt/releases/tag/v0.11.0
+- Basalt (web): https://bas-alt.vercel.app
+- Demo Basalt: https://goodmai-run-with-basalt.static.hf.space/?model=goodmai%2FOrnith-1.5-9B-MLX-4bit&role=chat

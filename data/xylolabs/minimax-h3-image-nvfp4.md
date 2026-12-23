@@ -2,107 +2,99 @@
 
 ## Resumen
 
-MiniMax-H3-Image-NVFP4 es una cuantizacion en formato NVFP4 de MiniMax-H3-Image, un modelo de difusion texto-a-imagen desarrollado por MiniMax y redistribuido en un unico fichero safetensors por Xylolabs. El modelo original pertenece a la familia MiniMax H3 y esta orientado tanto a generacion de imagenes desde texto como a edicion de imagenes. Esta variante concreta aplica cuantizacion NVFP4 (W4A4 dinamico, con emulacion software en SM90) sobre 200 matrices del DiT (bloques `blocks.0..49`), reduciendo el checkpoint a 12,538 GB.
+MiniMax-H3-Image-NVFP4 es una cuantización en formato NVFP4 de MiniMax-H3-Image, un modelo de difusión texto-a-imagen desarrollado por MiniMax (publicado bajo pesos abiertos). La conversión la realiza Xylolabs como proyecto comunitario independiente, y redistribuye el checkpoint en un único archivo safetensors compatible directamente con ComfyUI. El modelo original emplea una arquitectura de difusión con un transformer (DiT) de 50 bloques (`blocks.0..49`), del que se han cuantizado 200 matrices mediante cuantización OBS (Optimal Brain Surgeon) a 4 bits.
 
-La relevancia de esta publicacion radica en que permite ejecutar un modelo de difusion de gran tamano en ComfyUI con pesos de 4 bits, manteniendo el text encoder y el VAE originales sin cuantizar. El autor reporta metricas de fidelidad frente a BF16 (PSNR de 17,187 dB en modo W4A16 y 16,488 dB en W4A4 dinamico emulado) medidas sobre NVIDIA H200 con 6 pasos PDD y resolucion 1024x1024.
-
-El modelo se distribuye bajo la MiniMax-H3-Image Community License Agreement, con restricciones de uso comercial definidas en la seccion V y el Exhibit A (Acceptable Use Policy) de la licencia.
+La relevancia de esta versión radica en la reducción del peso del checkpoint a 12,5 GB, lo que permite ejecutar un modelo de generación de imágenes de alta calidad en GPUs de consumo y en entornos ComfyUI estándar, a cambio de una pérdida medible de fidelidad frente al BF16 original (PSNR de 17,19 dB en modo W4A16 y 16,49 dB en W4A4 dinámico). Se distribuye bajo la MiniMax-H3-Image Community License Agreement, con las restricciones de uso aceptable que esta impone.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DiT (diffusion transformer); 200 matrices en bloques `blocks.0..49` |
+| Arquitectura | Modelo de difusion (text-to-image) con transformer DiT de 50 bloques (`blocks.0..49`) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (W4A4 dinamico), con variante W4A16 reportada en benchmarks |
-| Idiomas soportados | no disponible |
-| Licencia | minimax-h3-image-community-license-agreement |
-| Formato de pesos | safetensors (checkpoint single-file para ComfyUI) |
+| Tipos de cuantizacion | NVFP4 (W4A16 y W4A4 dinamico), 200 matrices cuantizadas con OBS |
+| Idiomas soportados | no disponible (prompts en texto; el modelo base no declara lista de idiomas) |
+| Licencia | MiniMax-H3-Image Community License Agreement (license: other) |
+| Formato de pesos | safetensors (single-file, `diffusion_models/minimax_h3_image_pruned_nvfp4.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base MiniMax-H3-Image es un modelo de difusion de tipo DiT (diffusion transformer) para generacion y edicion de imagenes. La variante NVFP4 cuantiza 200 matrices de los bloques `blocks.0..49` mediante OBS (Optimal Brain Surgeon), un metodo de cuantizacion con correccion de error. El checkpoint resultante se distribuye como fichero unico compatible con ComfyUI y debe emparejarse con el text encoder y el VAE originales sin cuantizar.
+El modelo base MiniMax-H3-Image es un modelo de difusión texto-a-imagen con un transformer de difusión (DiT) compuesto por 50 bloques. Esta versión cuantizada no modifica la arquitectura: sustituye los pesos de 200 matrices de los bloques por representaciones NVFP4 (4 bits) obtenidas mediante cuantización OBS, manteniendo el resto de componentes (encoder de texto y VAE) en sus versiones originales de ComfyUI. El checkpoint es un archivo único ("single-file") que se carga en ComfyUI estándar con `comfy-kitchen 0.2.43` y un sampler Euler simple de 6 pasos.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de tecnicas de ajuste como RLHF o DPO en la informacion proporcionada. El autor indica que la cuantizacion W4A4 se midio mediante emulacion software en SM90 (arquitectura Hopper), por lo que el rendimiento real en hardware con soporte nativo NVFP4 puede diferir.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo base. La cuantización se evaluó en NVIDIA H200 con PyTorch `2.15.0+cu132`, a resolución 1024x1024, con 6 pasos PDD y 8 prompts de validación, comparando frente a BF16 podado y sin podar. La versión W4A4 dinámica se emuló por software en SM90 (arquitectura Hopper).
 
 ## Capacidades
 
-- Generacion de imagenes texto-a-imagen (pipeline `text-to-image`).
-- Edicion de imagenes, segun la documentacion del modelo base MiniMax-H3-Image.
-- Expansion de prompts (prompt expansion), documentada en la API del modelo base.
-- Ejecucion en ComfyUI como checkpoint single-file con soporte NVFP4 nativo.
-- Carga verificada de los 200 modulos NVFP4 en NVIDIA H200.
-- No se dispone de informacion sobre soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingues.
+- Generación de imágenes a partir de texto (text-to-image) en resolución 1024x1024.
+- Edición de imágenes y expansión de prompts, disponibles en el modelo base MiniMax-H3-Image (documentadas en la API de MiniMax).
+- Carga directa en ComfyUI como checkpoint single-file, sin necesidad de nodos personalizados adicionales.
+- Ejecución con sampler Euler simple en 6 pasos, lo que reduce el coste de inferencia.
+- Compatible con el ecosistema de pesos cuantizados NVFP4 (W4A16 y W4A4).
+- No dispone de capacidades de texto, razonamiento, tool calling ni agentes: es un modelo exclusivamente de generación de imágenes.
 
 ## Casos de uso
 
-- Generacion de imagenes en flujos de trabajo de ComfyUI: el checkpoint se carga directamente en ComfyUI (`fb1f86977b23`, `comfy-kitchen 0.2.43`) con 6 pasos Euler simple, lo que permite integrar el modelo en pipelines existentes de generacion de imagenes sin reentrenamiento.
-- Prototipado en hardware Hopper: al estar cuantizado en NVFP4 y ocupar 12,538 GB, es adecuado para pruebas de generacion a 1024x1024 en GPUs con soporte de precision de 4 bits, reduciendo el coste de memoria frente a BF16.
-- Edicion de imagenes asistida: el modelo base soporta edicion de imagenes, por lo que esta variante puede emplearse en tareas de modificacion de imagenes existentes dentro de ComfyUI.
-- Expansion de prompts para generacion: la funcionalidad de prompt expansion del modelo base permite refinar descripciones textuales antes de la generacion, mejorando la fidelidad del resultado.
-- Evaluacion comparativa de cuantizacion: los ficheros `BENCHMARKS.md` y `accuracy-by-size.csv` permiten comparar la fidelidad de NVFP4 frente a BF16 y frente a referencias GGUF `Q4_K_M`, util para decidir el formato de despliegue.
-- Despliegue en entornos con VRAM limitada: la reduccion a 12,538 GB facilita ejecutar el modelo en GPUs donde la version BF16 no cabria, a costa de la perdida de fidelidad documentada (PSNR de 16,488 dB en W4A4 dinamico).
+- Generación de ilustraciones y concept art en flujos ComfyUI: el checkpoint single-file se carga directamente en ComfyUI y permite generar imágenes a 1024x1024 con 6 pasos, adecuado para prototipado rápido en estaciones de trabajo con GPU de consumo.
+- Prototipado de pipelines de difusión en investigación: al reducir el peso a 12,5 GB, permite validar arquitecturas DiT y comparar configuraciones de cuantización (W4A16 frente a W4A4) en hardware limitado antes de escalar a BF16.
+- Integración en herramientas de diseño asistido por IA: el modelo puede servir como backend local de generación de imágenes para aplicaciones de diseño que requieran privacidad de datos y no puedan depender de una API externa.
+- Evaluación de cuantización NVFP4: útil para investigadores que estudien el impacto de la cuantización de 4 bits en modelos de difusión, con métricas publicadas (PSNR, SSIM, MSE latente) frente a BF16.
+- Generación de recursos para videojuegos y multimedia: producción de texturas, fondos y assets a 1024x1024 en entornos con GPUs de gama media-alta, aprovechando la reducción de memoria del checkpoint.
+- Despliegue en entornos de inferencia con vLLM: la model card enlaza una guía de despliegue con vllm-project/vllm, orientada a servir el modelo en infraestructura de producción.
+- Comparación de formatos: el mismo autor publica una versión Tenstorrent-Tensix, lo que permite comparar el rendimiento de NVFP4 frente a otros formatos de cuantización en el mismo modelo base.
 
 ## Benchmarks y rendimiento
 
-Mediciones reportadas por el autor en NVIDIA H200 (PyTorch `2.15.0+cu132`, 1024x1024, 6 pasos PDD, 8 prompts held-out, W4A4 emulado en SM90) frente a BF16:
+Datos publicados en la model card, medidos en NVIDIA H200 (PyTorch `2.15.0+cu132`, 1024x1024, 6 pasos PDD, 8 prompts de validación, W4A4 emulado por software en SM90) frente a BF16:
 
-| Modo | Tamano (GB) | PSNR vs BF16 pruned (dB) | SSIM vs pruned | Latent MSE vs pruned | PSNR vs BF16 unpruned (dB) | SSIM vs unpruned |
+| Cuantizacion | Tamano (GB) | PSNR vs BF16 podado (dB) | SSIM vs podado | MSE latente vs podado | PSNR vs BF16 sin podar (dB) | SSIM vs sin podar |
 |---|---:|---:|---:|---:|---:|---:|
 | Xylolabs NVFP4 (W4A16) | 12,538 | 17,187 | 0,75226 | 0,160061 | 17,226 | 0,74703 |
 | Xylolabs NVFP4 (W4A4 dinamico, SM90 emulado) | 12,538 | 16,488 | 0,67158 | 0,240309 | 16,266 | 0,67670 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, al tratarse de un modelo de generacion de imagenes.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible; las métricas anteriores son de fidelidad de reconstrucción de imagen frente al modelo BF16.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint ocupa 12,538 GB en disco; la VRAM necesaria depende ademas del text encoder y el VAE sin cuantizar, cuyo consumo no se detalla en la informacion disponible.
-- GPU recomendadas: NVIDIA H200, donde el autor verifico la carga de los 200 modulos NVFP4 y realizo las mediciones.
-- Compatibilidad con consumer GPU: no disponible; NVFP4 requiere hardware con soporte nativo de precision de 4 bits, y las mediciones W4A4 se realizaron mediante emulacion software en SM90.
-- Opciones de despliegue: ComfyUI (version `fb1f86977b23` con `comfy-kitchen 0.2.43`), mediante descarga del fichero `diffusion_models/minimax_h3_image_pruned_nvfp4.safetensors` en `ComfyUI/models`.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: el checkpoint pesa 12,5 GB; con el encoder de texto y el VAE de ComfyUI, se estima un uso total en torno a 16-20 GB de VRAM, aunque no se proporciona una cifra oficial.
+- GPU recomendadas: NVIDIA H200 (validada por el autor), GPUs Hopper (SM90) para soporte nativo de NVFP4; en arquitecturas anteriores el formato NVFP4 puede requerir emulación por software.
+- Cabe en GPU de consumo: no confirmado; el peso de 12,5 GB sugiere que podría caber en GPUs de 24 GB (RTX 4090), pero no hay validación publicada.
+- Opciones de despliegue: ComfyUI estándar (`comfy-kitchen 0.2.43`), vllm-project/vllm (según la guía de Model Zoo de Xylolabs), y carga directa del safetensors.
+- Latencia y throughput estimados: no disponibles; la model card indica 6 pasos Euler simple pero no publica tiempos por imagen.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato | Tamano | Licencia | Notas |
-|---|---|---|---|---|
-| Xylolabs/MiniMax-H3-Image-NVFP4 | NVFP4 (safetensors) | 12,538 GB | MiniMax-H3-Image Community License | Cuantizacion W4A4 dinamica del DiT |
-| Xylolabs/MiniMax-H3-Image-Tenstorrent-Tensix | Tenstorrent-Tensix | no disponible | MiniMax-H3-Image Community License | Formato alternativo del mismo modelo base |
-| MiniMaxAI/MiniMax-H3-Image (BF16) | BF16 | no disponible | MiniMax-H3-Image Community License | Modelo base sin cuantizar |
-| Referencias GGUF `Q4_K_M` | GGUF | no disponible | no disponible | Citadas en `BENCHMARKS.md` como comparacion |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MiniMax-H3-Image-NVFP4 (este) | no disponible | no disponible | PSNR 17,19 dB (W4A16) vs BF16 podado | MiniMax-H3-Image Community License | Hugging Face, 12,5 GB |
+| MiniMax-H3-Image (BF16, base) | no disponible | no disponible | Referencia BF16 | MiniMax-H3-Image Community License | Hugging Face |
+| MiniMax-H3-Image-Tenstorrent-Tensix | no disponible | no disponible | no disponible | MiniMax-H3-Image Community License | Hugging Face (mismo autor) |
+| Referencias GGUF Q4_K_M | no disponible | no disponible | Comparativas en BENCHMARKS.md | MiniMax-H3-Image Community License | Hugging Face |
 
-No se dispone de datos de otros modelos de generacion de imagenes comparables en la informacion proporcionada.
+No se dispone de datos de parámetros ni de contexto de los modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Perdida de fidelidad frente a BF16: PSNR de 17,187 dB (W4A16) y 16,488 dB (W4A4 dinamico), con SSIM de 0,75226 y 0,67158 respectivamente; en produccion puede ser insuficiente para casos que exijan alta fidelidad.
-- Las metricas W4A4 se obtuvieron mediante emulacion software en SM90, por lo que el rendimiento en hardware con NVFP4 nativo no esta verificado en la informacion disponible.
-- Requiere emparejarse con el text encoder y el VAE originales sin cuantizar; no es un checkpoint autonomo.
-- Licencia restrictiva: el uso y la redistribucion estan sujetos a la seccion V y al Exhibit A (Acceptable Use Policy) de la MiniMax-H3-Image Community License Agreement; es necesario revisar las restricciones de uso comercial antes de desplegar.
-- No se dispone de informacion sobre sesgos, riesgo de alucinacion, limitaciones de idioma ni de contexto.
-- El modelo esta orientado exclusivamente a generacion y edicion de imagenes; no ofrece capacidades de texto, codigo ni razonamiento.
-- El numero de descargas (123) y likes (0) indica un uso muy limitado, sin validacion comunitaria extensa.
+- Pérdida de fidelidad frente a BF16: PSNR de 17,19 dB (W4A16) y 16,49 dB (W4A4) frente al modelo podado, con SSIM de 0,752 y 0,672 respectivamente; la cuantización a 4 bits degrada la calidad de imagen de forma medible.
+- La variante W4A4 dinámica se evaluó mediante emulación por software en SM90; el rendimiento real en otras arquitecturas puede diferir.
+- Licencia restrictiva: sujeta a la MiniMax-H3-Image Community License Agreement, incluyendo la Sección V y el Exhibit A (Acceptable Use Policy); el uso comercial y la redistribución están condicionados a esas cláusulas.
+- Proyecto comunitario independiente: no está afiliado, respaldado ni patrocinado por Tenstorrent Inc.; las marcas Tensix, Blackhole y Wormhole pertenecen a Tenstorrent.
+- No se declaran idiomas soportados para los prompts; el comportamiento multilingüe no está documentado.
+- No hay datos publicados sobre sesgos, tasa de alucinación visual ni limitaciones de resolución más allá de 1024x1024.
+- El modelo base está podado ("pruned"), lo que puede afectar a la calidad respecto a la versión sin podar; las métricas se ofrecen frente a ambas referencias.
+- Requiere emparejar con el encoder de texto y el VAE originales de ComfyUI; no es un paquete autocontenido.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/MiniMax-H3-Image-NVFP4
+- Hugging Face (este modelo): https://huggingface.co/Xylolabs/MiniMax-H3-Image-NVFP4
 - Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-H3-Image
-- Revision del modelo base: https://huggingface.co/MiniMaxAI/MiniMax-H3-Image/tree/8ced60068623def5b74b4d10558117cb61d6482d
-- Formato alternativo Tenstorrent-Tensix: https://huggingface.co/Xylolabs/MiniMax-H3-Image-Tenstorrent-Tensix
-- Repositorio del autor: https://github.com/XylolabsInc/tensix-bfp-gptq
-- GitHub de MiniMax-H3-Image: https://github.com/MiniMax-AI/MiniMax-H3-Image
-- Licencia: https://huggingface.co/MiniMaxAI/MiniMax-H3-Image/blob/main/LICENSE
-- Familia MiniMax H3: https://huggingface.co/MiniMaxAI/MiniMax-H3
+- Repositorio GitHub de MiniMax-H3-Image: https://github.com/MiniMax-AI/MiniMax-H3-Image
+- Guía de ejecución Model Zoo de Xylolabs: https://modelzoo.xylolabs.com/m/minimax-h3-image-nvfp4/
+- vllm-project/vllm: https://github.com/vllm-project/vllm
+- Version Tenstorrent-Tensix: https://huggingface.co/Xylolabs/MiniMax-H3-Image-Tenstorrent-Tensix
+- ModelScope: https://modelscope.cn/models/MiniMax/MiniMax-H3-Image
 - API global: https://platform.minimax.io/docs/guides/image-generation
 - API China: https://platform.minimax.cn/docs/guides/image-generation
-- Documentacion API texto-a-imagen (EN): https://platform.minimax.io/docs/api-reference/image-generation-h3-generations
-- Documentacion API edicion de imagenes (EN): https://platform.minimax.io/docs/api-reference/image-generation-h3-edits
-- Documentacion API expansion de prompts (EN): https://platform.minimax.io/docs/api-reference/image-generation-h3-context-ir
-- Aplicacion web: https://hailuoai.video/
-- Aplicacion web China: https://hailuoai.com/
-- Aplicacion de escritorio: https://agent.minimax.io/
-- Aplicacion de escritorio China: https://agent.minimax.cn
-- ModelScope: https://modelscope.cn/models/MiniMax/MiniMax-H3-Image
-- Discord: https://discord.com/invite/dbMxutw7tP
+- WebApp global: https://hailuoai.video/
+- Documentación de licencia: https://huggingface.co/MiniMaxAI/MiniMax-H3-Image/blob/main/LICENSE

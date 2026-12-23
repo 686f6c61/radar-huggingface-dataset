@@ -2,57 +2,56 @@
 
 ## Resumen
 
-LvW-Dictate-1.5B-GGUF es un paquete de inferencia en formato GGUF que encadena dos modelos complementarios para construir un sistema de dictado completo: Phonon-2.5 (0,6B), un modelo de reconocimiento automático del habla basado en la arquitectura Parakeet de NVIDIA, y LvW-Dictate-Cleanup-0.9B, un modelo de lenguaje que elimina muletillas, repeticiones, falsos arranques y autocorrecciones de las transcripciones en inglés. Lo publica el usuario Lucasgitguy-co y deriva de FermionResearch/Phonon-2.5 como modelo base, junto con el modelo de limpieza propio del autor.
+LvW-Dictate-1.5B-GGUF es un paquete de cuantizaciones GGUF para un pipeline de dictado en dos etapas: un modelo de reconocimiento automático del habla (ASR) basado en Phonon-2.5 (0,6B, derivado de NVIDIA parakeet-tdt-0.6b-v3) que transcribe audio en 25 idiomas, y un modelo de limpieza de transcripciones, LvW-Dictate-Cleanup-0.9B, que elimina muletillas, repeticiones, arranques falsos y autocorrecciones de transcripciones en inglés. El autor es Lucasgitguy-co y el modelo base es FermionResearch/Phonon-2.5.
 
-El problema que resuelve es el de la transcripción de voz lista para usar: la salida cruda de un ASR contiene disfluencias que la hacen poco útil para documentos, notas o subtítulos, y normalmente se requiere un segundo paso de postproceso. Este repositorio empaqueta ambos modelos como ficheros GGUF cuantizados e incluye `dictate_gguf.py`, un script que usa solo la biblioteca estándar de Python y encadena transcribe.cpp (para el ASR) con llama.cpp (para la limpieza del texto), de modo que un único comando convierte un fichero de audio en una transcripción limpia.
+El repositorio incluye ambos GGUFs y el script `dictate_gguf.py`, que encadena uno con otro usando solo la biblioteca estándar de Python. No pueden fusionarse en un único GGUF porque ningún runtime ejecuta a la vez un modelo Parakeet de voz y un modelo de lenguaje. La relevancia práctica es que permite dictado local con corrección de disfluencias en hardware de consumo: el pipeline completo con ambos ficheros Q8_0 procesó 118 clips (19 minutos de audio) en 48 segundos en un MacBook Air M4, incluyendo la carga de modelos.
 
-Es relevante porque demuestra un patrón de despliegue práctico y ligero (menos de 2 GB en total con las cuantizaciones Q8_0 recomendadas) para dictado multilingüe en 25 idiomas, ejecutable en hardware de consumo como un MacBook Air M4, donde el pipeline completo procesa 19 minutos de audio en 48 segundos incluyendo la carga de modelos. La licencia es doble: CC-BY-4.0 para los ficheros de Phonon-2.5 y Apache-2.0 para el modelo de limpieza y el script.
+Los metadatos del Hub indican 1.078.285.824 parámetros de pesos completos para el conjunto, con un tamaño de repositorio de 11,5 GB que incluye todas las variantes de cuantización. La licencia es dual: CC-BY-4.0 para los ficheros de Phonon-2.5 y Apache-2.0 para los de limpieza y el script.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida en dos etapas: Phonon-2.5 (Parakeet TDT, encoder-decoder de reconocimiento del habla) + LvW-Dictate-Cleanup-0.9B (transformer decoder para limpieza de texto) |
-| Parametros totales | 1.078.285.824 (dato de safetensors del modelo base); Phonon-2.5 aporta 0,6B y el cleanup 0,9B |
+| Arquitectura | Pipeline de dos modelos: Phonon-2.5 (Parakeet TDT, ASR) + LvW-Dictate-Cleanup-0.9B (modelo de lenguaje para limpieza de texto) |
+| Parametros totales | 1.078.285.824 (metadatos del Hub); desglose: 0,6B (Phonon-2.5) + 0,9B (Cleanup) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F32, F16, BF16, Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q3_K_M (variantes dyn con imatrix) |
-| Idiomas soportados | 25: en, es, fr, de, it, pt, nl, pl, ru, uk, ro, cs, sk, bg, hr, sv, da, fi, et, lv, lt, hu, sl, mt, el (la limpieza solo opera sobre inglés) |
-| Licencia | Doble: CC-BY-4.0 (ficheros Phonon-2.5, derivados de NVIDIA parakeet-tdt-0.6b-v3) y Apache-2.0 (ficheros LvW-Dictate-Cleanup y script) |
-| Formato de pesos | GGUF (compatible con llama.cpp y transcribe.cpp) |
+| Tipos de cuantizacion | F32, F16, BF16, Q8_0, Q6_K, Q5_K_M, Q4_K_M; variantes dinamicas con imatrix: dyn-Q3_K_M, dyn-Q4_K_M, dyn-Q5_K_M |
+| Idiomas soportados | 25: en, es, fr, de, it, pt, nl, pl, ru, uk, ro, cs, sk, bg, hr, sv, da, fi, et, lv, lt, hu, sl, mt, el (la limpieza de disfluencias solo en ingles) |
+| Licencia | cc-by-4.0-and-apache-2.0 (Phonon-2.5: CC-BY-4.0; Cleanup y script: Apache-2.0) |
+| Formato de pesos | GGUF (llama.cpp y transcribe.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena ningún modelo nuevo: es un trabajo de conversión y cuantización. Phonon-2.5 se convierte con el conversor Parakeet de transcribe.cpp (commit 5700f12, con un perfil específico para Phonon-2.5) que expande los pesos empaquetados de cinco valores en int6 del publicador a tensores densos antes de cuantizarlos. El modelo de limpieza se convierte con `convert_hf_to_gguf.py` de llama.cpp y se cuantiza con `llama-quantize`. La arquitectura subyacente combina un modelo ASR tipo Parakeet TDT (token-and-duration transducer) para la transcripción y un transformer decoder de 0,9B para el postproceso de texto.
+El sistema combina dos modelos secuenciales. Phonon-2.5 es un modelo Parakeet TDT de 0,6B parámetros para reconocimiento automático del habla, derivado de NVIDIA parakeet-tdt-0.6b-v3 y publicado por Fermion Research. Sus pesos originales empaquetados en int6 de cinco valores se expandieron a tensores densos mediante el conversor de Parakeet de transcribe.cpp (commit 5700f12, con un perfil específico para Phonon-2.5) y después se cuantizaron; no se entrenó ningún peso nuevo. LvW-Dictate-Cleanup-0.9B es un modelo de lenguaje de 0,9B que recibe la transcripción y elimina disfluencias; se convirtió con `convert_hf_to_gguf.py` de llama.cpp y se cuantizó con `llama-quantize`.
 
-Una innovación destacable son las cuantizaciones dinámicas (`*-dyn-*.gguf`), que usan una importance matrix generada a partir del propio conjunto de calibración del modelo y asignan más bits a los embeddings, la salida, la atención V, el FFN down y los bloques de borde. El resultado es una divergencia KL respecto a BF16 mucho menor que la de una cuantización plana del mismo tipo: por ejemplo, dyn-Q4_K_M logra KLD 0,022109 frente a 0,114362 de la versión plana, con solo 75 MiB adicionales. No se han publicado detalles sobre el dataset de entrenamiento original de Phonon-2.5 ni sobre el proceso de RLHF o DPO.
+Los datasets citados en la model card son Lucasgitguy-co/lvw-dictate-cleanup y amaai-lab/DisfluencySpeech. No se detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. Como innovación destacable, el repositorio incluye cuantizaciones dinámicas con matriz de importancia (imatrix.gguf) calculada sobre el propio conjunto de calibración del modelo, que asignan más bits a embeddings, salida, atención V, FFN down y bloques de borde. La divergencia KL frente a BF16 en texto retenido no visto por la imatrix baja de 0,272138 a 0,10662 en Q3_K_M, de 0,114362 a 0,022109 en Q4_K_M y de 0,029725 a 0,0067 en Q5_K_M, frente a cuantizaciones planas del mismo tipo.
 
 ## Capacidades
 
-- Transcripción automática del habla en 25 idiomas europeos y de Europa del Este, con especial cobertura de lenguas eslavas y bálticas.
-- Limpieza de disfluencias en inglés: elimina muletillas, repeticiones, falsos arranques y autocorrecciones de las transcripciones.
-- Preservación de idioma: los clips en idiomas distintos del inglés se devuelven sin tocar (48/48 en las pruebas), ya que la limpieza solo se aplica a inglés.
-- Entrada de audio en cualquier formato que ffmpeg pueda leer (m4a, wav, etc.), con conversión interna a 16 kHz mono.
-- Salida opcional en JSON con el texto crudo y el texto limpio por fichero.
-- Ejecución independiente de cada GGUF: Phonon-2.5 con transcribe-cli y el cleanup con llama-server.
-- Modo de decodificación greedy para el modelo de limpieza, con formato de prompt específico.
-- Añadido automático de 0,25 s de silencio inicial al audio, que mejora la transcripción de Phonon-2.5 cuando se usa solo.
+- Transcripción de voz a texto en 25 idiomas mediante Phonon-2.5, con 0,25 s de silencio inicial recomendado para mejores resultados cuando se usa solo.
+- Limpieza de transcripciones en inglés: eliminación de muletillas, repeticiones, arranques falsos y autocorrecciones mediante LvW-Dictate-Cleanup-0.9B.
+- Encadenamiento de ambas etapas con `dictate_gguf.py`, que acepta cualquier audio legible por ffmpeg y añade automáticamente el relleno de silencio inicial.
+- Modo de salida JSON por fichero con texto crudo y texto limpio (`--json`), y selección independiente de ficheros con `--asr` y `--cleanup`.
+- Ejecución independiente de cada GGUF: `transcribe-cli` para Phonon-2.5 y `llama-server` para el modelo de limpieza (formato de prompt del script, decodificación greedy).
+- Deja intactos los clips en idiomas distintos del inglés en el pipeline completo (48/48 en la evaluación).
+- No se documentan soporte de tool calling, agentes, visión ni audio más allá de la transcripción.
 
 ## Casos de uso
 
-- Dictado personal en escritorio: el pipeline convierte grabaciones de voz en notas limpias con un solo comando, eliminando muletillas y repeticiones; encaja en flujos de trabajo de periodistas, investigadores o estudiantes que graban ideas y necesitan texto legible sin postproceso manual.
-- Generación de subtítulos y transcripciones para vídeo: con 25 idiomas soportados y salida JSON con texto crudo y limpio, se puede integrar en un pipeline de ffmpeg que extrae el audio y produce subtítulos listos para revisión.
-- Actas de reuniones en inglés: la etapa de limpieza reduce la tasa de error de palabras frente a la transcripción limpia de referencia de 21,1 a 8,3 en el conjunto DisfluencySpeech, lo que hace viable pasar la salida directamente a un resumen automático.
-- Aplicaciones de accesibilidad: el bajo requisito de hardware (menos de 2 GB con Q8_0) permite empaquetar el pipeline en un portátil o incluso en un equipo de gama media para usuarios con dificultades motoras que dependen del dictado.
-- Transcripción multilingüe de archivos históricos o entrevistas: Phonon-2.5 cubre lenguas como checo, eslovaco, búlgaro, croata, esloveno, estonio, letón, lituano o maltés, poco frecuentes en modelos ASR comerciales, y los clips no ingleses se devuelven intactos.
-- Prototipado e investigación en ASR: los ficheros cuantizados con métricas de divergencia KL publicadas permiten evaluar el impacto de la cuantización en la calidad de transcripción sin necesidad de GPU dedicada.
-- Integración en herramientas de escritorio tipo handy: el script usa solo la biblioteca estándar de Python y depende de binarios de llama.cpp y transcribe.cpp, lo que facilita su inclusión en aplicaciones locales de dictado sin dependencias pesadas.
+- Dictado local en escritorio: el pipeline completo transcribe grabaciones y elimina disfluencias sin salida a la nube, procesando 19 minutos de audio en 48 segundos en un MacBook Air M4 con ambos ficheros Q8_0.
+- Limpieza de transcripciones de reuniones en inglés: el modelo de limpieza reduce la tasa de error de palabra frente a la transcripción limpia de referencia de 21,1 a 8,3 en DisfluencySpeech, eliminando muletillas y autocorrecciones antes de archivar actas.
+- Subtitulado y transcripción multilingüe: Phonon-2.5 cubre 25 idiomas europeos, útil para generar subtítulos o notas de voz en español, francés, alemán, etc., dejando los clips no ingleses sin tocar en la etapa de limpieza.
+- Integración en editores de texto o herramientas de productividad: `dictate_gguf.py` solo requiere la biblioteca estándar de Python, por lo que puede embeberse en flujos de dictado por lotes o en scripts de escritorio con ffmpeg.
+- Despliegue en hardware de consumo: las variantes Q4_K_M (0,49 GB para ASR y 0,67 GB para limpieza) permiten ejecutar ambas etapas en equipos con poca VRAM o incluso en CPU.
+- Evaluación de calidad de cuantizaciones: los ficheros `*-dyn-*.gguf` con imatrix ofrecen una alternativa de menor divergencia KL para entornos con restricciones de memoria (dyn-Q4_K_M: 710,7 MiB, KLD 0,022109).
+- Servidor de transcripción con `llama-server`: el modelo de limpieza puede exponerse como endpoint compatible con OpenAI para limpiar texto dictado desde aplicaciones cliente.
 
 ## Benchmarks y rendimiento
 
-Phonon-2.5, medido sobre 118 clips (50 FLEURS en inglés, 2 por cada otro idioma y 20 de DisfluencySpeech), con WER en inglés sobre los 50 clips FLEURS y silencio inicial añadido:
+Phonon-2.5, medido en 118 clips (50 FLEURS inglés, 2 por cada otro idioma, 20 DisfluencySpeech):
 
-| Fichero | Transcripción idéntica a la referencia de Transformers | WER inglés (FLEURS) |
+| Fichero | Transcripción idéntica a la referencia de Transformers | WER inglés (50 clips FLEURS, con relleno inicial) |
 |---|---:|---:|
 | F32 | 117/118 (99,2%) | 7,43 |
 | F16 | 118/118 | 7,43 |
@@ -61,9 +60,11 @@ Phonon-2.5, medido sobre 118 clips (50 FLEURS en inglés, 2 por cada otro idioma
 | Q5_K_M | 83,9% | 7,24 |
 | Q4_K_M | 73,7% | 7,24 |
 
-El motor propio de Fermion obtuvo 7,24 en los mismos 50 clips. El modelo de limpieza, evaluado sobre la suite completa del modelo principal (442 entradas de test):
+El motor propio de Fermion obtuvo 7,24 en los mismos 50 clips y coincidió exactamente con las transcripciones F16 en el 89% de los 118 clips; Fermion aplica además una pequeña penalización de repetición.
 
-| Fichero | Salida greedy idéntica a MLX | WER G1 DisfluencySpeech | WER G2 FLEURS / LibriSpeech | Prompts conservados | Puertas |
+Modelo de limpieza, ejecutado sobre la suite completa del modelo principal:
+
+| Fichero | Salida greedy idéntica a MLX (442 entradas) | WER G1 DisfluencySpeech | WER G2 FLEURS / LibriSpeech | Prompts conservados G3 | Gates |
 |---|---:|---:|---:|---:|---|
 | BF16 | 98,4% | 7,14 | 6,50 / 1,91 | 99,0% | pass |
 | Q8_0 | 98,6% | 7,16 | 6,50 / 1,93 | 99,0% | pass |
@@ -71,44 +72,59 @@ El motor propio de Fermion obtuvo 7,24 en los mismos 50 clips. El modelo de limp
 | Q5_K_M | 98,0% | 7,12 | 6,50 / 1,93 | 99,0% | pass |
 | Q4_K_M | 96,6% | 7,02 | 6,50 / 1,93 | 99,0% | pass |
 
-Phonon-2.5 solo obtiene 16,49 en G1 y 6,49 / 1,79 en G2, lo que muestra la mejora que aporta la etapa de limpieza. El pipeline completo con ambos Q8_0 sobre los 118 clips (19 minutos de audio) da un WER de 21,1 a 8,3 en DisfluencySpeech (igual que el pipeline MLX), 7,34 en FLEURS inglés (frente a 7,24 de MLX), devuelve intactos 48/48 clips en otros idiomas y tarda 48 segundos en un MacBook Air M4 incluyendo la carga de modelos.
+Como referencia, Phonon-2.5 solo obtiene 16,49 en G1 y 6,49 / 1,79 en G2.
+
+Pipeline completo con ambos Q8_0 sobre los mismos 118 clips (19 minutos de audio):
+
+| Métrica | Resultado |
+|---|---|
+| WER DisfluencySpeech frente a transcripción limpia | 21,1 → 8,3 (el pipeline MLX también obtiene 8,3) |
+| WER FLEURS inglés | 7,34 (pipeline MLX: 7,24) |
+| Clips en otros idiomas devueltos sin tocar | 48/48 |
+| Tiempo en MacBook Air M4, incluyendo carga de modelos | 48 s |
+
+Cuantizaciones dinámicas, divergencia KL frente a BF16 en texto retenido no visto por la imatrix:
+
+| Fichero | MiB | KLD | MiB cuantización plana | KLD plana |
+|---|---:|---:|---:|---:|
+| LvW-Dictate-1.5B-dyn-Q3_K_M.gguf | 574,8 | 0,10662 | 524,5 | 0,272138 |
+| LvW-Dictate-1.5B-dyn-Q4_K_M.gguf | 710,7 | 0,022109 | 635,3 | 0,114362 |
+| LvW-Dictate-1.5B-dyn-Q5_K_M.gguf | 856,1 | 0,0067 | 737,7 | 0,029725 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: con Q8_0 recomendado, aproximadamente 0,74 GB para Phonon-2.5 y 1,15 GB para el cleanup, unos 1,9 GB en total; con Q4_K_M, unos 1,16 GB en total.
-- GPU recomendadas: cualquier GPU con al menos 2-3 GB de VRAM libre; el pipeline es viable en RTX 3060, RTX 4060, RTX 4090, A100 o H100, aunque el hardware de referencia probado es un Apple Silicon M4.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU moderna de consumo con 4 GB o más; también funciona en CPU.
-- Opciones de despliegue: transcribe-cli (transcribe.cpp) para el ASR, llama-server o llama.cpp para el cleanup, y `dictate_gguf.py` como orquestador; requiere ffmpeg para la conversión de audio.
-- Latencia y throughput: 19 minutos de audio procesados en 48 segundos en un MacBook Air M4 con ambos Q8_0, incluyendo carga de modelos; no se han publicado cifras para GPU dedicada.
+- VRAM estimada: los ficheros recomendados Q8_0 ocupan 0,74 GB (Phonon-2.5) y 1,15 GB (Cleanup), en torno a 2 GB en total más el overhead de runtime; las variantes Q4_K_M suman 0,49 + 0,67 GB.
+- GPU recomendadas: no se especifican en la información disponible; el pipeline completo se midió en un MacBook Air M4 (Apple Silicon) con 48 s para 19 minutos de audio.
+- Cabe en GPU de consumo: sí, dado que el conjunto Q8_0 ronda los 2 GB; las variantes Q4_K_M caben en tarjetas con 2-4 GB de VRAM o incluso en CPU.
+- Opciones de despliegue: transcribe.cpp (`transcribe-cli`) para Phonon-2.5, llama.cpp (`llama-server`) para el modelo de limpieza y `dictate_gguf.py` (solo biblioteca estándar de Python más ffmpeg) para el pipeline conjunto.
+- Latencia y throughput: 48 s para 118 clips (19 minutos de audio) en MacBook Air M4 incluyendo carga de modelos; no hay más datos de latencia o throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rendimiento ASR | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LvW-Dictate-1.5B-GGUF | 1,5B (0,6B + 0,9B) | 25 | CC-BY-4.0 + Apache-2.0 | GGUF | Pipeline ASR + limpieza integrado, ejecutable en CPU y hardware de consumo |
-| Phonon-2.5 (solo ASR) | 0,6B | 25 | CC-BY-4.0 | safetensors / GGUF | Mismo ASR sin etapa de limpieza; WER 16,49 en DisfluencySpeech frente a 8,3 del pipeline |
-| Whisper large-v3 | 1,55B | ~99 | MIT | safetensors, GGUF | Cobertura de idiomas mucho mayor y ecosistema maduro, pero sin limpieza de disfluencias integrada |
-| NVIDIA parakeet-tdt-0.6b-v3 | 0,6B | 25 | CC-BY-4.0 | safetensors | Modelo original del que deriva Phonon-2.5; requiere runtime NeMo en lugar de llama.cpp |
+| LvW-Dictate-1.5B-GGUF (este) | 0,6B ASR + 0,9B limpieza | no disponible | WER inglés 7,34 (pipeline Q8_0); WER DisfluencySpeech 8,3 tras limpieza | CC-BY-4.0 + Apache-2.0 | Hugging Face, GGUF |
+| Phonon-2.5 (solo ASR) | 0,6B | no disponible | WER inglés 7,24; WER DisfluencySpeech 16,49 sin limpieza | CC-BY-4.0 | Hugging Face |
+| NVIDIA parakeet-tdt-0.6b-v3 | 0,6B | no disponible | no disponible | no disponible | base de Phonon-2.5 |
 
-No se dispone de comparaciones directas de WER entre LvW-Dictate y Whisper o parakeet en la información proporcionada; los datos de la tabla de benchmarks solo comparan las cuantizaciones entre sí y con el motor de Fermion.
+No se dispone de datos de benchmarks de parakeet-tdt-0.6b-v3 ni de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La etapa de limpieza solo funciona en inglés: las transcripciones en los otros 24 idiomas se devuelven sin modificar, de modo que las disfluencias persisten en esos idiomas.
-- La cuantización Q4_K_M de Phonon-2.5 solo reproduce el 73,7% de las transcripciones de referencia y presenta mayor deriva; el autor recomienda Q8_0.
-- El modelo de limpieza puede alterar el contenido en casos límite: conserva los prompts en el 99,0% de los casos, lo que implica un 1% de pérdida potencial de información.
-- La licencia es doble y con nombre "other": es necesario revisar el fichero NOTICE para conocer las condiciones exactas de uso comercial, especialmente por la dependencia de la licencia CC-BY-4.0 de Fermion y de la licencia original de NVIDIA parakeet.
-- No se han publicado detalles sobre sesgos del modelo base ni sobre su comportamiento con acentos, ruido de fondo o audio de baja calidad.
-- No se dispone de información sobre la longitud máxima de audio procesable ni sobre el contexto del modelo de limpieza.
-- La calidad del pipeline depende de la versión concreta de transcribe.cpp (commit 5700f12); cambios en esa herramienta pueden alterar el comportamiento.
-- El modelo de limpieza requiere decodificación greedy y un formato de prompt específico; usarlo de otra forma puede degradar los resultados.
+- La limpieza de disfluencias solo está entrenada y evaluada para inglés; en el pipeline completo los clips en otros idiomas se devuelven sin tocar (48/48), por lo que no se corrige el dictado en los otros 24 idiomas.
+- Phonon-2.5 usado por separado requiere 0,25 s de silencio inicial para mejores resultados; `dictate_gguf.py` lo añade, pero otras integraciones deben replicarlo.
+- La cuantización Q4_K_M de Phonon-2.5 presenta más deriva de transcripción: solo el 73,7% de los clips coinciden con la referencia F32, frente al 94,9% de Q8_0; se recomienda Q8_0.
+- El modelo de limpieza debe ejecutarse con decodificación greedy y el formato de prompt del script; desviarse puede alterar la salida.
+- Riesgo de alucinación y sesgos: no se documentan en la información disponible; al ser un modelo ASR, los errores se manifiestan como transcripciones incorrectas, y el modelo de limpieza podría eliminar contenido legítimo (los gates de conservación de prompts marcan 99,0% en G3).
+- Restricciones de licencia: los ficheros de Phonon-2.5 son CC-BY-4.0 (requieren atribución a Fermion Research y a NVIDIA parakeet-tdt-0.6b-v3); los de limpieza y el script son Apache-2.0; el fichero NOTICE contiene los detalles.
+- No hay datos sobre longitud de contexto, sesgos conocidos ni comportamiento fuera de los 25 idiomas listados.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Lucasgitguy-co/LvW-Dictate-1.5B-GGUF
+- Hugging Face: https://huggingface.co/Lucasgitguy-co/LvW-Dictate-1.5B-GGUF
 - Model card principal: https://huggingface.co/Lucasgitguy-co/LvW-Dictate-1.5B
 - Modelo base Phonon-2.5: https://huggingface.co/FermionResearch/Phonon-2.5
-- Fichero NOTICE con detalles de licencia: https://huggingface.co/Lucasgitguy-co/LvW-Dictate-1.5B-GGUF/blob/main/NOTICE
-- Conjunto de calibración: https://huggingface.co/Lucasgitguy-co/LvW-Dictate-1.5B/calibration
+- Dataset de limpieza: https://huggingface.co/datasets/Lucasgitguy-co/lvw-dictate-cleanup
+- Dataset DisfluencySpeech: https://huggingface.co/datasets/amaai-lab/DisfluencySpeech
 - Repositorio transcribe.cpp: https://github.com/handy-computer/transcribe.cpp
-- Modelo original NVIDIA parakeet-tdt-0.6b-v3: no disponible como enlace directo en la información proporcionada
+- Fichero NOTICE (licencias): https://huggingface.co/Lucasgitguy-co/LvW-Dictate-1.5B-GGUF/blob/main/NOTICE

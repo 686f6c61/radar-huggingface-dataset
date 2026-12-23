@@ -58,14 +58,32 @@
     {
       "task": "Slovenian sentiment regression (3-class collapse)",
       "dataset": "ROG-Dialog v2 — full gold test",
+      "metric": "Spearman ρ_3",
+      "value": 0.285
+    },
+    {
+      "task": "Slovenian sentiment regression (3-class collapse)",
+      "dataset": "ROG-Dialog v2 — full gold test",
       "metric": "macro F1_3",
       "value": 0.487
     },
     {
       "task": "Slovenian sentiment regression (3-class collapse)",
       "dataset": "ROG-Dialog v2 — full gold test",
-      "metric": "Spearman ρ",
-      "value": 0.255
+      "metric": "Spearman ρ_6",
+      "value": 0.271
+    },
+    {
+      "task": "Slovenian sentiment regression (3-class collapse)",
+      "dataset": "ROG-Dialog v2 — full gold test",
+      "metric": "macro F1_6",
+      "value": 0.206
+    },
+    {
+      "task": "Slovenian sentiment regression (3-class collapse)",
+      "dataset": "ROG-Dialog v2 — Chirp-3 ASR test",
+      "metric": "Spearman ρ_3",
+      "value": 0.243
     },
     {
       "task": "Slovenian sentiment regression (3-class collapse)",
@@ -76,8 +94,14 @@
     {
       "task": "Slovenian sentiment regression (3-class collapse)",
       "dataset": "ROG-Dialog v2 — Chirp-3 ASR test",
-      "metric": "Spearman ρ",
-      "value": 0.222
+      "metric": "Spearman ρ_6",
+      "value": 0.223
+    },
+    {
+      "task": "Slovenian sentiment regression (3-class collapse)",
+      "dataset": "ROG-Dialog v2 — Chirp-3 ASR test",
+      "metric": "macro F1_6",
+      "value": 0.21
     }
   ],
   "sources": []

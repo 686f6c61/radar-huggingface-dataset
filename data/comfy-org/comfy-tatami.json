@@ -5,23 +5,24 @@
   "author": "Comfy-Org",
   "url": "https://huggingface.co/Comfy-Org/Comfy-Tatami",
   "created_at": "2026-12-07T01:45:05.000Z",
-  "updated_at": "2026-12-17T10:09:18.000Z",
+  "updated_at": "2026-12-22T12:40:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
-  "pipeline_tag": null,
+  "pipeline_tag": "image-to-image",
   "library": "diffusion-single-file",
   "languages": [],
   "tags": [
     "diffusion-single-file",
     "comfyui",
+    "image-to-image",
     "base_model:Qwen/Qwen-Image-Edit-2509",
     "base_model:finetune:Qwen/Qwen-Image-Edit-2509",
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 348,
+  "likes": 364,
   "downloads_30d": 597470,
-  "trending_score": 173,
+  "trending_score": 174,
   "parameters": null,
   "parameters_human": null,
   "storage_bytes": 29873558436,
@@ -45,24 +46,24 @@
       "snippet": "Comfy is the AI creation engine for visual professionals who demand control over every model, every parameter, and every output."
     },
     {
+      "title": "Welcome to Workplace Experience - Comfy App",
+      "url": "https://my.comfyapp.com/login/",
+      "snippet": "We couldn't connect to your building's server. Go to your settings and make sure you have network connectivity to continue. We …"
+    },
+    {
       "title": "Download Comfy Desktop - Run AI on Your Hardware",
       "url": "https://comfy.org/download",
-      "snippet": "Why would I pay for Comfy Cloud if Desktop is free? + Your machine or ours. Cloud gives you powerful GPUs on demand, pre …Read more"
+      "snippet": "Why would I pay for Comfy Cloud if Desktop is free? + Your machine or ours. Cloud gives you powerful GPUs on demand, pre …"
     },
     {
-      "title": "ComfyUI France - La communauté francophone de génération IA",
-      "url": "https://comfyui.fr/",
-      "snippet": "Comfy Registry 800+ custom nodes vérifiés. Trouvez les extensions parfaites pour votre workflow."
+      "title": "ComfyUI",
+      "url": "https://wbd.comfy.org/",
+      "snippet": "Bring your creative ideas to life with Comfy Cloud. Build and run your workflows to generate stunning images and videos instantly …"
     },
     {
-      "title": "ComfyUI Official Documentation - ComfyUI",
-      "url": "https://docs.comfy.org/",
-      "snippet": "Comfy Desktop: the app for Windows, macOS, and Linux that installs ComfyUI and opens it on your computer or on Comfy Cloud. …Read more"
-    },
-    {
-      "title": "ComfyUI Portable for Windows - ComfyUI",
-      "url": "https://docs.comfy.org/installation/comfyui_portable_windows",
-      "snippet": "Download, extract, and run ComfyUI Portable on Windows, for advanced users who want the latest commits. New to ComfyUI? …Read more"
+      "title": "GitHub - Comfy-Org/ComfyUI: The most powerful and modular …",
+      "url": "https://github.com/Comfy-Org/ComfyUI",
+      "snippet": "Use --offline to disable the optional paid Comfy API nodes and force all built-in functionality to stay offline, or --disable-partner-nodes …"
     }
   ]
 }

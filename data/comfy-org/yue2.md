@@ -2,49 +2,48 @@
 
 ## Resumen
 
-Yue2 es un modelo de generación de música a partir de texto (text-to-music) y de creación de versiones (music cover) desarrollado originalmente por el grupo m-a-p. Esta ficha corresponde al repositorio `Comfy-Org/Yue2`, un reempaquetado de los pesos originales en formato de archivo único (`safetensors` en bf16) para su uso directo dentro de ComfyUI, no al modelo original en sí. El repositorio incluye dos componentes: el modelo principal de generación `yue2_3b_bf16.safetensors` (derivado de `m-a-p/YuE2-3B`, de ahí el sufijo "3B" en el nombre) y un codificador de audio `sheetsage2_bf16.safetensors` (derivado de `m-a-p/SheetSage2`), que actúa como extractor de representaciones musicales para tareas de cover.
+Yue2 es un paquete de pesos en formato single-file para ComfyUI, publicado por Comfy-Org, que reempaqueta los modelos originales m-a-p/YuE2-3B y m-a-p/SheetSage2 para su uso directo en flujos de generacion musical. No se trata de un modelo de lenguaje, sino de un sistema de generacion de audio/musica: el checkpoint principal (yue2_3b_bf16.safetensors) es el modelo generativo de aproximadamente 3.000 millones de parametros, y sheetsage2_bf16.safetensors actua como codificador de audio auxiliar para tareas de music cover.
 
-El problema que resuelve es la síntesis de audio musical condicionada por texto y por una referencia melódica, una tarea que históricamente ha requerido pipelines complejos de varios modelos. Al empaquetar ambos componentes en archivos únicos compatibles con ComfyUI, el repositorio elimina la fricción de integración y permite montar flujos de trabajo de generación musical dentro de un grafo visual, con plantillas oficiales para "Text to Music" y "Music Cover".
+El repositorio incluye plantillas de workflow oficiales para tres escenarios: text-to-music, music cover y combinaciones con ACE Music V1 Flash. Su relevancia practica radica en que elimina la friccion de instalacion manual: basta con colocar los dos archivos en las carpetas `models/audio_encoders/` y `models/checkpoints/` de ComfyUI para disponer de generacion musical local.
 
-Es relevante ahora porque la generación musical open source está ganando tracción y porque este repositorio acumula un volumen de descargas notable (más de 270.000) pese a su licencia no comercial. La información pública disponible sobre arquitectura, datos de entrenamiento y benchmarks es muy limitada: la model card del reempaquetado es puramente logística y no se han proporcionado datos técnicos del modelo original.
+El modelo se distribuye bajo licencia CC-BY-NC-4.0, lo que restringe el uso comercial. El repo ocupa 15,9 GB y acumula mas de 235.000 descargas, lo que indica una adopcion notable dentro del ecosistema ComfyUI.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de difusion para audio segun el tag `diffusion-single-file`; componente auxiliar SheetSage2 como codificador de audio) |
-| Parametros totales | aproximadamente 3B en el modelo principal (inferido del nombre `YuE2-3B`); no confirmado en la informacion disponible |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (modelo generativo de audio; se infiere arquitectura tipo diffusion/transformer a partir de los tags `diffusion-single-file`, sin detalle en la informacion) |
+| Parametros totales | ~3.000 millones en el checkpoint principal (segun el nombre `YuE2-3B`); parametros de SheetSage2 no disponibles |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bf16 (unico formato publicado en este repositorio) |
+| Tipos de cuantizacion | BF16 (los archivos incluidos son `bf16.safetensors`); no se documentan otras cuantizaciones |
 | Idiomas soportados | no disponible |
-| Licencia | CC BY-NC 4.0 (uso no comercial) |
-| Formato de pesos | safetensors (archivo unico: `yue2_3b_bf16.safetensors` y `sheetsage2_bf16.safetensors`) |
+| Licencia | CC-BY-NC-4.0 |
+| Formato de pesos | safetensors single-file (`yue2_3b_bf16.safetensors`, `sheetsage2_bf16.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo original `m-a-p/YuE2-3B`. El tag `diffusion-single-file` del repositorio indica que se trata de un modelo de difusion, y el nombre sugiere un tamano de aproximadamente 3.000 millones de parametros. El segundo componente, `m-a-p/SheetSage2`, se distribuye como codificador de audio (`audio_encoders`), lo que apunta a un uso como extractor de caracteristicas musicales para condicionar la generacion, probablemente en el flujo de "music cover".
+La informacion disponible no detalla la arquitectura interna ni el proceso de entrenamiento del modelo original. Los metadatos indican que el checkpoint principal deriva de m-a-p/YuE2-3B, un modelo de aproximadamente 3.000 millones de parametros orientado a generacion musical, y que el codificador auxiliar deriva de m-a-p/SheetSage2, un modelo de transcripcion/analisis musical. Los tags del repositorio lo clasifican como `diffusion-single-file`, lo que sugiere un paradigma generativo basado en difusion, aunque no se especifica el detalle de la red (transformer, U-Net, etc.).
 
-No se han publicado en la informacion disponible datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas especificas (atencion lineal, decodificacion especulativa, etc.). El repositorio de Comfy-Org es exclusivamente un reempaquetado: no aporta pesos nuevos ni documentacion sobre el entrenamiento.
+No se dispone de datos sobre numero de tokens de entrenamiento, composicion del dataset, uso de RLHF/DPO ni innovaciones tecnicas concretas. Cualquier afirmacion al respecto seria especulativa y no se incluye.
 
 ## Capacidades
 
-- Generacion de musica a partir de descripciones textuales (text-to-music), mediante el workflow oficial `audio_yue2_text2music.json`.
-- Creacion de versiones o covers musicales a partir de una referencia de audio, mediante el workflow `audio_yue2_music_cover.json` y el codificador SheetSage2.
-- Extraccion de representaciones musicales mediante el codificador SheetSage2.
-- Integracion nativa en ComfyUI como nodos dentro de un grafo de generacion de audio.
-- No se ha documentado soporte de tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues.
-- No se ha documentado soporte de vision, audio de entrada como texto hablado ni modo "thinking".
+- Generacion de musica a partir de texto (text-to-music), segun el workflow oficial `audio_yue2_text2music.json`.
+- Generacion de versiones/cover musicales (music cover), segun el workflow `audio_yue2_music_cover.json`.
+- Combinacion con ACE Music V1 Flash para pipelines hibridos de text-to-music y music cover.
+- Analisis/condicionamiento de audio mediante el codificador SheetSage2.
+- Integracion nativa en ComfyUI como nodos de audio.
+- No se documentan capacidades de generacion de texto, codigo, razonamiento, vision, tool calling ni agentes.
 
 ## Casos de uso
 
-- Produccion musical asistida: generar bocetos instrumentales a partir de una descripcion textual (genero, instrumentacion, tempo) usando el workflow de text-to-music, para iterar rapidamente sobre ideas antes de la produccion final.
-- Creacion de covers: transformar una melodia o pieza de referencia en una nueva version con otro estilo o instrumentacion, aprovechando el codificador SheetSage2 para preservar la estructura musical.
-- Prototipado de bandas sonoras: generar fragmentos musicales de ambiente para videojuegos, videos o podcasts dentro de un pipeline de ComfyUI que combine audio con otros nodos de postproduccion.
-- Educacion musical: producir ejemplos auditivos de progresiones o estilos concretos a partir de una descripcion, utiles en materiales didacticos.
-- Investigacion en generacion musical: usar los pesos en bf16 como linea base reproducible para experimentos de evaluacion subjetiva y comparacion de tecnicas de condicionamiento.
-- Integracion en herramientas creativas: incrustar los nodos de Yue2 en aplicaciones de creacion audiovisual basadas en ComfyUI, ofreciendo generacion musical como una etapa mas del grafo.
-- Automatizacion de contenido para redes: generar pistas cortas de fondo a partir de prompts de texto en lotes, siempre que el uso sea no comercial por la licencia.
+- Generacion de musica instrumental para prototipos: mediante el workflow text-to-music, un desarrollador puede generar pistas a partir de una descripcion textual para bandas sonoras provisionales de videojuegos o demos.
+- Creacion de covers musicales: el workflow de music cover permite transformar una pieza existente en una nueva version estilizada, util para experimentacion creativa o produccion de variantes.
+- Pipelines hibridos con ACE Music V1 Flash: los workflows combinados permiten encadenar un modelo de generacion musical con YuE2 para refinar o cubrir resultados, adecuado en flujos de produccion que requieren mayor control.
+- Prototipado rapido en ComfyUI: al ser un single-file compatible con ComfyUI, es adecuado para pruebas de concepto sin montar infraestructura de inferencia compleja.
+- Investigacion en generacion musical: sirve como baseline reproducible para comparar tecnicas de generacion de audio en entornos academicos (uso no comercial, coherente con la licencia).
+- Automatizacion de contenido de audio para entornos locales: al ejecutarse en local, permite generar audio sin depender de APIs externas, util en entornos con requisitos de privacidad o sin conexion.
 
 ## Benchmarks y rendimiento
 
@@ -52,31 +51,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El repositorio ocupa 15,9 GB, lo que corresponde a los pesos en bf16 de ambos componentes; la VRAM necesaria para inferencia sera del orden de la decena de GB o mas, aunque no se ha publicado una cifra oficial.
-- GPU recomendadas: no disponible. Por el tamano del modelo, se espera que requiera GPU con al menos 16-24 GB de VRAM, pero es una estimacion no confirmada.
-- Compatibilidad con GPU de consumo: no confirmada; es plausible en tarjetas de 24 GB (RTX 3090, RTX 4090) si el pipeline permite descarga por etapas, pero no hay datos oficiales.
-- Opciones de despliegue: ComfyUI es el entorno soportado oficialmente por este repositorio. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de difusion de audio).
+- VRAM estimada para inferencia: no disponible de forma explicita. Como referencia orientativa, un checkpoint BF16 de ~3.000 millones de parametros ocupa aproximadamente 6 GB en pesos; el codificador SheetSage2 anade carga adicional. El repo completo ocupa 15,9 GB en disco.
+- GPU recomendadas: no disponibles en la informacion. Por tamano de pesos, GPUs con 12-16 GB de VRAM o superiores son el rango razonable, pero no hay confirmacion oficial.
+- Cabe en GPU consumer: no confirmado; probablemente en GPUs de gama alta con >=16 GB, pero no hay datos oficiales.
+- Opciones de despliegue: ComfyUI (soporte nativo via single-file safetensors). No se documentan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de audio de este tipo).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento ni especificaciones de modelos comparables de generacion musical, por lo que no es posible establecer una comparacion rigurosa.
+No se dispone de datos de rendimiento ni de especificaciones detalladas de los modelos comparables en la informacion proporcionada. Se indica como referencia estructural:
+
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Comfy-Org/Yue2 | ~3.000 M (checkpoint principal) | no disponible | CC-BY-NC-4.0 | Hugging Face (single-file ComfyUI) |
+| ACE Music V1 Flash | no disponible | no disponible | no disponible | referenciado en workflows de ComfyUI |
+| m-a-p/YuE2-3B (original) | ~3.000 M | no disponible | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Licencia CC BY-NC 4.0: prohibido el uso comercial sin autorizacion expresa; esto afecta a productos, servicios y contenidos monetizados.
-- La model card del repositorio es puramente logistica: no documenta sesgos, calidad de generacion ni limitaciones conocidas del modelo original.
-- Riesgo de alucinacion en el sentido de generar audio incoherente o que no se ajuste al prompt; no cuantificado.
-- No se dispone de informacion sobre idiomas soportados en los prompts ni sobre sesgos culturales o de estilo musical.
-- Los pesos se distribuyen solo en bf16; no hay versiones cuantizadas oficiales en este repositorio, lo que limita el despliegue en hardware modesto.
-- Al ser un reempaquetado, la trazabilidad de cambios respecto a los pesos originales de `m-a-p` depende del mantenimiento de Comfy-Org.
-- No apto para pipelines de produccion que exijan soporte documentado de latencia, throughput o estabilidad, dada la ausencia de datos tecnicos publicados.
+- Licencia CC-BY-NC-4.0: prohibido el uso comercial sin autorizacion expresa; relevante para cualquier despliegue en produccion.
+- Es un repackaging de terceros (Comfy-Org) sobre modelos de m-a-p; la responsabilidad sobre calidad y sesgos recae en los modelos originales.
+- No hay informacion sobre sesgos, calidad de las generaciones ni evaluacion objetiva en la documentacion disponible.
+- No se documentan idiomas soportados ni cobertura linguistica.
+- Al ser un modelo de audio, no debe evaluarse con criterios de LLM (no hay tool calling, contexto textual, etc.).
+- No se especifican requisitos de hardware oficiales; el despliegue en produccion requiere validacion propia de VRAM y latencia.
+- Riesgo de alucinacion en sentido estricto no aplica, pero no hay garantias de fidelidad musical ni de derechos sobre las obras generadas.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Comfy-Org/Yue2
-- Modelo original principal: https://huggingface.co/m-a-p/YuE2-3B
-- Codificador original: https://huggingface.co/m-a-p/SheetSage2
-- Workflow "YuE2: Music Cover": https://github.com/Comfy-Org/workflow_templates/blob/main/templates/audio_yue2_music_cover.json
-- Workflow "YuE2: Text to Music": https://github.com/Comfy-Org/workflow_templates/blob/main/templates/audio_yue2_text2music.json
-- Repositorio de ComfyUI: https://github.com/Comfy-Org/ComfyUI
+- Modelo original YuE2-3B: https://huggingface.co/m-a-p/YuE2-3B
+- Modelo original SheetSage2: https://huggingface.co/m-a-p/SheetSage2
+- ComfyUI (repositorio): https://github.com/Comfy-Org/ComfyUI
+- Workflow YuE2: Music Cover: https://github.com/Comfy-Org/workflow_templates/blob/main/templates/audio_yue2_music_cover.json
+- Workflow ACE Music V1 Flash + YuE2: Music Cover: https://github.com/Comfy-Org/workflow_templates/blob/main/templates/audio_ace_music_flash_cover.json
+- Workflow ACE Music V1 Flash + YuE2: Text to Music: https://github.com/Comfy-Org/workflow_templates/blob/main/templates/audio_ace_music_flash_yue2.json
+- Workflow YuE2: Text to Music: https://github.com/Comfy-Org/workflow_templates/blob/main/templates/audio_yue2_text2music.json

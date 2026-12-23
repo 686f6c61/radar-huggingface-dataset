@@ -2,94 +2,100 @@
 
 ## Resumen
 
-SiliGemma-4-E4B-E8Y-PCWSC-C2-4.5bpw es una cuantizacion de 4,5044 bits por peso (bpw) del modelo multimodal google/gemma-4-E4B-it, publicada por el usuario ahrazzle. No es un modelo nuevo: es una copia comprimida de los pesos originales en la que las 342 proyecciones lineales del bloque de lenguaje (3.945.267.200 pesos) se reempaquetan en una retícula de Gosset E8, mientras que embeddings, normas, torres de vision y audio y cabezas no lineales permanecen en bfloat16. El checkpoint pasa de 16,04 GiB a 10,76 GiB (1,49x mas pequeno en conjunto y 3,55x en las capas de lenguaje).
+SiliGemma-4-E4B-E8Y-PCWSC-C2-4.5bpw es una cuantizacion de 4,5 bits por peso del modelo de instrucciones multimodal google/gemma-4-E4B-it, publicada por el usuario ahrazzle bajo la etiqueta de investigacion Moissanite Labs. No es un modelo nuevo: es un checkpoint derivado que reempaqueta los pesos originales para reducir el consumo de memoria. Concretamente, las 342 capas lineales del modelo de lenguaje (3.945.267.200 pesos) se almacenan en una reticula de Gosset E8 con paridad par, mientras que embeddings, normalizaciones y las torres de vision y audio permanecen en 16 bits.
 
-La relevancia practica es que permite cargar un modelo multimodal de 6.887.229.258 parametros en una GPU de 12 GiB (9,540 GiB asignados, 10,165 GiB de pico) mediante un runtime Triton incluido. El precio es una perdida de calidad moderada (MMLU 32,50 % frente a 35,83 % del original en FP16) y, segun las mediciones del autor, una velocidad de generacion menor en el kernel empaquetado (7,945 tok/s frente a 20,580 tok/s sin empaquetar en una H200). Es una release de investigacion sobre cuantizacion, no un modelo base nuevo.
+El resultado es un checkpoint de 10,76 GiB frente a los 16,04 GiB del original (1,49 veces mas pequeno en total, y 3,55 veces menor en las capas de lenguaje: 2,07 GiB frente a 7,35 GiB). Cargado con el runtime Triton incluido, ocupa 9,540 GiB asignados y 10,165 GiB de pico, lo que permite ejecutarlo en una GPU de 12 GiB. El precio es una perdida de calidad moderada (MMLU 32,50 % frente a 35,83 %) y una velocidad de generacion inferior en la medicion del autor (7,945 tok/s empaquetado frente a 20,580 tok/s desempaquetado en una H200).
+
+La relevancia actual es de caracter tecnico: el checkpoint documenta cuatro mecanismos de cuantizacion (amortiguacion Wishart, guarda de escalado por canal con error realizado, respaldo estatico de bajo rango y empaquetado E8 directo en registros) que resuelven fallos de factorizacion de Cholesky en capas de baja anchura de Gemma 4, un problema que hace colapsar los metodos ingenuos de cuantizacion hessiana.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (Gemma4ForConditionalGeneration) con torres de vision y audio; pesos lineales del bloque de lenguaje empaquetados en reticula E8 |
-| Parametros totales | 6.887.229.258 (metadatos del Hub); 3.945.267.200 en las 342 proyecciones lineales cuantizadas |
+| Arquitectura | Transformer multimodal (Gemma4ForConditionalGeneration) con torres de vision y audio; arquitectura interna no detallada en la informacion disponible |
+| Parametros totales | 6.887.229.258 (metadatos del Hub); 3.945.267.200 en las 342 proyecciones lineales cuantizadas del modelo de lenguaje |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4,5044 bpw (formato SQ4_E8Y: 144 bytes por 256 pesos, 128 bytes de nibbles de 4 bits con paridad par, superescala FP32, 8 subescalas uint8, mascara de coset de 32 bits y escalas inversas de columna en FP16); embeddings, normas y torres en bfloat16 |
+| Tipos de cuantizacion | 4.5044 bpw en reticula E8 (formato SQ4_E8Y: 144 bytes por 256 pesos = 4,5000 bpw de carga util mas escalas inversas de columna en FP16); embeddings, normas, vision y audio en 16 bits |
 | Idiomas soportados | en |
 | Licencia | apache-2.0 |
 | Formato de pesos | safetensors (libreria transformers) |
-| Pipeline | image-text-to-text |
-| Tamano del checkpoint | 10,76 GiB (original 16,04 GiB); repo 11,6 GB |
-| Modelo base | google/gemma-4-E4B-it |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es google/gemma-4-E4B-it, un modelo de generacion condicional de Gemma 4 con instrucciones y entrada de texto e imagen. Esta release no entrena ni ajusta los pesos: aplica un unico pase de cuantizacion sobre las 42 capas de lenguaje y sus 342 proyecciones lineales, que incluyen proyecciones estrechas como per_layer_input_gate, per_layer_projection y proyecciones de atencion de baja anchura. El autor documenta que estas capas producen matrices de Gram de activacion con rango efectivo tan bajo como 1,00 (114 de 342 proyecciones por debajo de 32, mediana 99,13), lo que rompe la cuantizacion hessiana estandar.
+El modelo base es google/gemma-4-E4B-it, un modelo de instrucciones con entrada de texto e imagen (pipeline image-text-to-text) que incluye torres de vision y audio. Sobre esos pesos no se ha realizado ningun entrenamiento adicional: la publicacion es una pasada unica de cuantizacion post-entrenamiento. El checkpoint resultante tiene 342 proyecciones lineales cuantizadas repartidas en 42 capas de lenguaje, y conserva en 16 bits los embeddings, las normalizaciones y las torres de vision y audio.
 
-El pase combina cuatro mecanismos: amortiguacion Wishart ridge (covarianza amortiguada H_col + 0,015·h̄I y realimentacion de error con H_a = H + 0,15·h̄I en precision FP64), escalado por canal guiado por error realizado aplicado estrictamente antes de la rotacion Hadamard de bloque de 8 ((W·D_α)·H_8, sin conmutar), un respaldo estatico de bajo rango que sustituye la realimentacion de error GPTQ por proyeccion E8 precondicionada cuando el rango efectivo baja de 32 (228 capas GPTQ y 114 capas con respaldo, 0 fallos de Cholesky, frente a 18 en el metodo sin amortiguar), y empaquetado directo en registros de la reticula E8 de Gosset con paridad par verificable (493.158.400 bloques, 0 violaciones de paridad, diferencia maxima de redondeo de escala FP16 de 0,00390625).
+La innovacion tecnica reside en el proceso de cuantizacion, que fusiona cuatro mecanismos en una sola pasada. Primero, amortiguacion Wishart ridge: el escalado de columnas usa la covarianza amortiguada H_col + 0,015·h̄·I y el error feedback usa H_a = H + 0,15·h̄·I en precision Gram FP64, eliminando actualizaciones singulares del Hessiano. Segundo, guarda de escalado por canal con error realizado en orden no conmutativo: el escalado por canal D_α se aplica estrictamente antes de la rotacion Hadamard de bloque 8, (W·D_α)·H_8, eligiendo el mejor MSE de salida E8 real entre α ∈ {0,0; 0,25; 0,375; 0,5} mas un respaldo diadico potencia de 2 (253 capas eligieron α = 0,5; 85 eligieron α = 0,375; 2 eligieron α = 0,25; 2 eligieron diadico α = 0,5). Tercero, respaldo estatico de bajo rango: cuando el rango efectivo de la matriz Gram de activaciones cae por debajo de 32, el error feedback de Cholesky con superbloques de 256 se sustituye por proyeccion E8 estatica precondicionada (228 capas GPTQ ordenadas por activacion, 114 capas estaticas con guarda de bajo rango, 0 fallos de Cholesky; 114 de las 342 proyecciones tienen rango efectivo inferior a 32, con mediana de 99,13 y minimo de 1,00). Cuarto, empaquetado E8 directo en registros: cada superbloque de 256 pesos ocupa 144 bytes (escala de superbloque FP32, 8 subescalas uint8, mascara de coset de 32 bits y 128 bytes de nibbles de 4 bits con paridad par); la verificacion offline de los 493.158.400 bloques E8 da 0 violaciones de paridad y una diferencia maxima de ida y vuelta de escala FP16 de 0,00390625.
 
 ## Capacidades
 
-- Generacion de texto conversacional con plantilla de chat incluida; el autor recomienda usarla al construir los prompts.
-- Procesamiento de imagen y texto (pipeline image-text-to-text), heredado del modelo base.
-- Capacidades de audio heredadas del modelo base (la torre de audio se mantiene en bfloat16).
-- Razonamiento y matematicas en la medida en que las conserva el modelo base tras la cuantizacion; no hay evaluacion especifica publicada en la model card.
-- Capacidad multilingue limitada al ingles segun los metadatos.
-- No se documenta soporte de tool calling, function calling ni uso en agentes en la informacion disponible.
-- Inferencia en CPU posible si se compila la biblioteca C incluida; inferencia en GPU mediante el runtime Triton empaquetado.
+- Generacion de texto conversacional con plantilla de chat (el autor recomienda usar la plantilla del modelo al construir los prompts).
+- Entrada multimodal de imagen y texto (pipeline image-text-to-text); la model card menciona torres de vision y audio, aunque la lista de capacidades queda truncada en la informacion disponible.
+- Razonamiento y conocimiento general evaluados con MMLU (32,50 % en esta cuantizacion frente a 35,83 % del modelo de 16 bits).
+- Modelado de lenguaje evaluado con perplejidad en WikiText-2 y C4.
+- Inferencia en GPU mediante el runtime Triton incluido; inferencia en CPU compilando la biblioteca C incluida.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: solo ingles declarado en los metadatos.
+- Modo de pensamiento (etiquetas think): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia multimodal en GPU de consumo: el checkpoint empaquetado cabe en una GPU de 12 GiB (9,540 GiB asignados, 10,165 GiB de pico), lo que permite ejecutar un modelo de vision-lenguaje de 6,9B en equipos que no pueden cargar los 16,04 GiB del original.
-- Prototipado de investigacion en cuantizacion: la release sirve como caso de estudio reproducible de reticulas E8, amortiguacion Wishart y respaldos de bajo rango, con verificacion de paridad offline documentada.
-- Evaluacion de compromisos memoria-calidad: util para medir el impacto de un esquema de 4,5 bpw sobre un modelo multimodal concreto comparando perplejidad y MMLU frente al original en FP16.
-- Despliegue en entornos con memoria muy restringida: el autor indica que el kernel Triton empaquetado compra memoria, no velocidad; es adecuado cuando la restriccion es la VRAM y no el throughput.
-- Experimentos de inferencia en CPU: la biblioteca C incluida permite ejecutar el modelo sin GPU, a costa de mayor latencia.
-- Linea base para comparar metodos de cuantizacion: los datos de fallos de Cholesky y rango efectivo de las capas estrechas de Gemma 4 E4B permiten contrastar otros esquemas (GPTQ, round-to-nearest) sobre la misma arquitectura.
+- Despliegue en GPU de consumo de 12 GiB: el checkpoint empaquetado ocupa 9,540 GiB asignados y 10,165 GiB de pico con el runtime Triton, por lo que un modelo multimodal de 6,89 mil millones de parametros puede ejecutarse en tarjetas donde la version de 16 bits (16,04 GiB) no cabe. Es el caso de uso principal declarado por el autor.
+- Investigacion sobre cuantizacion en reticulas: el checkpoint sirve como referencia reproducible para comparar metodos de cuantizacion hessiana en modelos con capas de baja anchura, ya que documenta el fallo de 18 factorizaciones de Cholesky sin amortiguacion y su eliminacion con la guarda de bajo rango.
+- Evaluacion de la relacion memoria-calidad: permite medir el coste real de bajar de 16,04 GiB a 10,76 GiB con datos concretos de perplejidad (WikiText-2 66,9615 frente a 68,8386; C4 59,8317 frente a 62,5761) y de MMLU (32,50 % frente a 35,83 %).
+- Reproducibilidad de checkpoints de investigacion: al estar preservado como iteracion de investigacion, sirve para replicar experimentos de cuantizacion con una verificacion offline de paridad sobre 493.158.400 bloques E8.
+- Prototipado de pipelines multimodal de imagen y texto en entornos con memoria limitada, aceptando la perdida de calidad y la velocidad reducida del runtime empaquetado.
+- Inferencia en CPU para pruebas y validacion: el autor indica que se puede compilar la biblioteca C incluida para ejecutar el modelo sin GPU, util en entornos de CI o de desarrollo sin acelerador.
+- Analisis de rendimiento de kernels Triton: la comparacion entre la ruta empaquetada (7,945 tok/s) y la desempaquetada de 16 bits (20,580 tok/s) en H200 permite estudiar el coste de los kernels fusionados de desempaquetado E8.
 
 ## Benchmarks y rendimiento
 
-| Metrica | SQ4_E8Y (4,5 bpw) | Original 16 bits |
+| Metrica | Este checkpoint (4,5 bpw) | google/gemma-4-E4B-it (16 bits) |
 |---|---|---|
 | Perplejidad WikiText-2 | 66,9615 | 68,8386 |
 | Perplejidad C4 | 59,8317 | 62,5761 |
 | MMLU | 32,50 % (39/120) | 35,83 % |
-| Velocidad en H200 (kernel Triton empaquetado) | 7,945 tok/s | no aplica |
-| Velocidad en H200 (ruta sin empaquetar) | no aplica | 20,580 tok/s |
+| Velocidad de generacion en H200 | 7,945 tok/s (Triton empaquetado) | 20,580 tok/s (desempaquetado) |
+| Tamano del checkpoint | 10,76 GiB | 16,04 GiB |
+| Memoria GPU empaquetada | 9,540 GiB asignados, 10,165 GiB de pico | no disponible |
 
-Datos adicionales de la model card: con cuantizacion hessiana sin amortiguar (a = 0) se producen 18 fallos de factorizacion de Cholesky y la perplejidad en C4 sube de 224,35 a 253,72; con redondeo escalar de 4 bits, WikiText-2 pasa de 115,68 a 175,58 y MMLU baja de 35,83 % a 24,17 %. El autor reporta 0 fallos de Cholesky y 0 violaciones de paridad en su metodo.
+Datos de referencia del autor sobre metodos ingenuos sobre el mismo modelo base, incluidos como contexto del problema que resuelve la cuantizacion: sin amortiguacion hessiana (a = 0) se producen 18 fallos de Cholesky y la perplejidad C4 fuera de dominio sube de 224,35 a 253,72; la cuantizacion escalar de 4 bits round-to-nearest degrada WikiText-2 de 115,68 a 175,58 y MMLU de 35,83 % a 24,17 %.
 
 ## Requisitos de hardware
 
-- VRAM en inferencia con el runtime empaquetado: 9,540 GiB asignados y 10,165 GiB de pico, segun el autor.
-- Tamano del checkpoint en disco: 10,76 GiB (frente a 16,04 GiB del original).
-- GPU: cabe en una GPU de 12 GiB con el runtime Triton incluido; el autor mide en una H200 (7,945 tok/s empaquetado, 20,580 tok/s sin empaquetar).
-- El original en FP16 necesita 16,04 GiB solo de pesos, por lo que no cabe en GPU de 12 GiB.
-- Opciones de despliegue: transformers con el runtime Triton incluido para el formato empaquetado; biblioteca C incluida para CPU. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: 7,945 tok/s en H200 con el kernel empaquetado; 20,580 tok/s en la ruta sin empaquetar. No hay datos para otras GPU.
+- VRAM estimada para inferencia: 9,540 GiB asignados y 10,165 GiB de pico con el runtime Triton empaquetado; cabe en una GPU de 12 GiB.
+- GPU recomendadas: el autor midio velocidad en una NVIDIA H200; no se indican otras GPU recomendadas en la informacion disponible.
+- GPU de consumo: si, cabe en tarjetas de 12 GiB o superiores segun la medicion de memoria del autor; no se detallan modelos concretos.
+- Opciones de despliegue: runtime Triton incluido con el checkpoint para GPU; biblioteca C incluida compilable para inferencia en CPU; libreria transformers; el tag endpoints_compatible sugiere compatibilidad con endpoints gestionados, aunque no se detalla el procedimiento.
+- Latencia y throughput: 7,945 tok/s en H200 con el kernel Triton fusionado empaquetado, frente a 20,580 tok/s con la ruta desempaquetada de 16 bits. El autor advierte explicitamente de que el runtime empaquetado compra memoria, no velocidad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tamano en disco | MMLU | Licencia |
 |---|---|---|---|---|---|
-| SiliGemma-4-E4B-E8Y-PCWSC-C2-4.5bpw | 6.887.229.258 | no disponible | MMLU 32,50 %; WikiText-2 66,9615; C4 59,8317 | apache-2.0 | Hugging Face, 38 descargas |
-| google/gemma-4-E4B-it (original FP16) | 6.887.229.258 | no disponible | MMLU 35,83 %; WikiText-2 68,8386; C4 62,5761 | no disponible en la informacion proporcionada | Hugging Face |
-| Cuantizacion hessiana sin amortiguar sobre el mismo base | 6.887.229.258 | no disponible | 18 fallos de Cholesky; C4 253,72 | no aplica | no disponible |
-| Round-to-nearest escalar 4 bits sobre el mismo base | 6.887.229.258 | no disponible | MMLU 24,17 %; WikiText-2 175,58 | no aplica | no disponible |
+| SiliGemma-4-E4B-E8Y-PCWSC-C2-4.5bpw | 6.887.229.258 | no disponible | 10,76 GiB | 32,50 % | apache-2.0 |
+| google/gemma-4-E4B-it (16 bits) | no disponible en la informacion | no disponible | 16,04 GiB | 35,83 % | no disponible en la informacion |
+| Cuantizacion escalar 4 bits round-to-nearest del mismo base | no disponible | no disponible | no disponible | 24,17 % | no disponible |
+| Cuantizacion hessiana sin amortiguacion (a = 0) del mismo base | no disponible | no disponible | no disponible | no disponible (perplejidad C4 253,72) | no disponible |
+
+No se han proporcionado comparaciones con modelos de otros autores en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Perdida de calidad medible: MMLU cae 3,33 puntos porcentuales (35,83 % a 32,50 %) y la evaluacion se hizo sobre solo 120 preguntas (39/120), muestra pequena.
-- El kernel Triton empaquetado es mas lento que la ruta sin empaquetar (7,945 frente a 20,580 tok/s en H200); la compresion no aporta velocidad.
-- Solo ingles segun los metadatos; no hay evaluacion multilingue.
-- No se documenta soporte de tool calling, agentes ni contexto largo; la longitud de contexto no esta disponible.
-- Es una release de investigacion con 38 descargas y 0 likes; no hay evidencia de uso en produccion ni de mantenimiento continuado.
-- La licencia declarada es apache-2.0, pero la model card no detalla restricciones adicionales heredadas del modelo base; conviene revisar los terminos de google/gemma-4-E4B-it antes de uso comercial.
-- El formato SQ4_E8Y requiere el runtime Triton o la biblioteca C incluidos; no es compatible con herramientas estandar de cuantizacion como llama.cpp o vLLM segun la informacion disponible.
-- Riesgo de alucinacion y sesgos: no hay datos especificos en la informacion proporcionada; se heredan los del modelo base.
+- Perdida de calidad medible: MMLU baja de 35,83 % a 32,50 % (3,33 puntos porcentuales) respecto al modelo de 16 bits.
+- El runtime empaquetado con kernel Triton fusionado es mas lento que la ruta de 16 bits desempaquetada (7,945 frente a 20,580 tok/s en H200); la ganancia es de memoria, no de velocidad.
+- Es una iteracion de investigacion preservada para reproducibilidad, no un lanzamiento de consumo principal del autor; puede estar superada o ser distinta de sus publicaciones principales.
+- Hereda todas las limitaciones del modelo base google/gemma-4-E4B-it.
+- Solo ingles declarado en los metadatos; no hay soporte multilingue documentado.
+- La informacion disponible esta truncada en la seccion de desglose de huella (embeddings, normas, vision y audio), por lo que no se detallan los tamanos de las torres multimodales.
+- No se documentan sesgos conocidos, riesgo de alucinacion ni restricciones adicionales de uso comercial mas alla de la licencia Apache 2.0.
+- El uso en produccion requiere comprobar la calidad en el dominio concreto, dado el descenso de MMLU y la ausencia de datos de contexto maximo y de capacidades de tool calling.
+- Los datos de velocidad proceden de una unica medicion en H200; no hay datos de latencia en otras GPU.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ahrazzle/SiliGemma-4-E4B-E8Y-PCWSC-C2-4.5bpw
+- Hugging Face: https://huggingface.co/ahrazzle/SiliGemma-4-E4B-E8Y-PCWSC-C2-4.5bpw
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
-- Licencia: https://huggingface.co/ahrazzle/SiliGemma-4-E4B-E8Y-PCWSC-C2-4.5bpw/blob/main/LICENSE
+- Licencia: LICENSE (referenciado en la model card del repositorio)
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion proporcionada.

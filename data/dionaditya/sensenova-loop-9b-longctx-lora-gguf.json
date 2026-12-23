@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "dionaditya/sensenova-loop-9b-longctx-lora-gguf",
+  "slug": "dionaditya-sensenova-loop-9b-longctx-lora-gguf",
+  "author": "dionaditya",
+  "url": "https://huggingface.co/dionaditya/sensenova-loop-9b-longctx-lora-gguf",
+  "created_at": "2026-12-22T10:57:09.000Z",
+  "updated_at": "2026-12-22T11:04:08.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "gguf",
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "gguf",
+    "sensenova-loop",
+    "lora",
+    "long-context",
+    "en",
+    "zh",
+    "base_model:sensenova/SenseNova-Loop-9B",
+    "base_model:adapter:sensenova/SenseNova-Loop-9B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 9200240000,
+  "parameters_human": "9.20B",
+  "storage_bytes": 5818640320,
+  "storage_human": "5.8 GB",
+  "context_length": 524288,
+  "base_model": "sensenova/SenseNova-Loop-9B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

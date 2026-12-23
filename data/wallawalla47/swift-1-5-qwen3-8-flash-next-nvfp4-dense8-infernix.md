@@ -1,100 +1,100 @@
 # wallawalla47/Swift-1.5-Qwen3.8-Flash-Next-NVFP4-Dense8-Infernix
 
 ## Resumen
+Swift-1.5-Qwen3.8-Flash-Next-NVFP4-Dense8-Infernix es un empaquetado en formato Infernix de un fine-tune de Qwen3.8-Flash-Next realizado por UkisAI, orientado a un razonamiento más eficiente en tokens. Lo distribuye el usuario wallawalla47 y está preparado para ejecutarse en una única RTX 5090 (32 GB) mediante el motor C++/CUDA Infernix, que descarga los expertos enrutados a RAM del host y lee una tabla n-gram PLE desde disco NVMe. El modelo combina arquitectura MoE con 48 capas, 512 expertos enrutados por capa (top-10), un drafter MTP y capacidad de visión.
 
-Swift-1.5-Qwen3.8-Flash-Next-NVFP4-Dense8-Infernix es un empaquetado de inferencia para el motor Infernix del modelo Swift-1.5-Qwen3.8-Flash-Next-NVFP4, un ajuste fino de Qwen3.8-Flash-Next orientado a reducir el coste de razonamiento (menos tokens de pensamiento para el mismo problema). El trabajo de ajuste corresponde a UkisAI; este repositorio lo publica wallawalla47 y no contiene los pesos en formato estándar (safetensors o GGUF), sino tres particiones propietarias `.infernix` de unos 76,9 GB en total que solo el motor Infernix (C++/CUDA) sabe interpretar.
-
-El modelo conserva la arquitectura del base: transformer con mezcla de expertos (MoE) de 48 capas con 512 expertos enrutados por capa y top-10, un drafter MTP integrado y torre de visión, lo que da un total de 24.576 expertos enrutados (unos 63 GiB). La conversión mantiene los expertos NVFP4 bit-exactos (formato ModelOpt W4A4 de NVIDIA) y guarda en 8 bits las proyecciones densas BF16 y el `lm_head` (de ahí el sufijo "Dense8").
-
-La relevancia de este artefacto es de nicho pero concreta: demuestra que un MoE de este tamaño puede ejecutarse en una única GPU de consumo (RTX 5090, 32 GB) descargando los expertos a RAM del host, cacheando en VRAM los más usados y leyendo una tabla PLE de n-gramas de 52 GB desde NVMe. Requiere, por tanto, hardware y motor muy específicos, y no es un modelo utilizable con vLLM, llama.cpp o transformers.
+Su relevancia radica en dos puntos: por un lado, es una muestra de cuantización NVFP4 (W4A4 en expertos, BF16 en el resto) con proyecciones densas y `lm_head` en 8 bits ("Dense8"); por otro, demuestra cómo ejecutar modelos MoE de gran tamaño en hardware de consumo mediante offloading selectivo, caché VRAM de expertos calientes y decodificación especulativa con MTP o DFlash2. La model card advierte explícitamente de que es trabajo amateur generado en gran parte con asistencia de IA y que puede contener inexactitudes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (48 capas, 512 expertos enrutados por capa, top-10) con drafter MTP y torre de visión |
-| Parametros totales | no disponible (24.576 expertos enrutados, ~63 GiB en NVFP4; total no declarado) |
-| Parametros activos | no disponible (top-10 de 512 expertos por capa) |
+| Arquitectura | Transformer MoE con MTP drafter y visión; 48 capas, 512 expertos enrutados por capa (top-10) |
+| Parametros totales | no disponible (24.576 expertos enrutados, 63 GiB) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Expertos NVFP4 (W4A4, bit-exactos respecto al checkpoint de NVIDIA); proyecciones densas y `lm_head` en 8 bits |
+| Tipos de cuantizacion | NVFP4 W4A4 en expertos; BF16 en proyecciones densas y `lm_head` almacenadas en 8 bits (Dense8) |
 | Idiomas soportados | no disponible |
-| Licencia | swift-open-license-1.0 (con LICENSE-QWEN: Qwen Community License 1.0 del modelo base) |
-| Formato de pesos | `.infernix` propietario, 3 particiones (32 GB + 32 GB + 12,87 GB) |
+| Licencia | Swift Open License 1.0 (con Qwen Community License 1.0 del modelo base) |
+| Formato de pesos | `.infernix` (3 partes: 32 GB + 32 GB + 12,87 GB), más `conversion.json` |
 
 ## Arquitectura y entrenamiento
+El modelo base es Qwen3.8-Flash-Next, un transformer MoE con 48 capas y 512 expertos enrutados por capa con top-10, acompañado de un drafter MTP (multi-token prediction) y soporte de visión. UkisAI realizó un fine-tune orientado a "efficient thinking": según sus mediciones en BF16 con esfuerzo `xhigh`, Swift 1.5 reduce un 55,8 % de media (63,4 % en mediana) los tokens de razonamiento en GPQA-Diamond manteniéndose a 0,2 puntos del base; en el resto de benchmarks del card las diferencias van de -3,1 puntos (IFBench) a +2,0 puntos (LiveCodeBench v6, Terminal-Bench 2.1). A esfuerzo medio y bajo el ahorro es menor y se pierden unos 2,5 puntos en GPQA-Diamond.
 
-La arquitectura subyacente es la de Qwen3.8-Flash-Next: un transformer con mezcla de expertos de 48 capas y 512 expertos enrutados por capa con enrutamiento top-10, un cabezal de predicción multi-token (MTP) que actúa como drafter especulativo y una torre de visión que habilita la entrada image-text-to-text. Sobre ese base, UkisAI aplicó un ajuste fino orientado a "efficient thinking": el modelo razona con menos tokens para obtener resultados equivalentes.
-
-Según las afirmaciones de UkisAI (no verificadas en este repositorio), en evaluación BF16 con esfuerzo de razonamiento `xhigh`, Swift 1.5 consume un 55,8 % menos de tokens de pensamiento en media (63,4 % menos en mediana) en GPQA-Diamond, con una puntuación a 0,2 puntos del modelo base; en el resto de benchmarks la variación va de 3,1 puntos por debajo (IFBench) a 2,0 puntos por encima (LiveCodeBench v6, Terminal-Bench 2.1). A esfuerzo medio y bajo el ahorro es menor y se pierden unos 2,5 puntos en GPQA-Diamond. No se detalla la composición del dataset de ajuste ni si se usó RLHF o DPO.
-
-La innovación técnica del empaquetado es la receta de conversión: los expertos NVFP4 se preservan bit-exactos y solo se cuantizan a 8 bits las proyecciones densas BF16 y el `lm_head`, de modo que el artefacto replica el layout del checkpoint NVFP4 de NVIDIA. Además, el motor explota una tabla PLE de n-gramas externa (volumen de 52 GB en FP8, también válidos 109 GB BF16 y 29 GB IQ4_NL) que no se incluye en el repositorio y debe descargarse aparte y colocarse en un NVMe.
+La conversión a Infernix mantiene los expertos bit-exactos respecto al checkpoint NVFP4 de UkisAI (mismo layout que el NVFP4 de NVIDIA, ModelOpt W4A4) y almacena las proyecciones densas BF16 y `lm_head` en 8 bits. El motor Infernix reside los 24.576 expertos (63 GiB) en RAM del host con cache en VRAM para los calientes, calcula en CPU parte de los fallos por capa y lee la tabla PLE n-gram (52 GB en FP8) desde NVMe. Requiere un volumen n-gram externo, no incluido en el repositorio. Se puede usar el drafter DFlash2 (776 MB) para decodificación especulativa, con un 8-11 % más de velocidad que el MTP propio (26 % en código muestreado).
 
 ## Capacidades
-
-- Generación de texto y razonamiento con modo de pensamiento ("efficient thinking"), con etiquetas think en la model card del base.
-- Entrada multimodal image-text-to-text gracias a la torre de visión.
-- Generación de código y tareas de terminal, con mejora declarada en LiveCodeBench v6 y Terminal-Bench 2.1 respecto al base.
-- Razonamiento matemático y científico (GPQA-Diamond, IFBench en la evaluación de UkisAI).
-- Decodificación especulativa mediante drafter MTP propio o, alternativamente, el drafter DFlash2 de Inco AI (776 MB).
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
+- Generación de texto y razonamiento con modo "thinking" eficiente en tokens (etiquetas think).
+- Capacidades multimodales de imagen a texto (pipeline `image-text-to-text`).
+- Generación de código y matemáticas (heredadas de Qwen3.8-Flash-Next y verificadas en LiveCodeBench v6 y Terminal-Bench 2.1 según el card de UkisAI).
+- Decodificación especulativa mediante MTP integrado o drafter DFlash2 externo.
+- Conversacional multi-turno (tag `conversational`).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agente y multi-step reasoning: no disponible explícitamente, aunque Terminal-Bench 2.1 sugiere evaluación en tareas agénticas.
+- Idiomas: no disponible.
 
 ## Casos de uso
-
-- Investigación sobre decodificación especulativa en MoE: el repositorio permite comparar el drafter MTP integrado con el drafter DFlash2 (8-11 % más rápido con `--draft-tokens auto`, 26 % en código muestreado) sobre el mismo modelo, un escenario ideal para medir el impacto real de la decodificación especulativa.
-- Evaluación de ajustes "efficient thinking": útil para reproducir y contrastar las cifras de ahorro de tokens de UkisAI en GPQA-Diamond y otros benchmarks, comparando el modelo base con Swift 1.5 en el mismo motor.
-- Despliegue local de un MoE grande en una sola GPU de consumo: con una RTX 5090 (32 GB), 64 GB o más de RAM del host y un NVMe para el volumen PLE, se puede servir el modelo sin clúster multi-GPU, adecuado para laboratorios con presupuesto limitado.
-- Prototipado de asistentes multimodales: la pipeline image-text-to-text permite construir demos de descripción de imágenes, extracción de información de capturas o documentos escaneados, siempre dentro del motor Infernix.
-- Generación de código asistida en local: con el drafter DFlash2 y `--draft-tokens auto`, el modelo decodifica más rápido en código muestreado, lo que lo hace apto para autocompletado o revisión de parches en un entorno de desarrollo aislado.
-- Experimentación con cuantización híbrida: el informe `conversion.json` documenta fuentes, métodos y formatos por objeto, lo que sirve para estudiar el impacto de mantener expertos NVFP4 bit-exactos frente a cuantizar también las capas densas.
-- Benchmarking de motores C++/CUDA: útil para comparar el rendimiento de Infernix frente a otras soluciones de inferencia en escenarios de memoria limitada.
+- Inferencia local en RTX 5090: el modelo está empaquetado específicamente para ejecutarse en una única GPU de 32 GB con offloading de expertos a RAM y tabla n-gram en NVMe, lo que permite probar un MoE de gran tamaño en hardware de consumo.
+- Evaluación de cuantización NVFP4: útil para investigadores que quieran medir el impacto de W4A4 en expertos frente a BF16 en tareas de razonamiento, aprovechando la conversión bit-exacta de los expertos.
+- Razonamiento con presupuesto de tokens ajustado: el fine-tune reduce los tokens de pensamiento en un 55,8 % de media en GPQA-Diamond a esfuerzo `xhigh`, adecuado para pipelines donde el coste por consulta importa.
+- Asistentes multimodales de imagen a texto: el pipeline `image-text-to-text` permite describir imágenes, responder preguntas sobre capturas o extraer información de documentos visuales.
+- Generación de código asistida con decodificación especulativa: combinando el drafter DFlash2 se obtiene hasta un 26 % más de velocidad en código muestreado, útil en entornos de autocompletado o generación de parches.
+- Investigación sobre decodificación especulativa MTP/DFlash: el modelo sirve como banco de pruebas para comparar drafters propios frente al MTP integrado.
+- Prototipado de agentes con Terminal-Bench: el modelo ha sido evaluado en Terminal-Bench 2.1 con +2,0 puntos sobre el base, lo que lo hace candidato para tareas de terminal y automatización.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks propios de esta conversión en la información disponible. El card cita mediciones de UkisAI sobre los modelos BF16 de Swift 1.5 frente a Qwen3.8-Flash-Next:
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card cita únicamente cifras relativas de UkisAI sobre el modelo BF16 (no medidas en este artefacto): 55,8 % menos de tokens de pensamiento en media y 63,4 % en mediana en GPQA-Diamond, con una diferencia de 0,2 puntos respecto al base, y variaciones de entre -3,1 y +2,0 puntos en el resto de benchmarks. No se incluyen valores absolutos de MMLU, HumanEval, GSM8K ni similares.
+| Benchmark | Diferencia Swift 1.5 vs base (BF16, xhigh) |
+|---|---|
+| GPQA-Diamond | +0,2 puntos (con 55,8 % menos tokens de media) |
+| IFBench | -3,1 puntos |
+| LiveCodeBench v6 | +2,0 puntos |
+| Terminal-Bench 2.1 | +2,0 puntos |
+| GPQA-Diamond (medium/low) | -2,5 puntos |
+
+No hay datos de rendimiento de la versión NVFP4 Dense8 en Infernix más allá de las cifras de velocidad del drafter DFlash2 (8-11 % más rápido que MTP, 26 % en código muestreado).
 
 ## Requisitos de hardware
-
-- GPU: una RTX 5090 (32 GB, arquitectura Blackwell) es el objetivo declarado; el motor está pensado para una sola GPU.
-- RAM del host: los 24.576 expertos enrutados (unos 63 GiB) residen en RAM fijada (pinned), por lo que se necesita al menos esa cantidad más margen para el sistema; 64 GB es el mínimo razonable y 96-128 GB es recomendable.
-- Almacenamiento: el volumen PLE de n-gramas (52 GB en FP8) debe estar en un NVMe; también son válidos los volúmenes de 109 GB BF16 y 29 GB IQ4_NL.
-- Disco: 76,9 GB para las tres particiones del modelo más el volumen PLE.
-- Cabe en GPU de consumo: sí, en RTX 5090, con la caché de expertos calientes en VRAM y el resto en RAM del host.
-- Opciones de despliegue: exclusivamente el motor Infernix (C++/CUDA); no hay soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; solo se indica que el drafter DFlash2 decodifica un 8-11 % más rápido que el MTP con `--draft-tokens auto` (26 % en código muestreado).
+- VRAM: el modelo está diseñado para caber en 32 GB (RTX 5090) con offloading; el repositorio pesa 76,9 GB en disco (tres partes `.infernix`).
+- RAM del host: se necesitan al menos 63 GiB para residir los 24.576 expertos enrutados en RAM fijada (pinned).
+- Almacenamiento: volumen PLE n-gram de 52 GB (FP8) en NVMe; alternativas de 109 GB (BF16) o 29 GB (IQ4_NL).
+- GPU recomendada: RTX 5090 (Blackwell, 32 GB) es el objetivo declarado; no se mencionan otras GPU compatibles.
+- Opciones de despliegue: motor Infernix (C++/CUDA) con `--ngram-volume` y, opcionalmente, `--draft-tokens auto` con DFlash2. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; solo se conoce la mejora relativa del drafter DFlash2 frente al MTP.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Swift-1.5-Qwen3.8-Flash-Next-NVFP4-Dense8-Infernix | MoE, 48 capas, top-10 de 512 expertos | no disponible | Sin benchmarks absolutos publicados; -55,8 % tokens de pensamiento en GPQA-Diamond según UkisAI | swift-open-license-1.0 | Solo motor Infernix, RTX 5090 |
-| Qwen3.8-Flash-Next-NVIDIA-NVFP4 (base de NVIDIA) | Mismo MoE | no disponible | Referencia de comparación de UkisAI | Qwen Community License 1.0 | Checkpoint NVFP4 estándar |
-| Swift-1.5-Qwen3.8-Flash-Next-NVFP4 (UkisAI) | Mismo MoE | no disponible | Cifras declaradas por UkisAI en BF16 | swift-open-license-1.0 | Pesos originales del ajuste |
-| Qwen3.8-Flash-Next-FP8-Infernix | Mismo MoE | no disponible | Bit-exacto en FP8 | Qwen Community License 1.0 | Motor Infernix |
+| Modelo | Formato | Tamaño repo | Licencia | Notas |
+|---|---|---|---|---|
+| Swift-1.5-Qwen3.8-Flash-Next-NVFP4-Dense8-Infernix (este) | `.infernix` | 76,9 GB | Swift Open License 1.0 | Fine-tune eficiente en tokens, Dense8 |
+| Qwen3.8-Flash-Next-NVIDIA-NVFP4-Dense8-Infernix | `.infernix` | no disponible | según base | Mismo layout, sin fine-tune Swift |
+| Qwen3.8-Flash-Next-NVIDIA-NVFP4-Infernix | `.infernix` | no disponible | según base | Bit-exacto, sin Dense8 |
+| Qwen3.8-Flash-Next-FP8-Infernix | `.infernix` | no disponible | según base | Bit-exacto en FP8, volumen n-gram de 109 GB |
+| Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-Infernix | `.infernix` | no disponible | según base | Cuantización IQ3_S, volumen de 29 GB |
+
+No se dispone de datos comparativos de parámetros, contexto ni rendimiento frente a modelos de otras familias (por ejemplo, Llama o DeepSeek) en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- El repositorio no contiene pesos en formato estándar: sin el motor Infernix y una GPU Blackwell (RTX 5090) el artefacto es inutilizable.
-- Requiere descargar aparte un volumen PLE de n-gramas (52 GB FP8 recomendado) que no está incluido; sin él el modelo no funciona.
-- La model card advierte que el artefacto, la receta de conversión, el motor y buena parte de la documentación se generaron con IA y pueden ser incompletos o inexactos.
-- Las cifras de ahorro de tokens y de benchmarks proceden de UkisAI y no se han medido en este repositorio; no hay resultados absolutos publicados.
-- No se dispone de información sobre sesgos, idiomas soportados ni riesgo de alucinación específicos de este ajuste.
-- La licencia swift-open-license-1.0 convive con la Qwen Community License 1.0 del base; es necesario revisar ambas antes de cualquier uso comercial.
-- El ajuste "efficient thinking" reduce la calidad en algunos benchmarks (hasta 3,1 puntos en IFBench) y a esfuerzos de razonamiento medio y bajo pierde unos 2,5 puntos en GPQA-Diamond.
-- El rendimiento depende críticamente de la RAM del host (unos 63 GiB de expertos), de la velocidad del NVMe y de la caché de VRAM; configuraciones por debajo de lo recomendado degradarán la latencia.
+- El propio autor advierte de que es trabajo amateur, generado en gran parte con IA, y que puede estar incompleto o contener inexactitudes.
+- Requiere un volumen PLE n-gram externo (52 GB FP8 recomendado) que no está en el repositorio; sin él el modelo no funciona.
+- Depende exclusivamente del motor Infernix (C++/CUDA); no hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI.
+- El offloading de expertos a RAM y la lectura de la tabla n-gram desde NVMe condicionan la latencia; el rendimiento real depende del ancho de banda de RAM y del disco.
+- La licencia Swift Open License 1.0 es "other" y convive con la Qwen Community License 1.0 del base; conviene revisar restricciones de uso comercial antes de producción.
+- Los benchmarks citados provienen de UkisAI sobre modelos BF16, no de esta conversión NVFP4 Dense8; el impacto de la cuantización no está medido en la información disponible.
+- Idiomas soportados no disponibles; no se puede garantizar cobertura multilingüe más allá de lo que herede del base.
+- Riesgo de alucinación y sesgos: no documentados en la información proporcionada, pero aplicables a cualquier modelo de lenguaje de esta familia.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/wallawalla47/Swift-1.5-Qwen3.8-Flash-Next-NVFP4-Dense8-Infernix
-- Modelo base del ajuste (UkisAI): https://huggingface.co/ukisai/Swift-1.5-Qwen3.8-Flash-Next-NVFP4
-- Checkpoint NVFP4 de NVIDIA: https://huggingface.co/nvidia/Qwen3.8-Flash-Next-NVFP4
+- Repositorio Hugging Face: https://huggingface.co/wallawalla47/Swift-1.5-Qwen3.8-Flash-Next-NVFP4-Dense8-Infernix
+- Modelo base (UkisAI): https://huggingface.co/ukisai/Swift-1.5-Qwen3.8-Flash-Next-NVFP4
+- Card de evaluación de UkisAI: https://huggingface.co/ukisai/Swift-1.5-Qwen3.8-Flash-Next-NVFP4#evaluation
+- NVFP4 de NVIDIA: https://huggingface.co/nvidia/Qwen3.8-Flash-Next-NVFP4
 - Motor Infernix: https://github.com/Wallawalla47/Infernix
-- Volumen PLE de n-gramas (52 GB FP8): https://huggingface.co/Wallawalla47/Qwen3.8-Flash-Next-NVIDIA-NVFP4-Infernix
-- Volumen PLE BF16 (109 GB): https://huggingface.co/Wallawalla47/Qwen3.8-Flash-Next-FP8-Infernix
-- Volumen PLE IQ4_NL (29 GB): https://huggingface.co/Wallawalla47/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-Infernix
-- Conversión bit-exacta de referencia: https://huggingface.co/Wallawalla47/Qwen3.8-Flash-Next-NVIDIA-NVFP4-Infernix
-- Conversión sin censura: https://huggingface.co/Wallawalla47/Qwen3.8-Flash-Next-Uncensored-NVFP4-Infernix
-- Conversión FP8 bit-exacta: https://huggingface.co/Wallawalla47/Qwen3.8-Flash-Next-FP8-Infernix
+- Volumen n-gram FP8 (52 GB): https://huggingface.co/Wallawalla47/Qwen3.8-Flash-Next-NVIDIA-NVFP4-Infernix/blob/main/Qwen3.8-Flash-Next-NVIDIA-NVFP4-Infernix.ngram
+- Conversión Dense8 base: https://huggingface.co/Wallawalla47/Qwen3.8-Flash-Next-NVIDIA-NVFP4-Dense8-Infernix
+- Conversión bit-exacta NVFP4: https://huggingface.co/Wallawalla47/Qwen3.8-Flash-Next-NVIDIA-NVFP4-Infernix
+- Conversión FP8: https://huggingface.co/Wallawalla47/Qwen3.8-Flash-Next-FP8-Infernix
+- Conversión IQ3_S: https://huggingface.co/Wallawalla47/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-Infernix
 - Drafter DFlash2 para Infernix: https://huggingface.co/Wallawalla47/Qwen3.8-Flash-Next-DFlash2-Infernix
-- Drafter DFlash2 original de Inco AI: https://huggingface.co/incoai/Qwen3.8-Flash-Next-DFlash2
+- Drafter DFlash2 original (Inco AI): https://huggingface.co/incoai/Qwen3.8-Flash-Next-DFlash2

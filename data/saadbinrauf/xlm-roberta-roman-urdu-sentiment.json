@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "saadbinrauf/xlm-roberta-roman-urdu-sentiment",
+  "slug": "saadbinrauf-xlm-roberta-roman-urdu-sentiment",
+  "author": "saadbinrauf",
+  "url": "https://huggingface.co/saadbinrauf/xlm-roberta-roman-urdu-sentiment",
+  "created_at": "2026-12-22T22:02:13.000Z",
+  "updated_at": "2026-12-22T22:02:43.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "ur",
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "xlm-roberta",
+    "Roman Urdu",
+    "code-mixed",
+    "sentiment-analysis",
+    "sequence-classification",
+    "text-classification",
+    "ur",
+    "en",
+    "base_model:FacebookAI/xlm-roberta-base",
+    "base_model:finetune:FacebookAI/xlm-roberta-base",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 278045955,
+  "parameters_human": "278.0M",
+  "storage_bytes": 1129311533,
+  "storage_human": "1.1 GB",
+  "context_length": null,
+  "base_model": "FacebookAI/xlm-roberta-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

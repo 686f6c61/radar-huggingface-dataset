@@ -1,0 +1,77 @@
+{
+  "schema": 2,
+  "id": "multilingual-tts/VoxCPM-OpenBible-multiling",
+  "slug": "multilingual-tts-voxcpm-openbible-multiling",
+  "author": "multilingual-tts",
+  "url": "https://huggingface.co/multilingual-tts/VoxCPM-OpenBible-multiling",
+  "created_at": "2026-12-22T16:29:45.000Z",
+  "updated_at": "2026-12-23T01:17:31.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-to-speech",
+  "library": null,
+  "languages": [
+    "ht",
+    "mr",
+    "yo"
+  ],
+  "tags": [
+    "tensorboard",
+    "safetensors",
+    "text-to-speech",
+    "ht",
+    "mr",
+    "yo",
+    "base_model:openbmb/VoxCPM2",
+    "base_model:finetune:openbmb/VoxCPM2",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2290004544,
+  "parameters_human": "2.29B",
+  "storage_bytes": 32868103482,
+  "storage_human": "32.9 GB",
+  "context_length": null,
+  "base_model": "openbmb/VoxCPM2",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "multilingual.com - Covering the Language Industry Since 1987",
+      "url": "https://multilingual.com/",
+      "snippet": "Dec 16, 2026 · Through our magazine, podcasts, and online news, MultiLingual reports on the people and technology driving the …Read more"
+    },
+    {
+      "title": "MULTILINGUAL | English meaning - Cambridge Dictionary",
+      "url": "https://dictionary.cambridge.org/dictionary/english/multilingual",
+      "snippet": "Multilingual grammars, where one abstract syntax has many parallel concrete syntaxes, can be used for reliable and meaning …Read more"
+    },
+    {
+      "title": "Multilingualism - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Multilingualism",
+      "snippet": "Generally, a multilingual system is intended for use in a specific locale, whilst allowing for multilingual content. An internationalized …Read more"
+    },
+    {
+      "title": "multilingual - Traduction française – Linguee",
+      "url": "https://www.linguee.fr/anglais-francais/traduction/multilingual.html",
+      "snippet": "De très nombreux exemples de phrases traduites contenant \"multilingual\" – Dictionnaire français-anglais et moteur de recherche de …Read more"
+    },
+    {
+      "title": "Multilinguisme — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Multilinguisme",
+      "snippet": "(en) « The Salzburg Statement for a Multilingual World [archive] », sur education.salzburgglobal.org, Salzburg Global Seminar, …Read more"
+    }
+  ]
+}

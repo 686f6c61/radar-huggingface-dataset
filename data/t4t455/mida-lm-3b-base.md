@@ -2,86 +2,85 @@
 
 ## Resumen
 
-Mida-LM-3B-Base es un checkpoint experimental de la familia Mida LM (Mida Models & AI), entrenado de forma descentralizada por una red de workers independientes mediante el algoritmo DiLoCo (Distributed Low-Communication training). El repositorio actúa como coordinador: almacena el checkpoint global en float16, un fichero de metadatos con el número de ronda y un directorio `deltas/` con las actualizaciones cuantizadas en int8 que suben los participantes. Cada worker sincroniza los pesos, ejecuta un round local de entrenamiento sobre el dataset Mida-SFT-Mix (45.000 ejemplos) y publica su delta; el primer worker que detecta al menos dos deltas actúa como agregador y aplica un paso externo de Nesterov con momento 0,9.
+Mida-LM-3B-Base es un checkpoint de un modelo de lenguaje de 3.085.938.688 parámetros (aproximadamente 3,1B) desarrollado por el usuario t4t455 bajo el proyecto Mida Models & AI. Se trata de un modelo base inicializado desde los pesos de Qwen2.5-3B-Instruct (Apache-2.0) y concebido como el nodo de arranque de una red de entrenamiento descentralizado denominada Mida LM Swarm, que utiliza el algoritmo DiLoCo (Distributed Low-Communication) con coordinación sin servidor directamente sobre el repositorio de Hugging Face.
 
-El punto de partida declarado es Qwen/Qwen2.5-0.5B-Instruct (Apache-2.0), aunque el nombre del repositorio indica 3B y el tamaño del repo es de 1,3 GB, lo que resulta coherente con un checkpoint de ~0,5B en fp16 y no con 3B. La arquitectura, por tanto, hereda la de Qwen2.5 (transformer denso con RoPE, GQA y SwiGLU) en su variante de 0,5B. El modelo está orientado a un asistente conversacional en ruso con una personalidad definida ("Mida"), y su relevancia principal es metodológica: demuestra un flujo de entrenamiento distribuido sobre hardware heterogéneo y gratuito (Colab T4, Kaggle, portátiles) usando el Hub de Hugging Face como capa de coordinación.
+El modelo está orientado a generación de texto y conversación en ruso, con un carácter de personaje ("Mida") codificado en los datos de entrenamiento y no en el prompt de sistema. Su relevancia radica en la propuesta técnica: los pesos se actualizan mediante agregación de deltas int8 enviadas por nodos voluntarios, con un buffer de momento externo (Nesterov, mu=0.9), lo que permite entrenamiento colaborativo sin infraestructura centralizada. En el momento de la ficha, el modelo se encuentra en la fase Round 0 (bootstrap) y la red espera sus primeros workers.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (herencia de Qwen2.5-0.5B-Instruct) |
-| Parametros totales | No disponible de forma explícita; el nombre indica 3B, pero el tamaño del repo (1,3 GB) y la base declarada (Qwen2.5-0.5B) apuntan a ~0,5B |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible (heredada de Qwen2.5-0.5B-Instruct, no confirmada en la model card) |
-| Tipos de cuantizacion | Pesos globales en float16; deltas de entrenamiento cuantizadas en int8 con escala por tensor (max|Δ|/127) |
+| Arquitectura | Transformer tipo Qwen2 (heredada de Qwen2.5-3B-Instruct) |
+| Parametros totales | 3.085.938.688 (~3,1B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; deltas del swarm en int8) |
 | Idiomas soportados | Ruso (ru) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (`checkpoint.safetensors`, `momentum.safetensors`) y PyTorch (`deltas/*.pt`) |
+| Formato de pesos | safetensors (shards `model-0000X-of-00002.safetensors`, ~7,4 GB de repo) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen2.5-0.5B-Instruct, un transformer denso decoder-only con atención de consultas agrupadas (GQA), embeddings rotatorios (RoPE) y FFN con activación SwiGLU. La model card no documenta cambios estructurales respecto al checkpoint semilla; el proyecto contempla ampliar la arquitectura a medida que la red acumule recursos de cómputo, pero no se especifica ningún plan concreto ni dimensiones objetivo.
+La arquitectura subyacente es la de Qwen2.5-3B-Instruct, un transformer decoder-only de ~3,1B parámetros, del que se heredan los pesos iniciales. El entrenamiento se realiza de forma descentralizada mediante DiLoCo: cada nodo descarga los pesos actuales, entrena su porción sobre el dataset t4t455/Mida-Personality-Dataset, y publica una delta comprimida a int8 por tensor en la cola `deltas/` del repositorio. Cuando se acumulan suficientes deltas, cualquier nodo puede agregarlas y publicar un nuevo checkpoint, actualizando `checkpoint.json` con el número de ronda e historial de agregaciones.
 
-El entrenamiento sigue el protocolo DiLoCo en cuatro fases: (1) inner step con AdamW local, learning rate por defecto 1e-4 y un número configurable de pasos; (2) cálculo de la delta Δ = W_local − W_global y cuantización int8 por tensor con escala max|Δ|/127 (compresión aproximada de 4x); (3) outer step con media de las deltas de la red y optimizador de Nesterov con momento μ = 0,9, según la fórmula m = μ·m + mean(Δ), W_global += m; (4) sincronización publicando el nuevo `checkpoint.safetensors` en el Hub, archivando deltas e incrementando el contador de ronda. La coordinación entre agregadores se resuelve con un lock best-effort (`deltas/.lock`); los conflictos de commit se sobrescriben y la red se recupera por sí misma. El dataset de entrenamiento es Mida-SFT-Mix (45.000 ejemplos, corpus general más un ancla de personalidad), y el carácter del modelo se define con Mida-Personality-Dataset. No se documenta uso de RLHF o DPO.
+El estado del optimizador externo se mantiene en `momentum.safetensors` (Nesterov, mu=0.9), lo que permite que la agregación sea coherente entre rondas sin comunicación frecuente. El dataset de personalidad incluye diálogos ancla y aproximadamente 37.000 pares de preguntas y respuestas profesionales adaptados, según la model card. No se detalla el número total de tokens de entrenamiento, la composición exacta del dataset ni si hubo fases de RLHF o DPO adicionales más allá del SFT indicado en las etiquetas.
 
 ## Capacidades
 
-- Generación de texto conversacional en ruso, con un estilo de asistente definido (respuestas cortas y con carácter).
-- SFT sobre un mix de corpus general y ancla de personalidad, orientado a mantener un tono consistente.
-- Participación en entrenamiento descentralizado como worker o como agregador (no es una capacidad de inferencia, sino del ecosistema del repositorio).
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Razonamiento multi-paso y uso como agente: no disponible.
-- Capacidades multilingües: limitadas al ruso según el campo `language`.
-- Modo de razonamiento (thinking), visión o audio: no disponibles.
+- Generación de texto y conversación en ruso.
+- Adopción de un personaje ("Mida") definido por los datos de entrenamiento, no por el prompt de sistema.
+- Aprendizaje federado/descentralizado: el propio modelo actúa como nodo entrenable mediante el worker `mida_worker.py`.
+- Soporte de SFT sobre el dataset de personalidad del proyecto.
+- No se documentan capacidades de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Asistente conversacional en ruso para prototipos: el modelo está afinado con un ancla de personalidad y responde en estilo de asistente breve, adecuado para demos de chat y pruebas de UX antes de invertir en modelos mayores.
-- Investigación en entrenamiento descentralizado: sirve como banco de pruebas reproducible para estudiar DiLoCo, cuantización int8 de deltas, agregación con Nesterov y tolerancia a fallos en una red de workers voluntarios.
-- Experimentos de personalización por SFT: el par dataset de personalidad + pipeline de deltas permite medir cómo un estilo concreto sobrevive a la agregación de pesos entre nodos.
-- Docencia y formación en ML distribuido: el flujo completo (worker en Colab T4, subida de delta, agregación, publicación de checkpoint) es un ejemplo práctico de entrenamiento colaborativo sin clúster central.
-- Evaluación de robustez de agregación: con deltas int8 y locks best-effort, el repositorio permite estudiar condiciones de carrera, conflictos de commit y recuperación automática del estado global.
-- Generación de texto en entornos con recursos muy limitados: al partir de un checkpoint de ~0,5B en fp16, puede ejecutarse en GPU de consumo o incluso CPU para tareas de chat sencillas en ruso.
+- Entrenamiento colaborativo descentralizado: investigadores pueden ejecutar `mida_worker.py` en una GPU de 16 GB o más (por ejemplo, una T4 de Colab) para contribuir deltas al swarm y participar en la agregación de checkpoints sin infraestructura central.
+- Prototipado de chatbots en ruso con personalidad fija: el carácter está embebido en los datos, lo que simplifica el despliegue de un asistente conversacional con identidad consistente sin necesidad de un system prompt elaborado.
+- Investigación sobre DiLoCo y optimización distribuida: el repositorio expone el buffer de momento, el historial de rondas y la cola de deltas, lo que lo convierte en un banco de pruebas reproducible para estudiar agregación de gradientes comprimidos a int8.
+- Evaluación de checkpoints intermedios: al publicarse nuevos checkpoints tras cada agregación, se pueden comparar rondas para medir el efecto del entrenamiento descentralizado sobre la calidad conversacional.
+- Generación de texto en ruso para tareas generales de escritura y Q&A, aprovechando los ~37k pares profesionales del dataset de personalidad.
+- Base para fine-tuning posterior: al ser un modelo "Base" con licencia Apache-2.0, puede servir como punto de partida para ajustes específicos en ruso sin restricciones comerciales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; para un checkpoint de ~0,5B en fp16 se sitúa en torno a 1-2 GB, y en cuantizaciones de 8 o 4 bits por debajo de 1 GB (estimación basada en el tamaño del repo, no confirmada por el autor).
-- GPU recomendadas: no disponibles; el autor menciona compatibilidad con CUDA, ROCm, MPS, DirectML y CPU para el worker de entrenamiento.
-- GPU de consumo: el worker está pensado para ejecutarse en Google Colab con T4 gratuita, lo que implica que cabe en GPU de gama media y en equipos sin GPU.
-- Requisitos de nodo para entrenamiento: ~8 GB de RAM libre para el checkpoint actual de 0,5B; en nodos con GPU se reduce gracias a fp16/autocast y gradient checkpointing.
-- Opciones de despliegue: el repositorio usa `transformers`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- VRAM estimada para inferencia: no disponible de forma explícita; por tamaño (~3,1B parámetros) y formato safetensors, el repo ocupa 7,4 GB, lo que sugiere pesos en fp16/bf16 y un requisito de VRAM en torno a 7-8 GB para inferencia en precisión completa.
+- VRAM para entrenamiento (worker del swarm): la model card indica GPU ≥16 GB VRAM (T4 de Colab "en el límite", 24 GB "cómodo"); CPU no es viable para un modelo de 3B.
+- RAM del sistema: ≥16 GB.
+- GPU recomendadas: T4 (16 GB, mínimo), GPUs de 24 GB o más para comodidad; no se especifican A100/H100/RTX 4090, aunque por tamaño encajaría en una RTX 4090 (24 GB).
+- Opciones de despliegue: librería `transformers` (etiqueta de la librería en el Hub); no se documentan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
+- Protección frente a OOM: el worker reduce el batch automáticamente y realiza deltas y agregación de forma streaming por tensores para ahorrar RAM.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Entrenamiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Mida-LM-3B-Base | ~0,5B (según base declarada; el nombre indica 3B) | No disponible | Descentralizado DiLoCo sobre Qwen2.5-0.5B-Instruct | Apache-2.0 | Hugging Face (0 descargas, 0 likes) |
-| Qwen2.5-0.5B-Instruct | 0,5B | 32.768 tokens (según documentación pública de Qwen2.5) | Preentrenamiento + SFT + RLHF centralizado | Apache-2.0 | Hugging Face, ampliamente adoptado |
-| Qwen2.5-1.5B-Instruct | 1,5B | 32.768 tokens (según documentación pública de Qwen2.5) | Preentrenamiento + SFT + RLHF centralizado | Apache-2.0 | Hugging Face, ampliamente adoptado |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Mida-LM-3B-Base | ~3,1B | No disponible | Apache-2.0 | Hugging Face (repo t4t455/Mida-LM-3B-Base) |
+| Qwen2.5-3B-Instruct (modelo origen) | ~3,1B | No disponible en esta ficha | Apache-2.0 | Hugging Face (Qwen) |
+| Alternativas de ~3B en ruso | No disponible | No disponible | No disponible | No disponible |
 
-La comparativa se limita a la familia Qwen2.5 porque el propio autor declara Qwen2.5-0.5B-Instruct como checkpoint semilla; no se dispone de datos de benchmarks de Mida-LM-3B-Base para comparar rendimiento.
+El único comparable directo identificable a partir de la información proporcionada es Qwen2.5-3B-Instruct, del que Mida-LM-3B-Base hereda los pesos iniciales y la licencia. No se dispone de datos de benchmarks ni de otras alternativas comparables en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Inconsistencia entre el nombre del repositorio (3B) y la evidencia disponible (base Qwen2.5-0.5B, repo de 1,3 GB): conviene verificar el número real de parámetros antes de planificar despliegues.
-- Proyecto de investigación community-driven: el autor advierte explícitamente de no usarlo donde un error tenga un coste alto.
-- Riesgo de alucinación propio de un modelo de ~0,5B sin benchmarks publicados; no hay evaluación de calidad ni de seguridad.
-- Idioma limitado al ruso; el rendimiento en castellano u otros idiomas no está garantizado.
-- Entrenamiento descentralizado con agregación best-effort: la calidad del checkpoint depende de la participación y de la heterogeneidad de los nodos, sin garantías de convergencia.
-- Sin datos de contexto máximo confirmados en la model card; no asumir la ventana de 32.768 tokens de Qwen2.5 sin verificación.
-- Licencia Apache-2.0: permite uso comercial, pero el proyecto no ofrece garantías ni soporte.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema mínimo y sin validación externa.
+- Modelo en fase Round 0 (bootstrap): la red aún espera sus primeros workers y no hay evidencia de rondas de entrenamiento completadas.
+- Solo soporta ruso según los metadatos; el rendimiento en otros idiomas no está documentado.
+- Riesgo de alucinación no evaluado: no hay benchmarks publicados.
+- Longitud de contexto no especificada en la información disponible.
+- El carácter del personaje está fijado en los datos de entrenamiento, lo que puede dificultar su modificación mediante prompting.
+- El entrenamiento descentralizado implica que la calidad de los checkpoints depende de la contribución de nodos voluntarios y de la agregación de deltas int8, con posibles pérdidas de precisión.
+- Aunque la licencia es Apache-2.0 (permisiva para uso comercial), el modelo hereda las limitaciones de Qwen2.5-3B-Instruct y no se documentan evaluaciones de seguridad.
+- El repositorio se actualiza dinámicamente (pesos reescritos tras cada agregación), por lo que la reproducibilidad exacta de una versión concreta requiere fijar un commit o ronda.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/t4t455/Mida-LM-3B-Base
-- Historial de rondas (commits): https://huggingface.co/t4t455/Mida-LM-3B-Base/commits/main
-- Dataset de entrenamiento: https://huggingface.co/datasets/t4t455/Mida-SFT-Mix
-- Espacio de estado de la red: https://huggingface.co/spaces/t4t455/Mida-LM-Swarm-Coordinator
-- Checkpoint semilla: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
+- Modelo en Hugging Face: https://huggingface.co/t4t455/Mida-LM-3B-Base
+- Dataset de personalidad: https://huggingface.co/datasets/t4t455/Mida-Personality-Dataset
+- Worker del swarm: https://huggingface.co/t4t455/Mida-LM-3B-Base/resolve/main/mida_worker.py
+- Requisitos del worker: https://huggingface.co/t4t455/Mida-LM-3B-Base/resolve/main/requirements.txt
+- Modelo origen (Qwen2.5-3B-Instruct): no se proporciona enlace en la información disponible.

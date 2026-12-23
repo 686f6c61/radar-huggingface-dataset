@@ -2,50 +2,50 @@
 
 ## Resumen
 
-Stanza-ota es el paquete de modelos lingüísticos de Stanza para el turco otomano (código ISO 639-3 `ota`), desarrollado por el Stanford NLP Group. Stanza es una colección de herramientas de análisis lingüístico que cubre desde la tokenización hasta el análisis sintáctico y el reconocimiento de entidades, y este repositorio contiene los pesos entrenados específicamente para el turco otomano. El modelo se distribuye a través de la librería Stanza y se etiqueta como `token-classification` en Hugging Face, aunque internamente agrupa varios componentes del pipeline (tokenización, lematización, etiquetado POS, dependencias y NER).
+Stanza-ota es el paquete de modelos de procesamiento lingüístico de la suite Stanza (Stanford NLP) para el idioma otomano turco (código ISO `ota`). No es un modelo generativo de lenguaje, sino un conjunto de modelos de etiquetado de tokens y análisis sintáctico orientados a tareas de análisis lingüístico: segmentación de frases y palabras, etiquetado morfosintáctico (POS), lematización, análisis de dependencias y reconocimiento de entidades nombradas (NER).
 
-El turco otomano es una lengua histórica de escritura árabe-persa utilizada en el Imperio otomano hasta principios del siglo XX, lo que la convierte en un caso de interés para humanidades digitales, filología y digitalización de archivos históricos. La relevancia de este modelo radica en que ofrece un pipeline preentrenado y listo para usar sobre una lengua de bajos recursos, algo poco habitual en el ecosistema NLP actual.
+El modelo se publica bajo licencia Apache 2.0, con un repositorio de 2,1 GB que empaqueta los distintos componentes del pipeline de Stanza para `ota`, en la versión 1.16.0 del proyecto. La pipeline declarada en Hugging Face es `token-classification` y la librería asociada es `stanza`.
 
-El repositorio tiene un tamaño de 1,6 GB y la versión del modelo es la 1.16.0 del ecosistema Stanza. La licencia es Apache 2.0, lo que permite uso comercial sin restricciones adicionales.
+Su relevancia radica en que el otomano turco es un idioma histórico con escasos recursos NLP de calidad; este paquete permite procesar textos otomanos con un pipeline unificado y reproducible dentro del ecosistema Stanza, sin necesidad de modelos propietarios ni de entrenamiento propio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline Stanza (redes neuronales para tokenizacion, POS, dependencias y NER; detalles internos no disponibles) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | turco otomano (`ota`) |
+| Arquitectura | No disponible (modelos neuronales de Stanza para tokenización, POS, lematización, dependencias y NER) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Otomano turco (`ota`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | pesos propios de Stanza (no safetensors ni GGUF) |
+| Formato de pesos | No disponible (repositorio Stanza de 2,1 GB, gestionado por la librería `stanza`) |
 
 ## Arquitectura y entrenamiento
 
-Stanza emplea una arquitectura basada en redes neuronales (habitualmente BiLSTM y, en versiones recientes, componentes transformer) organizada como un pipeline de procesamiento lingüístico. Cada etapa del pipeline (tokenización, lematización, etiquetado de partes de la oración, análisis de dependencias y reconocimiento de entidades nombradas) se entrena de forma separada sobre corpus anotados. La model card no detalla el número de parámetros, la composición del dataset de entrenamiento ni el volumen de tokens utilizados para el turco otomano.
+La model card no detalla la arquitectura interna ni el proceso de entrenamiento. Stanza, en su documentación general, describe una colección de herramientas para el análisis lingüístico de múltiples idiomas que cubre desde texto bruto hasta análisis sintáctico y reconocimiento de entidades, con modelos de última generación para los idiomas soportados. Este repositorio corresponde a la versión 1.16.0 del proyecto y fue generado automáticamente mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`.
 
-El modelo se publica como versión 1.16.0 del ecosistema Stanza y el repositorio se genera automáticamente mediante el script `hugging_stanza.py` del proyecto `stanfordnlp/huggingface-models`. No se documentan en la información disponible innovaciones técnicas específicas (decodificación especulativa, atención lineal, RLHF/DPO) para este paquete concreto.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del corpus otomano utilizado, ni sobre el uso de técnicas de ajuste como RLHF o DPO. Tampoco se documentan innovaciones técnicas específicas para este paquete.
 
 ## Capacidades
 
-- Tokenización y segmentación de texto en turco otomano.
-- Lematización y etiquetado de partes de la oración (POS tagging).
-- Análisis de dependencias sintácticas.
-- Reconocimiento de entidades nombradas (NER), según los componentes incluidos en el pipeline de Stanza.
-- Procesamiento de texto histórico escrito en alfabeto árabe-persa otomano.
-- Integración con la librería Stanza y su API de Python.
-- No se documenta soporte de tool calling, agentes, modo de razonamiento ni capacidades multimodales.
+- Análisis lingüístico completo de texto en otomano turco mediante el pipeline de Stanza: segmentación de frases y palabras, etiquetado POS, lematización, análisis de dependencias y NER.
+- Etiquetado de tokens (`token-classification`) como tarea principal declarada.
+- Procesamiento de texto bruto a representaciones lingüísticas estructuradas.
+- Capacidades multilingües: limitadas al idioma `ota` en este repositorio concreto (Stanza en su conjunto soporta muchos idiomas, pero este paquete solo cubre otomano).
+- No es un modelo generativo: no produce texto libre, no razona, no genera código ni matemáticas.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Modo de pensamiento (etiquetas think): no disponible.
 
 ## Casos de uso
 
-- Digitalización de archivos históricos otomanos: el pipeline permite tokenizar y anotar lingüísticamente documentos escaneados y transcritos, facilitando su indexación y búsqueda.
-- Investigación filológica: lematización y etiquetado POS para estudios de evolución léxica y morfológica del turco otomano.
-- Construcción de corpus anotados: generación automática de anotaciones sintácticas y de entidades para corpus de humanidades digitales.
-- Reconocimiento de entidades en textos históricos: identificación de nombres de personas, lugares y organizaciones en documentos de archivo.
-- Enriquecimiento de bibliotecas digitales: anotación semántica de colecciones de textos otomanos para portales culturales.
-- Preprocesamiento para traducción automática histórica: tokenización y análisis morfológico previo a sistemas de traducción entre turco otomano y turco moderno.
-- Análisis de prensa histórica otomana: procesamiento de periódicos y publicaciones de la época para estudios cuantitativos.
+- Digitalización y análisis de archivos históricos otomanos: el pipeline permite segmentar, etiquetar y analizar sintácticamente transcripciones de documentos otomanos, facilitando la indexación y búsqueda estructurada en corpus históricos.
+- Investigación filológica y lingüística histórica: investigadores pueden obtener anotaciones POS, lemas y dependencias de forma automática para estudiar la evolución del turco otomano y comparar construcciones a lo largo del tiempo.
+- Construcción de corpus anotados: el modelo sirve como anotador automático para generar datasets etiquetados de otomano que alimenten estudios posteriores o entrenamiento de otros modelos.
+- Reconocimiento de entidades nombradas en textos históricos: extracción de nombres de personas, lugares y organizaciones en documentos otomanos para bases de datos prosopográficas o geográficas.
+- Preservación digital y acceso público: instituciones culturales pueden procesar colecciones otomanas para ofrecer búsqueda y navegación basada en anotaciones lingüísticas.
+- Integración en plataformas de humanidades digitales: el paquete se integra en flujos de trabajo existentes de Stanza, permitiendo añadir otomano a pipelines de análisis ya desplegados para otros idiomas.
 
 ## Benchmarks y rendimiento
 
@@ -53,30 +53,31 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión; el repositorio ocupa 1,6 GB en disco, por lo que la inferencia en CPU es viable y en GPU el consumo será moderado.
-- GPU recomendadas: cualquier GPU con al menos unos pocos GB de VRAM; también funciona en CPU.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior), aunque no se especifican requisitos oficiales.
-- Opciones de despliegue: librería Stanza (Python), con soporte de ejecución en CPU y GPU mediante PyTorch.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la model card; el repositorio ocupa 2,1 GB en disco, lo que da una cota superior aproximada del espacio en memoria necesario para cargar los componentes.
+- GPU recomendadas: no disponible. Los modelos de Stanza suelen ejecutarse tanto en CPU como en GPU; no se especifican modelos concretos.
+- Cabe en GPU de consumo: no disponible de forma explícita; por el tamaño del paquete (2,1 GB) es plausible su ejecución en GPUs de consumo, pero no se confirma en la documentación.
+- Opciones de despliegue: librería `stanza` (Python), con integración en Hugging Face. No se documentan soportes para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Idioma | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| stanfordnlp/stanza-ota | Turco otomano | Pipeline linguistico (tokenizacion, POS, dependencias, NER) | Apache 2.0 | Hugging Face / Stanza |
-| stanfordnlp/stanza-tr | Turco moderno | Pipeline linguistico | Apache 2.0 | Hugging Face / Stanza |
-| Otros pipelines Stanza para lenguas historicas | Varias | Pipeline linguistico | Apache 2.0 | Hugging Face / Stanza |
+| stanfordnlp/stanza-ota | Otomano (`ota`) | Pipeline lingüístico (token-classification, POS, dependencias, NER) | Apache 2.0 | Hugging Face, librería Stanza |
+| Otros paquetes Stanza por idioma (p. ej. turco moderno) | Turco moderno (`tr`) | Pipeline lingüístico equivalente | Apache 2.0 | Hugging Face, librería Stanza |
+| Modelos NER multilingües genéricos | Multilingüe | NER | Variable | Variable |
 
-No se dispone de datos de rendimiento comparativo en la información proporcionada.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Lengua de bajos recursos: el corpus de entrenamiento para turco otomano probablemente es limitado, lo que puede reducir la precisión frente a lenguas con más datos.
-- Riesgo de alucinación y errores de anotación en textos con ortografía histórica variable o no normalizada.
-- El modelo está especializado exclusivamente en turco otomano; no debe esperarse un rendimiento adecuado en turco moderno ni en otras lenguas.
-- No se documentan sesgos específicos, pero al tratarse de textos históricos puede reflejar sesgos presentes en las fuentes de entrenamiento.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones de los corpus originales utilizados para el entrenamiento.
-- El repositorio se genera automáticamente; la model card no ofrece detalles sobre el dataset ni sobre métricas de evaluación.
+- Idiomas soportados: exclusivamente otomano turco (`ota`); no debe esperarse buen rendimiento en turco moderno ni en otros idiomas.
+- No es un modelo generativo: no puede usarse para generación de texto, razonamiento, código ni matemáticas.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinación: no aplica en el sentido generativo, pero las anotaciones automáticas pueden contener errores, especialmente en textos históricos con ortografía variable.
+- Limitaciones de contexto: no disponible; el modelo opera sobre segmentos de texto, no sobre ventanas largas documentadas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución y sin garantías; no se documentan restricciones adicionales.
+- Caveat para producción: el repositorio se actualiza automáticamente (última actualización 2026-12-20); conviene fijar la versión 1.16.0 para reproducibilidad. El modelo está pensado para investigación lingüística; su uso en producción debe validarse con datos propios del dominio otomano.
 
 ## Enlaces
 

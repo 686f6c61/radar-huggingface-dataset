@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "AMAImediacom/Alpie_seed-9B-MLX-fp16",
+  "slug": "amaimediacom-alpie_seed-9b-mlx-fp16",
+  "author": "AMAImediacom",
+  "url": "https://huggingface.co/AMAImediacom/Alpie_seed-9B-MLX-fp16",
+  "created_at": "2026-12-22T23:01:41.000Z",
+  "updated_at": "2026-12-22T23:02:25.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "mlx",
+  "languages": [],
+  "tags": [
+    "mlx",
+    "safetensors",
+    "qwen3_5",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 9409813744,
+  "parameters_human": "9.41B",
+  "storage_bytes": 18839709786,
+  "storage_human": "18.8 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

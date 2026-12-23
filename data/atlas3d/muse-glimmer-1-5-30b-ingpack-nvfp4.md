@@ -2,114 +2,102 @@
 
 ## Resumen
 
-Atlas3D/Muse-Glimmer-1.5-30B-INGPACK-NVFP4 es un empaquetado de inferencia del modelo multimodal Muse-Glimmer-1.5-30B de Meta Superintelligence Labs, publicado por Atlas3D bajo licencia Apache 2.0. El repositorio no contiene pesos nuevos: redistribuye el backbone de texto cuantizado en NVFP4 (ModelOpt, grupo de escala 16, escalas de bloque FP8 E4M3FN y escala global FP32) junto con el codificador de visión ViT-G/14 de 50 capas y un borrador especulativo DFlash-2, todo dentro de un contenedor plano INGPACK1 alineado a 2 MiB y pensado para mmap directo.
+Muse-Glimmer-1.5-30B-INGPACK-NVFP4 es un paquete de inferencia publicado por Atlas3D que empaqueta el modelo multimodal Muse-Glimmer 1.5 30B de Meta Superintelligence Labs en un contenedor INGPACK1 con cuantizacion NVFP4 de cuatro bits, junto con un borrador especulativo DFlash-2 y un codificador de vision ViT-G/14 de 50 capas. El objetivo es servir el modelo en el motor nativo `atlas-ingine` conservando los pesos cuantizados originales de ModelOpt sin recuantizar, de modo que el rendimiento numerico coincida bit a bit con la exportacion de Meta.
 
-La propuesta técnica es un invariante de "cero recuantización": el contenedor preserva bit a bit la rejilla de cuantización QAD de Meta en lugar de recuantizar desde pesos descomprimidos, evitando la regresión de perplejidad de entre +3,1 % y +3,7 % documentada en el `qat_quantization_spec.json` upstream. El paquete se distribuye como una única pieza de 16,93 GiB (más 1,78 GiB del asistente DFlash-2), con un total de repositorio de 20,1 GB.
+El paquete ocupa 20,1 GB en el repositorio y esta pensado para GPUs Blackwell (`sm_100a`/`sm_120a`) con multiplicacion matricial FP4 nativa, aunque incluye rutas de dequantizacion en FP16/BF16 para GPUs anteriores. Su interes practico es doble: permite comparar decodificacion con y sin el asistente especulativo, y sirve como referencia reproducible de despliegue cuantizado de un modelo de 30B con entrada de imagen y texto. La licencia declarada es Apache 2.0, sujeta a la politica de uso upstream.
 
-Su relevancia es acotada pero clara: sirve como artefacto de despliegue reproducible para el motor `atlas-ingine` en GPUs sin soporte nativo de FP4 (V100 sm_70, RTX 4090 sm_89), con telemetría de verificación medida publicada y paridad exacta en el primer token frente a la decodificación plana.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (backbone de texto + codificador de visión ViT-G/14 de 50 capas) con decodificación especulativa DFlash-2 |
-| Parámetros totales | 30B (según el nombre del modelo base; no se detalla desglose en la model card) |
-| Parámetros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | NVFP4 (ModelOpt, group size 16, escalas de bloque FP8 E4M3FN + escala global FP32); cuantización híbrida de KV: `global_q4_local_bf16`, `global_q4_local_q4`, `local_q4_global_bf16`, `dense_bf16` |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 (sujeta además a `USAGE_POLICY.md` upstream) |
-| Formato de pesos | INGPACK1 (contenedor plano mmap alineado a 2 MiB); el asistente DFlash-2 en `assistant/model.ingpack`; existe un GGUF Q4_K companion para RTX 4090 |
+| Arquitectura | Transformer multimodal (backbone de texto + vision encoder ViT-G/14 de 50 capas) con drafter especulativo DFlash-2 |
+| Parametros totales | 30B (segun el nombre del modelo; no se detalla desglose) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | NVFP4 (grupos de 16, escalas de bloque FP8 E4M3FN y escala global FP32); cache KV hibrida global Q4 / local BF16 |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 (sujeta a `USAGE_POLICY.md` upstream) |
+| Formato de pesos | INGPACK1 (contenedor flat mmap alineado a 2 MiB) con pesos ModelOpt NVFP4; asistente en `assistant/model.ingpack` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un modelo image-text-to-text de Meta Superintelligence Labs con un backbone de texto de 30B parámetros y un codificador visual ViT-G/14 de 50 capas. La cuantización upstream emplea QAD (quantization-aware distillation) con NVFP4 y group size 16, con escalas de bloque en FP8 E4M3FN y una escala global FP32. Atlas3D no reentrena ni recuantiza: empaqueta los artefactos en un contenedor INGPACK1 que conserva exactamente la rejilla de cuantización original, y añade un borrador especulativo DFlash-2 (revisión `29586efd3008`) para acelerar la decodificación.
+El modelo base es Muse-Glimmer 1.5 30B de Meta Superintelligence Labs, del que este repositorio es una reempaquetado cuantizado. El backbone de texto se sirve en NVFP4 con grupos de 16, escalas de bloque FP8 E4M3FN y escala global FP32; las capas de feed-forward usan escalas de activacion calibradas y las capas de atencion mantienen activaciones en BF16. El codificador de vision es un ViT-G/14 de 50 capas cuantizado despues del entrenamiento. No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
 
-La innovación destacable del paquete es doble. Por un lado, el invariante de cero recuantización evita la pérdida de calidad asociada a descomprimir y volver a cuantizar. Por otro, el motor `atlas-ingine` implementa una política híbrida de caché KV que cuantiza selectivamente capas globales o locales a 4 bits manteniendo el resto en BF16, con impacto medido en VRAM y divergencia KL frente a la caché densa. El paquete también expone ganchos LoRA/PLATO (6 taps) verificados con diferencias máximas de 0,0 en el caso de LoRA nula.
-
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base recibió RLHF o DPO.
+La innovacion principal del paquete es la invariante de cero recuantizacion: Atlas3D repaqueta la exportacion de ModelOpt (`hf_quant_config.json`) sin volver a cuantizar desde pesos dequantizados, evitando la regresion de perplejidad del +3,1 % al +3,7 % que la especificacion upstream atribuye a recuantizar la rejilla INT4 con grupos mas pequenos. El contenedor INGPACK1 es un mmap plano alineado a 2 MiB que permite lectura directa sin descompresion. Ademas se incluye un drafter DFlash-2 de 1,78 GiB para decodificacion especulativa y una politica de cache KV hibrida (`global_q4_local_bf16`).
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno (pipeline `image-text-to-text`).
-- Comprensión de imágenes mediante el codificador ViT-G/14 de 50 capas.
-- Decodificación especulativa con el asistente DFlash-2 incluido, con paridad exacta en el token 0 frente a la decodificación plana.
-- Políticas de cuantización híbrida de KV cache para reducir huella de memoria en contexto largo.
-- Presupuesto de razonamiento configurable (`--reasoning-budget 2048` en el ejemplo de despliegue).
-- Ganchos LoRA/PLATO para adaptación ligera en inferencia.
-- Soporte de tool calling y agentes: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible.
+- Generacion de texto conversacional en pipeline `image-text-to-text`.
+- Comprension de imagenes mediante el vision encoder ViT-G/14 de 50 capas (aunque el preflight registra el proyector de vision como no cargado, por lo que no hay cifras de throughput de imagen).
+- Decodificacion especulativa con el asistente DFlash-2, con bypass automatico cuando la tasa de aceptacion cae (se documento un bypass al 14,44 % en una prueba de prosa).
+- Modo de razonamiento con presupuesto configurable (`--reasoning-budget 2048` en el ejemplo de servidor).
+- Cache KV hibrida con politica global Q4 y local BF16.
+- Servicio HTTP mediante `ingine-serve` en el puerto configurable.
+- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Despliegue de inferencia multimodal en GPUs de generación anterior: el paquete incluye un kernel de dequantización NVFP4 por software que permite ejecutar el modelo en V100 (sm_70) con 14.947 MiB de VRAM para el backbone y 96,7 MiB de KV, a 9,76 tok/s en decodificación plana y 13,77 tok/s con DFlash-2 (aceleración de 1,41x).
-- Servicio de chat con imágenes en una RTX 4090 de 24 GB: con el GGUF Q4_K companion se miden 34,83 tok/s en decodificación plana y 63,89 tok/s con DFlash-2 (1,83x), con carga en 3,54 s y prefill de 0,137 s.
-- Reducción de memoria en contextos largos: las políticas híbridas de KV permiten bajar de 132,44 MiB (BF16 denso) a 41,39 MiB (q4 global y local) con coincidencia top-1 frente a la caché densa y KL de 0,0062, útil en despliegues con presupuesto de VRAM ajustado.
-- Integración en pipelines de CI/CD para validación de cuantización: los ficheros `verified_benchmarks.json`, `preflight_telemetry.json` y `SHA256SUMS.txt` permiten verificar integridad y paridad numérica de forma automatizada antes de promover un artefacto a producción.
-- Investigación en decodificación especulativa: el borrador DFlash-2 incluido facilita experimentos de aceptación especulativa (34,38 % en V100, 40,82 % en RTX 4090) sin necesidad de entrenar un drafter propio.
-- Adaptación con LoRA en producción: los ganchos PLATO (6 taps) permiten cargar adaptadores ligeros y restaurarlos sin deriva numérica (diferencia máxima 0,0 al restaurar).
-- Auditoría de kernels CUDA: el paquete documenta resultados de Compute Sanitizer (memcheck, initcheck, synccheck, racecheck) con 0 errores en sm_70 y sm_89, lo que facilita su uso como referencia en pruebas de regresión de kernels.
+- Servicio de inferencia multimodal en produccion: desplegar el modelo con `ingine-serve` para atender peticiones de imagen y texto en un unico endpoint, aprovechando el contenedor mmap para carga rapida y el formato NVFP4 para reducir huella de memoria.
+- Evaluacion de decodificacion especulativa: comparar el mismo prompt a temperatura cero con y sin `--draft-speculative-dflash2 ./assistant` para medir aceptacion y tokens por segundo antes de fijar la configuracion de produccion.
+- Validacion de integridad de artefactos en pipelines de despliegue: usar `SHA256SUMS.txt` y `sha256sum -c` como paso de verificacion en CI antes de cargar el modelo en un nodo GPU.
+- Investigacion sobre cuantizacion sin recuantizacion: emplear el paquete como referencia reproducible para estudiar el impacto de preservar la rejilla QAD original frente a recuantizar desde pesos dequantizados.
+- Inferencia en GPUs no Blackwell: utilizar la ruta de dequantizacion FP16/BF16 (probada en V100 `sm_70`) para servir el modelo en infraestructura legacy con requisitos de memoria reducidos.
+- Prototipado de asistentes con razonamiento acotado: fijar `--reasoning-budget 2048` para limitar el coste de generacion en tareas de analisis de imagenes con respuesta textual.
+- Benchmarking de kernels de cuantizacion: comparar el kernel de dequantizacion en memoria compartida de RTX PRO 6000 Blackwell (`sm_120a`) frente a la ruta fallback de V100 para calibrar el rendimiento real de FP4.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos medidos son de rendimiento de inferencia:
+| Prueba | Hardware | Resultado |
+|---|---|---|
+| Decodificacion con asistente DFlash-2 | Blackwell | 47,97 tokens/s (un test) |
+| Decodificacion con asistente en prosa | Blackwell | 27,66 tokens/s, por debajo del baseline de 31,52 tokens/s; bypass automatico al 14,44 % de aceptacion |
+| Memoria del backbone | V100 y RTX PRO 6000 Blackwell | 14.947,1 MiB |
+| Memoria de cache | V100 y RTX PRO 6000 Blackwell | 96,7 MiB |
+| Estimacion de preflight | no especificado | 18.489,38 MiB |
+| Pruebas de 96 tokens a temperatura cero | Blackwell y V100 | Salidas coincidentes con y sin asistente |
 
-| Escenario | Dispositivo | Carga (ms) | Prefill (s) | Decode plano (tok/s) | Decode DFlash-2 (tok/s) | Aceleración | Aceptación |
-|---|---|---|---|---|---|---|---|
-| INGPACK1, kernel fallback | V100 sm_70 | 13.742,4 | 0,528 | 9,76 | 13,77 | 1,41x | 34,38 % |
-| Safetensors sharded, kernel fallback | V100 sm_70 | 10.278,1 | 0,541 | 9,73 | 13,63 | 1,40x | 34,38 % |
-| GGUF Q4_K companion | RTX 4090 sm_89 (24 GB) | 3.540,3 | 0,137 | 34,83 | 63,89 | 1,83x | 40,82 % |
-
-Políticas de KV medidas en RTX 4090 (4-arm PVFT):
-
-| Política | KV VRAM (MiB) | Top-1 coincide con denso | KL vs denso |
-|---|---|---|---|
-| dense_bf16 | 132,44 | sí | 0,0 |
-| global_q4_local_bf16 | 96,69 | sí | 0,0045976 |
-| global_q4_local_q4 | 41,39 | sí | 0,0061574 |
-| local_q4_global_bf16 | 77,14 | sí | 0,0027415 |
-
-Todas las mediciones en V100 corresponden al kernel de dequantización NVFP4 por software; el benchmark de throughput nativo en hardware FP4 Blackwell (sm_120a) está pendiente según la model card.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Las cifras anteriores corresponden a `verified_benchmarks.json` y no miden multiplicacion matricial FP4 nativa en Tensor Cores.
 
 ## Requisitos de hardware
 
-- VRAM para el backbone: 14.947,1 MiB (aproximadamente 14,6 GiB) según las mediciones publicadas, tanto en V100 como en RTX 4090.
-- VRAM de KV cache: 96,7 MiB con la política `global_q4_local_bf16`; entre 41,39 y 132,44 MiB según la política elegida en la prueba de 4 brazos.
-- Tamaño en disco: 16,93 GiB para `model.ingpack` y 1,78 GiB para `assistant/model.ingpack`; repositorio completo de 20,1 GB.
-- GPU compatibles verificadas: V100 (sm_70) mediante kernel fallback por software y RTX 4090 (sm_89) de 24 GB con el GGUF Q4_K companion.
-- GPU recomendadas: no disponible para A100, H100 u otras; el benchmark nativo en Blackwell sm_120a está pendiente.
-- Cabe en GPU de consumo: sí, en RTX 4090 de 24 GB con el companion GGUF Q4_K.
-- Opciones de despliegue: `atlas-ingine` (`ingine-serve --engine --model-dir ./ --kv-hybrid-policy global_q4_local_bf16 --draft-speculative-dflash2 ./assistant --reasoning-budget 2048 --port 8003`). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: prefill de 0,528 s en V100 y 0,137 s en RTX 4090; decodificación de 9,76 tok/s (V100, plano) y 63,89 tok/s (RTX 4090, con DFlash-2).
+- VRAM medida: 14.947,1 MiB para el backbone y 96,7 MiB para la cache; el preflight estima 18.489,38 MiB. No se indica un minimo total de VRAM.
+- GPU recomendadas: Blackwell `sm_100a` o `sm_120a` para multiplicacion matricial FP4 nativa. En GPUs anteriores se usa dequantizacion FP16/BF16.
+- Pruebas registradas: V100 (`sm_70`) con ruta fallback y RTX PRO 6000 Blackwell (`sm_120a`) con kernel de dequantizacion en memoria compartida.
+- Cabe en GPU de consumo: no disponible; el resultado de RTX 4090 mencionado en la model card corresponde a un modelo GGUF distinto.
+- Opciones de despliegue: `atlas-ingine` (compilacion con soporte INGPACK1 y NVFP4 CUDA) mediante `ingine-serve`. No se documentan vLLM, llama.cpp, Ollama ni TGI para este formato.
+- Latencia y throughput: 47,97 tokens/s con asistente en un test de Blackwell; 27,66 tokens/s en prosa frente a 31,52 tokens/s de baseline. El rendimiento depende del prompt.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Formato |
 |---|---|---|---|---|---|
-| Atlas3D/Muse-Glimmer-1.5-30B-INGPACK-NVFP4 | 30B | No disponible | 63,89 tok/s en RTX 4090 con DFlash-2 | Apache 2.0 | Hugging Face, formato INGPACK1 |
-| meta-models/Muse-Glimmer-1.5-30B (upstream) | 30B | No disponible | No disponible | Apache 2.0 | Hugging Face |
-| meta-models/Muse-Glimmer-1.5-30B-NVFP4 (upstream) | 30B | No disponible | No disponible | Apache 2.0 | Hugging Face |
+| Atlas3D/Muse-Glimmer-1.5-30B-INGPACK-NVFP4 | 30B | no disponible | NVFP4 (gs=16) | Apache 2.0 | INGPACK1 |
+| meta-models/Muse-Glimmer-1.5-30B | 30B | no disponible | BF16 (upstream) | Apache 2.0 | safetensors (no confirmado) |
+| meta-models/Muse-Glimmer-1.5-30B-NVFP4 | 30B | no disponible | NVFP4 | Apache 2.0 | ModelOpt NVFP4 |
+| Atlas3D/Muse-Glimmer-1.5-30B-INGPACK-QAD-INT4 | 30B | no disponible | INT4 QAD | Apache 2.0 | INGPACK1 |
 
-No se dispone de datos de benchmarks de calidad ni de modelos comparables de otros autores en la información proporcionada, por lo que la comparativa se limita a las variantes del mismo modelo base.
+La comparativa se limita a variantes del mismo modelo base; no se dispone de datos de rendimiento comparativo entre ellas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible en la información proporcionada.
-- Riesgo de alucinación: no se documenta; el modelo es de propósito general y no incluye mecanismos de verificación.
-- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no están especificados en la model card.
-- Restricciones de licencia: Apache 2.0, pero los artefactos del modelo siguen sujetos al `USAGE_POLICY.md` upstream de Meta, que debe revisarse antes de uso comercial.
-- Formato propietario: los pesos están en INGPACK1, un contenedor específico de `atlas-ingine`; no son cargables directamente por vLLM, llama.cpp, Ollama o TGI sin conversión.
-- Dependencia de motor: el despliegue documentado requiere `atlas-ingine`; no se garantiza compatibilidad con otros runtimes.
-- Rendimiento en V100 limitado: las cifras de sm_70 usan un kernel de dequantización NVFP4 por software, con 9,76 tok/s en decodificación plana, insuficiente para cargas interactivas de alta concurrencia.
-- Sin benchmark nativo en Blackwell: el rendimiento en hardware FP4 (sm_120a) no está medido.
-- Repositorio sin tracción: 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validación comunitaria independiente.
-- Decodificación especulativa con aceptación moderada: 34,38 % en V100 y 40,82 % en RTX 4090, por lo que la aceleración real es de 1,4x a 1,83x, no superior.
-- La cuantización NVFP4 puede degradar tareas sensibles a precisión numérica; no se publican evaluaciones de calidad que lo confirmen o descarten.
+- El rendimiento de la decodificacion especulativa depende del prompt: en prosa el asistente cae por debajo del baseline (27,66 frente a 31,52 tokens/s) y se activa bypass automatico al 14,44 % de aceptacion.
+- Las pruebas registradas no miden multiplicacion matricial FP4 nativa en Tensor Cores; las cifras de velocidad no representan el pico teorico en Blackwell.
+- El proyector de vision figura como no cargado en el preflight, por lo que no hay cifras de throughput de imagen.
+- El resultado de RTX 4090 citado en la model card corresponde a un modelo GGUF separado, no a este paquete.
+- Requiere una compilacion de `atlas-ingine` con soporte INGPACK1 y NVFP4 CUDA; no es compatible con runtimes genericos sin conversion.
+- Los artefactos estan sujetos a la politica de uso upstream (`USAGE_POLICY.md`) ademas de la licencia Apache 2.0.
+- No se documentan sesgos conocidos, riesgo de alucinacion ni cobertura de idiomas.
+- El repositorio tiene 69 descargas y 0 likes, por lo que la validacion comunitaria es practicamente inexistente.
+- La rejilla de cuantizacion del backbone es fija (NVFP4, gs=16); no se ofrece una variante de mayor precision en este paquete.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Atlas3D/Muse-Glimmer-1.5-30B-INGPACK-NVFP4
+- Repositorio Hugging Face: https://huggingface.co/Atlas3D/Muse-Glimmer-1.5-30B-INGPACK-NVFP4
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
 - Modelo base cuantizado: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-NVFP4
-- Motor de inferencia atlas-ingine: https://github.com/Atlas3DSS/atlas-ingine
-- Sumas de verificación: https://huggingface.co/Atlas3D/Muse-Glimmer-1.5-30B-INGPACK-NVFP4/blob/main/SHA256SUMS.txt
+- Variante INT4 QAD: https://huggingface.co/Atlas3D/Muse-Glimmer-1.5-30B-INGPACK-QAD-INT4
+- Motor de inferencia: https://github.com/Atlas3DSS/atlas-ingine
+- Revision fijada del paquete: `c1151d4ec0dad21b5df0570814530e46d94ebb76`
+- Revision upstream: `10be8b0abc62`
+- Revision del asistente: `29586efd3008`

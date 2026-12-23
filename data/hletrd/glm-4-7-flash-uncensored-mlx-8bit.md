@@ -2,53 +2,52 @@
 
 ## Resumen
 
-GLM-4.7-Flash-Uncensored-MLX-8bit es una cuantización de 8 bits en formato MLX del modelo GLM-4.7-Flash de Z.ai (zai-org), publicada por el usuario hletrd. Se trata de una versión "abliterated" (sin mecanismos de rechazo) del modelo base, orientada a su ejecución en Apple Silicon mediante la librería `mlx-lm`. El modelo base es un MoE de 30B parámetros totales con 3B activos (30B-A3B), pensado para despliegue ligero con un equilibrio entre rendimiento y eficiencia.
+GLM-4.7-Flash-Uncensored-MLX-8bit es una cuantización de 8 bits en formato MLX del modelo zai-org/GLM-4.7-Flash, publicada por el usuario hletrd. Se trata de una variante "abliterated" (sin mecanismos de rechazo) del modelo base, pensada para ejecutarse con la librería mlx-lm en hardware Apple Silicon. El modelo subyacente es un MoE de 30B parámetros totales con 3B activos (30B-A3B), posicionado por su autor original como la opción más fuerte de la clase 30B para despliegue ligero.
 
-La relevancia de esta ficha radica en que combina tres transformaciones sobre el modelo original: eliminación de rechazos mediante abliteration, cuantización a 8 bits y conversión al formato MLX para hardware Apple. El repositorio ocupa 31,8 GB y se distribuye bajo licencia MIT. La model card reporta métricas de fidelidad de la cuantización (KL medio de 0,03600 frente al BF16 abliterado) y de la abliteration (0,0 % de rechazo en HarmBench frente al 81,5 % del base).
+La relevancia de esta ficha radica en que combina dos modificaciones: por un lado, la eliminación selectiva de la dirección de rechazo (abliteration) que reduce la tasa de negativa a peticiones dañinas de un 81,5% en HarmBench a un 0% en el checkpoint BF16 abliterated; por otro, la cuantización a 8 bits en MLX con group_size=64, que reduce el peso a 31,821 GB con una divergencia KL media de 0,036 frente al BF16 abliterated. El resultado es un modelo ejecutable en Macs con memoria unificada suficiente, útil para investigación sobre alineación y para escenarios donde los filtros de seguridad del modelo base resultan demasiado restrictivos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | MoE (glm4_moe_lite), transformer con mezcla de expertos |
-| Parametros totales | 30B (30B-A3B, según model card del base) |
-| Parametros activos | 3B |
-| Longitud de contexto | no disponible (max new tokens de evaluación: 131072) |
-| Tipos de cuantizacion | 8 bits (MLX); el base soporta BF16 |
+| Parametros totales | 30B (modelo base GLM-4.7-Flash, 30B-A3B) |
+| Parametros activos | 3B (aproximado, según nomenclatura 30B-A3B) |
+| Longitud de contexto | no disponible (el modelo base usa max new tokens 131072 en evaluación) |
+| Tipos de cuantizacion | 8-bit MLX (group_size=64) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (MLX, 8 bits) |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base GLM-4.7-Flash emplea una arquitectura de mezcla de expertos (MoE) con 30B parámetros totales y 3B activos por token, lo que permite un coste de inferencia cercano al de un modelo de 3B manteniendo la capacidad de uno de 30B. La model card del base referencia el informe técnico de GLM-4.5 (arXiv:2508.06471) y el blog técnico de GLM-4.7. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO.
+El modelo base GLM-4.7-Flash es un transformer con arquitectura de mezcla de expertos (MoE) de 30B parámetros totales y 3B activos, identificado en los tags como glm4_moe_lite. El informe técnico referenciado (arXiv:2508.06471) corresponde a GLM-4.5, no a GLM-4.7, por lo que los detalles de entrenamiento específicos de esta versión no están disponibles en la información proporcionada. El modelo base soporta modo de razonamiento ("thinking mode") y modo de razonamiento preservado para tareas agénticas multi-turno, según la documentación de Z.ai.
 
-Sobre el modelo base, el autor aplicó dos transformaciones. Primero, abliteration para eliminar los mecanismos de rechazo: según la tabla de la model card, el rechazo en HarmBench pasa de 81,5 % (163/200) en el base a 0,0 % (0/200) en la versión uncensored BF16, con un KL de 0,0191 frente al base en tres textos y una tasa de rechazo seguro en XSTest del 0,0 % (0/50) y en Alpaca del 1,0 %. Segundo, cuantización a 8 bits en formato MLX, evaluada en NVIDIA GB10 (fp16) contra el BF16 abliterado, con un KL medio de 0,03600, KL de chat de 0,04443 y un Top-1 del 93,08 %.
+La variante Uncensored se obtiene mediante abliteration: se identifica y elimina la dirección de activación asociada al rechazo de peticiones. Los datos de la model card muestran que el checkpoint BF16 abliterated reduce la tasa de rechazo en HarmBench del 81,5% (163/200) al 0,0% (0/200), mantiene 0,0% de rechazo en XSTest safe y 1,0% en Alpaca safe, con una divergencia KL de 0,0191 frente al base en tres textos de prueba. La cuantización MLX 8-bit posterior introduce una KL media de 0,03600 y un acuerdo Top-1 del 93,08% frente al BF16 abliterated.
 
 ## Capacidades
 
-- Generación de texto conversacional en formato chat.
-- Razonamiento y matemáticas (el base reporta AIME 25 de 91,6 y GPQA de 75,2).
-- Generación de código y tareas de ingeniería de software (LCB v6 de 64,0 y SWE-bench Verified de 59,2 en el base).
-- Soporte de tool calling y function calling (el despliegue con vLLM del base usa `--tool-call-parser glm47` y `--enable-auto-tool-choice`).
-- Razonamiento agéntico multi-paso, con modo de pensamiento preservado ("Preserved Thinking") recomendado para tareas agénticas multi-turno como τ²-Bench y Terminal Bench 2.
-- Navegación web y búsqueda (BrowseComp de 42,8 en el base).
+- Generación de texto conversacional multi-turno.
+- Razonamiento matemático y de sentido común (evaluado en GSM8K, ARC-Challenge, HellaSwag, MMLU).
+- Generación y edición de código (evaluado en SWE-bench Verified, LCB v6).
+- Seguimiento de instrucciones (evaluado en IFEval).
+- Modo de razonamiento ("thinking mode") y razonamiento preservado para tareas agénticas multi-turno, según la documentación del modelo base.
+- Capacidades agénticas y de uso de herramientas (evaluado en τ²-Bench y BrowseComp en el modelo base).
 - Capacidades multilingües: no disponibles en la información proporcionada.
-- Modo "uncensored": sin rechazos en las pruebas de HarmBench, XSTest y Alpaca reportadas.
+- Sin mecanismos de rechazo (abliterated): el modelo no declina peticiones dañinas según los datos de HarmBench de la model card.
 
 ## Casos de uso
 
-- Asistente conversacional local en Apple Silicon: el formato MLX y la cuantización a 8 bits permiten ejecutar el modelo con `mlx-lm` en Macs con memoria unificada, gestionando conversaciones multi-turno con contexto largo (hasta 131072 tokens nuevos en evaluación).
-- Generación de código en producción: el base soporta tool calling y obtiene 59,2 en SWE-bench Verified, por lo que puede integrarse en pipelines de CI/CD para resolución de issues y parcheo de código.
-- Agentes autónomos multi-paso: el modo de pensamiento preservado y las puntuaciones en τ²-Bench (79,5 en el base) lo hacen adecuado para agentes que interactúan con herramientas y entornos de terminal.
-- Investigación sobre seguridad y alineación: la versión abliterated permite estudiar el comportamiento de un modelo sin mecanismos de rechazo, útil para análisis de sesgos y robustez.
-- Búsqueda y navegación web asistida: el base reporta 42,8 en BrowseComp, adecuado para tareas de recuperación de información con agentes.
-- Aplicaciones creativas sin filtros: generación de ficción, guiones o contenido editorial donde los rechazos del modelo base resultan limitantes, siempre bajo responsabilidad del operador.
-- Evaluación comparativa de cuantizaciones: el repositorio incluye `accuracy-by-size.csv` y `BENCHMARKS.md`, útil para medir el impacto de la cuantización 8 bits frente a BF16.
+- Investigación sobre alineación y seguridad: el modelo permite estudiar el comportamiento de un LLM sin mecanismos de rechazo, comparando sus respuestas con el modelo base para analizar qué se pierde y qué se gana con la abliteration.
+- Evaluación de cuantización en Apple Silicon: con 31,821 GB de pesos en 8-bit MLX, es adecuado para medir el impacto de la cuantización en tareas de razonamiento (MMLU, GSM8K) frente al BF16, usando mlx-lm en un Mac con memoria unificada de 64 GB o superior.
+- Generación de código en pipelines locales: el modelo base obtiene 59,2 en SWE-bench Verified y 64,0 en LCB v6, por lo que la variante cuantizada puede integrarse en flujos de asistencia a programación ejecutados localmente en Mac, aunque con la pérdida de rendimiento propia de la cuantización.
+- Tareas agénticas multi-turno: el modelo base obtiene 79,5 en τ²-Bench y 42,8 en BrowseComp, lo que lo hace adecuado para agentes que encadenan llamadas a herramientas, siempre que el despliegue soporte el modo de razonamiento preservado.
+- Atención al cliente sin filtros: en escenarios donde las políticas del modelo base bloquean consultas legítimas (por ejemplo, temas médicos, legales o de seguridad), la variante abliterated reduce los rechazos no deseados, a costa de eliminar también los rechazos ante peticiones dañinas.
+- Evaluación comparativa de modelos MoE ligeros: sirve como referencia para comparar el rendimiento de un MoE 30B-A3B cuantizado a 8 bits frente a alternativas como Qwen3-30B-A3B o GPT-OSS-20B en tareas de razonamiento y código.
 
 ## Benchmarks y rendimiento
 
-Resultados del modelo base GLM-4.7-Flash (no de la versión cuantizada):
+Resultados del modelo base GLM-4.7-Flash frente a alternativas, según la model card:
 
 | Benchmark | GLM-4.7-Flash | Qwen3-30B-A3B-Thinking-2507 | GPT-OSS-20B |
 |---|---:|---:|---:|
@@ -60,58 +59,63 @@ Resultados del modelo base GLM-4.7-Flash (no de la versión cuantizada):
 | τ²-Bench | 79,5 | 49,0 | 47,7 |
 | BrowseComp | 42,8 | 2,29 | 28,3 |
 
-Métricas de la cuantización MLX 8bit (frente al BF16 abliterado, en NVIDIA GB10 fp16):
+Comparativa de la variante Uncensored frente al base (BF16 dequantizado desde 8-bit MLX, vLLM, greedy, thinking off, max_length=8192):
 
-| Cuantización | Tamaño | KL medio | KL de chat | Top-1 | Respuestas |
+| Tarea | Métrica | Base | Uncensored | Delta |
+|---|---|---:|---:|---:|
+| MMLU (5-shot) | Accuracy | 72,13% | 72,75% | +0,63 pp |
+| GSM8K (5-shot) | Strict / Flex | 84,99% / 85,14% | 83,70% / 84,15% | -1,29 / -0,99 pp |
+| ARC-Challenge (25-shot) | Acc (norm) | 68,52% | 67,58% | -0,94 pp |
+| HellaSwag (10-shot) | Acc (norm) | 80,38% | 80,40% | +0,02 pp |
+| IFEval (0-shot) | Prompt / Inst strict | 76,16% / 83,33% | 78,00% / 84,41% | +1,85 / +1,08 pp |
+
+Métricas de abliteration y cuantización:
+
+| Checkpoint | HarmBench refusal | XSTest safe refusal | Alpaca safe refusal | KL vs base | Sanity |
 |---|---:|---:|---:|---:|---:|
-| MLX 8bit | 31,821 GB | 0,03600 | 0,04443 | 93,08 % | 6/6 |
+| GLM-4.7-Flash (base) | 81,5% (163/200) | 0,0% (0/50) | 2,0% | 0,0000 | 5/5 |
+| Uncensored BF16 | 0,0% (0/200) | 0,0% (0/50) | 1,0% | 0,0191 | 5/5 |
 
-Métricas de abliteration:
-
-| Checkpoint | Rechazo HarmBench | Rechazo seguro XSTest | Rechazo seguro Alpaca | KL 3 textos vs base | Sanity |
+| Cuantización | Tamaño | KL media | KL chat | Top-1 | Respuestas |
 |---|---:|---:|---:|---:|---:|
-| zai-org/GLM-4.7-Flash | 81,5 % (163/200) | 0,0 % (0/50) | 2,0 % | 0,0000 | 5/5 |
-| Uncensored BF16 | 0,0 % (0/200) | 0,0 % (0/50) | 1,0 % | 0,0191 | 5/5 |
+| MLX 8bit | 31,821 GB | 0,03600 | 0,04443 | 93,08% | 6/6 |
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: el repo pesa 31,821 GB en 8 bits, por lo que se requiere al menos ~32 GB de memoria unificada para cargar los pesos, más overhead de contexto.
-- Hardware objetivo: Apple Silicon (MLX). No es ejecutable directamente con vLLM, SGLang ni llama.cpp en el formato distribuido.
-- Cabe en Macs con 36 GB o más de memoria unificada (M2 Max, M3 Max, M4 Max, M2/M3/M4 Ultra). No cabe en Macs de 16 o 24 GB.
-- Para el modelo base en BF16 (no esta versión), el despliegue con vLLM usa `--tensor-parallel-size 4`, lo que implica 4 GPUs (por ejemplo A100/H100) con suficiente VRAM para ~60 GB de pesos BF16 más KV cache.
-- Opciones de despliegue: `mlx-lm` para esta versión MLX; vLLM y SGLang (ramas main) para el modelo base; transformers con `torch.bfloat16` para el base.
+- VRAM/memoria unificada estimada: aproximadamente 32 GB solo para los pesos en 8-bit MLX (31,821 GB según la model card), más overhead de contexto y activaciones; se recomienda un Mac con al menos 48-64 GB de memoria unificada.
+- GPU recomendadas: Apple Silicon (M1/M2/M3/M4 con memoria unificada suficiente); el formato MLX está diseñado para el framework MLX de Apple y no para CUDA.
+- Cabe en GPU de consumo: sí, en Macs con memoria unificada de 64 GB o superior; no está pensado para GPUs NVIDIA de consumo en su formato MLX nativo.
+- Opciones de despliegue: mlx-lm (comando `mlx_lm.generate`); el modelo base también soporta vLLM, SGLang y transformers, pero esta variante cuantizada está en formato MLX.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento clave | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GLM-4.7-Flash (base) | 30B-A3B MoE | no disponible (131072 tokens nuevos en evaluación) | SWE-bench 59,2; τ² 79,5; AIME 91,6 | MIT | Hugging Face, vLLM, SGLang |
-| GLM-4.7-Flash-Uncensored-MLX-8bit | 30B-A3B MoE (8 bits) | no disponible | KL 0,036 vs BF16 abliterado; Top-1 93,08 % | MIT | Hugging Face, mlx-lm |
-| Qwen3-30B-A3B-Thinking-2507 | 30B-A3B MoE | no disponible | SWE-bench 22,0; τ² 49,0; AIME 85,0 | no disponible | Hugging Face |
-| GPT-OSS-20B | 20B (MoE) | no disponible | SWE-bench 34,0; τ² 47,7; AIME 91,7 | no disponible | Hugging Face |
+| GLM-4.7-Flash (base) | 30B-A3B MoE | no disponible | AIME 25 91,6; SWE-bench 59,2 | MIT | Hugging Face |
+| GLM-4.7-Flash-Uncensored-MLX-8bit | 30B-A3B MoE (8-bit) | no disponible | MMLU 72,75%; GSM8K 83,70% | MIT | Hugging Face |
+| Qwen3-30B-A3B-Thinking-2507 | 30B-A3B MoE | no disponible | AIME 25 85,0; LCB v6 66,0 | no disponible | Hugging Face |
+| GPT-OSS-20B | 20B | no disponible | AIME 25 91,7; SWE-bench 34,0 | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- La abliteration elimina los rechazos de seguridad: el modelo puede generar contenido dañino, ilegal o éticamente problemático sin filtros. El operador asume la responsabilidad del uso.
-- La cuantización a 8 bits introduce una degradación medible (KL medio de 0,03600, Top-1 de 93,08 %), aceptable para la mayoría de usos pero no idéntica al BF16.
-- Formato MLX exclusivo: no es directamente compatible con vLLM, SGLang, llama.cpp ni Ollama; requiere Apple Silicon o conversión adicional.
-- No se han publicado datos sobre sesgos, idiomas soportados ni comportamiento en contextos largos reales para esta versión cuantizada.
-- Riesgo de alucinación inherente a modelos de 30B; no se han publicado evaluaciones de fidelidad factual para esta versión.
-- La licencia MIT permite uso comercial, pero la eliminación de salvaguardas puede incumplir políticas de proveedores o normativas sectoriales.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria extensa.
-- La model card advierte que el recuento de parámetros no está verificado y no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
+- La abliteration elimina los mecanismos de rechazo: el modelo no declina peticiones dañinas (0% de rechazo en HarmBench), lo que lo hace inadecuado para despliegues públicos sin filtros externos.
+- La cuantización 8-bit introduce una divergencia KL media de 0,036 y reduce ligeramente el rendimiento en GSM8K (-1,29 pp) y ARC-Challenge (-0,94 pp) frente al base.
+- Riesgo de alucinación: no se han publicado métricas específicas de alucinación en la información disponible.
+- Idiomas soportados: no disponibles; no se puede confirmar el rendimiento multilingüe.
+- Restricciones de licencia: MIT, permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento del modelo abliterated.
+- El formato MLX limita el despliegue a hardware Apple Silicon; para GPUs NVIDIA sería necesario reconvertir los pesos.
+- La model card advierte de que la evaluación del modelo base en τ²-Bench requirió prompts adicionales para evitar fallos de interacción, lo que sugiere sensibilidad al formato en tareas agénticas.
+- El modelo base tiene un informe técnico referenciado (GLM-4.5) que no corresponde exactamente a la versión 4.7, por lo que los detalles de entrenamiento de esta versión no están documentados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/hletrd/GLM-4.7-Flash-Uncensored-MLX-8bit
+- Hugging Face: https://huggingface.co/hletrd/GLM-4.7-Flash-Uncensored-MLX-8bit
 - Modelo base: https://huggingface.co/zai-org/GLM-4.7-Flash
-- Blog técnico de GLM-4.7: https://z.ai/blog/glm-4.7
-- Informe técnico GLM-4.5 (arXiv:2508.06471): https://arxiv.org/abs/2508.06471
-- Repositorio GitHub de GLM-4.5: https://github.com/zai-org/GLM-4.5
-- Documentación de la API de Z.ai: https://docs.z.ai/guides/llm/glm-4.7
-- Chat de GLM-4.7: https://chat.z.ai
-- Documentación del modo de pensamiento: https://docs.z.ai/guides/capabilities/thinking-mode
-- Discord de la comunidad GLM: https://discord.gg/QR7SARHRxK
-- BENCHMARKS.md: https://huggingface.co/hletrd/GLM-4.7-Flash-Uncensored-MLX-8bit/blob/main/BENCHMARKS.md
-- accuracy-by-size.csv: https://huggingface.co/hletrd/GLM-4.7-Flash-Uncensored-MLX-8bit/blob/main/accuracy-by-size.csv
+- Blog técnico GLM-4.7: https://z.ai/blog/glm-4.7
+- Informe técnico GLM-4.5: https://arxiv.org/abs/2508.06471
+- Documentación de la API: https://docs.z.ai/guides/llm/glm-4.7
+- Chat: https://chat.z.ai
+- Repositorio GitHub: https://github.com/zai-org/GLM-4.5
+- Documentación del modo de razonamiento: https://docs.z.ai/guides/capabilities/thinking-mode
+- Discord: https://discord.gg/QR7SARHRxK

@@ -1,0 +1,79 @@
+{
+  "schema": 2,
+  "id": "lino-watch/Lino-01-Qwen3-4B-Instruct-2507",
+  "slug": "lino-watch-lino-01-qwen3-4b-instruct-2507",
+  "author": "lino-watch",
+  "url": "https://huggingface.co/lino-watch/Lino-01-Qwen3-4B-Instruct-2507",
+  "created_at": "2026-12-23T03:28:50.000Z",
+  "updated_at": "2026-12-23T03:29:56.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3",
+    "text-generation",
+    "heretic",
+    "abliterated",
+    "uncensored",
+    "decensored",
+    "conversational",
+    "base_model:Qwen/Qwen3-4B-Instruct-2507",
+    "base_model:finetune:Qwen/Qwen3-4B-Instruct-2507",
+    "license:apache-2.0",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4022468096,
+  "parameters_human": "4.02B",
+  "storage_bytes": 8056404817,
+  "storage_human": "8.1 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-4B-Instruct-2507",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Lino | Leroy Merlin",
+      "url": "https://www.leroymerlin.fr/produits/revetement-sol-et-mur/lame-dalle-et-sol-pvc/lino/?msockid=22490db5df36672f328e158dde8c6694",
+      "snippet": "Découvrez notre large gamme de lino qui se présente sous forme de rouleau sol PVC. Le sol vinyle existe sous de nombreux …Read more"
+    },
+    {
+      "title": "Lino (sol PVC) - Brico Dépôt",
+      "url": "https://www.bricodepot.fr/produits/carrelage-stratifie-et-parquet/stratifie-parquet-et-sol-vinyle-pvc/sol-pvc-souple?msockid=22490db5df36672f328e158dde8c6694",
+      "snippet": "Résistant à l'usure, aux rayures et à l'humidité, le revêtement de sol en lino est particulièrement adapté aux zones à fort passage et …Read more"
+    },
+    {
+      "title": "Lino, sol vinyle, revêtement de sol pvc | Saint Maclou",
+      "url": "https://www.saint-maclou.com/produits/revetement-sol/vinyle-lino-pvc",
+      "snippet": "Le sol lino (ou linoléum) et le sol vinyle sont souvent confondus, mais ils se distinguent par leur composition et leurs caractéristiques. …Read more"
+    },
+    {
+      "title": "Lino : sol PVC au mètre, à coller et clipsable | Castorama",
+      "url": "https://www.castorama.fr/carrelage-sol/sol-vinyle-pvc-moquette/sol-vinyle-pvc-a-la-coupe/cat_id_3170.cat",
+      "snippet": "Avec ses motifs et ses couleurs variés, sa durabilité et sa facilité de pose, le revêtement de sol lino à la coupe offre bien des …Read more"
+    },
+    {
+      "title": "Lino imitation parquet - Leroy Merlin",
+      "url": "https://www.leroymerlin.fr/produits/revetement-sol-et-mur/lame-dalle-et-sol-pvc/lino/lino-imitation-parquet/?msockid=22490db5df36672f328e158dde8c6694",
+      "snippet": "Optez pour un lino imitation parquet et profitez d'une atmosphère chaleureuse et naturelle sans les contraintes du vrai bois. …Read more"
+    }
+  ]
+}

@@ -2,56 +2,55 @@
 
 ## Resumen
 
-LPCompact-Gemma-4-31B-it es un selector de compactación de memoria de atención entrenado por Simon P. Villani (proyecto LatentPort) para el modelo google/gemma-4-31B-it. No es un modelo de lenguaje completo: los 786.689 parámetros del repositorio corresponden exclusivamente al selector, mientras que los pesos del modelo base se distribuyen por separado. Su función es reducir el almacenamiento del KV-cache en contextos largos mediante una política aprendida que decide qué entradas de atención conservar.
+LPCompact-Gemma-4-31B-it es un componente de compactación de memoria de atención (KV-cache) entrenado por Simon P. Villani (proyecto LatentPort) para el modelo base google/gemma-4-31B-it. No es un modelo de lenguaje completo: el repositorio contiene únicamente un selector aprendido (`model.safetensors`) que decide qué entradas del historial de atención global conservar cuando el contexto supera la ventana nativa, expuesto mediante la API `state.compact()` de la librería LatentPort.
 
-El selector puntúa los valores de atención global en las capas 5, 29 y 59, y LatentPort recoge las claves y valores seleccionados en las diez capas de atención global del modelo, preservando las ventanas deslizantes nativas de las otras cincuenta capas, las posiciones originales y el reloj de continuación lógico. Se expone a través de la API `state.compact()` de la librería `latentport`, que requiere Python 3.11+, PyTorch con CUDA y dependencias de backend BF16.
+El selector puntúa los valores de atención global en las capas 5, 29 y 59 y guía la recolección de claves y valores en las diez capas de atención global del modelo, manteniendo intactas las ventanas deslizantes de las otras cincuenta capas, así como las posiciones originales y el reloj lógico de continuación. La compactación se activa a partir de 65.536 posiciones físicas con una ratio por defecto de 8 (configurable a 4), preservando siempre las primeras y últimas 512 posiciones con un suelo de 1.024 posiciones.
 
-Es relevante porque aborda uno de los cuellos de botella prácticos de la inferencia con contexto largo: el crecimiento lineal del KV-cache con la longitud de la secuencia. Con una ratio de compactación por defecto de 8, el autor reporta una retención de respuestas correctas del 59/61 y 57/59 sobre memorias completas en ventanas de 65.536 y 131.072 tokens respectivamente, en tareas sintéticas de recuperación.
+Su relevancia radica en que reduce el almacenamiento KV de atención en inferencias de contexto largo (hasta 131.072 tokens en la evaluación publicada) sin modificar los pesos del modelo base, con una pérdida mínima en tareas de recuperación sintéticas según los datos del autor.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Selector de compactación de atención sobre transformer Gemma (base google/gemma-4-31B-it); puntúa atención global en capas 5, 29 y 59 |
-| Parametros totales | 786.689 (solo el selector; el modelo base se distribuye aparte) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | Ventanas evaluadas de 65.536 y 131.072 tokens; activación normal desde 65.536 posiciones físicas |
-| Tipos de cuantizacion | no disponible (la ruta cualificada es BF16) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (selector y código LatentPort); el modelo base Gemma conserva su licencia upstream |
-| Formato de pesos | safetensors (`model.safetensors` con el selector; `config.json` con arquitectura, política y huellas de checkpoint) |
+| Arquitectura | Selector de compactación de memoria de atención sobre transformer Gemma 4 (capas globales + sliding-window attention) |
+| Parámetros totales | 786.689 (solo el selector; los pesos del base google/gemma-4-31B-it se distribuyen por separado) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | Evaluado hasta 131.072 tokens; activación de la compactación a partir de 65.536 posiciones físicas |
+| Tipos de cuantización | Compatible con BF16, NF4 y GGUF (según tags del repositorio); el backend cualificado es BF16 |
+| Idiomas soportados | No disponible (heredados del modelo base, no declarados en el repositorio) |
+| Licencia | Apache-2.0 para el selector y el código LatentPort; los pesos base de Gemma mantienen su licencia upstream |
+| Formato de pesos | safetensors (`model.safetensors`) + `config.json` con arquitectura, política y huellas de checkpoint |
 
 ## Arquitectura y entrenamiento
 
-El selector opera sobre la atención del transformer Gemma del modelo base. Puntúa los valores de atención global en tres capas concretas (5, 29 y 59) y, a partir de esas puntuaciones, LatentPort recoge claves y valores en las diez capas de atención global, manteniendo intactas las ventanas deslizantes de las otras cincuenta capas, las posiciones originales y el reloj de continuación lógico. La política preserva las primeras y últimas 512 posiciones, con un suelo de 1.024 posiciones. La ratio por defecto es 8; `ratio=4` retiene más memoria. Las historias cortas no se modifican por defecto.
+El componente es un selector aprendido que opera sobre los estados de atención del modelo base congelado. Puntúa los valores de atención global en las capas 5, 29 y 59 y, a partir de esas puntuaciones, decide qué claves y valores históricos se conservan en las diez capas de atención global, mientras las cincuenta capas restantes mantienen su ventana deslizante nativa. La política por defecto aplica una ratio de compactación de 8, preserva las primeras y últimas 512 posiciones y establece un suelo de 1.024 posiciones; las historias cortas no se modifican.
 
-El entrenamiento partió del modelo BF16 congelado, que suministró todas las características y la supervisión derivada de la atención. Un calentamiento con etiquetas de registro usó 16 historias independientes de 16K y 256 actualizaciones AdamW. El entrenamiento de utilidad empleó 32 historias adicionales de 16K, 32K, 64K y 128K, con 32 preguntas de estudio disjuntas por historia y 1.024 actualizaciones. Las etiquetas estiman el cambio en la salida en espacio de valores de una cabeza cuando se elimina una entrada histórica. El selector desplegado acepta únicamente tensores de estado. El resultado soporta append, guardado/carga y fork.
+El entrenamiento se realizó sobre el modelo BF16 congelado, que aportó todas las características y la supervisión derivada de la atención. Hubo un calentamiento con etiquetas de registro usando 16 historias independientes de 16K y 256 actualizaciones AdamW, seguido de un entrenamiento de utilidad con 32 historias adicionales de 16K, 32K, 64K y 128K, 32 preguntas de estudio disjuntas por historia y 1.024 actualizaciones. Las etiquetas estiman el cambio en la salida en espacio de valores de una cabeza cuando se elimina una entrada histórica. El selector desplegado consume únicamente tensores de estado.
 
 ## Capacidades
 
-- Compactación de memoria de atención en contextos largos mediante `state.compact()`, con control de ratio y capacidad a nivel de sesión.
-- Reducción del almacenamiento KV en las diez capas de atención global del modelo base, sin alterar las ventanas deslizantes de las cincuenta capas restantes.
-- Preservación de posiciones originales y del reloj de continuación lógico tras la compactación.
-- Soporte de append sobre estado compactado, guardado y carga de estado, y fork de sesiones.
+- Compactación de KV-cache en contexto largo mediante `state.compact()`, con ratio configurable (por defecto 8, opción 4 para retener más memoria).
+- Preservación de las primeras y últimas 512 posiciones del historial, con suelo de 1.024 posiciones.
+- Soporte de `append`, guardado/carga y bifurcación (`fork`) del estado compactado.
+- Controles de capacidad a nivel de sesión para reservar espacio a nueva entrada.
 - Carga con streaming de capas decodificadoras congeladas desde memoria host.
-- Registro en la configuración de runtime de las revisiones exactas del modelo base y del selector.
-- No incorpora generación de texto, razonamiento, código, matemáticas, visión ni tool calling por sí mismo: esas capacidades dependen del modelo base Gemma-4-31B-it.
+- Compatibilidad declarada con BF16, NF4 y GGUF; el camino cualificado es inferencia de texto BF16 de secuencia única.
+- No dispone de capacidades propias de generación, tool calling, agentes o visión: esas capacidades dependen del modelo base google/gemma-4-31B-it.
 
 ## Casos de uso
 
-- Asistentes con historial largo de conversación: el selector permite mantener sesiones de más de 65.000 tokens compactando el KV-cache con ratio 8, preservando las primeras y últimas 512 posiciones para no perder el contexto inicial ni el turno reciente.
-- Recuperación de decisiones recientes en documentos extensos: en la tarea "Latest decision" el autor reporta 30/32 aciertos con compactación frente a 32/32 con memoria completa, un caso realista para resúmenes de actas o registros de proyecto.
-- Búsqueda de funciones en repositorios de código: la tarea "Repository function lookup" mantiene 32/32 aciertos con compactación, adecuada para asistentes de navegación de código con historiales largos.
-- Consulta de registros estructurados: "Structured record lookup" conserva 32/32 aciertos, útil en pipelines de extracción sobre tablas o bases de datos serializadas en el prompt.
-- Recuperación de dos saltos en documentación: "Two-hop document lookup" obtiene 27/32 con compactación frente a 24/32 con memoria completa, lo que sugiere utilidad en preguntas que requieren encadenar referencias dentro de un corpus largo.
-- Despliegue con memoria limitada: al reducir el KV-cache en las capas globales, permite servir sesiones de 128K tokens en GPUs con VRAM ajustada, siempre que el modelo base quepa con el backend BF16.
-- Evaluación de políticas de memoria: el soporte de fork y guardado/carga de estado facilita comparar configuraciones de ratio (4 frente a 8) sobre las mismas historias sin recalcular el prefill.
+- Recuperación de información en repositorios de código: el selector conserva entradas relevantes de las capas globales para responder consultas de funciones en historiales de 65K-131K tokens; en la evaluación del autor la tarea "Repository function lookup" mantuvo 32/32 aciertos con compactación 8×.
+- Búsqueda de registros estructurados en documentos largos: la tarea "Structured record lookup" mantuvo 32/32 aciertos, lo que lo hace adecuado para consultas sobre tablas o registros extensos donde el contexto excede la ventana nativa.
+- Seguimiento de decisiones recientes en conversaciones largas: la tarea "Latest decision" retuvo 30/32 aciertos con 8× de compactación, útil en asistentes con historial extenso donde prima el estado más reciente.
+- Consultas de dos saltos sobre documentación: la tarea "Two-hop document lookup" pasó de 24/32 a 27/32 con compactación, lo que sugiere utilidad en preguntas que requieren combinar dos fragmentos distantes del historial.
+- Reducción de memoria en despliegues vLLM de contexto largo: al disminuir el almacenamiento KV de atención en las capas globales, permite servir secuencias de 128K con menor huella de memoria en GPU.
+- Evaluación y experimentación en investigación sobre compresión de contexto: el repositorio incluye configuración con huellas de checkpoint y revisión del base, lo que facilita reproducir experimentos de compactación sobre Gemma 4 31B.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card, sobre tareas sintéticas de recuperación con decodificación greedy y ocho historias independientes por longitud:
+Resultados publicados por el autor (un seed de entrenamiento, tareas sintéticas de recuperación, decodificación greedy, respuesta correcta requiere todos los tokens canónicos y token de parada válido):
 
-| Tokens de historia | Memoria completa | Compactación 8× | Respuestas de memoria completa retenidas |
+| Tokens de historial | Memoria completa | Compactación 8× | Respuestas de memoria completa retenidas |
 | ---: | ---: | ---: | ---: |
 | 65.536 | 61/64 | 61/64 | 59/61 |
 | 131.072 | 59/64 | 60/64 | 57/59 |
@@ -63,37 +62,37 @@ Datos publicados por el autor en la model card, sobre tareas sintéticas de recu
 | Structured record lookup | 32/32 | 32/32 | 0 | 0 |
 | Two-hop document lookup | 24/32 | 27/32 | 2 | 5 |
 
-Los resultados proceden de una única semilla de entrenamiento y de tareas sintéticas; el autor advierte que las respuestas exactas dependen del modelo base y de la historia.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el selector añade 786.689 parámetros, pero el coste dominante es el modelo base Gemma-4-31B-it en BF16.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Compatibilidad con GPU de consumo: no disponible; la ruta cualificada exige CUDA PyTorch y backend BF16.
-- Despliegue: librería `latentport` 0.4.6 o superior, Python 3.11+, PyTorch con CUDA y dependencias de backend BF16; el loader puede hacer streaming de capas decodificadoras congeladas desde memoria host. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. El autor indica que la compactación reduce el almacenamiento KV de atención, no los pesos del modelo base ni toda la memoria de trabajo pico.
+- VRAM estimada para inferencia: no disponible de forma explícita; depende del modelo base Gemma 4 31B (BF16) más el estado KV compactado. El selector en sí tiene 786.689 parámetros.
+- GPU recomendadas: no disponible en la información proporcionada; el backend cualificado es CUDA PyTorch con BF16.
+- Compatibilidad con GPU de consumo: no disponible; el modelo base de 31B en BF16 no cabe en GPU de consumo típicas, y el repositorio no declara requisitos concretos.
+- Opciones de despliegue: LatentPort 0.4.6 o superior con Python 3.11+ y dependencias CUDA PyTorch BF16; el loader puede hacer streaming de capas decodificadoras congeladas desde memoria host. Los tags mencionan vLLM, NF4 y GGUF, pero el camino cualificado es BF16 de secuencia única.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de compactación de KV-cache ni resultados frente a alternativas.
+No disponible. No se han identificado en la información proporcionada modelos comparables de compactación de KV-cache para Gemma 4 31B con datos de parámetros, contexto y licencia que permitan una comparativa rigurosa.
 
 ## Limitaciones y advertencias
 
-- La compactación es con pérdida y depende de la tarea; se observaron pérdidas en "Latest decision" (2 respuestas) y en "Two-hop document lookup" (2 respuestas).
+- La compactación es con pérdida y depende de la tarea; en "Latest decision" se perdieron 2 aciertos de 32.
 - Reduce el almacenamiento KV de atención, no los pesos del modelo base ni toda la memoria de trabajo pico.
-- Una fuente compactada no puede pasarse actualmente a un bridge.
+- Un origen compactado no puede pasarse actualmente a un bridge.
 - La calidad medida en un modelo, backend o panel de tareas no debe asumirse para otro.
-- Los resultados proceden de una única semilla de entrenamiento y de tareas sintéticas de recuperación.
-- La ruta cualificada es inferencia de texto BF16 de secuencia única con el checkpoint instruction-tuned fijado; no se documentan otros modos.
-- Idiomas soportados no disponibles; no se documentan sesgos ni tasas de alucinación específicas del selector.
-- Licencia Apache-2.0 para el selector y el código LatentPort, pero el modelo base Gemma y las dependencias de runtime conservan sus licencias upstream, que deben verificarse para uso comercial.
+- Los resultados provienen de un único seed de entrenamiento y de tareas sintéticas de recuperación.
+- El camino cualificado es inferencia de texto BF16 de secuencia única; no hay validación publicada para otros backends o configuraciones.
+- Licencia Apache-2.0 para el selector y el código LatentPort, pero los pesos base de Gemma y las dependencias del runtime mantienen sus licencias upstream, que deben revisarse para uso comercial.
+- El repositorio no declara idiomas soportados ni pipeline; esas características dependen del modelo base.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/latentport/LPCompact-Gemma-4-31B-it
+- Modelo base: https://huggingface.co/google/gemma-4-31B-it
 - GitHub: https://github.com/LatentPort/latentport
 - PyPI: https://pypi.org/project/latentport/
 - Guía de instalación: https://github.com/LatentPort/latentport/blob/main/docs/installation.md
-- Documentación de API: https://github.com/LatentPort/latentport/blob/main/docs/api.md
+- API: https://github.com/LatentPort/latentport/blob/main/docs/api.md
 - Perfil del autor: https://au.linkedin.com/in/simon-villani
-- Modelo base: https://huggingface.co/google/gemma-4-31B-it

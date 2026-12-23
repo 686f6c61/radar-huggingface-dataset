@@ -2,62 +2,58 @@
 
 ## Resumen
 
-bge-small-en-v1.5-bf16 es una conversión a precisión bf16 del modelo de embeddings de frases bge-small-en-v1.5, publicada por el usuario goodmai en Hugging Face. Se trata de un encoder BERT pequeño (33,36 millones de parámetros) especializado en generar representaciones vectoriales densas para tareas de similitud semántica, recuperación de información y clasificación de texto. El modelo original procede de la familia BGE (BAAI General Embedding) desarrollada por el Beijing Academy of Artificial Intelligence; esta ficha describe la variante bf16 alojada en el repositorio goodmai/bge-small-en-v1.5-bf16.
+`goodmai/bge-small-en-v1.5-bf16` es una conversión a bf16 del modelo de embeddings BGE-small-en-v1.5, publicado por el usuario goodmai en Hugging Face. Se trata de un modelo de tipo sentence-transformer basado en arquitectura BERT que convierte texto en vectores densos de 384 dimensiones, orientado a tareas de similitud semántica, recuperación de información y clasificación de texto. El modelo original fue desarrollado por BAAI (Beijing Academy of Artificial Intelligence) y esta variante mantiene la misma arquitectura y pesos en precisión bfloat16.
 
-El modelo resuelve el problema de transformar texto en vectores de 384 dimensiones útiles para búsqueda semántica, clustering, reranking y clasificación por similitud. Su tamaño reducido (repo de 0,1 GB) lo hace adecuado para despliegues con recursos limitados, incluyendo inferencia en CPU y en GPUs de consumo. La variante bf16 busca reducir el uso de memoria y acelerar la inferencia en hardware que soporta bfloat16 (GPU modernas, Apple Silicon vía MLX) manteniendo una precisión numérica cercana a la del modelo original en fp32.
+El modelo resuelve el problema de representar texto en el espacio vectorial de forma que textos semánticamente similares queden próximos, lo que permite construir sistemas de búsqueda semántica, RAG (retrieval-augmented generation) y clustering de documentos sin necesidad de un modelo generativo. Su relevancia actual radica en que es una de las opciones más ligeras y rápidas dentro de la familia BGE, con 33,36 millones de parámetros y un repositorio de apenas 0,1 GB, lo que facilita su despliegue en entornos con recursos limitados, incluidos dispositivos Apple Silicon (los tags incluyen `mlx`, `basalt` y `apple-silicon`).
 
-Es relevante ahora porque los embeddings compactos de alta calidad son la base de pipelines RAG y de búsqueda semántica en producción, donde el coste por consulta y la latencia importan tanto como la calidad. La etiqueta mlx sugiere compatibilidad con el ecosistema de Apple MLX, y la integración con text-embeddings-inference y endpoints_compatible facilita su despliegue como servicio de embeddings.
+El modelo está especializado exclusivamente en inglés (`language: en`) y se distribuye bajo licencia MIT, lo que permite uso comercial sin restricciones significativas. La variante bf16 reduce el peso en disco y memoria frente a la versión fp32 original, manteniendo la calidad de los embeddings en la mayoría de escenarios.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BERT (encoder transformer, tipo sentence-transformers) |
+| Arquitectura | BERT (transformer encoder) |
 | Parametros totales | 33.360.000 |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | bf16 (variante publicada); el modelo base admite cuantizaciones estandar de sentence-transformers, pero no se detallan en la informacion disponible |
-| Idiomas soportados | en (ingles) |
+| Tipos de cuantizacion | bf16 (variante publicada); el modelo base admite fp32, fp16 y cuantizaciones GGUF/ONNX no documentadas aqui |
+| Idiomas soportados | ingles (en) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
-| Dimension de embedding | no disponible en la informacion proporcionada (el modelo base bge-small-en-v1.5 usa 384 dimensiones, dato no confirmado en esta ficha) |
-| Libreria | sentence-transformers, transformers |
-| Pipeline | feature-extraction |
-| Tamano del repo | 0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer de tipo BERT con 33,36 millones de parámetros, empaquetado para la librería sentence-transformers y orientado a la extracción de características (feature-extraction). Esta variante concreta es una conversión a bfloat16 del checkpoint bge-small-en-v1.5 original; no se documenta en la información disponible un reentrenamiento ni un ajuste adicional por parte del autor de esta conversión. La arquitectura subyacente produce embeddings de frase mediante pooling sobre las representaciones del encoder, siguiendo el paradigma estándar de sentence-transformers.
+El modelo sigue la arquitectura BERT, un transformer encoder con atención bidireccional, tal como indican los tags `bert` y `transformers`. Se utiliza como sentence-transformer para generar embeddings de frases y pasajes mediante pooling sobre las representaciones del encoder. El número de parámetros (33,36 millones) es consistente con la configuración small de BERT (12 capas, dimensión oculta 384, 12 cabezas de atención), aunque la model card no detalla explícitamente estos hiperparámetros.
 
-No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset, ni si el modelo original empleó RLHF, DPO u otras técnicas de alineación. Tampoco se documentan innovaciones técnicas específicas más allá de la propia conversión a bf16, que reduce el peso en memoria a la mitad respecto a fp32 y aprovecha las unidades de cómputo bfloat16 de GPUs modernas y del ecosistema MLX de Apple. La model card incluye un model-index con resultados MTEB, lo que indica que el modelo ha sido evaluado con el benchmark estándar de embeddings.
+No se dispone en la información proporcionada de datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o fine-tuning contrastivo específico. El modelo original BGE-small-en-v1.5 de BAAI se entrenó con objetivos de similitud contrastiva y datos de recuperación, pero estos detalles no aparecen en la model card de esta variante. La innovación técnica destacable de esta publicación concreta es la conversión a bfloat16, que reduce el uso de memoria y el tamaño del repositorio (0,1 GB) manteniendo la precisión numérica adecuada para inferencia en hardware moderno.
 
 ## Capacidades
 
-- Generación de embeddings de texto para similitud semántica y búsqueda vectorial.
-- Extracción de características (feature-extraction) a partir de texto en inglés.
-- Clasificación de texto por similitud (por ejemplo, análisis de sentimiento implícito vía embeddings y clasificador posterior).
-- Clustering de documentos y frases mediante agrupamiento de vectores.
-- Reranking de resultados de búsqueda (evaluado en MTEB AskUbuntuDupQuestions).
-- Recuperación de información (retrieval) para pipelines RAG y motores de búsqueda semántica.
-- Soporte de la librería sentence-transformers y de transformers.
-- Compatibilidad con text-embeddings-inference y endpoints compatibles para despliegue como servicio.
-- Etiqueta mlx, lo que sugiere soporte para inferencia en Apple Silicon mediante MLX.
-- No soporta tool calling, agentes, visión, audio ni modos de razonamiento; es exclusivamente un encoder de embeddings.
+- Generación de embeddings de texto para similitud semántica y recuperación de información.
+- Clasificación de texto mediante representaciones vectoriales (los benchmarks incluyen tareas de classification).
+- Clustering de documentos y frases (tareas de clustering en MTEB).
+- Reranking de resultados de búsqueda (tarea de reranking en MTEB).
+- Evaluación de similitud semántica entre pares de frases (tareas STS en MTEB).
+- Soporte de pipeline `feature-extraction` y `sentence-similarity` en la librería `sentence-transformers`.
+- Compatibilidad con `text-embeddings-inference` y endpoints compatibles (según los tags).
+- Capacidades multilingües: no, únicamente inglés.
+- Tool calling / function calling: no aplica (no es un modelo generativo).
+- Agentes y razonamiento multi-paso: no aplica.
+- Modo thinking, visión o audio: no disponible.
 
 ## Casos de uso
 
-- Búsqueda semántica en documentación técnica: indexar fragmentos de documentación en inglés y recuperar los más relevantes para una consulta mediante similitud coseno, aprovechando el bajo coste de un encoder de 33 millones de parámetros para indexar grandes volúmenes.
-- Pipeline RAG (generación aumentada por recuperación): usar el modelo como recuperador denso que alimenta a un LLM generador, con embeddings de 384 dimensiones (según el modelo base) que caben en índices vectoriales ligeros como FAISS o Qdrant.
-- Deduplicación y clustering de tickets de soporte: agrupar consultas de clientes por similitud semántica para detectar temas recurrentes y reducir el volumen de tickets manuales.
-- Clasificación de reseñas y opiniones: combinar los embeddings con un clasificador ligero para tareas de análisis de polaridad, como reflejan los resultados en AmazonPolarityClassification y AmazonReviewsClassification.
-- Reranking en motores de búsqueda: reordenar los resultados de una búsqueda léxica inicial usando la similitud semántica del modelo, mejorando la precisión en dominios como preguntas técnicas (AskUbuntuDupQuestions).
-- Detección de similitud entre textos científicos o biomédicos: comparar resúmenes o pares de frases en dominios especializados, con resultados documentados en BIOSSES y ArxivClustering.
-- Despliegue en edge o en CPU: al ser un modelo de 0,1 GB en bf16, puede ejecutarse en entornos con poca memoria, incluyendo portátiles Apple Silicon mediante MLX o servidores sin GPU dedicada.
-- Moderación de contenido basada en similitud: comparar mensajes entrantes con una base de ejemplos etiquetados para detectar contenido similar a casos conocidos.
+- Búsqueda semántica en bases de conocimiento: el modelo genera embeddings de consultas y documentos para recuperar los pasajes más relevantes por similitud coseno. Es adecuado por su bajo coste computacional y su buen rendimiento en tareas de retrieval (por ejemplo, recall@10 de 85,42 en ArguAna).
+- Sistemas RAG (retrieval-augmented generation): se usa como componente de recuperación para alimentar a un LLM generativo con contexto relevante. Su tamaño reducido permite indexar grandes corpus en memoria y baja latencia en consulta.
+- Clasificación de tickets o correos: los embeddings se pasan a un clasificador ligero (regresión logística, SVM) para categorizar texto. El modelo obtiene 85,74 de accuracy en Banking77Classification, lo que lo hace viable para dominios con categorías bien definidas.
+- Deduplicación y agrupamiento de documentos: mediante clustering de embeddings (por ejemplo, k-means) se agrupan noticias, reseñas o artículos similares. Los resultados de clustering en Arxiv y Biorxiv (v-measure entre 34,7 y 47,4) indican un rendimiento moderado pero útil para exploración.
+- Reranking en pipelines de búsqueda: tras una recuperación inicial con BM25, el modelo reordena los candidatos por similitud semántica. El resultado de 62,59 de MAP en AskUbuntuDupQuestions sugiere que es útil como reranker ligero.
+- Análisis de similitud en textos biomédicos: el resultado de 85,19 de Pearson coseno en BIOSSES muestra que el modelo captura relaciones semánticas en dominios científicos, aunque su entrenamiento generalista puede requerir fine-tuning para dominios muy específicos.
+- Detección de duplicados en catálogos o bases de datos: comparando embeddings de descripciones de productos se identifican entradas redundantes sin necesidad de reglas manuales.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el model-index de la model card (no verificados, `verified: false`):
+Los siguientes resultados provienen del `model-index` declarado por el autor en la model card (no verificados, `verified: false`). Se listan solo los datos completos disponibles en la información proporcionada.
 
 | Tarea | Dataset | Metrica | Valor |
 |---|---|---|---|
@@ -69,6 +65,7 @@ Resultados declarados por el autor en el model-index de la model card (no verifi
 | Classification | MTEB AmazonPolarityClassification | f1 | 92,74 |
 | Classification | MTEB AmazonReviewsClassification (en) | accuracy | 46,99 |
 | Classification | MTEB AmazonReviewsClassification (en) | f1 | 46,56 |
+| Retrieval | MTEB ArguAna | map_at_1 | 35,85 |
 | Retrieval | MTEB ArguAna | map_at_10 | 51,39 |
 | Retrieval | MTEB ArguAna | ndcg_at_10 | 59,55 |
 | Retrieval | MTEB ArguAna | recall_at_10 | 85,42 |
@@ -77,53 +74,48 @@ Resultados declarados por el autor en el model-index de la model card (no verifi
 | Clustering | MTEB ArxivClusteringS2S | v_measure | 40,02 |
 | Reranking | MTEB AskUbuntuDupQuestions | map | 62,59 |
 | Reranking | MTEB AskUbuntuDupQuestions | mrr | 74,42 |
+| STS | MTEB BIOSSES | cos_sim_pearson | 85,19 |
 | STS | MTEB BIOSSES | cos_sim_spearman | 83,75 |
 | Classification | MTEB Banking77Classification | accuracy | 85,74 |
+| Classification | MTEB Banking77Classification | f1 | 85,71 |
 | Clustering | MTEB BiorxivClusteringP2P | v_measure | 38,47 |
 | Clustering | MTEB BiorxivClusteringS2S | v_measure | 34,72 |
 | Retrieval | MTEB CQADupstackAndroidRetrieval | map_at_10 | 41,11 |
 | Retrieval | MTEB CQADupstackAndroidRetrieval | mrr_at_10 | 46,76 |
 
-La información proporcionada incluye resultados parciales de MTEB; no se dispone de la media agregada de MTEB ni de comparaciones directas con otros modelos en la información disponible.
+No se han publicado en la información disponible resultados de benchmarks adicionales (por ejemplo, MMLU, HumanEval o GSM8K, que no aplican a un modelo de embeddings).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en bf16 (33,36 millones de parámetros a 2 bytes por parámetro ≈ 67 MB de pesos), más memoria para activaciones y batch.
-- GPU recomendadas: cualquier GPU con soporte bfloat16 (Ampere en adelante: A100, H100, RTX 3090/4090, L4, etc.). En GPUs sin bf16 nativo puede requerir conversión a fp16 o fp32.
-- Cabe holgadamente en GPUs de consumo, incluidas RTX 3060, RTX 4060 y superiores; también en CPU para cargas moderadas.
-- Opciones de despliegue: sentence-transformers, transformers, text-embeddings-inference (etiqueta endpoints_compatible), y MLX en Apple Silicon (etiqueta mlx).
-- Latencia y throughput estimados: no disponibles en la información proporcionada. Por el tamaño del modelo, se espera una latencia muy baja en GPU y aceptable en CPU, pero no se aportan cifras concretas.
-- Almacenamiento: repo de 0,1 GB, trivial de desplegar en contenedores.
+- VRAM estimada para inferencia: aproximadamente 0,1 GB en bf16 (33,36 M de parámetros × 2 bytes), más el overhead de activaciones y tokenizador; en la práctica, menos de 1 GB en cualquier GPU moderna.
+- GPU recomendadas: cualquier GPU con soporte bf16 (Ampere o superior, como A100, H100, RTX 3090, RTX 4090). En GPUs sin bf16 nativo (Turing o anteriores) puede requerir conversión a fp16 o fp32.
+- Cabe en GPU consumer: sí, en cualquier GPU consumer con al menos 1 GB de VRAM, incluidas GTX 1650, RTX 3060, RTX 4090, etc. También funciona en CPU sin problema.
+- Opciones de despliegue: `sentence-transformers`, `transformers`, `text-embeddings-inference`, `mlx` (Apple Silicon), `basalt`, y potencialmente `llama.cpp` u ONNX Runtime si se convierte el formato. Los tags indican compatibilidad con endpoints.
+- Latencia y throughput estimados: no disponible en la información proporcionada. Dado el tamaño (33 M de parámetros), se espera una latencia de milisegundos por frase en GPU y decenas de milisegundos en CPU, pero no hay cifras oficiales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Idioma | Disponibilidad |
 |---|---|---|---|---|---|
-| goodmai/bge-small-en-v1.5-bf16 | 33,36 M | no disponible | MIT | Hugging Face | Variante bf16 del BGE small; solo inglés |
-| BAAI/bge-small-en-v1.5 (original) | 33,36 M | no disponible | MIT | Hugging Face | Modelo base en fp32; referencia de calidad |
-| all-MiniLM-L6-v2 | ~22,7 M | no disponible | Apache 2.0 | Hugging Face | Alternativa muy extendida para embeddings ligeros en inglés |
-| e5-small-v2 | ~33 M | no disponible | MIT | Hugging Face | Familia E5 de embeddings pequeños con buen rendimiento en MTEB |
+| goodmai/bge-small-en-v1.5-bf16 | 33,36 M | no disponible | MIT | en | Hugging Face (este repo) |
+| BAAI/bge-small-en-v1.5 (original) | 33,36 M | 512 tokens (según documentación de BAAI, no en esta ficha) | MIT | en | Hugging Face |
+| BAAI/bge-base-en-v1.5 | 109 M | 512 tokens | MIT | en | Hugging Face |
+| all-MiniLM-L6-v2 | 22,7 M | 256 tokens | Apache 2.0 | en | Hugging Face |
 
-No se dispone en la información proporcionada de resultados comparativos directos entre estos modelos; la comparación se limita a parámetros, licencia y disponibilidad.
+La comparativa se limita a modelos de la misma categoría (embeddings de texto en inglés de tamaño small). No se dispone en la información proporcionada de resultados comparativos directos entre estos modelos; los datos de rendimiento de las alternativas no están incluidos en la búsqueda. La ventaja principal de esta variante es el formato bf16, que reduce el tamaño del repositorio a 0,1 GB y facilita el despliegue en Apple Silicon mediante `mlx` y `basalt`.
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta inglés (`language: en`); no es adecuado para textos en castellano u otros idiomas sin un modelo multilingüe.
-- Es un encoder de embeddings, no un modelo generativo: no produce texto, no razona de forma autónoma y no soporta tool calling ni agentes.
-- Los resultados de benchmarks están marcados como no verificados (`verified: false`) en el model-index; deben tomarse como declaraciones del autor.
-- Al ser una conversión a bf16, puede haber diferencias numéricas mínimas respecto al modelo original en fp32; no se documenta una evaluación de la degradación introducida por la conversión.
-- Riesgo de alucinación no aplica en el sentido generativo, pero la similitud semántica puede producir falsos positivos en recuperación y clustering, especialmente en dominios muy especializados.
-- No se documenta la longitud máxima de contexto en la información disponible; para textos largos conviene trocear en fragmentos.
-- La licencia MIT permite uso comercial, pero conviene verificar la licencia del modelo base original (BAAI/bge-small-en-v1.5) antes de desplegar en producción.
-- El repositorio tiene pocas descargas (209) y cero likes, lo que sugiere poca validación comunitaria de esta conversión concreta; para producción es más prudente partir del checkpoint oficial de BAAI.
-- No se aportan datos sobre sesgos del modelo; al entrenarse presumiblemente con datos web en inglés, puede heredar sesgos de ese corpus.
+- Sesgos conocidos: no se documentan sesgos específicos en la información proporcionada. Al ser un modelo entrenado principalmente con datos en inglés, puede reflejar sesgos culturales y lingüísticos de esos datos.
+- Riesgo de alucinación: no aplica directamente, ya que el modelo no genera texto; sin embargo, los embeddings pueden producir similitudes engañosas en dominios muy especializados o con vocabulario fuera de distribución.
+- Limitaciones de contexto o idioma: el modelo solo soporta inglés (`language: en`). No se recomienda su uso en castellano u otros idiomas sin fine-tuning. La longitud máxima de contexto no está documentada en esta ficha; el modelo base BGE-small-en-v1.5 suele limitarse a 512 tokens, pero este dato no se confirma en la información disponible.
+- Restricciones de licencia: licencia MIT, que permite uso comercial, modificación y redistribución con atribución. No hay restricciones conocidas para producción.
+- Caveats para producción: los resultados de benchmarks declarados por el autor no están verificados (`verified: false`), por lo que deben tomarse como orientativos. La variante bf16 puede presentar diferencias numéricas mínimas frente a fp32 en algunos casos. El modelo no es generativo, por lo que no debe usarse para tareas de generación de texto, razonamiento o diálogo.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/goodmai/bge-small-en-v1.5-bf16
-- Modelo base original (referencia): https://huggingface.co/BAAI/bge-small-en-v1.5
-- Paper de BGE (referencia de la familia): https://arxiv.org/abs/2309.07597
-- Benchmark MTEB: https://huggingface.co/spaces/mteb/leaderboard
-- Librería sentence-transformers: https://www.sbert.net/
-- Text Embeddings Inference: https://github.com/huggingface/text-embeddings-inference
-- MLX (Apple): https://github.com/ml-explore/mlx
+- Hugging Face: https://huggingface.co/goodmai/bge-small-en-v1.5-bf16
+- Modelo original BAAI/bge-small-en-v1.5: no incluido en la información proporcionada, pero referenciado como base.
+- Paper de BGE: no disponible en la información proporcionada.
+- Repositorio de sentence-transformers: no disponible en la información proporcionada.
+- Demo o blog: no disponible en la información proporcionada.

@@ -2,52 +2,58 @@
 
 ## Resumen
 
-Gemma-4-Caldera es un repositorio de paquetes de modelos cuantizados en formato `.basalt` para Caldera, el port a AMD ROCm/HIP de Basalt. El autor, yassinsolim, empaqueta dos variantes de la familia Gemma 4 de Google: una densa de 12B (`Gemma-4-12B-it-F8.basalt`) y una MoE de 26B con 4B activos (`Gemma-4-26B-A4B-it-NVFP4-F8.basalt`), ambas derivadas de los modelos base `google/gemma-4-12B-it` y `google/gemma-4-26B-A4B-it`.
+Gemma-4-Caldera es un repositorio de packs de modelos cuantizados de la familia Gemma 4 de Google, empaquetados en el formato `.basalt` y adaptados para su ejecución en GPU AMD mediante Caldera, un port a ROCm/HIP del motor Basalt. El repositorio lo mantiene el usuario yassinsolim y agrupa tres variantes: un modelo denso de 12B en FP8, un MoE de 26B con 4B activos y 128 expertos (top 8) en NVFP4/FP8, y un denso de 31B en NVFP4/FP8.
 
-El objetivo es ofrecer inferencia local en GPUs AMD RDNA 2, RDNA 3, RDNA 3.5 y RDNA 4 bajo ROCm 7.x+, con cada archivo `.basalt` autocontenido (pesos, tokenizador, plantilla de chat y, en la variante MoE, el tower de visión) y un servidor local con API compatible con OpenAI y Anthropic. Es relevante porque cubre un hueco poco atendido: despliegue de modelos de última generación con cuantización FP8/NVFP4 sobre hardware AMD de consumo y profesional, sin depender de CUDA.
+La relevancia de este proyecto es de infraestructura más que de investigación: permite ejecutar modelos Gemma 4 de forma local en GPUs AMD RDNA 2, RDNA 3, RDNA 3.5 y RDNA 4 con ROCm 7.x o superior, algo históricamente limitado frente al ecosistema NVIDIA. Cada archivo `.basalt` es autocontenido e incluye pesos, tokenizador, plantilla de chat y, en los packs de 26B-A4B y 31B, la torre de visión, además de un servidor local con API compatible con OpenAI y Anthropic.
 
-El repositorio ocupa 32,8 GB y no registra descargas ni likes en el momento de la consulta. La licencia declarada es Apache-2.0, heredada de los modelos base.
+El tamaño total del repositorio es de 58,9 GB y la licencia declarada es Apache-2.0, heredada de los modelos base de Google. Los modelos base son `google/gemma-4-12B-it`, `google/gemma-4-26B-A4B-it` y `google/gemma-4-31B-it`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer; variante densa (12B) y variante MoE (26B-A4B, 128 expertos, top 8) |
-| Parametros totales | 12B (pack denso) / 26B (pack MoE) |
-| Parametros activos | 4B en la variante MoE 26B-A4B |
+| Arquitectura | Transformer (variantes densa y MoE, segun el pack) |
+| Parametros totales | 12B (pack 12B), 26B (pack 26B-A4B MoE), 31B (pack 31B denso) |
+| Parametros activos | 4B en el pack 26B-A4B (MoE con 128 expertos, top 8) |
 | Longitud de contexto | No disponible en la informacion proporcionada (el ejemplo de configuracion usa `max-context: 8192`) |
-| Tipos de cuantizacion | FP8 (pack denso 12B); NVFP4 en expertos + FP8 en atencion/MLP (pack MoE 26B-A4B); KV cache en FP8 |
+| Tipos de cuantizacion | FP8 (pack 12B); NVFP4 en expertos/MLP + FP8 en atencion (packs 26B-A4B y 31B); KV cache en FP8 |
 | Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `.basalt` (archivo autocontenido con pesos, tokenizador, plantilla de chat y, en MoE, vision tower) |
+| Formato de pesos | `.basalt` (contenedor propio de Basalt/Caldera; no es safetensors ni GGUF) |
+
+Detalle por archivo del repositorio:
+
+| Archivo | Tamano | Formato | VRAM minima | GPUs soportadas |
+|---|---:|---|---|---|
+| `Gemma-4-12B-it-F8.basalt` | 14,4 GB | FP8 denso (12B) | 16 GB+ | RDNA 2 / 3 / 3.5 / 4 |
+| `Gemma-4-26B-A4B-it-NVFP4-F8.basalt` | 18,4 GB | NVFP4 expertos, FP8 atencion/MLP (MoE 128 expertos, top 8) | 20-24 GB (16 GB con offload de expertos a RAM) | RDNA 2 / 3 / 3.5 / 4 |
+| `Gemma-4-31B-it-NVFP4-F8.basalt` | 26,1 GB | NVFP4 MLP, FP8 atencion (31B denso) | 28-32 GB (24 GB con offload a RAM) | RDNA 2 / 3 / 3.5 / 4 |
 
 ## Arquitectura y entrenamiento
 
-Los modelos subyacentes son Gemma 4 de Google en dos configuraciones: una densa de 12B parametros y una MoE de 26B totales con 4B activos, 128 expertos y enrutamiento top-8. El pack MoE incluye el tower de vision dentro del archivo `.basalt`, lo que indica capacidades multimodales en esa variante. El pack denso se distribuye en FP8; el MoE combina NVFP4 para los expertos con FP8 para atencion y MLP, una mezcla orientada a reducir huella de VRAM manteniendo precision en las capas mas sensibles.
+Los modelos subyacentes son los Gemma 4 de Google, en versiones instruction-tuned (`-it`). El repositorio no entrena modelos nuevos: cuantiza y reempaqueta los pesos originales. La variante 26B-A4B emplea una arquitectura de mezcla de expertos con 128 expertos y activación top-8, lo que reduce los parámetros activos a 4B por token; las variantes 12B y 31B son densas.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, composicion del dataset, ni si hubo RLHF, DPO u otras tecnicas de alineacion, ya que la model card del repositorio se centra exclusivamente en el empaquetado y despliegue. Tampoco se detallan innovaciones tecnicas especificas de la arquitectura Gemma 4 mas alla de la configuracion MoE y las capacidades multimodales inferidas del tower de vision.
+La innovación técnica del proyecto está en el formato y el runtime, no en el entrenamiento. El formato `.basalt` empaqueta pesos, tokenizador, plantilla de chat y torre de visión en un único archivo, y Caldera lo ejecuta sobre ROCm/HIP en GPUs AMD. La cuantización combina NVFP4 (formato de 4 bits de NVIDIA) en expertos o MLP con FP8 en las capas de atención, y soporta KV cache en FP8. No se dispone de información sobre datos de entrenamiento, número de tokens, composición del dataset ni si hubo RLHF o DPO en los modelos base.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno mediante plantilla de chat incluida en el pack.
-- Razonamiento y matematicas: capacidades heredadas de los modelos base Gemma 4 (no cuantificadas en la informacion disponible).
-- Generacion de codigo: heredada del modelo base, sin datos especificos en el repositorio.
-- Vision: el pack MoE 26B-A4B incluye el tower de vision; el pack denso 12B no lo menciona.
-- Servidor local con API compatible con OpenAI (`/v1/chat/completions`) y Anthropic, lo que facilita integracion con clientes y frameworks existentes.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Modo thinking: no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento en las tres variantes (modelos instruction-tuned).
+- Capacidad multimodal (visión) en los packs 26B-A4B y 31B, que incluyen la torre de visión en el archivo `.basalt`.
+- Servidor local con API compatible con OpenAI (`/v1/chat/completions`) y con Anthropic.
+- Soporte de plantilla de chat integrada en el pack.
+- Ejecución en GPUs AMD RDNA 2, RDNA 3, RDNA 3.5 y RDNA 4 con ROCm 7.x+.
+- Offload de expertos o de capas a RAM para reducir el requisito de VRAM en los packs 26B-A4B y 31B.
+- No se documenta en la información disponible soporte de tool calling, function calling, modo thinking, audio ni agentes multi-paso.
 
 ## Casos de uso
 
-- Inferencia local en estaciones de trabajo AMD: el pack denso FP8 de 12B requiere 16 GB+ de VRAM y funciona en GPUs RDNA 2/3/3.5/4, lo que permite desplegar un modelo de chat de ultima generacion en tarjetas como RX 7900 XTX o Radeon PRO sin depender de CUDA.
-- Asistentes conversacionales self-hosted: el servidor integrado expone una API compatible con OpenAI, de modo que aplicaciones existentes pueden apuntar a `http://127.0.0.1:8080/v1/chat/completions` sin cambios de codigo.
-- Procesamiento multimodal en GPU AMD: el pack MoE 26B-A4B incluye el tower de vision y puede ejecutarse con 20-24 GB de VRAM, o con 16 GB si se activa el offload de expertos a RAM, habilitando tareas de imagen+texto en hardware RDNA de gama alta.
-- Prototipado e investigacion en ROCm: el repositorio y el binario `basalt-bench` permiten medir throughput y latencia en GPUs AMD, util para evaluar el rendimiento de cuantizaciones NVFP4/FP8 en arquitecturas RDNA.
-- Despliegue en entornos con requisitos de soberania de datos: al ejecutarse completamente en local con un unico archivo autocontenido, encaja en escenarios donde no se permite enviar datos a APIs externas.
-- Evaluacion comparativa de cuantizaciones: disponer de dos packs (denso FP8 y MoE NVFP4+FP8) permite comparar calidad y velocidad entre configuraciones sobre el mismo runtime Caldera.
-- Integracion en pipelines de CI/CD o herramientas internas: la API local compatible con OpenAI y Anthropic simplifica conectar el modelo a frameworks de agentes o scripts de automatizacion ya existentes.
+- Inferencia local en estaciones de trabajo AMD: el pack 12B en FP8 (14,4 GB) cabe en GPUs RDNA con 16 GB o más y permite desplegar un asistente conversacional sin depender de CUDA ni de servicios en la nube.
+- Servidor compatible con OpenAI en red interna: Caldera expone `/v1/chat/completions` en el puerto configurado (8080 en el ejemplo), de modo que aplicaciones existentes que hablan con la API de OpenAI pueden apuntar al endpoint local cambiando la URL base.
+- Despliegue del MoE 26B-A4B en GPUs de 20-24 GB: al activar solo 4B parámetros por token, ofrece mayor capacidad que el 12B con un coste de cómputo por token menor que un denso equivalente, adecuado para cargas de razonamiento y generación de texto en una sola GPU AMD.
+- Procesamiento de documentos con visión: los packs 26B-A4B y 31B incluyen la torre de visión, lo que permite tareas de descripción de imágenes o extracción de información de capturas y documentos escaneados en local.
+- Evaluación y benchmarking de hardware AMD: el binario `basalt-bench` permite medir rendimiento del modelo sobre una GPU RDNA concreta antes de decidir el despliegue en producción.
+- Reducción de VRAM mediante offload: en GPUs de 16 GB el pack 26B-A4B y en GPUs de 24 GB el pack 31B pueden ejecutarse descargando expertos o capas a RAM, útil para prototipado en equipos con VRAM limitada.
+- Integración en pipelines de desarrollo con API Anthropic: el servidor es compatible también con el formato de Anthropic, lo que facilita conectar herramientas que ya usan esa interfaz.
 
 ## Benchmarks y rendimiento
 
@@ -55,42 +61,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 16 GB+ para el pack denso `Gemma-4-12B-it-F8.basalt` (14,4 GB en disco); 20-24 GB para el pack MoE `Gemma-4-26B-A4B-it-NVFP4-F8.basalt` (18,4 GB en disco), o 16 GB con offload de expertos a RAM.
-- GPUs soportadas: AMD RDNA 2, RDNA 3, RDNA 3.5 y RDNA 4 bajo ROCm 7.x o superior. No se menciona soporte para GPUs NVIDIA ni Apple Silicon.
-- Cabe en GPU de consumo: si, en tarjetas AMD RDNA de gama alta con 16 GB o mas de VRAM (por ejemplo, RX 7900 XTX para el pack denso; el MoE requiere 20-24 GB o el modo offload).
-- Opciones de despliegue: Caldera (`basalt serve` con configuracion JSON) y `basalt-bench` para benchmarking. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada; el repositorio incluye `basalt-bench` para medirlos.
-- Compilacion: CMake con Ninja, `-DCMAKE_BUILD_TYPE=Release -DBASALT_MODELS=all`.
+- VRAM mínima: 16 GB para el pack 12B FP8; 20-24 GB para el 26B-A4B (16 GB con offload de expertos a RAM); 28-32 GB para el 31B (24 GB con offload a RAM).
+- GPUs objetivo: AMD RDNA 2, RDNA 3, RDNA 3.5 y RDNA 4 con ROCm 7.x o superior. No se mencionan GPUs NVIDIA (A100, H100, RTX 4090) porque el runtime Caldera es exclusivo de ROCm/HIP.
+- Caben en GPU de consumo AMD de gama alta con 16 GB o más para el pack 12B; los packs mayores requieren 20 GB o más o bien offload a RAM.
+- Despliegue: compilación de Caldera con CMake y Ninja (`-DBASALT_MODELS=all`), descarga con `hf download` y arranque con `./build/bin/basalt serve --config basalt_config.json`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el repositorio incluye `basalt-bench` para medirlos, pero no publica cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / runtime | Notas |
+| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Gemma-4-Caldera (12B F8) | 12B denso | No disponible | Apache-2.0 | `.basalt` / Caldera (ROCm) | Cuantizado FP8, orientado a AMD RDNA |
-| Gemma-4-Caldera (26B-A4B) | 26B totales, 4B activos | No disponible | Apache-2.0 | `.basalt` / Caldera (ROCm) | MoE NVFP4+FP8, incluye vision tower |
-| jesdga/Gemma-4-Basalt | Mismos modelos base | No disponible | Apache-2.0 | `.basalt` / Basalt | Version original del formato, orientada a CUDA |
-| google/gemma-4-12B-it | 12B denso | No disponible | Apache-2.0 | Pesos originales | Modelo base sin cuantizar de Google |
-| google/gemma-4-26B-A4B-it | 26B totales, 4B activos | No disponible | Apache-2.0 | Pesos originales | Modelo base MoE de Google |
+| Gemma-4-Caldera (12B) | 12B denso | No disponible | `.basalt` / Caldera (ROCm) | Apache-2.0 | Hugging Face, 99 descargas |
+| Gemma-4-Caldera (26B-A4B) | 26B totales, 4B activos (MoE) | No disponible | `.basalt` / Caldera (ROCm) | Apache-2.0 | Hugging Face, 99 descargas |
+| Gemma-4-Caldera (31B) | 31B denso | No disponible | `.basalt` / Caldera (ROCm) | Apache-2.0 | Hugging Face, 99 descargas |
+| `google/gemma-4-12B-it` (base) | 12B denso | No disponible | Pesos originales de Google | Apache-2.0 | Hugging Face |
+| `jesdga/Gemma-4-Basalt` | No disponible | No disponible | `.basalt` / Basalt | No disponible | Hugging Face |
 
-La comparativa se limita a los modelos citados en la informacion disponible; no hay datos de rendimiento que permitan comparar calidad entre ellos.
+La diferencia principal frente a los modelos base de Google es el formato y el runtime: Caldera y Basalt empaquetan y cuantizan para GPUs AMD, mientras que los pesos originales no están adaptados a ROCm. Frente a `jesdga/Gemma-4-Basalt`, la aportación de este repositorio es el port a ROCm/HIP y el soporte de RDNA 2 a RDNA 4.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la informacion proporcionada; al derivar de Gemma 4, hereda los sesgos de los modelos base, no documentados aqui.
-- Riesgo de alucinacion: no cuantificado en el repositorio; aplica el riesgo habitual de los LLM y puede verse afectado por la cuantizacion FP8/NVFP4.
-- Limitaciones de contexto o idioma: la longitud de contexto no se especifica; el ejemplo de configuracion usa 8192 tokens, pero no confirma el maximo real. Los idiomas soportados no estan documentados.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero conviene verificar las condiciones de los modelos base de Google y del formato Basalt original.
-- Dependencia de hardware: solo funciona en GPUs AMD RDNA 2/3/3.5/4 con ROCm 7.x+; no hay soporte documentado para NVIDIA, CPU ni Apple Silicon.
-- Runtime poco extendido: Caldera y el formato `.basalt` son proyectos de autor individual, con ecosistema limitado en comparacion con GGUF, vLLM o llama.cpp.
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta; no hay evidencia publica de validacion por terceros.
-- El pack MoE con 16 GB de VRAM requiere offload de expertos a RAM, lo que previsiblemente reduce el throughput; no se aportan cifras.
-- No se documentan capacidades de tool calling, agentes ni modo thinking; no asumirlas en produccion sin verificacion.
+- El formato `.basalt` no es estándar: no se puede cargar con transformers, vLLM, llama.cpp ni Ollama; requiere compilar Caldera.
+- El runtime está restringido a GPUs AMD con ROCm 7.x o superior; no hay soporte documentado para CUDA.
+- No se dispone de información sobre idiomas soportados, benchmarks ni datos de entrenamiento de los modelos base.
+- La cuantización NVFP4/FP8 puede degradar la calidad respecto a los pesos originales en precisión completa; no se publican evaluaciones de la pérdida de calidad.
+- El offload a RAM reduce el requisito de VRAM pero aumenta la latencia; no se documentan cifras de rendimiento.
+- El repositorio tiene 99 descargas y 0 likes, por lo que la validación comunitaria es escasa.
+- Aunque la licencia declarada es Apache-2.0, conviene verificar las condiciones de uso de los modelos base Gemma 4 de Google antes de un despliegue comercial.
+- Riesgo de alucinación y sesgos: no se documentan análisis específicos para estas variantes cuantizadas.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/yassinsolim/Gemma-4-Caldera
 - Caldera (port ROCm/HIP): https://github.com/yassinsolim/caldera
-- Basalt (formato original): https://github.com/jesdga95/basalt
-- jesdga/Gemma-4-Basalt: https://huggingface.co/jesdga/Gemma-4-Basalt
-- Modelo base denso: https://huggingface.co/google/gemma-4-12B-it
-- Modelo base MoE: https://huggingface.co/google/gemma-4-26B-A4B-it
+- Basalt (formato y cuantizaciones): https://github.com/jesdga95/basalt
+- Gemma-4-Basalt en Hugging Face: https://huggingface.co/jesdga/Gemma-4-Basalt
+- Modelo base: https://huggingface.co/google/gemma-4-12B-it
+- Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
+- Modelo base: https://huggingface.co/google/gemma-4-31B-it

@@ -2,89 +2,86 @@
 
 ## Resumen
 
-Stanza-gd es el paquete de modelos lingüísticos de Stanza para gaélico escocés (código ISO `gd`), desarrollado por el Stanford NLP Group. Stanza es una colección de herramientas para el análisis lingüístico de texto crudo que cubre desde la tokenización hasta el análisis sintáctico y el reconocimiento de entidades, ofreciendo modelos de última generación para multitud de idiomas. Este repositorio concreto contiene los modelos entrenados específicamente para el gaélico escocés en la versión 1.16.0 del proyecto.
+Stanza-gd es el paquete de modelos de análisis lingüístico de Stanza para gaélico escocés (código ISO 639-1 `gd`), desarrollado por el Stanford NLP Group. Stanza es una colección de herramientas de procesamiento del lenguaje natural que cubre desde la tokenización hasta el análisis sintáctico y el reconocimiento de entidades nombradas, con modelos entrenados específicamente para cada idioma. En este caso, el repositorio contiene el conjunto de modelos neuronales necesarios para procesar texto en gaélico escocés.
 
-El modelo se publica bajo la etiqueta `token-classification` en Hugging Face y se integra en la librería Stanza, que gestiona internamente la carga y ejecución de los distintos componentes del pipeline (segmentación de frases, tokenización, lematización, etiquetado POS, análisis de dependencias y NER). No se trata de un modelo generativo de lenguaje, sino de un conjunto de modelos discriminativos especializados en tareas de etiquetado y análisis estructural.
+El repositorio se publica bajo la etiqueta `token-classification` en el pipeline de Hugging Face, pero en la práctica agrupa los componentes de la pipeline completa de Stanza para `gd`: tokenización, etiquetado de partes de la oración, lematización, análisis de dependencias y reconocimiento de entidades. La versión etiquetada es la 1.16.0 y el repositorio ocupa 3,2 GB, lo que refleja el conjunto completo de pesos y recursos lingüísticos empaquetados.
 
-Su relevancia radica en que el gaélico escocés es un idioma de bajos recursos, y disponer de un pipeline de análisis lingüístico completo y gratuito (licencia Apache 2.0) facilita la investigación, la docencia y el desarrollo de aplicaciones de procesamiento del lenguaje para esta lengua. El repositorio ocupa 2,9 GB, lo que refleja el conjunto de pesos de los distintos componentes del pipeline.
+Es relevante para desarrolladores e investigadores que necesitan procesar gaélico escocés, un idioma de bajos recursos con pocas alternativas de código abierto con licencia permisiva (Apache 2.0). Stanza ofrece una pipeline unificada y mantenida activamente (última actualización en diciembre de 2026) que evita tener que ensamblar herramientas dispares para un idioma minoritario.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Modelos discriminativos tipo BiLSTM/transformer por componente (tokenización, POS, dependencias, NER) dentro del pipeline Stanza; arquitectura exacta no disponible en la información proporcionada |
-| Parámetros totales | No disponible |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible |
+| Arquitectura | Redes neuronales de Stanza (tokenización, etiquetado y parsing basados en modelos neuronales; detalles concretos de capas no disponibles en la información proporcionada) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | Gaélico escocés (`gd`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Pesos propios de Stanza (cargados vía librería `stanza`); no se indica safetensors ni GGUF |
+| Formato de pesos | Pesos de Stanza (repositorio de 3,2 GB; formatos concretos de fichero no disponibles) |
 
 ## Arquitectura y entrenamiento
 
-Stanza es un toolkit de análisis lingüístico que encadena varios modelos neuronales: segmentación de frases, tokenización, lematización, etiquetado de partes de la oración (POS), análisis morfológico, análisis de dependencias y reconocimiento de entidades nombradas. Cada componente se entrena de forma supervisada sobre corpus anotados del idioma correspondiente. La información proporcionada no detalla la arquitectura interna exacta de cada componente para este paquete concreto, ni el número de tokens de entrenamiento, la composición del corpus ni si se aplicaron técnicas de RLHF o DPO (poco habituales en tareas de etiquetado estructurado).
+Stanza emplea modelos neuronales para cada etapa de la pipeline lingüística: tokenización, etiquetado morfosintáctico (POS), lematización, análisis de dependencias y reconocimiento de entidades nombradas. La información proporcionada no detalla la arquitectura interna concreta (tipo de red, número de capas, dimensiones de embeddings) ni los datos de entrenamiento (corpus, número de tokens, composición del dataset) para el modelo de gaélico escocés.
 
-La versión del modelo es la 1.16.0, etiquetada como `v1.16.0` en el repositorio. El paquete se generó automáticamente mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`, lo que indica un proceso de publicación reproducible y estandarizado para todos los idiomas soportados por Stanza.
+El repositorio se genera automáticamente mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`, y la versión del modelo corresponde a la etiqueta v1.16.0. No se documenta en la información disponible si hubo ajuste fino con RLHF, DPO u otras técnicas de alineación, ni innovaciones técnicas específicas para este idioma.
 
 ## Capacidades
 
-- Tokenización y segmentación de frases en gaélico escocés.
-- Lematización de tokens.
+- Tokenización de texto en gaélico escocés.
 - Etiquetado de partes de la oración (POS tagging) y rasgos morfológicos.
-- Análisis de dependencias sintácticas.
+- Lematización.
+- Análisis sintáctico de dependencias (dependency parsing).
 - Reconocimiento de entidades nombradas (NER).
-- Procesamiento de texto crudo de extremo a extremo mediante el pipeline de Stanza.
-- Integración con la librería `stanza` y su API de Python.
-- No es un modelo generativo: no produce texto libre ni mantiene conversaciones.
-- No se documenta soporte de tool calling, agentes ni modo de razonamiento.
+- Procesamiento de texto en un único idioma: gaélico escocés (`gd`).
+- Integración con la librería Stanza y su pipeline estándar.
+- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling ni agentes, ya que se trata de un modelo de análisis lingüístico y no de un modelo generativo.
 
 ## Casos de uso
 
-- Análisis lingüístico de corpus en gaélico escocés: investigadores pueden procesar textos históricos o literarios para obtener anotaciones POS, lemas y dependencias sintácticas, aprovechando que Stanza ofrece un pipeline completo y reproducible.
-- Construcción de treebanks y recursos anotados: el modelo facilita el preanotado automático de corpus que luego se revisan manualmente, acelerando la creación de recursos para una lengua de bajos recursos.
-- Enseñanza y aprendizaje del gaélico: aplicaciones didácticas pueden usar el etiquetado morfosintáctico para mostrar la estructura gramatical de frases a estudiantes.
-- Búsqueda y recuperación de información en gaélico: la lematización y el etiquetado permiten normalizar términos y mejorar la indexación en motores de búsqueda especializados en esta lengua.
-- Extracción de entidades en documentos: el componente NER permite identificar nombres propios, lugares y organizaciones en textos administrativos o periodísticos en gaélico.
-- Investigación en lingüística computacional comparada: al formar parte del ecosistema Stanza, permite comparar fenómenos sintácticos del gaélico con otros idiomas usando la misma interfaz y formato de anotación.
-- Digitalización y preservación de patrimonio documental: procesamiento automático de archivos en gaélico para su catalogación y análisis.
+- Análisis morfosintáctico de corpus en gaélico escocés: investigadores pueden procesar colecciones de textos históricos o contemporáneos para obtener etiquetas POS y lemas, facilitando estudios lingüísticos y lexicográficos.
+- Construcción de diccionarios y recursos léxicos: la lematización y el etiquetado permiten extraer formas base y categorías gramaticales de manera automatizada a partir de textos digitalizados.
+- Extracción de entidades en documentos gaélicos: el componente NER permite identificar nombres propios, organizaciones y lugares en textos administrativos, literarios o periodísticos.
+- Preprocesamiento para pipelines de NLP en idiomas minoritarios: sirve como primera etapa para tareas posteriores (clasificación de texto, búsqueda semántica) sobre corpus en gaélico escocés.
+- Análisis sintáctico para estudios de sintaxis comparativa: el parsing de dependencias permite obtener árboles sintácticos que se pueden comparar con los de otros idiomas celtas.
+- Digitalización y catalogación de archivos: instituciones culturales pueden usar la pipeline para anotar automáticamente documentos en gaélico escocés y hacerlos más accesibles mediante búsqueda estructurada.
+- Investigación en lingüística de bajos recursos: el modelo sirve como referencia y línea base para experimentos de transferencia entre idiomas celtas o de evaluación de técnicas de NLP en idiomas con pocos datos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El repositorio ocupa 2,9 GB, correspondiente al conjunto de pesos de los componentes del pipeline para gaélico escocés.
-- Al no ser un modelo generativo de gran tamaño, la inferencia es ligera en comparación con LLM; los componentes individuales caben holgadamente en GPU de consumo, aunque no se dispone de cifras exactas de VRAM.
-- GPU recomendadas: no disponible en la información proporcionada; por el tipo de tareas (BiLSTM/transformer pequeños), una GPU consumer moderna (por ejemplo, RTX 3060 o superior) debería ser suficiente, si bien no se confirma.
-- Cabe en GPU de consumo: probablemente sí, pero no se dispone de confirmación explícita.
-- Opciones de despliegue: librería `stanza` (Python); no se documenta soporte nativo para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo generativo.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; el repositorio completo ocupa 3,2 GB, por lo que el espacio en disco necesario es de al menos ese tamaño.
+- GPU recomendadas: no disponible. Al tratarse de modelos neuronales de análisis lingüístico de tamaño moderado, es probable que funcionen en GPU de consumo, pero no se especifica en la información disponible.
+- Cabe en GPU de consumo: no confirmado en la información disponible.
+- Opciones de despliegue: librería Stanza (Python). No se documentan opciones como vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelos de análisis.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Idioma | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| stanfordnlp/stanza-gd | Gaélico escocés | Pipeline lingüístico completo (tokenización, POS, dependencias, NER) | Apache 2.0 | Hugging Face / Stanza |
-| spaCy (modelos para lenguas de bajos recursos) | Variable | Pipeline lingüístico (POS, dependencias, NER) | MIT (librería); modelos con licencias variables | Disponible, cobertura limitada para `gd` |
-| UDPipe (modelos Universal Dependencies) | Multilingüe, incluido `gd` | Tokenización, POS, dependencias | Modelos con licencias variables | Disponible vía LINDAT |
+| stanfordnlp/stanza-gd | Gaélico escocés (`gd`) | Pipeline lingüística completa (tokenización, POS, lematización, parsing, NER) | Apache 2.0 | Hugging Face (stanza) |
+| Otros modelos de Stanza para idiomas celtas (p. ej. `stanza-ga`, `stanza-cy`) | Irlandés, galés | Pipeline lingüística completa | Apache 2.0 | Hugging Face (stanza) |
+| Modelos de spaCy para idiomas minoritarios | Variable | Pipeline lingüística parcial | MIT (código) / variable (pesos) | GitHub / Hugging Face |
 
-No se dispone de datos de rendimiento comparativo en la información proporcionada.
+No se dispone de datos de rendimiento comparativo en la información proporcionada. La principal diferencia de Stanza frente a alternativas es la cobertura de la pipeline completa en un solo paquete y su licencia Apache 2.0 permisiva.
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado exclusivamente para gaélico escocés; su uso con otros idiomas producirá resultados incorrectos.
-- Al ser un modelo de etiquetado y no generativo, no puede emplearse para generación de texto, diálogo ni razonamiento libre.
-- La calidad depende del dominio y del registro del texto de entrada; los corpus de entrenamiento para lenguas de bajos recursos suelen ser limitados, lo que puede reducir la precisión en dominios especializados.
-- Posibles sesgos derivados de la composición del corpus de entrenamiento (no documentada en la información disponible).
-- Riesgo de errores en la anotación (falsos positivos en NER, lematizaciones incorrectas), especialmente en texto con ortografía no estándar o variantes dialectales.
-- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones de los corpus de entrenamiento subyacentes, no detalladas.
-- No se documentan limitaciones de longitud de contexto ni de rendimiento en producción.
+- Sesgos conocidos: no disponibles en la información proporcionada; al entrenarse sobre corpus limitados de gaélico escocés, es probable que refleje los sesgos de dichas fuentes.
+- Riesgo de alucinación: no aplica en el mismo sentido que en modelos generativos, pero el etiquetado y el parsing pueden producir errores en textos con ortografía no estándar, dialectos o vocabulario fuera de dominio.
+- Limitaciones de contexto o idioma: el modelo solo cubre gaélico escocés (`gd`); no procesa otros idiomas ni variantes dialectales no representadas en el entrenamiento.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución; no se documentan restricciones adicionales.
+- Caveats para producción: el repositorio pesa 3,2 GB, lo que implica requisitos de almacenamiento y tiempo de carga considerables; la información sobre latencia y throughput no está disponible, por lo que conviene medirla en el entorno de despliegue concreto.
+- La model card indica que el repositorio se genera automáticamente; la documentación específica del modelo para `gd` es mínima.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/stanfordnlp/stanza-gd
-- Sitio web de Stanza: https://stanfordnlp.github.io/stanza
+- Hugging Face: https://huggingface.co/stanfordnlp/stanza-gd
+- Web de Stanza: https://stanfordnlp.github.io/stanza
 - Repositorio GitHub de Stanza: https://github.com/stanfordnlp/stanza
 - Repositorio de modelos de Hugging Face de Stanza: https://github.com/stanfordnlp/huggingface-models

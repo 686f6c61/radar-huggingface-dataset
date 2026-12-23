@@ -2,90 +2,87 @@
 
 ## Resumen
 
-Kiel-2-Image es un LoRA de ajuste fino sobre Stable Diffusion XL (SDXL) Base 1.0, desarrollado por KielTech (publicado bajo el usuario kiel2 en Hugging Face). Su objetivo es generar y modificar retratos futuristas de alta fidelidad, personajes de ciencia ficcion y arte conceptual, tanto en flujos de texto a imagen como de imagen a imagen, con texturas nitidas y un acabado realista.
+Kiel-2-Image es un LoRA de ajuste fino sobre Stable Diffusion XL (SDXL) Base 1.0, desarrollado por KielTech, orientado a la generacion y modificacion de retratos futuristas, personajes de ciencia ficcion y arte conceptual con alto nivel de detalle. Se distribuye como adaptador LoRA en precision de 16 bits (`pytorch_lora_weights.safetensors`) y como variantes GGUF cuantizadas (`model_q4_0.gguf`, `model_f16.gguf`) para su uso en interfaces locales.
 
-El modelo no es una red generativa completa, sino un adaptador LoRA que se carga sobre el pipeline de SDXL. Se distribuye en dos formatos: pesos LoRA de 16 bits en safetensors (`pytorch_lora_weights.safetensors`) y variantes GGUF cuantizadas (`model_q4_0.gguf` en 4 bits y `model_f16.gguf` en 16 bits). La resolucion nativa de trabajo es 1024 x 1024 pixeles y el idioma de los prompts es el ingles.
+El modelo no es un modelo de lenguaje ni un modelo fundacional propio: es un adaptador que se carga sobre el pipeline `StableDiffusionXLPipeline` o `StableDiffusionXLImg2ImgPipeline` de la libreria `diffusers`, o bien sobre ComfyUI y WebUI Forge. Resuelve la generacion de imagenes con una estetica concreta de marca ("kiel-branded") en flujos text-to-image e image-to-image a resolucion nativa SDXL de 1024 x 1024.
 
-Su relevancia practica reside en que permite obtener un estilo visual muy especifico (estetica sci-fi y retrato futurista) reutilizando la infraestructura ya establecida de SDXL, con la opcion de reducir huella de VRAM mediante la cuantizacion Q4_0 y de integrarse en interfaces locales como ComfyUI o WebUI Forge.
+Su relevancia actual es acotada y de nicho: el repositorio acumula 1923 descargas y 0 likes, el tamaño del repo es de 34.3 GB y la licencia es CreativeML OpenRAIL-M, con las restricciones de uso asociadas a la licencia base de SDXL.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre Stable Diffusion XL Base 1.0 (difusion latente, U-Net + doble codificador de texto) |
-| Parametros totales | No disponible (el recuento de parametros del repo no esta verificado; no se infiere tamano a partir de el) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (modelo de difusion; no procesa contexto textual autoregresivo) |
-| Tipos de cuantizacion | Q4_0 (4 bits) y F16 (16 bits) en formato GGUF; pesos LoRA en 16 bits (safetensors) |
-| Idiomas soportados | Ingles (segun la model card) |
-| Licencia | CreativeML OpenRAIL-M |
-| Formato de pesos | safetensors (LoRA), GGUF (q4_0 y f16) |
-| Modelo base | stabilityai/stable-diffusion-xl-base-1.0 |
-| Resolucion nativa | 1024 x 1024 pixeles |
-| Tamano del repositorio | 34,3 GB |
-| Libreria | diffusers |
-| Pipeline | text-to-image (soporta tambien image-to-image) |
+| Arquitectura | LoRA sobre Stable Diffusion XL Base 1.0 (UNet + text encoders CLIP, difusion latente) |
+| Parametros totales | no disponible (el recuento de parametros del Hub no esta verificado y no debe inferirse el tamaño de los pesos a partir de el) |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no aplica (modelo de difusion para imagenes; no hay ventana de contexto de texto) |
+| Tipos de cuantizacion | Q4_0 (4 bits) y F16 (16 bits) en formato GGUF; pesos LoRA en safetensors de 16 bits |
+| Idiomas soportados | ingles (segun la model card) |
+| Licencia | creativeml-openrail-m (CreativeML OpenRAIL-M) |
+| Formato de pesos | safetensors (LoRA), GGUF (`model_q4_0.gguf`, `model_f16.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-Kiel-2-Image se construye como un adaptador LoRA ajustado sobre Stable Diffusion XL Base 1.0. SDXL es un modelo de difusion latente compuesto por un U-Net como denoiser y dos codificadores de texto (CLIP ViT-L y OpenCLIP ViT-bigG) que condicionan la generacion. El LoRA introduce matrices de bajo rango en capas seleccionadas del U-Net y de los codificadores, de modo que el modelo base permanece congelado y solo se entrena una fraccion pequena de parametros.
+Kiel-2-Image es un adaptador LoRA entrenado sobre `stabilityai/stable-diffusion-xl-base-1.0`, un modelo de difusion latente con arquitectura UNet y doble codificador de texto (CLIP ViT-L y OpenCLIP ViT-bigG) que genera imagenes a resolucion nativa de 1024 x 1024. El adaptador modifica los pesos del modelo base para especializarlo en retratos futuristas, personajes sci-fi y arte conceptual con texturas nitidas.
 
-La model card no detalla el numero de tokens de imagen, la composicion del dataset de entrenamiento, ni si se emplearon tecnicas de ajuste adicionales como DPO o RLHF (no aplicables de forma estandar en difusion). Tampoco se documenta el rango del LoRA ni las capas concretas adaptadas. La innovacion practica del proyecto es la publicacion de variantes GGUF cuantizadas a 4 bits junto con los pesos LoRA de 16 bits, lo que permite ejecutar el adaptador en entornos con VRAM limitada manteniendo el modelo base en el pipeline de diffusers o en interfaces locales.
+No se dispone de informacion sobre el dataset de entrenamiento, el numero de imagenes utilizadas, el numero de pasos de entrenamiento, el rango del LoRA ni si se aplicaron tecnicas de regularizacion o ajuste de hiperparametros. Tampoco se documenta ningun metodo de alineacion (RLHF, DPO u otros), algo que no aplica a un modelo de difusion. La unica innovacion tecnica documentada es la disponibilidad de variantes GGUF cuantizadas a Q4_0 para reducir el consumo de VRAM manteniendo la calidad de generacion, junto a la version de 16 bits para maxima fidelidad.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de texto (text-to-image) con prompts en ingles.
-- Edicion y transformacion de imagenes existentes (image-to-image) con control de fuerza de denoising (rango recomendado 0,45-0,6).
-- Especializacion en retratos futuristas, personajes sci-fi y arte conceptual con texturas detalladas.
-- Resolucion nativa de 1024 x 1024 pixeles.
-- Compatibilidad con prompts negativos para filtrar artefactos (por ejemplo, "blurry, distorted, low quality, low resolution").
-- Carga como adaptador LoRA sobre el pipeline SDXL de diffusers, sin necesidad de reentrenar el modelo base.
-- Ejecucion en interfaces locales como ComfyUI y WebUI Forge mediante los archivos GGUF o los pesos LoRA.
-- No dispone de soporte de tool calling, agentes, razonamiento multi-paso, vision de entrada ni modo de pensamiento: es un modelo exclusivamente generativo de imagen.
+- Generacion de imagenes text-to-image a partir de prompts en ingles, con resolucion nativa de 1024 x 1024.
+- Modificacion de imagenes image-to-image con control de fuerza (strength recomendado entre 0.45 y 0.6) para alterar detalles preservando la composicion.
+- Especializacion estetica en retratos futuristas, personajes de ciencia ficcion, armaduras detalladas y arte conceptual.
+- Soporte de prompt negativo para eliminar artefactos (blur, distorsion, baja calidad, baja resolucion).
+- Compatible con los samplers DPM++ 2M Karras, DPM++ SDE Karras y Euler a, con 25 a 35 pasos y CFG entre 5.0 y 8.0.
+- Integracion con `diffusers` (`StableDiffusionXLPipeline` y `StableDiffusionXLImg2ImgPipeline`), ComfyUI y WebUI Forge.
+- No dispone de soporte de tool calling, agentes, razonamiento multi-paso, vision de entrada ni audio: es un modelo puramente generativo de imagenes.
 
 ## Casos de uso
 
-- Generacion de retratos conceptuales para videojuegos y ciencia ficcion: el LoRA produce personajes con armaduras y detalles ciberneticos a 1024 x 1024, adecuado para fichas de personaje y arte de produccion temprana.
-- Edicion de arte conceptual existente: con image-to-image y una fuerza de 0,45-0,6 se pueden anadir o modificar detalles (implantes, iluminacion, texturas) preservando la composicion original.
-- Creacion de material promocional con estetica futurista: banners, portadas y key art para proyectos de tematica sci-fi, aprovechando el estilo consistente del LoRA.
-- Prototipado rapido de direccion artistica: generar variaciones de un mismo personaje con distintos prompts y parametros de CFG (5,0-8,0) para explorar opciones antes de encargar arte final.
-- Integracion en flujos de trabajo locales con ComfyUI o WebUI Forge: los archivos GGUF (q4_0 o f16) permiten montar nodos de generacion y edicion sin depender de servicios en la nube.
-- Generacion de assets para prototipos de interfaces y presentaciones: ilustraciones de ambientacion futurista para mockups y demos, con la ventaja de que el modelo se ejecuta en hardware de consumo si se usa la cuantizacion Q4_0.
-- Experimentacion en investigacion sobre adaptadores LoRA en difusion: el repositorio sirve como ejemplo de publicacion conjunta de pesos LoRA y variantes GGUF sobre SDXL.
+- Ilustracion de personajes para videojuegos y narrativa: el LoRA genera retratos de guerreros futuristas y personajes sci-fi a 1024 x 1024 con texturas detalladas, adecuado para bocetos conceptuales y arte de produccion temprana.
+- Arte conceptual de ciencia ficcion: con prompts en ingles y CFG de 7.5, el modelo produce imagenes de armaduras, implantes ciberneticos y entornos futuristicos que sirven como referencia visual para equipos de diseno.
+- Iteracion sobre imagenes existentes: el flujo image-to-image con strength de 0.5 permite anadir detalles (por ejemplo, implantes neon) a una imagen base sin perder la composicion original.
+- Generacion local en equipos con VRAM limitada: la variante GGUF Q4_0 reduce el consumo de memoria y permite ejecutar el flujo en ComfyUI o WebUI Forge en GPU de consumo.
+- Creacion de material de marca con estetica consistente: la etiqueta "kiel-branded" indica un estilo propio, util para mantener coherencia visual en una serie de piezas.
+- Prototipado rapido de portadas y banners: con 25 a 35 pasos y resolucion nativa SDXL se obtienen imagenes listas para revision en pocos segundos por imagen en GPU moderna.
+- Automatizacion de variaciones de diseno: combinando el pipeline de `diffusers` con scripts, se pueden generar lotes de variaciones de un mismo prompt para seleccion posterior.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas cuantitativas como FID, CLIP score ni comparaciones numericas con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas cuantitativas (FID, CLIP score, evaluaciones humanas ni comparativas con otros LoRA de SDXL).
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma exacta en la informacion proporcionada. Como referencia general de SDXL, el pipeline completo en fp16 suele requerir del orden de 8-10 GB de VRAM, y la variante GGUF Q4_0 reduce la huella del adaptador, aunque el modelo base SDXL sigue cargado en memoria.
-- GPU recomendadas: no especificadas por el autor. SDXL en fp16 es viable en GPU consumer de gama alta (por ejemplo, RTX 3090 o RTX 4090) y en GPU de datacenter (A100, H100) para mayor throughput.
-- Cabe en GPU consumer: si, con SDXL en fp16 y tecnicas de ahorro de memoria como `enable_attention_slicing()` o `enable_model_cpu_offload()`, que la propia model card utiliza en sus ejemplos.
-- Opciones de despliegue: diffusers (`StableDiffusionXLPipeline` y `StableDiffusionXLImg2ImgPipeline`), ComfyUI, WebUI Forge. No se mencionan vLLM, llama.cpp ni TGI, que no aplican a modelos de difusion.
-- Latencia y throughput: no disponibles en la informacion proporcionada. La model card recomienda 25-35 pasos de muestreo con samplers DPM++ 2M Karras, DPM++ SDE Karras o Euler a.
+- VRAM estimada para inferencia: no disponible de forma explicita. El modelo base SDXL en fp16 requiere del orden de 8-10 GB de VRAM para generacion a 1024 x 1024; la variante GGUF Q4_0 reduce ese requisito, pero no se publican cifras concretas.
+- GPU recomendadas: no se especifican en la model card. Por el pipeline utilizado (SDXL en fp16 con `enable_attention_slicing` y `enable_model_cpu_offload`), es compatible con GPU NVIDIA con CUDA; el codigo de ejemplo usa `.to("cuda")`.
+- GPU de consumo: el ejemplo oficial incluye `enable_attention_slicing()` y `enable_model_cpu_offload()`, tecnicas orientadas a reducir el pico de VRAM, lo que sugiere viabilidad en GPU de consumo, aunque no se indica un modelo concreto.
+- Opciones de despliegue: `diffusers` (Python), ComfyUI (directorio `ComfyUI/models/unet/` para GGUF y `ComfyUI/models/loras/` para el LoRA), WebUI Forge. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de difusion.
+- Latencia y throughput: no disponibles. La model card solo indica 25-35 pasos de muestreo, sin tiempos medidos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Base | Resolucion | Formatos | Licencia |
-|---|---|---|---|---|---|
-| Kiel-2-Image | LoRA de ajuste fino | SDXL Base 1.0 | 1024 x 1024 | safetensors (LoRA), GGUF (q4_0, f16) | CreativeML OpenRAIL-M |
-| Stable Diffusion XL Base 1.0 | Modelo base completo | — | 1024 x 1024 | safetensors | CreativeML OpenRAIL-M |
-| LoRA genericos de SDXL para retrato | LoRA de ajuste fino | SDXL Base 1.0 | 1024 x 1024 | normalmente safetensors | variable segun autor |
+| Modelo | Tipo | Base | Resolucion nativa | Formatos | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Kiel-2-Image | LoRA de SDXL | SDXL Base 1.0 | 1024 x 1024 | safetensors, GGUF (Q4_0, F16) | CreativeML OpenRAIL-M | Hugging Face (`kiel2/Kiel-2-Image`) |
+| stabilityai/stable-diffusion-xl-base-1.0 | Modelo base SDXL | - | 1024 x 1024 | safetensors (fp16) | CreativeML OpenRAIL-M | Hugging Face |
+| LoRA genericos de SDXL para retratos | LoRA de SDXL | SDXL Base 1.0 | 1024 x 1024 | safetensors | variable segun autor | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre Kiel-2-Image y otras alternativas, por lo que la comparativa se limita a caracteristicas estructurales. Frente al modelo base SDXL, Kiel-2-Image anade la especializacion estetica sci-fi mediante un adaptador ligero y ofrece variantes GGUF cuantizadas que el modelo base no publica en este repositorio.
+No se dispone de datos de rendimiento comparativo entre Kiel-2-Image y estos modelos, por lo que la comparativa se limita a aspectos estructurales y de licencia.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados por el autor; al ser un LoRA especializado en un estilo concreto, su salida queda sesgada hacia la estetica futurista y sci-fi.
-- Riesgo de alucinacion: en modelos de difusion se manifiesta como artefactos visuales, anatomia incorrecta o detalles incoherentes; la model card sugiere usar prompts negativos para mitigarlo.
-- Limitaciones de contexto o idioma: los prompts estan pensados para ingles; no se garantiza el rendimiento con otros idiomas.
-- Restricciones de licencia: CreativeML OpenRAIL-M impone restricciones de uso (uso responsable, prohibicion de usos daninos) y requiere revisar los terminos antes de uso comercial.
-- Caveats para produccion: el recuento de parametros del repositorio no esta verificado y no debe usarse para inferir tamano de pesos ni VRAM; el tamano del repo (34,3 GB) incluye todas las variantes de pesos.
-- Dependencia del modelo base: el LoRA no funciona de forma autonoma; requiere cargar SDXL Base 1.0.
-- No se documenta el dataset de entrenamiento ni el proceso de ajuste, lo que dificulta evaluar riesgos de memorizacion o sesgos de los datos.
+- Sesgos conocidos: no documentados por el autor. Al estar ajustado sobre SDXL, hereda los sesgos del modelo base en la representacion de personas y culturas.
+- Riesgo de alucinacion: no aplica en el sentido de texto, pero si en artefactos visuales (anatomia incorrecta, texturas incoherentes), mitigables parcialmente con prompt negativo.
+- Limitaciones de idioma: la model card declara soporte unicamente en ingles; los prompts en castellano pueden degradar la calidad de generacion.
+- Restricciones de licencia: CreativeML OpenRAIL-M permite uso comercial con restricciones de uso (prohibicion de usos daninos descritos en la licencia); es obligatorio revisar los terminos antes de un despliegue comercial.
+- Caveat de produccion: el recuento de parametros del Hub no esta verificado y el tamaño del repo (34.3 GB) no debe interpretarse como tamaño de pesos del LoRA; el adaptador se carga sobre el modelo base, que debe descargarse por separado.
+- El modelo tiene 0 likes y un volumen de descargas moderado (1923), sin evaluaciones independientes publicadas; la calidad real no esta validada por la comunidad.
+- La model card referencia el repositorio `kieltech-models/Kiel-2-Image`, distinto del ID del Hub `kiel2/Kiel-2-Image`; conviene verificar cual es la ruta vigente antes de integrarlo en un pipeline.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/kiel2/Kiel-2-Image
 - Modelo base: https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0
+- Repositorio referenciado en la model card: https://huggingface.co/kieltech-models/Kiel-2-Image
+- Libreria diffusers: https://github.com/huggingface/diffusers
+- Licencia CreativeML OpenRAIL-M: https://huggingface.co/spaces/CompVis/stable-diffusion-license

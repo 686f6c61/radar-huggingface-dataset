@@ -2,105 +2,110 @@
 
 ## Resumen
 
-SelfLoop-Ouro-2.6B es un modelo de lenguaje de 2.670 millones de parámetros desarrollado por shibing624 mediante post-entrenamiento con refuerzo (RL) sobre el modelo base ByteDance/Ouro-2.6B-Thinking. Se trata de un modelo de arquitectura "looped" o de profundidad recurrente, en el que el mismo bloque de capas se ejecuta varias veces (en concreto, `total_ut_steps = 4` sobre 48 capas), lo que permite aumentar la capacidad de razonamiento sin incrementar el número de parámetros.
+SelfLoop-Ouro-2.6B es un modelo de lenguaje de 2.667.974.657 parametros desarrollado por shibing624, obtenido mediante post-entrenamiento con refuerzo (RL) sobre ByteDance/Ouro-2.6B-Thinking. Se trata de un "looped language model" (modelo con profundidad recurrente) de 48 capas que reutiliza un bloque de transformador en varios pasos de computo (`total_ut_steps = 4`), lo que permite aumentar la profundidad efectiva de razonamiento sin incrementar el numero de parametros.
 
-El modelo resuelve el problema del razonamiento matemático y de código con cadenas de pensamiento excesivamente largas: mediante un esquema de dos etapas de Short-GRPO v3 con modelado de longitud (length shaping) y normalización de ventajas por grupo, consigue mejorar la precisión mientras reduce el número de tokens generados entre un 27 % y un 31 %. Es relevante ahora porque demuestra que un modelo pequeño (2.6B) con profundidad recurrente y RL bien diseñado puede superar a modelos densos más grandes como Qwen3-4B en tareas de matemáticas y código, con un coste de inferencia menor.
+El modelo se especializa en razonamiento matematico y generacion de codigo, y su aportacion principal es la receta SelfLoop-RL, un esquema de dos etapas de Short-GRPO v3 con modelado de longitud no saturado (linear-ramp) y normalizacion de ventajas por `std` dentro del grupo. El resultado es una mejora simultanea de precision y eficiencia: en MATH-500 alcanza 89,20% frente al 85,20% del modelo base, usando un 27,3% menos de tokens; en GSM8K llega al 93,33% con 499 tokens de media.
 
-La ficha se basa en la información publicada en la model card del autor; los datos no disponibles se indican explícitamente.
+Es relevante ahora porque demuestra que el razonamiento de cadenas largas puede comprimirse mediante RL bien disenado en modelos pequenos (2,6B), con profundidad recurrente como mecanismo de escalado alternativo al aumento de parametros. Se distribuye bajo licencia Apache-2.0 y en formato safetensors para transformers.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con profundidad recurrente (looped language model, recurrent-depth); 48 capas, `total_ut_steps = 4` |
-| Parametros totales | 2.667.974.657 (2.67B) |
+| Arquitectura | Transformer con profundidad recurrente (looped language model, 48 capas, `total_ut_steps = 4`) |
+| Parametros totales | 2.667.974.657 |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
+| Tipos de cuantizacion | No disponible (pesos publicados en bfloat16; el repo ocupa 5,3 GB) |
 | Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (librería transformers, requiere `trust_remote_code=True`) |
+| Formato de pesos | safetensors (libreria transformers, `custom_code`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de ByteDance/Ouro-2.6B-Thinking, un transformer de 48 capas con mecanismo de profundidad recurrente: las capas se reutilizan en varios pasos de cómputo (`ut_steps`), de modo que el modelo puede "pensar más" aumentando el número de pasos de recurrencia en lugar de aumentar el número de parámetros. El modelo base fue entrenado con modo de razonamiento (Thinking) y el post-entrenamiento se realiza sobre esa base.
+El modelo parte de ByteDance/Ouro-2.6B-Thinking, un transformer de 48 capas con profundidad recurrente: el mismo bloque se ejecuta en varios pasos de computo (`total_ut_steps = 4`), de modo que la profundidad efectiva depende del numero de iteraciones `T` en inferencia. El autor documenta una dependencia causal de la profundidad: en `eval_240` la precision pasa de 42,92% con `T=1` a 79,58% con `T=4`, y decae a 76,67% con `T=6` y 73,33% con `T=8`, lo que confirma que `T=4` es el punto de operacion optimo.
 
-El post-entrenamiento emplea SelfLoop-RL, una receta de dos etapas de Short-GRPO v3 con modelado de longitud no saturado (rampa lineal) y normalización de ventajas por grupo mediante `std`. El dataset de entrenamiento consta de 6.000 problemas matemáticos (4.200 de MATH train y 1.800 de DAPO-Math-17k), sin solapamiento de prefijos con el conjunto de evaluación `eval_240`. La etapa 1 (30 pasos) usa `ut_steps = 4`, `target_think_tokens = 400`, `len_ramp_tokens = 2000`, `lr = 4e-6` y `max_new_tokens = 2560`. La etapa 2 (30 pasos desde el checkpoint s30 de la etapa 1) reduce `target_think_tokens` a 300, `len_ramp_tokens` a 1300, con `len_alpha = 0.30`, `len_beta = 0.55`, `beta_kl = 0.0005` y `max_new_tokens = 2048`. El objetivo del diseño es acortar las cadenas de razonamiento sin perder precisión.
+El post-entrenamiento usa SelfLoop-RL en dos etapas de Short-GRPO v3 sobre 6.000 problemas matematicos (4.200 de MATH train y 1.800 de DAPO-Math-17k, sin solapamiento de prefijos con el conjunto `eval_240`). La etapa 1 (30 pasos) usa `ut_steps = 4`, `target_think_tokens = 400`, `len_ramp_tokens = 2000`, `lr = 4e-6`, normalizacion de ventajas por `std` y `max_new_tokens = 2560`. La etapa 2 (30 pasos desde el checkpoint `s30` de la etapa 1) reduce `target_think_tokens` a 300 y `len_ramp_tokens` a 1300, con `len_alpha = 0.30`, `len_beta = 0.55`, `beta_kl = 0.0005`, `lr = 4e-6` y `max_new_tokens = 2048`. El modelado de longitud con rampa lineal no saturada es la innovacion central: penaliza las cadenas de razonamiento excesivamente largas sin colapsar la longitud a cero.
 
 ## Capacidades
 
-- Generación de texto y razonamiento matemático de varios pasos (problemas de competición, álgebra, aritmética).
-- Generación de código en modo zero-shot (evaluado en HumanEval y MBPP+).
-- Modo de razonamiento con cadenas de pensamiento acortadas por el RL (etiquetas think gestionadas por la plantilla de chat).
-- Profundidad de cómputo configurable en inferencia (`ut_steps` de 1 a 8), lo que permite ajustar el equilibrio entre precisión y coste.
-- Conversación multi-turno mediante plantilla de chat (`apply_chat_template`).
-- Evaluación por lotes con vLLM a través del repositorio `selfloop-rl`.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de visión o audio: no disponibles.
-- Capacidades multilingües: no disponibles (idiomas no especificados).
+- Generacion de texto conversacional con plantilla de chat (`apply_chat_template`).
+- Razonamiento matematico de varios pasos con modo de pensamiento (etiquetas think heredadas del modelo base Thinking).
+- Resolucion de problemas de competicion y aritmetica: MATH-500, GSM8K, AIME24/25 y MATH-500 Hard.
+- Generacion de codigo zero-shot fuera de dominio (HumanEval, MBPP+).
+- Razonamiento multi-paso con profundidad de computo configurable (`T` = 1, 2, 3, 4, 6, 8).
+- Cadenas de razonamiento comprimidas: el RL de longitud reduce el numero de tokens de pensamiento frente al modelo base.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Vision o audio: no disponible; el pipeline es exclusivamente text-generation.
 
 ## Casos de uso
 
-- Resolución de problemas matemáticos en producción educativa: el modelo alcanza un 89,20 % en MATH-500 con una media de 1.484 tokens por respuesta, por lo que puede servir como tutor automático que explica soluciones paso a paso con un coste de tokens contenido.
-- Generación de código en pipelines de CI/CD: con un 90,85 % en HumanEval zero-shot, puede integrarse como generador de parches o tests unitarios en flujos automatizados donde se prioriza la velocidad y el bajo coste.
-- Evaluación y benchmarking de técnicas de RL: el modelo y su receta (Short-GRPO v3) sirven como referencia reproducible para investigar el equilibrio entre longitud de cadena de pensamiento y precisión.
-- Despliegue en entornos con recursos limitados: con 2.67B parámetros y pesos en bfloat16 (repo de 5,3 GB), cabe en una única GPU consumer de gama alta, lo que lo hace apto para prototipos locales de razonamiento.
-- Chatbot de soporte técnico con razonamiento: la plantilla de chat y el modo thinking permiten construir asistentes que razonan antes de responder en consultas técnicas de matemáticas o programación.
-- Ajuste del coste de inferencia por profundidad: al poder variar `ut_steps` entre 1 y 8, el operador puede degradar la profundidad de cómputo en picos de carga (por ejemplo, `ut_steps = 2` para consultas simples) manteniendo la calidad en las críticas.
-- Investigación sobre modelos recurrentes: sirve como caso de estudio de cómo el RL con modelado de longitud interactúa con la profundidad recurrente (la dependencia causal de `T=1/2/3/4/6/8` muestra un pico en `T=4`).
+- Tutoria de matematicas de secundaria y bachillerato: el modelo resuelve ecuaciones y problemas de varios pasos (por ejemplo `x^2 - 5x + 6 = 0`) con cadenas de razonamiento de 500 a 1.500 tokens, adecuadas para mostrar el desarrollo paso a paso al estudiante sin generar explicaciones excesivamente largas.
+- Generacion de codigo en pipelines de evaluacion: con 90,85% en HumanEval zero-shot y 80,26% agregado en el conjunto OOD de 542 problemas, es util para autocompletar funciones y generar tests unitarios en entornos con presupuesto de computo limitado.
+- Evaluacion de tecnicas de RL para razonamiento: el repositorio `selfloop-rl` incluye scripts de evaluacion con vLLM (`eval_math_vllm.py`) que permiten reproducir los resultados y servir de linea base para experimentos de modelado de longitud.
+- Despliegue en entornos con GPU de gama media: con 2,6B parametros y pesos en bfloat16 (5,3 GB), cabe en GPUs consumer de 8-12 GB de VRAM, lo que lo hace apto para prototipos locales de razonamiento matematico.
+- Filtrado y verificacion de soluciones matematicas: su precision en GSM8K (93,33%) permite usarlo como verificador o generador de soluciones candidatas en pipelines de aumento de datos.
+- Investigacion sobre profundidad recurrente: la dependencia causal de `T` documentada (42,92% en `T=1` frente a 79,58% en `T=4`) lo convierte en un banco de pruebas controlado para estudiar el intercambio entre pasos de computo y precision.
+- Generacion de razonamiento eficiente en produccion: la reduccion del 27,3% de tokens en MATH-500 y del 31,0% en codigo OOD rebaja directamente el coste de inferencia frente al modelo base.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (greedy, `temperature = 0.0`, `max_new_tokens = 4096`; entre paréntesis, media de tokens generados):
+Evaluacion con decodificacion greedy (`temperature = 0.0`, `max_new_tokens = 4096`):
 
 | Modelo | MATH-500 (n=500) | GSM8K (n=1319) | eval_240 (n=240) | eval_240 avg@4 / pass@4 | Code OOD (n=542, HE / MBPP+) |
 |---|---|---|---|---|---|
-| Ouro-2.6B-Thinking (T=4 base) | 85,20 % @ 2.042 | 92,95 % @ 825 | 74,58 % @ 2.126 | 73,02 % / 79,17 % | 77,86 % @ 1.857 (85,4 % / 74,6 %) |
-| Qwen3-4B (Thinking base) | 79,60 % @ 3.106 | 92,49 % @ 1.950 | 69,17 % @ 2.946 | 68,96 % / 76,67 % | 70,48 % @ 2.165 (no disponible) |
-| SelfLoop-Ouro-2.6B (Stage-2 s30) | 89,20 % @ 1.484 | 93,33 % @ 499 | 79,58 % @ 1.641 | 77,08 % / 83,75 % | 80,26 % @ 1.281 (90,9 % / 75,7 %) |
+| Ouro-2.6B-Thinking (T=4 base) | 85,20% @ 2.042 | 92,95% @ 825 | 74,58% @ 2.126 | 73,02% / 79,17% | 77,86% @ 1.857 (85,4% / 74,6%) |
+| Qwen3-4B (Thinking base) | 79,60% @ 3.106 | 92,49% @ 1.950 | 69,17% @ 2.946 | 68,96% / 76,67% | 70,48% @ 2.165 (no disponible) |
+| SelfLoop-Ouro-2.6B (Stage-2 s30) | 89,20% @ 1.484 | 93,33% @ 499 | 79,58% @ 1.641 | 77,08% / 83,75% | 80,26% @ 1.281 (90,9% / 75,7%) |
 
-Aspectos destacados reportados:
+Dependencia de la profundidad de computo en `eval_240`:
 
-- MATH-500: 89,20 %, con +4,00 pp sobre el base y +9,60 pp sobre Qwen3-4B, y un 27,3 % menos de tokens (2.042 → 1.484).
-- eval_240: 79,58 % (+5,00 pp sobre el base), con AIME24/25 al 38,33 % y MATH-500 Hard al 82,50 %; `pass@4` de 83,75 %.
-- Código zero-shot: 80,26 % global y 90,85 % en HumanEval, con un 31,0 % menos de tokens (1.857 → 1.281).
-- Dependencia causal de la profundidad (`T=1/2/3/4/6/8` sobre eval_240): 42,92 % → 73,75 % → 76,67 % → 79,58 % → 76,67 % → 73,33 %.
+| T (ut_steps) | 1 | 2 | 3 | 4 | 6 | 8 |
+|---|---|---|---|---|---|---|
+| Precision | 42,92% | 73,75% | 76,67% | 79,58% | 76,67% | 73,33% |
+
+Desglose adicional de `eval_240` con `T=4`: AIME24/25 38,33% y MATH-500 Hard 82,50%.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 5,3 GB de pesos más overhead de activaciones y caché KV; el tamaño del repositorio es de 5,3 GB.
-- GPU recomendadas: una GPU con al menos 8-10 GB de VRAM para bfloat16; A100, H100 o L40S para despliegues de producción con vLLM.
-- GPU consumer: cabe en RTX 4090 (24 GB) con holgura y en GPUs de 12-16 GB; en GPUs de 8 GB sería necesario cuantizar (no se publican cuantizaciones oficiales).
-- Opciones de despliegue: transformers con `trust_remote_code=True` (código personalizado obligatorio) y vLLM a través de los scripts de `selfloop-rl`. No se mencionan soportes de llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. El coste relativo se puede inferir de los tokens generados por respuesta (1.484 en MATH-500), pero no se publican medidas de latencia ni tokens por segundo.
+- VRAM estimada: unos 5,3 GB para pesos en bfloat16, mas la cache KV; el contexto no esta documentado, por lo que el consumo adicional de cache no puede calcularse con precision.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para bfloat16; A100, H100 o L40S para evaluacion por lotes con vLLM.
+- GPU consumer: cabe en RTX 4090 (24 GB), RTX 4080/4070 Ti (12-16 GB) y, con cuantizacion a 8 bits o 4 bits, en GPUs de 8 GB; la cuantizacion no esta documentada por el autor.
+- Opciones de despliegue: transformers con `trust_remote_code=True` (requerido por `custom_code`), vLLM para evaluacion por lotes segun los scripts del repositorio `selfloop-rl`. Soporte de llama.cpp, Ollama o TGI: no disponible en la informacion proporcionada.
+- Latencia y throughput: no disponibles; el autor solo reporta el numero medio de tokens generados por problema (por ejemplo 1.484 tokens en MATH-500 y 499 en GSM8K).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | MATH-500 | eval_240 | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | MATH-500 | GSM8K | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| SelfLoop-Ouro-2.6B | 2,67B (recurrente, T=4) | No disponible | 89,20 % | 79,58 % | Apache-2.0 | Hugging Face (33 descargas, 1 like) |
-| Ouro-2.6B-Thinking | 2,67B (recurrente, T=4) | No disponible | 85,20 % | 74,58 % | Apache-2.0 (según el modelo base) | Hugging Face (ByteDance) |
-| Qwen3-4B (Thinking base) | 4B (denso) | No disponible | 79,60 % | 69,17 % | No disponible en esta ficha | Hugging Face (Qwen) |
+| SelfLoop-Ouro-2.6B | 2,67B | No disponible | 89,20% | 93,33% | Apache-2.0 | Hugging Face (shibing624) |
+| Ouro-2.6B-Thinking | 2,67B (misma base) | No disponible | 85,20% | 92,95% | Apache-2.0 (segun el autor) | Hugging Face (ByteDance) |
+| Qwen3-4B (Thinking) | 4B | No disponible | 79,60% | 92,49% | No disponible | Hugging Face (Qwen) |
 
-La comparativa muestra que el modelo supera a su base en todas las métricas publicadas y a Qwen3-4B pese a tener menos parámetros, con menor consumo de tokens por respuesta. No se dispone de comparación con otros modelos de la familia SelfLoop (1.4B y Qwen4-35B-A3B) más allá de su existencia.
+Frente al modelo base, SelfLoop-Ouro-2.6B mejora +4,00 pp en MATH-500 y +5,00 pp en `eval_240` con menos tokens. Frente a Qwen3-4B, mejora +9,60 pp en MATH-500 con un 52,2% menos de tokens medios (1.484 frente a 3.106), y +10,41 pp en `eval_240`. En el conjunto Code OOD supera al base en +2,40 pp (80,26% frente a 77,86%) y a Qwen3-4B en +9,78 pp.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan en la model card; el entrenamiento se limita a problemas matemáticos, por lo que el comportamiento fuera de dominio no está caracterizado.
-- Riesgo de alucinación: no se publican tasas de alucinación; el modelo está optimizado para matemáticas y código, y su fiabilidad en otros dominios es desconocida.
-- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no están disponibles; la evaluación es exclusivamente en inglés.
-- Restricciones de licencia: Apache-2.0, permisiva para uso comercial, pero el modelo requiere `trust_remote_code=True` (ejecución de código personalizado del autor), lo que implica revisar el código antes de desplegarlo en producción.
-- Dependencia de la profundidad: el rendimiento depende de `total_ut_steps`; el pico se da en T=4 y decae en T=6 y T=8, por lo que configuraciones distintas de la esperada pueden degradar la calidad.
-- Volumen de entrenamiento reducido: solo 6.000 problemas matemáticos y 60 pasos de RL, lo que limita la generalización fuera del dominio matemático.
-- Adopción muy baja: 33 descargas y 1 like en el momento de la consulta; el modelo es reciente y no tiene un historial de uso en producción.
-- Cuantizaciones: no se ofrecen versiones GGUF ni cuantizadas oficiales, lo que complica el despliegue en hardware limitado.
+- El entrenamiento RL se realizo exclusivamente sobre 6.000 problemas matematicos; el rendimiento fuera de dominio matematico o de codigo no esta documentado y puede degradarse respecto al modelo base.
+- El conjunto `eval_240` es un panel de desarrollo del propio autor, con posible sesgo de seleccion; los resultados de AIME24/25 (38,33%) son considerablemente inferiores a los de MATH-500, lo que indica fragilidad en problemas de competicion.
+- La profundidad recurrente exige fijar `T` en inferencia: valores distintos de 4 degradan la precision (hasta 42,92% con `T=1`), por lo que un despliegue incorrecto del numero de pasos produce resultados muy pobres.
+- Requiere `trust_remote_code=True` por el codigo personalizado de la arquitectura Ouro, lo que implica ejecutar codigo del repositorio y anade riesgo de seguridad en produccion.
+- Riesgo de alucinacion en razonamiento: no se han publicado evaluaciones de calibracion ni de tasas de error factual; las cadenas de pensamiento largas pueden contener pasos erroneos que no se detectan en la respuesta final.
+- Idiomas soportados no disponibles: la model card solo esta en ingles y chino, y no se documenta el rendimiento multilingue.
+- Licencia Apache-2.0 permite uso comercial, pero el modelo base y el codigo personalizado deben verificarse por separado antes de distribuir derivados.
+- Longitud de contexto no documentada: no es posible garantizar el comportamiento en conversaciones o documentos largos.
+- El modelo tiene 181 descargas y 1 like en el momento de la consulta, por lo que la validacion por la comunidad es escasa.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/shibing624/SelfLoop-Ouro-2.6B
-- Modelo base: https://huggingface.co/ByteDance/Ouro-2.6B-Thinking
-- Repositorio GitHub: https://github.com/shibing624/selfloop-rl
-- Documentación: https://shibing624.github.io/selfloop-rl
+- Hugging Face: https://huggingface.co/shibing624/SelfLoop-Ouro-2.6B
+- Paper (arXiv): https://arxiv.org/abs/2612.28220
+- HF Paper Page: https://huggingface.co/papers/2612.28220
+- GitHub: https://github.com/shibing624/selfloop-rl
+- Documentacion: https://shibing624.github.io/selfloop-rl
 - Paper (PDF): https://github.com/shibing624/selfloop-rl/blob/main/docs/selfloop-rl.pdf
-- Modelo hermano 1.4B: https://huggingface.co/shibing624/SelfLoop-Ouro-1.4B
-- Modelo hermano Qwen4-35B-A3B: https://huggingface.co/shibing624/SelfLoop-Qwen4-35B-A3B
+- Modelo familiar: https://huggingface.co/shibing624/SelfLoop-Ouro-1.4B
+- Modelo familiar: https://huggingface.co/shibing624/SelfLoop-Qwen4-35B-A3B
+- Modelo base: https://huggingface.co/ByteDance/Ouro-2.6B-Thinking

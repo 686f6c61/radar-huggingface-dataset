@@ -2,89 +2,83 @@
 
 ## Resumen
 
-Stanza-hr es el paquete de modelos linguisticos de Stanza para el croata (codigo ISO `hr`), desarrollado por el Stanford NLP Group. Stanza es una coleccion de herramientas para el analisis linguistico de mas de 70 idiomas que cubre todo el pipeline, desde la tokenizacion hasta el analisis sintactico y el reconocimiento de entidades nombradas. Este repositorio concreto contiene los pesos y recursos necesarios para procesar texto en croata.
+Stanza-hr es el paquete de modelos lingüísticos de Stanza para el idioma croata (código ISO `hr`), desarrollado por el Stanford NLP Group. Stanza es una colección de herramientas de análisis lingüístico que cubre desde la tokenización hasta el análisis sintáctico y el reconocimiento de entidades nombradas, ofreciendo modelos de última generación para múltiples idiomas.
 
-El modelo se distribuye a traves de la libreria `stanza` y se etiqueta en Hugging Face con el pipeline `token-classification`, aunque en la practica agrupa varios componentes (tokenizador, lematizador, etiquetador POS, parser de dependencias y NER) entrenados especificamente para el croata. La version empaquetada en este repositorio es la 1.16.0, con licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales.
+Este repositorio contiene la versión 1.16.0 del modelo para croata, etiquetado como `token-classification` en Hugging Face, aunque Stanza en su conjunto integra una pipeline completa de procesamiento lingüístico (tokenización, lematización, POS tagging, análisis de dependencias y NER). El modelo se distribuye bajo licencia Apache 2.0 y está pensado para su uso a través de la librería Stanza, no como un modelo de lenguaje generativo.
 
-Es relevante para investigadores y desarrolladores que necesitan procesar corpus en croata con un pipeline linguistico completo y mantenido, sin tener que entrenar modelos propios. El repositorio ocupa 4,3 GB, un tamano que refleja la inclusion de multiples componentes y vocabularios del pipeline.
+Su relevancia radica en que proporciona análisis lingüístico preciso para croata, un idioma eslavo meridional con recursos limitados en comparación con inglés u otros idiomas mayoritarios, y lo hace dentro de un ecosistema unificado y mantenido activamente por Stanford NLP.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Pipeline Stanza (redes neuronales por componente: tokenizador, lematizador, POS, parser de dependencias y NER) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | croata (hr) |
+| Arquitectura | No disponible (pipeline de modelos neuronales de Stanza para token-classification y análisis lingüístico) |
+| Parámetros totales | No disponible |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | Croata (`hr`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | pesos propios de Stanza (no safetensors ni GGUF) |
+| Formato de pesos | Pesos de Stanza (repo de 4.9 GB; formato específico de la librería Stanza, no disponible en detalle) |
 
 ## Arquitectura y entrenamiento
 
-Stanza emplea una arquitectura modular en la que cada tarea del pipeline linguistico se resuelve con un modelo neuronal independiente. El tokenizador y el etiquetador POS suelen basarse en redes recurrentes o transformers ligeros, mientras que el parser de dependencias y el NER utilizan arquitecturas especificas para etiquetado de secuencias. Los modelos se entrenan sobre corpus anotados del idioma correspondiente; en el caso del croata, Stanza se apoya en treebanks y corpus anotados disponibles publicamente, aunque la model card no detalla la composicion exacta del dataset ni el numero de tokens de entrenamiento.
+La información proporcionada no detalla la arquitectura interna concreta del modelo. Stanza, en su conjunto, emplea modelos neuronales basados en redes recurrentes y transformers para las distintas tareas de la pipeline lingüística (tokenización, lematización, etiquetado morfosintáctico, análisis de dependencias y reconocimiento de entidades). El modelo está etiquetado en Hugging Face como `token-classification` y se usa mediante la librería `stanza`.
 
-La model card no proporciona informacion sobre el volumen de datos, el uso de RLHF/DPO ni innovaciones tecnicas concretas. El repositorio se genera automaticamente mediante el script `hugging_stanza.py` del proyecto `stanfordnlp/huggingface-models`, lo que garantiza consistencia entre versiones.
+No se han proporcionado datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de ajuste como RLHF o DPO. El repositorio fue creado el 2 de marzo de 2022 y actualizado el 20 de diciembre de 2026, con la versión 1.16.0 etiquetada como `v1.16.0`.
 
 ## Capacidades
 
-- Tokenizacion y segmentacion de oraciones en croata.
-- Lematizacion de formas verbales.
-- Etiquetado morfosintactico (POS tagging) con inventario de etiquetas de Stanza.
-- Analisis de dependencias sintacticas (dependency parsing).
-- Reconocimiento de entidades nombradas (NER) en croata.
-- Procesamiento por lotes mediante la API de Stanza.
-- Integracion con el ecosistema Stanza (Python) y con el pipeline `token-classification` de Hugging Face.
-- No soporta tool calling, agentes, vision ni audio: es un modelo puramente linguistico.
-- Capacidad multilingue limitada al croata en este repositorio; Stanza ofrece paquetes equivalentes para otros idiomas.
+- Análisis lingüístico del croata: tokenización, lematización y etiquetado morfosintáctico (POS tagging).
+- Análisis sintáctico de dependencias.
+- Reconocimiento de entidades nombradas (NER).
+- Procesamiento de texto en croata dentro de la pipeline unificada de Stanza.
+- Integración con la librería Stanza para su uso en Python.
+- No es un modelo generativo: no produce texto libre ni mantiene conversaciones.
 
 ## Casos de uso
 
-- Analisis de corpus academicos en croata: extraccion de lemas, POS y dependencias para estudios linguisticos o de humanidades digitales, aprovechando que el pipeline cubre todas las capas en una sola pasada.
-- Construccion de indices de busqueda lematizados: usar el lematizador y el POS tagger para normalizar terminos en motores de busqueda sobre documentacion en croata.
-- Extraccion de entidades en noticias o informes: el componente NER permite identificar personas, organizaciones y lugares en textos periodisticos croatas para tareas de monitorizacion o resumen.
-- Preprocesamiento para modelos de lenguaje: generar anotaciones linguisticas (POS, dependencias) que sirvan como caracteristicas en sistemas downstream o para augmentacion de datos.
-- Analisis de sentimiento o clasificacion de textos: el POS tagging y las dependencias ayudan a construir reglas o caracteristicas para clasificadores en croata.
-- Ensenanza de idiomas y herramientas educativas: mostrar analisis gramaticales y dependencias sintacticas a estudiantes de croata.
-- Verificacion gramatical basica: detectar inconsistencias de concordancia o estructuras anomalas a partir de las etiquetas POS y el arbol de dependencias.
+- Procesamiento de corpus en croata: extracción de lemas, categorías gramaticales y estructuras de dependencias para investigación lingüística o construcción de datasets anotados.
+- Reconocimiento de entidades nombradas en textos croatas: identificación de personas, organizaciones y lugares en documentos para tareas de indexación o extracción de información.
+- Análisis de opiniones y reseñas: preprocesado lingüístico de reseñas en croata (tokenización, POS, lematización) antes de alimentar modelos de clasificación o análisis de sentimiento.
+- Construcción de pipelines de búsqueda y recuperación: normalización y lematización de documentos croatas para mejorar la coincidencia en motores de búsqueda.
+- Anotación automática de corpus para entrenamiento: generación de etiquetas morfosintácticas y sintácticas que sirvan como preanotación en proyectos de anotación manual.
+- Extracción de información estructurada: combinación de NER y análisis de dependencias para extraer relaciones y entidades de documentos administrativos o periodísticos en croata.
+- Análisis de redes sociales: procesamiento de publicaciones en croata para estudios sociolingüísticos o de opinión pública.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el pipeline de Stanza puede ejecutarse en CPU para inferencia, aunque los modelos neuronales se benefician de GPU.
-- GPU recomendadas: cualquier GPU con al menos 4-8 GB de VRAM es suficiente para inferencia por lotes; A100 o H100 no son necesarias salvo para procesamiento masivo.
-- Cabe en GPU de consumo: si, practicamente cualquier GPU consumer reciente (RTX 3060 o superior) puede ejecutar el pipeline.
-- Opciones de despliegue: libreria `stanza` (Python), servidor Stanza, integracion con Hugging Face `transformers` a traves del pipeline `token-classification`.
-- Latencia y throughput: no disponible; dependen del hardware y del tamano del lote.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. El tamaño del repositorio es de 4.9 GB, lo que da una idea del espacio en disco necesario para los pesos.
+- GPU recomendadas: no disponible. Stanza puede ejecutarse en CPU y en GPU; no se especifican modelos concretos.
+- Compatibilidad con GPU de consumo: no disponible en detalle; al tratarse de modelos de análisis lingüístico de tamaño moderado, es habitual que funcionen en GPU de consumo, pero no se confirma en la información.
+- Opciones de despliegue: librería Stanza (Python); no se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma | Tareas | Licencia | Disponibilidad |
+| Modelo | Idioma | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| stanfordnlp/stanza-hr | Croata | Pipeline completo (tokenizacion, lema, POS, dependencias, NER) | Apache 2.0 | Hugging Face, libreria Stanza |
-| spaCy (modelos para croata) | Croata | Pipeline linguistico (tokenizacion, POS, dependencias, NER) | MIT (modelos variables) | spaCy, Hugging Face |
-| UDPipe (modelos para croata) | Croata | Tokenizacion, lema, POS, dependencias | Modelos con licencias variables | Repositorio UDPipe |
-| CLASSLA (modelos para croata) | Croata | Pipeline linguistico para eslavo del sur | Licencias variables | Repositorio CLASSLA |
+| stanza-hr | Croata | Análisis lingüístico completo (token-classification y pipeline) | Apache 2.0 | Hugging Face / Stanza |
+| No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparacion detallada de rendimiento entre estos sistemas no esta disponible en la informacion proporcionada.
+No se dispone de información sobre modelos comparables en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente para croata; no procesa otros idiomas sin cambiar de paquete.
-- La calidad depende de la variedad linguistica del texto de entrada; el croata tiene variantes regionales y el modelo puede degradarse en textos muy informales o dialectales.
-- Riesgo de errores en la lematizacion y el POS tagging en palabras ambiguas o desconocidas.
-- El NER puede fallar en entidades poco frecuentes o en dominios especializados.
-- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las licencias de los corpus de entrenamiento subyacentes si se redistribuyen los pesos.
-- No es un modelo generativo: no produce texto, solo anotaciones linguisticas.
-- El repositorio ocupa 4,3 GB, lo que puede ser excesivo para entornos con almacenamiento limitado.
+- El modelo está especializado exclusivamente en croata (`hr`); no cubre otros idiomas.
+- No es un modelo generativo: no debe usarse para generación de texto, razonamiento ni conversación.
+- No se dispone de información sobre sesgos conocidos ni sobre el dominio de los datos de entrenamiento.
+- Riesgo de alucinación: no aplica en el sentido habitual de modelos generativos, pero el etiquetado automático puede contener errores en textos fuera del dominio de entrenamiento.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con las condiciones habituales de atribución y aviso de licencia.
+- El repositorio ocupa 4.9 GB, lo que implica requisitos de almacenamiento considerables.
+- La información sobre arquitectura, parámetros y benchmarks no está disponible, lo que limita la evaluación previa a su uso en producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/stanfordnlp/stanza-hr
 - Sitio web de Stanza: https://stanfordnlp.github.io/stanza
 - Repositorio GitHub de Stanza: https://github.com/stanfordnlp/stanza
-- Repositorio de modelos de Hugging Face de Stanza: https://github.com/stanfordnlp/huggingface-models

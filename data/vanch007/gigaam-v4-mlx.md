@@ -2,100 +2,100 @@
 
 ## Resumen
 
-GigaAM-v4-MLX es una conversión a formato MLX de los pesos del modelo de reconocimiento automático del habla (ASR) GigaAM-v4, desarrollado originalmente por el equipo Giga (ai-sage). El trabajo de conversión y el runtime puro en MLX corre a cargo de vanch007, que publica tanto los pesos en `safetensors` como un entorno de ejecución sin dependencias de PyTorch ni Torchaudio, orientado exclusivamente a Apple Silicon. El modelo base es un sistema ASR de tipo Conformer con cabezas RNN-T duales (`raw` y `e2e`) y soporte de streaming con estado en fragmentos de 160, 320 y 640 ms.
+GigaAM-v4-MLX es una conversión a MLX del modelo de reconocimiento automático del habla (ASR) `ai-sage/GigaAM-v4`, publicada por el usuario vanch007 para ejecutarse de forma nativa en Apple Silicon. El paquete incluye los pesos del modelo ASR (`model.safetensors`, unos 464M de parámetros) y un detector de actividad de voz Conformer (`vad.safetensors`, unos 5,1M), con un total de 239.446.811 parámetros reportados en los metadatos del Hub y un tamaño de repositorio de 0,5 GB.
 
-El problema que resuelve esta variante es la portabilidad: permite ejecutar un modelo ASR de calidad en Macs con chips M-series sin necesidad de instalar el stack de PyTorch, con un rendimiento medido en un M3 Max de RTF 0,0049 en cuantización Q8 (unas 199 veces más rápido que tiempo real en `float16`). El repositorio incluye además un modelo VAD (detección de actividad de voz) de tipo Conformer de 5,1 M de parámetros para segmentación de audio largo.
+El modelo base GigaAM-v4 es un sistema ASR con arquitectura RNN-T y cabeceras duales `raw` y `e2e`, que soporta streaming con estado en ventanas de 160 ms, 320 ms y 640 ms. La conversión a MLX elimina las dependencias de PyTorch y Torchaudio en tiempo de ejecución, lo que permite inferencia local en Macs con chip Apple Silicon con un rendimiento muy superior al backend MPS de PyTorch según los datos del autor.
 
-Los pesos ASR suman 239,4 M de parámetros (el repo declara 238 M para el modelo upstream) y el repo ocupa 0,5 GB. El modelo base está entrenado para ruso e inglés, según la model card, y esta conversión conserva la licencia MIT. Es relevante para desarrolladores que quieran integrar transcripción en tiempo real en aplicaciones nativas de macOS sin dependencias pesadas.
+Su relevancia actual radica en que ofrece una alternativa ligera (~256 MB de memoria activa en cuantización de 8 bits) para transcripción de voz en tiempo real en equipos de consumo Apple, con paridad numérica exacta respecto al modelo original en PyTorch.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Conformer + RNN-T (cabezas duales `raw` y `e2e`), con VAD Conformer separado |
-| Parametros totales | 239.446.811 (ASR); VAD adicional de 5,1 M |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de audio; streaming con estado en fragmentos de 160/320/640 ms) |
-| Tipos de cuantizacion | float32, float16, 8-bit (Q8) en MLX |
-| Idiomas soportados | ruso e ingles (segun la model card del modelo base) |
-| Licencia | MIT |
-| Formato de pesos | safetensors (MLX), con `vad.safetensors` separado |
+| Arquitectura | RNN-T (Transducer) con cabeceras duales `raw` y `e2e`; VAD Conformer independiente |
+| Parametros totales | 239.446.811 (metadatos Hub); ~464M ASR + ~5,1M VAD según la model card |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo ASR; streaming con estado en ventanas de 160/320/640 ms) |
+| Tipos de cuantizacion | float32, float16, 8-bit (Q8) |
+| Idiomas soportados | Ruso e inglés (según la model card del modelo base) |
+| Licencia | MIT (con atribución a `ai-sage/GigaAM-v4`, Copyright (c) 2026 Giga) |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base GigaAM-v4 emplea una arquitectura Conformer (convolución + atención) con decodificación RNN-T y dos cabezas de salida: `raw` (transcripción directa) y `e2e` (salida de extremo a extremo, presumiblemente con puntuación y normalización). El modo streaming es stateful, con tamaños de fragmento configurables de 160, 320 y 640 ms, lo que permite transcripción incremental de baja latencia. La variante MLX reproduce esta arquitectura en el framework de Apple y añade un VAD Conformer independiente para segmentar audio largo.
+El modelo ASR emplea una arquitectura RNN-T (Recurrent Neural Network Transducer) con dos cabeceras de salida, `raw` y `e2e`, que permiten obtener transcripciones en dos modos distintos. El componente de detección de actividad de voz (VAD) es un Conformer independiente empaquetado en `vad.safetensors`, que reproduce los límites de segmentación de audio largo del modelo original con una diferencia máxima absoluta de 5,364e-7 y coseno de 1,000000000 frente a PyTorch.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo base, más allá de lo indicado en su model card. La innovación técnica destacable de esta conversión es la paridad numérica exacta con PyTorch: la model card reporta coincidencia del 100 % en las salidas `raw` y `e2e` en `float16` (diferencia de 1,43e-5, coseno 1,000) y en Q8, y una diferencia máxima absoluta de 5,364e-7 en el VAD con fronteras de segmentación idénticas.
+La conversión a MLX es obra de vanch007 y se distribuye junto con el runtime `mlx-gigaam`, que no requiere PyTorch ni Torchaudio. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo base; estos datos no están disponibles en la información proporcionada. La innovación técnica destacable de esta versión es la paridad numérica exacta con el modelo PyTorch original (diferencia de 1,43e-5 y coseno 1,000 en float16) manteniendo un rendimiento entre 18,5 y 34,6 veces superior según el backend de referencia.
 
 ## Capacidades
 
 - Reconocimiento automático del habla (ASR) en ruso e inglés.
-- Streaming ASR con estado en fragmentos de 160, 320 y 640 ms.
-- Dos modos de decodificación: `raw` (transcripción literal) y `e2e` (salida procesada de extremo a extremo).
-- Detección de actividad de voz (VAD) mediante un Conformer separado para segmentación de audio largo.
-- Inferencia pura en MLX sin dependencias de PyTorch ni Torchaudio.
-- Cuantización a 8 bits con paridad numérica respecto a `float16`.
-- Ejecución en Apple Silicon (chips M-series) con API Python y CLI.
-- No se documentan capacidades de tool calling, agentes, visión ni audio más allá del ASR.
+- Streaming ASR con estado en ventanas de 160 ms, 320 ms y 640 ms.
+- Detección de actividad de voz (VAD) mediante Conformer para segmentación de audio largo.
+- Cabeceras duales `raw` y `e2e` para dos modos de transcripción.
+- Inferencia nativa en Apple Silicon mediante MLX, sin dependencias de PyTorch ni Torchaudio.
+- Cuantización a 8 bits (Q8) y precisión float16/float32.
+- Salida en JSON desde la CLI del runtime `mlx-gigaam`.
+- No se menciona soporte de tool calling, agentes, visión ni audio más allá de la transcripción.
 
 ## Casos de uso
 
-- Transcripción en tiempo real en aplicaciones nativas de macOS: el modelo procesa fragmentos de 160 ms con estado, lo que permite subtitulado en vivo dentro de apps Swift/Python sin instalar PyTorch.
-- Dictado por voz en herramientas de productividad para Mac: la latencia de 11,56 ms por fragmento en `float16` en un M3 Max hace viable la inserción de texto casi instantánea.
-- Segmentación y transcripción de reuniones largas: el VAD Conformer identifica regiones con voz y permite dividir el audio en segmentos antes de pasarlos al ASR, reduciendo cómputo en silencios.
-- Procesamiento por lotes de archivos de audio en pipelines locales: el RTF de 0,0049 en Q8 permite transcribir horas de audio en minutos en un solo equipo.
-- Prototipado de investigación en ASR sobre Apple Silicon: la paridad numérica con PyTorch permite comparar resultados entre backends sin desviaciones.
-- Aplicaciones de accesibilidad: transcripción offline de conversaciones en ruso o inglés sin enviar audio a servicios en la nube, con memoria activa de 256,3 MB en Q8.
-- Integración en herramientas de análisis de llamadas o podcasts en ruso/inglés, usando la cabeza `e2e` para obtener salidas con formato.
+- Transcripción en tiempo real en Mac: el modelo procesa audio en streaming con ventanas de 160 ms y un RTF de 0,0049 en cuantización Q8 sobre M3 Max, lo que permite subtitulado o dictado en directo con latencia mínima en equipos Apple Silicon.
+- Dictado por voz en aplicaciones de escritorio: con 256,3 MB de memoria activa en Q8, puede integrarse en apps macOS nativas sin requerir GPU dedicada ni servidores externos.
+- Procesamiento de audio largo con VAD: el componente `vad.safetensors` segmenta grabaciones extensas en intervalos de voz, facilitando la transcripción por lotes de reuniones o podcasts.
+- Pipelines de accesibilidad: transcripción de contenido audiovisual para generar subtítulos en ruso e inglés en entornos locales con licencia MIT, sin restricciones de uso comercial.
+- Prototipado e investigación en ASR: la paridad numérica exacta con PyTorch permite validar experimentos en MLX sin divergencias respecto al modelo de referencia.
+- Automatización de notas de voz: integración en flujos de trabajo que convierten grabaciones cortas en texto estructurado (JSON) mediante la CLI `mlx-gigaam`.
+- Evaluación comparativa de backends: sirve como referencia para medir el rendimiento de MLX frente a MPS y CPU en tareas de ASR sobre hardware Apple.
 
 ## Benchmarks y rendimiento
 
-Datos de la model card medidos en un Apple M3 Max con audio de 6,08 s:
+Datos de rendimiento publicados por el autor sobre M3 Max con audio de 6,08 s:
 
-| Precision / backend | Media contexto completo (ms) | RTF | Fragmento streaming 160 ms (ms) | Memoria activa | Paridad `raw`/`e2e` vs PyTorch |
+| Precisión / Backend | Media contexto completo (ms) | RTF | Fragmento streaming 160 ms (ms) | Memoria activa | Paridad `raw` y `e2e` vs PyTorch |
 |---|---:|---:|---:|---:|---|
-| MLX 8-bit Q8 | 29,6 | 0,0049 | 11,73 | 256,3 MB | 100 % exacta |
-| MLX float16 | 30,5 | 0,0050 (~199x tiempo real) | 11,56 (4,7x vs MPS) | 535,6 MB | 100 % exacta (dif. 1,43e-5, cos=1,000) |
-| MLX float32 | 33,2 | 0,0055 | 16,81 | 1.028,6 MB | 100 % exacta |
-| PyTorch MPS (fp32) | 563,6 | 0,0927 | 54,47 | 1.278,1 MB | Baseline (18,5x mas lento que MLX fp16) |
-| PyTorch CPU (fp32) | 1.056,2 | 0,1737 | 428,08 | 1.815,6 MB RSS | Baseline (34,6x mas lento que MLX fp16) |
+| MLX 8-bit Q8 | 29,6 | 0,0049 | 11,73 | 256,3 MB MLX | 100% exacta |
+| MLX float16 | 30,5 | 0,0050 (~199x RT) | 11,56 (4,7x MPS) | 535,6 MB MLX | 100% exacta (diff 1,43e-5, cos=1,000) |
+| MLX float32 | 33,2 | 0,0055 | 16,81 | 1.028,6 MB MLX | 100% exacta |
+| PyTorch MPS (fp32) | 563,6 | 0,0927 | 54,47 | 1.278,1 MB MPS | Línea base (18,5x más lento que MLX fp16) |
+| PyTorch CPU (fp32) | 1.056,2 | 0,1737 | 428,08 | 1.815,6 MB RSS | Línea base (34,6x más lento que MLX fp16) |
 
-El VAD Conformer reproduce las fronteras de segmentación de PyTorch con una diferencia máxima absoluta de 5,364e-7 (coseno 1,000000000). No se han publicado resultados de benchmarks estándar (WER, CER) en la información disponible.
+No se han publicado resultados de benchmarks de precisión (WER, MMLU, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: 256,3 MB en Q8, 535,6 MB en `float16` y 1.028,6 MB en `float32` (memoria activa MLX).
-- Hardware objetivo: Apple Silicon (M-series). Los datos de rendimiento corresponden a un M3 Max.
-- No está pensado para GPU NVIDIA ni para CPU x86; el runtime es MLX puro.
-- Cabe holgadamente en cualquier Mac con chip M-series, incluidos modelos base con 8 GB de memoria unificada.
-- Despliegue mediante el paquete `mlx-gigaam` (instalación con `uv`, CLI y API Python); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia: 11,56 ms por fragmento de 160 ms en `float16`; throughput RTF de 0,0049-0,0055 según precisión.
-- Requiere Python 3.12 según las instrucciones de instalación.
+- VRAM/memoria activa estimada: 256,3 MB en MLX 8-bit Q8; 535,6 MB en float16; 1.028,6 MB en float32.
+- Hardware objetivo: Apple Silicon (mediciones realizadas en M3 Max).
+- Cabe en cualquier Mac con chip Apple Silicon; no requiere GPU dedicada NVIDIA.
+- Despliegue: runtime `mlx-gigaam` (CLI y API Python), sin dependencias de PyTorch ni Torchaudio.
+- Latencia y throughput: RTF de 0,0049 en Q8 (~199x tiempo real en float16); fragmento de streaming de 160 ms procesado en 11,73 ms en Q8.
+- No se dispone de datos de despliegue en vLLM, llama.cpp, Ollama o TGI, ya que el modelo está orientado a MLX.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Streaming | Licencia | Entorno |
+| Modelo | Parámetros | Contexto/streaming | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GigaAM-v4-MLX (esta ficha) | 239,4 M (ASR) + 5,1 M (VAD) | Ruso, ingles | Si (160/320/640 ms) | MIT | MLX / Apple Silicon |
-| ai-sage/GigaAM-v4 (base) | 238 M | Ruso, ingles | Si | MIT | PyTorch |
-| vanch007/GigaAM-Multilingual-v2-MLX | 776 M | 21 idiomas (segun la model card) | no disponible | no disponible | MLX / Apple Silicon |
-| Whisper (variantes pequenas) | no disponible en la informacion | Multilingue | No nativo (por ventanas) | MIT | Multiples backends |
+| GigaAM-v4-MLX (este) | 239,4M (metadatos Hub) | Streaming 160/320/640 ms | RTF 0,0049 en M3 Max (Q8) | MIT | Hugging Face + GitHub `mlx-gigaam` |
+| ai-sage/GigaAM-v4 (base) | 238M | Streaming 160/320/640 ms | Línea base PyTorch | MIT (según atribución) | Hugging Face |
+| GigaAM-Multilingual-v2-MLX | 776M | No disponible | No disponible | No disponible | Hugging Face (`vanch007/GigaAM-Multilingual-v2-MLX`) |
 
-La comparación con Whisper es orientativa: no se dispone de datos de WER ni de especificaciones detalladas en la información proporcionada para establecer una comparación cuantitativa rigurosa.
+No se dispone de datos de benchmarks de precisión para comparar con otros modelos ASR de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Solo cubre ruso e inglés; no se debe asumir soporte para otros idiomas.
-- No se han publicado métricas de calidad (WER/CER) en la información disponible, por lo que el rendimiento en condiciones ruidosas o con acentos no está cuantificado.
-- Riesgo de alucinación en ASR: posibles transcripciones inventadas en silencios o audio de baja calidad; el VAD ayuda a mitigarlo pero no lo elimina.
-- Dependencia exclusiva de Apple Silicon y del framework MLX; no es portable a CUDA ni a CPU x86 sin reconversión.
-- El modelo base upstream puede tener sus propios términos y atribuciones; esta conversión conserva la licencia MIT con atribución a Giga.
-- El repositorio tiene muy pocas descargas (51) y ningún like, lo que sugiere poca validación comunitaria.
-- No se documentan garantías de mantenimiento ni hoja de ruta del runtime `mlx-gigaam`.
+- Solo soporta ruso e inglés según la model card del modelo base; no se especifican otros idiomas.
+- No se han publicado métricas de precisión (WER) en la información disponible, por lo que no se puede evaluar la calidad de transcripción frente a alternativas.
+- Riesgo de alucinación en ASR: como todo modelo de transcripción, puede generar texto incorrecto en audio ruidoso o con acentos no representados en el entrenamiento.
+- Restricción de plataforma: el runtime MLX está diseñado para Apple Silicon; no es portable a GPUs NVIDIA ni a CPU convencional sin reconversión.
+- La licencia MIT permite uso comercial, pero se debe preservar la atribución a `ai-sage/GigaAM-v4` (Copyright (c) 2026 Giga).
+- El modelo tiene pocas descargas (143) y 0 likes en el momento de la consulta, lo que indica una adopción limitada y menor validación comunitaria.
+- No se dispone de información sobre sesgos del modelo base ni sobre su comportamiento en dominios específicos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/vanch007/GigaAM-v4-MLX
 - Modelo base: https://huggingface.co/ai-sage/GigaAM-v4
-- Runtime y benchmarks: https://github.com/vanch007/mlx-gigaam
-- Hermano multilingüe: https://huggingface.co/vanch007/GigaAM-Multilingual-v2-MLX
+- Runtime MLX en GitHub: https://github.com/vanch007/mlx-gigaam
+- Modelo hermano multilingüe: https://huggingface.co/vanch007/GigaAM-Multilingual-v2-MLX
+- Perfil del autor en Hugging Face: https://huggingface.co/vanch007
+- X (Twitter) del autor: https://x.com/vanchYe

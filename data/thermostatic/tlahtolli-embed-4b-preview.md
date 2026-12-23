@@ -2,109 +2,111 @@
 
 ## Resumen
 
-Tlahtolli-Embed-4B (preview) es un modelo de embeddings cross-lingual desarrollado por Thermostatic, disenado especificamente para alineacion de texto paralelo (bitext mining) y similitud semantica entre nahuatl, espanol e ingles. Se construye sobre el backbone traductor de nahuatl del mismo autor (`neuraltranslate-nahuatl-qwen3.5-4b-rl11-preview`), que a su vez deriva de la familia Qwen 3.5, y cuenta con 4.539 millones de parametros en formato safetensors (repo de 9,2 GB).
+Tlahtolli-Embed-4B Preview es un modelo de embeddings de frases y alineación de textos paralelos (bitext mining) especializado en náhuatl, desarrollado por Thermostatic. Su propósito es resolver un problema concreto: la recuperación y alineación automática de pares de frases entre náhuatl y castellano o inglés en corpus reales (libros, novelas, PDF y diccionarios), tarea en la que los modelos multilingües generalistas como LaBSE o BGE-M3 obtienen errores de recuperación superiores al 59 %. El modelo reduce ese error de recuperación `xSIM` al 2,55 % en el benchmark `Meta BOUQuET test` bloqueado de 3.600 frases, según los datos publicados por el autor.
 
-El problema que aborda es la escasez de herramientas de calidad para procesar corpus en nahuatl, una lengua indigena de Mexico con recursos digitales limitados. El modelo esta optimizado para recuperar pares de frases equivalentes entre nahuatl y espanol/ingles, una tarea critica para la construccion de corpus paralelos que alimenten sistemas de traduccion automatica y preservacion linguistica.
+El modelo se inicializa a partir de Thermostatic/neuraltranslate-nahuatl-qwen3.5-4b-rl11-preview, un traductor náhuatl basado en Qwen3.5 de 4B parámetros, y se entrenó con objetivos contrastivos simétricos multi-positivo (InfoNCE con GradCache), invarianza ortográfica INALI y minado de negativos duros. La etiqueta del repositorio indica arquitectura `qwen3_5` y pipeline `feature-extraction`; el repositorio ocupa 9,2 GB en formato safetensors.
 
-Su relevancia radica en los resultados reportados sobre el benchmark Meta BOUQuET: alcanza un 95,22% de Recall@1 con coseno y un 98,34% de MRR en el split de test bloqueado, superando ampliamente a modelos multilingues genericos como LaBSE, BGE-M3 o multilingual-e5-large. La licencia Apache 2.0 facilita su adopcion tanto en investigacion como en produccion.
+Es relevante ahora porque el náhuatl es una lengua con recursos digitales escasos y la alineación de corpus paralelos es el cuello de botella para construir traductores y sistemas de recuperación en la lengua. El modelo se publica como preview bajo licencia Apache 2.0, con 76 descargas y 0 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivado de Qwen 3.5), adaptado a embeddings con pooling del ultimo hidden state no-pad |
-| Parametros totales | 4.539.265.536 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | nah (nahuatl), es (espanol), en (ingles) |
+| Arquitectura | Qwen3.5 (etiqueta `qwen3_5`), transformer con módulo de lenguaje multimodal (`AutoModelForImageTextToText`), adaptado a extracción de embeddings |
+| Parametros totales | 4B (según el nombre del modelo y la tabla comparativa del autor; el recuento no está verificado) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible de forma explícita; el ejemplo de uso trunca a `max_length=256` |
+| Tipos de cuantizacion | No disponible (solo se documenta bfloat16 en el ejemplo) |
+| Idiomas soportados | Náhuatl (nah, nhe, nhw, azz, nlv, nhn, nci, ppl), castellano (es) e inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | Safetensors (tamaño del repo: 9,2 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del backbone traductor `Thermostatic/neuraltranslate-nahuatl-qwen3.5-4b-rl11-preview`, basado en la arquitectura Qwen 3.5 (transformer decoder-only de 4B parametros). Para la tarea de embeddings se utiliza pooling del ultimo hidden state no-pad del `language_model` (estrategia `pool="last"`) seguido de normalizacion L2. El uso de un backbone generativo adaptado a representaciones densas es una practica comun en modelos de embeddings de ultima generacion.
+El modelo parte de un backbone Qwen3.5 de 4B parámetros con adaptadores rsLoRA de rango 64 fusionados en los pesos finales, inicializado desde el checkpoint traductor `neuraltranslate-nahuatl-qwen3.5-4b-rl11-preview`. La extracción de embeddings se realiza tomando el estado oculto del último token con padding a la izquierda y normalización L2 posterior, sin prefijos de consulta ni de pasaje, según el ejemplo de uso publicado.
 
-El entrenamiento emplea GradCache con tamano de batch efectivo B = 512 y una funcion de perdida Symmetric Multi-Positive InfoNCE con temperatura tau = 0.03. Entre las innovaciones destacables figuran: invariancia a la ortografia INALI del nahuatl (que normaliza variantes ortograficas), generacion de negativos duros semanticos minimos en espanol e ingles (contrafactuales), y mineria densa de negativos duros en la epoca 2. El modelo se disena para combinarse con `tlahtolli_align.py` (alineamiento DP tipo Vecalign con bandas para relaciones 1:1, 1:2, 2:1, 1:0 y 0:1) y con el modelo de quality estimation `Thermostatic/tlahtolli-qe-4b-preview`.
+El entrenamiento emplea GradCache con tamaño de lote efectivo B = 512 y una pérdida InfoNCE simétrica multi-positivo con temperatura tau = 0,03. Se incorporan dos innovaciones destacadas: invarianza ortográfica INALI, de modo que las grafías ACK, SEP, tradicional e INALI de una misma palabra se proyectan al mismo punto del espacio de embeddings, y negativos duros contrafactuales semánticos mínimos en castellano e inglés, además de minado de negativos duros denso en la segunda época. El autor declara 0 % de objetivos sintéticos en náhuatl y 0 % de fuga de benchmark mediante deduplicación NFKD + INALI (`LeakGuardV4`) frente a todos los splits de desarrollo, test y contraste.
 
 ## Capacidades
 
-- Generacion de embeddings de frase y documento para similitud semantica cross-lingual.
-- Alineacion de texto paralelo (bitext mining) entre nahuatl, espanol e ingles.
-- Recuperacion de pares de traduccion con alta precision (Recall@1 del 95,22% en BOUQuET test).
-- Invariancia ortografica ante variantes INALI del nahuatl.
-- Soporte de alineamiento many-to-many mediante el script complementario `tlahtolli_align.py` (1:1, 1:2, 2:1, omisiones).
-- Integracion con quality estimation para filtrado de corpus de alta precision (>99%).
-- Capacidades multilingues limitadas a nah, es y en.
-- No se documentan capacidades de tool calling, agentes ni vision (es un modelo puramente de embeddings).
+- Generación de embeddings de frases para similitud semántica (`sentence-similarity`) y extracción de características (`feature-extraction`).
+- Recuperación bilingüe y multilingüe náhuatl-castellano e inglés-náhuatl con `xSIM` y métricas de recuperación R@1 y MRR.
+- Minado de bitextos y alineación de documentos paralelos completos mediante Vecalign (Macro-F1 del 94,74 % en 6 documentos según el autor).
+- Invarianza ortográfica entre variantes del náhuatl (ACK, SEP, tradicional, INALI) y entre variantes dialectales etiquetadas (nhe, nhw, azz, nlv, nhn, nci, ppl).
+- Soporte de las etiquetas `bitext-mining` y `parallel-alignment` declaradas por el autor.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio; el pipeline es exclusivamente de extracción de características.
 
 ## Casos de uso
 
-- Construccion de corpus paralelos nahuatl-espanol: el modelo recupera pares de frases equivalentes en corpus desalineados, permitiendo generar datos de entrenamiento para sistemas de traduccion automatica de lenguas indigenas.
-- Preservacion linguistica digital: digitalizacion y alineacion de textos coloniales o contemporaneos en nahuatl con sus traducciones al espanol para archivos linguisticos.
-- Filtrado de calidad en pipelines de ingestion: combinado con `tlahtolli-qe-4b-preview`, permite auto-ingestar corpus con precision del 99,34%, reduciendo la revision manual.
-- Busqueda semantica multilingue: indexar documentos en nahuatl y permitir consultas en espanol o ingles recuperando fragmentos relevantes por similitud vectorial.
-- Alineacion de documentos reales desordenados: con `tlahtolli_align.py` maneja relaciones 1:2 y 2:1 con un 12% de omisiones, adecuado para corpus con ruido estructural.
-- Investigacion en linguistica computacional de lenguas de bajos recursos: evaluacion de tecnicas de negativos duros y GradCache en dominios con datos escasos.
-- Deduplicacion y deteccion de parafrasis cross-lingual en corpus multilingues que incluyan nahuatl.
+- Alineación de corpus paralelos: dado un libro o PDF bilingüe náhuatl-castellano, el modelo genera embeddings por frase y permite emparejar oraciones mediante Vecalign, con un Macro-F1 del 94,74 % según el autor, frente al 40-44 % de LaBSE y BGE-M3.
+- Construcción de memoria de traducción: extraer pares de frases de diccionarios y novelas para alimentar un traductor neuronal como los modelos `neuraltranslate-nahuatl-qwen3.5-4b-*` del mismo autor.
+- Búsqueda semántica en corpus náhuatl: indexar documentos en náhuatl y recuperar fragmentos relevantes a partir de consultas en castellano o inglés gracias a la alineación cross-lingual.
+- Normalización ortográfica de corpus: gracias a la invarianza INALI, agrupar variantes de escritura de una misma palabra o frase en un único vector para deduplicación y limpieza de datasets.
+- Detección de traducciones paralelas en textos mixtos: identificar automáticamente pasajes traducidos dentro de documentos con contenido bilingüe intercalado.
+- Evaluación de calidad de traducciones: usar la similitud coseno entre la frase original y la traducción candidata como señal de calidad o para filtrar pares ruidosos en pipelines de datos.
+- Clasificación y agrupamiento de frases náhuatl: agrupar oraciones por temática o detectar duplicados en corpus de baja资源 mediante clustering sobre los embeddings normalizados.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card sobre el benchmark Meta BOUQuET (12 splits: nhe, azz, nlv x ES/EN).
+Datos publicados por el autor en el benchmark `Meta BOUQuET test` bloqueado (12 splits, 3.600 frases):
 
-| Suite | Modelo | xSIM Error ↓ | Margin R@1 ↑ | Cosine R@1 ↑ | R@5 ↑ | MRR ↑ |
-|---|---|---:|---:|---:|---:|---:|
-| BOUQuET test (3.600 frases) | multilingual-e5-large (frozen) | 66,41% | 33,59% | 22,31% | 47,54% | 40,45% |
-| BOUQuET test (3.600 frases) | LaBSE (frozen) | 61,70% | 38,30% | 30,92% | 51,01% | 44,52% |
-| BOUQuET test (3.600 frases) | BGE-M3 (frozen) | 59,38% | 40,62% | 35,14% | 52,42% | 46,54% |
-| BOUQuET test (3.600 frases) | Tlahtolli-Embed-E5-Large (560M) | 13,75% | 86,25% | 82,29% | 94,55% | 90,01% |
-| BOUQuET test (3.600 frases) | Tlahtolli-Embed-4B (este modelo) | 2,55% | 97,45% | 95,22% | 99,48% | 98,34% |
-| BOUQuET dev (1.800 frases) | Tlahtolli-Embed-4B (este modelo) | 1,27% | 98,73% | 97,29% | 99,80% | 99,24% |
+| Modelo | Tamaño | Error `xSIM` ↓ | Margin R@1 ↑ | Cosine R@1 ↑ | MRR ↑ | Macro-F1 alineador Vecalign ↑ | Precision / Recall |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Tlahtolli-Embed-4B (Ep 2) | 4B | 2,55 % | 97,45 % | 95,22 % | 98,34 % | 94,74 % | 95,30 % / 94,20 % |
+| Tlahtolli-Embed-E5-Large | 560M | 13,75 % | 86,25 % | 82,29 % | 90,01 % | 91,51 % | 96,23 % / 87,27 % |
+| BAAI/bge-m3 | 568M | 59,38 % | 40,62 % | 35,14 % | 46,54 % | 43,63 % | 67,32 % / 32,37 % |
+| sentence-transformers/LaBSE | 471M | 61,70 % | 38,30 % | 30,92 % | 44,52 % | 40,19 % | 71,09 % / 28,06 % |
+| intfloat/multilingual-e5-large (Base) | 560M | 66,41 % | 33,59 % | 22,31 % | 40,45 % | 22,97 % | 41,32 % / 15,95 % |
 
-Benchmark de alineacion de documentos realistas (1:1, 1:2, 2:1 + 12% omisiones, 6 documentos test no vistos):
-
-| Alineador | Precision ↑ | Recall ↑ | Link F1 ↑ |
-|---|---:|---:|---:|
-| LaBSE + Vecalign DP | 71,09% | 28,06% | 40,19% |
-| BGE-M3 + Vecalign DP | 67,32% | 32,37% | 43,63% |
-| Tlahtolli-Embed-E5-Large (560M) + Vecalign DP | 96,23% | 87,27% | 91,51% |
-| Tlahtolli-Embed-4B + Vecalign DP | 95,30% | 94,20% | 94,74% |
-| Tlahtolli-Embed-4B + Tlahtolli-QE-4B-v1.5 (non-rejected) | 98,43% | 80,19% | 88,31% |
-| Tlahtolli-Embed-4B + Tlahtolli-QE-4B-v1.5 (auto-ingest accepted) | 99,34% | 64,65% | 78,06% |
+Desglose del error `xSIM` del modelo: 2,73 % en dirección `→NAH` y 2,36 % en `NAH→`. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en FP16, aproximadamente 9 GB para los pesos (4.539M parametros x 2 bytes) mas overhead de activaciones; en BF16 similar. En cuantizacion de 8 bits, unos 4,5-5 GB; en 4 bits, unos 2,5-3 GB (estimaciones teoricas, no verificadas por el autor).
-- GPU recomendadas: A100 o H100 para throughput alto en batch; RTX 4090 (24 GB) para inferencia en FP16 con batches moderados.
-- Cabe en GPU consumer: si, en RTX 3090/4090 (24 GB) en FP16; en GPUs de 8-12 GB requeriria cuantizacion.
-- Opciones de despliegue: no se documentan en la model card; por el formato safetensors y el backbone Qwen, es compatible con librerias de embeddings como sentence-transformers, transformers y potencialmente vLLM/TEI para servir embeddings. El script `tlahtolli_align.py` es propio del autor.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en bfloat16: alrededor de 8-9 GB para los pesos de 4B parámetros, más memoria para activaciones y el lote de frases; no se proporciona una cifra oficial.
+- GPU recomendadas: A100, H100 o GPU de 16 GB o más para bfloat16 con lotes grandes; RTX 4090 (24 GB) es adecuada para inferencia en bfloat16.
+- Cabe en GPU de consumo: sí, en tarjetas con al menos 12-16 GB de VRAM en bfloat16; no se documentan opciones de cuantización (GGUF, 4-bit) ni su viabilidad en GPUs de 8 GB.
+- Opciones de despliegue: el ejemplo oficial usa `transformers >= 5.0` con `AutoModelForImageTextToText` y `trust_remote_code=True`, padding a la izquierda y normalización L2. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. El ejemplo trunca las entradas a 256 tokens y usa `torch.inference_mode()` con `use_cache=False`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | BOUQuET test cosine R@1 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Tlahtolli-Embed-4B | 4.539M | no disponible | 95,22% | Apache 2.0 | Hugging Face |
-| Tlahtolli-Embed-E5-Large | 560M | no disponible | 82,29% | no disponible | Hugging Face |
-| BGE-M3 | no disponible en la ficha | no disponible | 35,14% | MIT (BAAI) | Hugging Face |
-| LaBSE | no disponible en la ficha | no disponible | 30,92% | Apache 2.0 | Hugging Face |
-| multilingual-e5-large | no disponible en la ficha | no disponible | 22,31% | MIT | Hugging Face |
+| Modelo | Parámetros | Contexto | Error `xSIM` (BOUQuET) | Macro-F1 alineador | Licencia | Disponibilidad |
+|---|---:|---|---:|---:|---|---|
+| Tlahtolli-Embed-4B Preview | 4B | No disponible | 2,55 % | 94,74 % | Apache 2.0 | Hugging Face |
+| Tlahtolli-Embed-E5-Large Preview | 560M | No disponible | 13,75 % | 91,51 % | No disponible en la información | Hugging Face |
+| BAAI/bge-m3 | 568M | No disponible | 59,38 % | 43,63 % | No disponible en la información | Hugging Face |
+| sentence-transformers/LaBSE | 471M | No disponible | 61,70 % | 40,19 % | No disponible en la información | Hugging Face |
+| intfloat/multilingual-e5-large | 560M | No disponible | 66,41 % | 22,97 % | No disponible en la información | Hugging Face |
+
+La comparativa se limita a los datos del benchmark del autor; no se dispone de resultados independientes que permitan verificar las cifras.
 
 ## Limitaciones y advertencias
 
-- Es una version "preview": la model card advierte de que el modelo esta en fase de vista previa y puede cambiar.
-- Cobertura linguistica restringida a nahuatl, espanol e ingles; no se garantiza comportamiento en otras lenguas.
-- Requiere un protocolo de uso especifico (left-pad, extraccion del ultimo hidden state no-pad, normalizacion L2); un uso incorrecto degrada gravemente el rendimiento.
-- Para alineacion documental de alta precision depende de complementos externos (`tlahtolli_align.py` y `tlahtolli-qe-4b-preview`), no incluidos en este repositorio.
-- Riesgo de sesgo derivado de los datos de entrenamiento del backbone traductor, no documentado en detalle.
-- No se documentan tasas de alucinacion porque no es un modelo generativo, sino de representaciones.
-- No se especifican la longitud de contexto ni las tecnicas de cuantizacion validadas; conviene verificar antes de desplegar en produccion.
-- Licencia Apache 2.0 permite uso comercial, pero al derivar de Qwen 3.5 conviene revisar las condiciones de la licencia original del backbone.
+- El modelo es una versión preview; el autor no garantiza estabilidad de la API ni del comportamiento entre revisiones.
+- El recuento de parámetros de 4B procede del nombre del modelo y de la tabla del autor, no de una verificación independiente; no debe inferirse el tamaño de los pesos ni la VRAM a partir del recuento sin comprobar.
+- El rendimiento se ha medido únicamente en el benchmark `Meta BOUQuET test` del autor; no hay evaluación independiente publicada.
+- Riesgo de alucinación no aplicable en sentido estricto al ser un modelo de embeddings, pero la similitud coseno puede sobreestimar la equivalencia semántica en frases cortas o ambiguas.
+- Cobertura lingüística limitada a náhuatl, castellano e inglés; el comportamiento en otras lenguas no está documentado.
+- La invarianza ortográfica INALI puede colapsar variantes que en algunos contextos dialectales sean semánticamente distintas; no se documenta el impacto de este efecto.
+- Longitud de contexto no documentada; el ejemplo trunca a 256 tokens, por lo que frases o pasajes más largos pueden perder información.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base y los datos de entrenamiento pueden tener condiciones adicionales no detalladas en la información disponible.
+- No se documentan cuantizaciones ni soporte en motores de inferencia de alto rendimiento (vLLM, TGI, llama.cpp), lo que limita el despliegue en producción a `transformers`.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Thermostatic/tlahtolli-embed-4b-preview
-- Backbone traductor: https://huggingface.co/Thermostatic/neuraltranslate-nahuatl-qwen3.5-4b-rl11-preview
-- Modelo de quality estimation: https://huggingface.co/Thermostatic/tlahtolli-qe-4b-preview
-- Benchmark Meta BOUQuET: no disponible en la informacion proporcionada (paper original de Meta AI)
-- Script de alineacion `tlahtolli_align.py`: no disponible como enlace directo en la informacion proporcionada
+- Modelo base: https://huggingface.co/Thermostatic/neuraltranslate-nahuatl-qwen3.5-4b-rl11-preview
+- Tlahtolli-Embed-E5-Large Preview: https://huggingface.co/Thermostatic/tlahtolli-embed-e5-large-preview
+- Traductor flagship: https://huggingface.co/Thermostatic/neuraltranslate-nahuatl-qwen3.5-4b-klsdoa-preview
+- Traductor evomerge: https://huggingface.co/Thermostatic/neuraltranslate-nahuatl-qwen3.5-4b-evomerge-preview
+- Traductor RL11: https://huggingface.co/Thermostatic/neuraltranslate-nahuatl-qwen3.5-4b-rl11-preview
+- Traductor fork-fwd: https://huggingface.co/Thermostatic/neuraltranslate-nahuatl-qwen3.5-4b-fork-fwd-preview
+- Traductor fork-rev: https://huggingface.co/Thermostatic/neuraltranslate-nahuatl-qwen3.5-4b-fork-rev-preview
+- Traductor base: https://huggingface.co/Thermostatic/neuraltranslate-nahuatl-qwen3.5-4b-preview
+- Traductor MoE 35B: https://huggingface.co/Thermostatic/neuraltranslate-nahuatl-qwen4-35b-a3b-preview
+- Traductor ByT5: https://huggingface.co/Thermostatic/neuraltranslate-nahuatl-byt5-large-preview
+- Estimador de calidad: https://huggingface.co/Thermostatic/tlahtolli-qe-4b-preview
+- Estimador de calidad XLM: https://huggingface.co/Thermostatic/tlahtolli-qe-xlm-large-preview
+- BAAI/bge-m3: https://huggingface.co/BAAI/bge-m3
+- sentence-transformers/LaBSE: https://huggingface.co/sentence-transformers/LaBSE
+- intfloat/multilingual-e5-large: https://huggingface.co/intfloat/multilingual-e5-large

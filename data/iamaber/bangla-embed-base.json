@@ -70,91 +70,55 @@
   "benchmarks": [
     {
       "task": "Retrieval",
-      "dataset": "BanglaTLit-bn-test (Banglish to Bangla)",
-      "metric": "nDCG@10 (Dense)",
-      "value": 99.21
-    },
-    {
-      "task": "Retrieval",
-      "dataset": "BanglaTLit-bn-test (Banglish to Bangla)",
-      "metric": "Recall@10 (Dense)",
-      "value": 99.56
-    },
-    {
-      "task": "Retrieval",
-      "dataset": "BanglaTLit-bn-test (Banglish to Bangla)",
-      "metric": "MRR@10 (Dense)",
-      "value": 99.09
-    },
-    {
-      "task": "Retrieval",
-      "dataset": "Dakshina-bn-test (Banglish to Bangla)",
-      "metric": "nDCG@10 (Dense)",
-      "value": 99.71
-    },
-    {
-      "task": "Retrieval",
-      "dataset": "Dakshina-bn-test (Banglish to Bangla)",
-      "metric": "Recall@10 (Dense)",
-      "value": 99.88
-    },
-    {
-      "task": "Retrieval",
-      "dataset": "Dakshina-bn-test (Banglish to Bangla)",
-      "metric": "MRR@10 (Dense)",
-      "value": 99.66
-    },
-    {
-      "task": "Retrieval",
-      "dataset": "Belebele-bn-Latn (Romanized Bangla to Bangla)",
+      "dataset": "Belebele-bn-Latn (Romanized Bangla to Bangla, Zero-Shot)",
       "metric": "nDCG@10 (Dense)",
       "value": 77.35
     },
     {
       "task": "Retrieval",
-      "dataset": "Belebele-bn-Latn (Romanized Bangla to Bangla)",
+      "dataset": "Belebele-bn-Latn (Romanized Bangla to Bangla, Zero-Shot)",
       "metric": "Recall@10 (Dense)",
       "value": 88.44
     },
     {
       "task": "Retrieval",
-      "dataset": "Belebele-bn-Latn (Romanized Bangla to Bangla)",
+      "dataset": "Belebele-bn-Latn (Romanized Bangla to Bangla, Zero-Shot)",
       "metric": "MRR@10 (Dense)",
       "value": 73.8
     },
     {
       "task": "Retrieval",
-      "dataset": "Belebele-bn (Native Bangla)",
+      "dataset": "Belebele-bn (Native Bangla, Zero-Shot)",
       "metric": "nDCG@10 (Dense)",
       "value": 88.2
     },
     {
       "task": "Retrieval",
-      "dataset": "Belebele-bn (Native Bangla)",
+      "dataset": "Belebele-bn (Native Bangla, Zero-Shot)",
       "metric": "nDCG@10 (Hybrid BM25 w=0.10)",
       "value": 90.06
     },
     {
       "task": "Retrieval",
-      "dataset": "IndicQA-bn-eval (Native Bangla)",
+      "dataset": "IndicQA-bn-eval (Native Bangla, Zero-Shot, 250 docs)",
       "metric": "nDCG@10 (Dense)",
       "value": 83.91
     },
     {
       "task": "Retrieval",
-      "dataset": "IndicQA-bn-eval (Native Bangla)",
+      "dataset": "IndicQA-bn-eval (Native Bangla, Zero-Shot, 250 docs)",
       "metric": "nDCG@10 (Hybrid BM25 w=0.10)",
       "value": 90.1
     },
     {
       "task": "Retrieval",
-      "dataset": "MIRACL-bn-dev (Native Bangla, 297k docs)",
+      "dataset": "MIRACL-bn-dev (Native Bangla, In-Domain, 297k docs)",
       "metric": "nDCG@10 (Dense)",
       "value": 77.8
     },
     {
       "task": "Retrieval",
-      "dataset": "MIRACL-bn-dev (Native Bangla, 297k docs)",
+      "dataset": "MIRACL-bn-dev (Native Bangla, In-Domain, 297k docs)",
       "metric": "nDCG@10 (Hybrid BM25 w=0.10)",
       "value": 78.7
     },
@@ -169,6 +133,42 @@
       "dataset": "WANDS-en (Zero-Shot English E-Commerce, 43k docs)",
       "metric": "nDCG@10 (Hybrid BM25 w=0.10)",
       "value": 69.85
+    },
+    {
+      "task": "Retrieval",
+      "dataset": "BanglaTLit-bn-test (Cross-Script Bitext, In-Domain)",
+      "metric": "nDCG@10 (Dense)",
+      "value": 99.21
+    },
+    {
+      "task": "Retrieval",
+      "dataset": "BanglaTLit-bn-test (Cross-Script Bitext, In-Domain)",
+      "metric": "Recall@10 (Dense)",
+      "value": 99.56
+    },
+    {
+      "task": "Retrieval",
+      "dataset": "BanglaTLit-bn-test (Cross-Script Bitext, In-Domain)",
+      "metric": "MRR@10 (Dense)",
+      "value": 99.09
+    },
+    {
+      "task": "Retrieval",
+      "dataset": "Dakshina-bn-test (Cross-Script Bitext, In-Domain)",
+      "metric": "nDCG@10 (Dense)",
+      "value": 99.71
+    },
+    {
+      "task": "Retrieval",
+      "dataset": "Dakshina-bn-test (Cross-Script Bitext, In-Domain)",
+      "metric": "Recall@10 (Dense)",
+      "value": 99.88
+    },
+    {
+      "task": "Retrieval",
+      "dataset": "Dakshina-bn-test (Cross-Script Bitext, In-Domain)",
+      "metric": "MRR@10 (Dense)",
+      "value": 99.66
     }
   ],
   "sources": []

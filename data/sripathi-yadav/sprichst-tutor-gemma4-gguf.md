@@ -2,91 +2,92 @@
 
 ## Resumen
 
-Sprichst German tutor (Gemma 4, GGUF) es un modelo afinado para tutorizacion de aleman como lengua extranjera, desarrollado por el usuario de Hugging Face sripathi-yadav como parte de la aplicacion Sprichst. Se construye sobre Gemma 4 E2B IT de Google mediante un ajuste LoRA (QLoRA) fusionado al 50 % de fuerza, y se distribuye como un unico archivo GGUF cuantizado en Q4_K_M para su ejecucion con llama.cpp en dispositivos moviles.
+Sprichst German tutor (Gemma 4, GGUF) es un modelo afinado para dar soporte a una aplicación de aprendizaje de alemán llamada Sprichst. Se distribuye en formato GGUF y está pensado para ejecutarse en local mediante llama.cpp, con el objetivo de ofrecer un tutor de idiomas que funcione en dispositivos con recursos limitados, incluidos teléfonos móviles.
 
-El modelo resuelve una tarea muy concreta: responder en JSON segun el esquema que exige la app, corrigiendo los errores reales del estudiante, manteniendo una conversacion breve en aleman sencillo y formulando una pregunta de seguimiento. Es relevante para desarrolladores de aplicaciones de aprendizaje de idiomas que necesitan un tutor local con requisitos de memoria muy bajos (6-8 GB) en telefonos que no pueden ejecutar modelos de mayor tamano.
+El modelo parte de dos variantes de la familia Gemma 4 de Google (E2B IT y E4B IT) y aplica un ajuste LoRA de QLoRA con rango 16 sobre capas de lenguaje, fusionado al 50 % de intensidad. Se publican dos ficheros cuantizados en Q4_K_M: uno de 3,4 GB basado en E2B, orientado a dispositivos con 6–8 GB de memoria, y otro de 5,3 GB basado en E4B, para dispositivos con 12 GB.
 
-La ficha se basa en la informacion disponible en la model card; muchos datos tecnicos del modelo base (arquitectura exacta, contexto, parametros) no estan detallados y se marcan como no disponibles.
+La relevancia del modelo radica en su enfoque especializado y su formato de salida estructurado en JSON, diseñado para integrarse directamente en los flujos de la aplicación: chat de tutor, escenas de rol, corrección de errores y traducción entre alemán e inglés. La licencia es CC BY-SA 4.0, condicionada por el uso del corpus MERLIN durante el entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Gemma 4, segun el modelo base; detalles no disponibles) |
-| Parametros totales | No disponible (el recuento del repo no esta verificado; no se infiere del tamano de pesos) |
+| Arquitectura | Transformer (familia Gemma 4), ajuste LoRA fusionado |
+| Parametros totales | No disponible (el autor no publica el recuento; el tamano del repo es de 8,8 GB) |
 | Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K_M (GGUF) |
+| Tipos de cuantizacion | Q4_K_M (unica cuantizacion publicada) |
 | Idiomas soportados | Aleman (de) e ingles (en) |
 | Licencia | CC BY-SA 4.0 |
-| Formato de pesos | GGUF (un unico archivo de 3,4 GB) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Gemma 4 E2B IT de Google (licencia Apache 2.0) y se ajusta con QLoRA de rango 16 y alpha 16, aplicado a las capas de lenguaje, durante 2 epocas y entrenando solo sobre las respuestas. El adaptador resultante se fusiona con el modelo base al 0,5 de fuerza, lo que suaviza el efecto del ajuste y reduce el riesgo de sobreajuste a los datos del curso. La model card menciona tambien Gemma 4 E4B IT como modelo base en los metadatos, aunque la tabla de archivos solo lista el E2B.
+El modelo se construye sobre dos modelos base de Google, Gemma 4 E2B IT y Gemma 4 E4B IT, mediante un ajuste QLoRA con rango 16, alpha 16, aplicado a las capas de lenguaje durante 2 épocas y entrenando únicamente sobre las respuestas. El adaptador resultante se fusiona con el modelo base a una intensidad del 0,5. Cada fichero publicado es un único GGUF cuantizado en Q4_K_M listo para llama.cpp.
 
-Los datos de entrenamiento combinan oraciones del curso Sprichst (dejadas intactas o con un error inyectado y su correccion conocida), pares de oraciones del curso para traduccion, conversaciones de tutor y escenas de rol escritas a mano, y oraciones reales de aprendices procedentes del corpus MERLIN. No se indican el numero total de tokens ni detalles sobre tecnicas de alineacion adicionales (RLHF, DPO) mas alla del ajuste supervisado descrito.
+Los datos de entrenamiento combinan frases del curso de Sprichst (dejadas intactas o con un error inyectado y su corrección conocida), pares de frases del curso para traducción, conversaciones de tutor y escenas de rol escritas a mano, y frases reales de estudiantes procedentes del corpus MERLIN. El uso de MERLIN, licenciado CC BY-SA 4.0, es el motivo de que el modelo se publique bajo esa misma licencia.
 
 ## Capacidades
 
-- Chat de tutor y escenas de rol: corrige el mensaje del aprendiz, responde brevemente en aleman sencillo y plantea una pregunta de seguimiento.
-- Correccion gramatical selectiva: corrige solo errores reales (articulos, terminaciones verbales, caso, orden de palabras, ortografia) y deja intactas las frases correctas, con una explicacion breve en ingles.
-- Traduccion bidireccional aleman-ingles.
-- Salida estructurada en JSON segun el formato que solicita la aplicacion.
-- Conversacion multi-turno en el contexto de la app (longitud de contexto no especificada).
-- Capacidad multilingue limitada a aleman e ingles.
-- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento explicito.
+- Chat de tutor: corrige el mensaje del estudiante, responde brevemente en alemán sencillo y formula una nueva pregunta de seguimiento.
+- Escenas de rol: mantiene conversaciones guiadas en contextos simulados de práctica del idioma.
+- Corrección selectiva: detecta únicamente errores reales (artículos, terminaciones verbales, casos, orden de palabras, ortografía) y deja intactas las frases correctas, con una explicación breve en inglés.
+- Traducción alemán-inglés e inglés-alemán.
+- Salida estructurada en JSON en el formato que solicita la aplicación.
+- Capacidad conversacional multi-turno dentro de las conversaciones de tutor.
+- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Aplicacion movil de aprendizaje de aleman: el modelo se integra en la app Sprichst para gestionar turnos de conversacion y correccion en el dispositivo, gracias a su tamano de 3,4 GB y su requisito de 6-8 GB de memoria, adecuado para telefonos de gama media-alta.
-- Correccion de ejercicios escritos: el aprendiz envia una frase y el modelo devuelve un JSON con la version corregida y una explicacion breve en ingles, util para ejercicios de gramatica con retroalimentacion inmediata sin conexion.
-- Escenas de rol para practica oral o escrita: el modelo mantiene un personaje y un contexto de conversacion, formulando una pregunta de seguimiento por turno para mantener la practica activa.
-- Traduccion de apoyo en el aula o en estudio autonomo: traduccion aleman-ingles de frases del curso para estudiantes principiantes.
-- Prototipado rapido de tutores de idiomas: al estar en GGUF y ser compatible con llama.cpp, sirve como base para experimentar con prompts y esquemas JSON antes de escalar a modelos mayores.
-- Despliegue en entornos sin conexion o con privacidad estricta: al ejecutarse localmente en el telefono, no requiere enviar datos del aprendiz a servidores externos.
-- Evaluacion comparativa de ajustes LoRA fusionados: el modelo documenta una evaluacion manual de 228 turnos, lo que lo convierte en un caso de referencia para medir el efecto de fusionar LoRA al 0,5 en modelos pequenos.
+- Tutor conversacional en aplicación móvil: el modelo gestiona turnos de chat en alemán sencillo, corrige al estudiante y plantea una pregunta nueva, integrándose en el flujo JSON de la app Sprichst.
+- Práctica mediante escenas de rol: simula situaciones cotidianas guiadas por la aplicación, manteniendo el registro y el nivel adecuados al estudiante.
+- Corrección automática de redacciones: analiza frases del estudiante y marca solo errores reales de gramática u ortografía, con explicación en inglés, útil como ayuda de estudio.
+- Traducción integrada en la app: convierte pares de frases entre alemán e inglés dentro de la propia interfaz de aprendizaje.
+- Ejecución en dispositivo sin conexión: al distribuirse en GGUF Q4_K_M, permite inferencia local en teléfonos con 6–8 GB (E2B) o 12 GB (E4B) de memoria, sin depender de la nube.
+- Evaluación y prototipado de tutores de idiomas: sirve como base para experimentar con prompts y flujos de corrección en un entorno reproducible con llama.cpp.
 
 ## Benchmarks y rendimiento
 
-La model card reporta una evaluacion manual sobre 228 turnos de tutor en conversaciones completas (chat y escenas) no vistas en entrenamiento, ejecutados con los prompts y comprobaciones propios de la app. El archivo E2B responde correctamente a aproximadamente el 83 % de los turnos. No se publican resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.).
+El autor publica una evaluación cualitativa propia sobre 228 turnos de tutor en conversaciones completas (chat y escenas) nunca vistas en entrenamiento, ejecutados con los prompts y comprobaciones de la aplicación y revisados manualmente:
 
-| Evaluacion | Resultado | Notas |
-|---|---|---|
-| Turnos de tutor correctos (manual) | ~83 % | 228 turnos, conversaciones completas, no vistos en entrenamiento |
-| Benchmarks estandar | No disponible | No se han publicado resultados en la informacion disponible |
+| Modelo | Turnos respondidos correctamente |
+|---|---|
+| Sprichst tutor Gemma 4 E4B (Q4_K_M) | ~91 % |
+| Sprichst tutor Gemma 4 E2B (Q4_K_M) | ~83 % |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: 6-8 GB de memoria para el archivo Q4_K_M de 3,4 GB, segun la model card.
-- GPU recomendadas: no disponibles en la informacion proporcionada; el objetivo declarado son telefonos moviles.
-- Compatibilidad con GPU de consumo: por el requisito de 6-8 GB, cabe en GPUs de consumo con al menos 8 GB de VRAM (por ejemplo, RTX 3060 8 GB o superiores), aunque no se documenta oficialmente.
-- Opciones de despliegue: llama.cpp (formato GGUF Q4_K_M); compatible con endpoints segun las etiquetas del repo.
+- Memoria estimada: 6–8 GB para el fichero E2B (3,4 GB) y 12 GB para el E4B (5,3 GB), según el autor.
+- Orientado a teléfonos móviles y dispositivos de consumo; el E2B está pensado para dispositivos que no pueden ejecutar el E4B.
+- Despliegue mediante llama.cpp (formato GGUF Q4_K_M). No se documentan otras opciones de despliegue como vLLM, TGI u Ollama.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento de modelos comparables en la informacion proporcionada. Como referencia estructural, el modelo se apoya en Gemma 4 E2B IT y Gemma 4 E4B IT, y la propia model card indica que los modelos mayores rinden mejor, pero no se ofrecen cifras comparativas.
-
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Sprichst tutor (Gemma 4 E2B, GGUF) | No disponible | No disponible | ~83 % turnos correctos (evaluacion manual propia) | CC BY-SA 4.0 | Hugging Face |
-| Gemma 4 E2B IT (base) | No disponible | No disponible | No disponible | Apache 2.0 | Google |
-| Gemma 4 E4B IT (base) | No disponible | No disponible | No disponible | Apache 2.0 | Google |
+| Sprichst tutor Gemma 4 E2B (Q4_K_M) | No disponible | No disponible | ~83 % de turnos correctos (evaluación propia, 228 turnos) | CC BY-SA 4.0 | GGUF en Hugging Face |
+| Sprichst tutor Gemma 4 E4B (Q4_K_M) | No disponible | No disponible | ~91 % de turnos correctos (evaluación propia, 228 turnos) | CC BY-SA 4.0 | GGUF en Hugging Face |
+| Gemma 4 E2B IT (base) | No disponible | No disponible | No disponible | Apache 2.0 (según el autor) | Modelo base de Google |
+| Gemma 4 E4B IT (base) | No disponible | No disponible | No disponible | Apache 2.0 (según el autor) | Modelo base de Google |
+
+No se dispone de datos comparativos con otros tutores de idiomas especializados en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Comete errores: explicaciones gramaticales incorrectas, correcciones innecesarias y preguntas de seguimiento extranas. La model card lo describe como ayuda de practica, no como autoridad en gramatica alemana.
-- Riesgo de alucinacion en explicaciones gramaticales y traducciones, especialmente fuera del dominio del curso.
-- Cobertura linguistica limitada a aleman e ingles; no se documenta soporte para otras lenguas.
-- Licencia CC BY-SA 4.0 (obligada por el uso del corpus MERLIN): impone atribucion y compartir igual, lo que puede condicionar el uso comercial y la distribucion de derivados.
-- El modelo esta especializado en un esquema JSON concreto de la app; su uso fuera de ese formato puede degradar la calidad de las respuestas.
-- No se documentan la longitud de contexto, el numero de parametros ni el rendimiento en benchmarks estandar, lo que dificulta comparaciones rigurosas.
-- El recuento de parametros del repo no esta verificado; no debe inferirse el tamano del modelo a partir del tamano de los pesos.
+- Comete errores: explicaciones gramaticales incorrectas, correcciones innecesarias y preguntas de seguimiento extrañas.
+- Es una ayuda de práctica, no una autoridad en gramática alemana; no debe usarse como referencia normativa.
+- Solo cubre alemán e inglés; no hay soporte documentado para otros idiomas.
+- La licencia CC BY-SA 4.0 impone obligaciones de atribución y compartición bajo la misma licencia, relevante para uso comercial o derivados.
+- La licencia deriva del uso del corpus MERLIN (CC BY-SA 4.0) en el entrenamiento.
+- No se documentan sesgos específicos ni longitud de contexto; el uso en producción debería validar ambos aspectos.
+- El recuento de parámetros no está verificado y no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/sripathi-yadav/sprichst-tutor-gemma4-gguf
-- Modelo base: https://huggingface.co/google/gemma-4-E2B-it
-- Modelo base alternativo: https://huggingface.co/google/gemma-4-E4B-it
-- Corpus MERLIN (referencia citada en la model card): Boyd, A., Hana, J., Nicolas, L., Meurers, D., Wisniewski, K., Abel, A., Schone, K., Stindlova, B. and Vettori, C. (2014). The MERLIN corpus: Learner Language and the CEFR. LREC 2014. Licencia CC BY-SA 4.0.
+- Modelo base Gemma 4 E2B IT: google/gemma-4-E2B-it
+- Modelo base Gemma 4 E4B IT: google/gemma-4-E4B-it
+- Corpus MERLIN: Boyd, A., Hana, J., Nicolas, L., Meurers, D., Wisniewski, K., Abel, A., Schöne, K., Štindlová, B. and Vettori, C. (2014). The MERLIN corpus: Learner Language and the CEFR. LREC 2014. Licenciado CC BY-SA 4.0.

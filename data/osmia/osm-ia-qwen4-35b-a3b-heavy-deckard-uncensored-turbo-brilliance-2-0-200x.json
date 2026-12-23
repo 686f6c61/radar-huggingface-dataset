@@ -93,7 +93,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 56,
+  "downloads_30d": 62,
   "trending_score": 0,
   "parameters": 56823261843,
   "parameters_human": "56.82B",
@@ -115,9 +115,29 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "Games – The New York Times Store",
-      "url": "https://store.nytimes.com/collections/games",
-      "snippet": "Brandish your brilliance with our New York Times Games collection. Pangram people, word wranglers and streak-driven solvers can …"
+      "title": "Solutions innovantes de pollinisation - OSMIA",
+      "url": "https://osmia.fr/",
+      "snippet": "Spécialiste de la pollinisation des vergers, Osmia a développé une expertise dans l’élevage des osmies et offre des solutions …"
+    },
+    {
+      "title": "OSMIA - Site Officiel | N°1 Savon au Kaki Japonais Anti-Odeurs Nonénal",
+      "url": "https://www.byosmia.com/",
+      "snippet": "Osmia est une marque experte des odeurs corporelles persistantes. Notre savon au kaki japonais cible le nonénal et élimine les …"
+    },
+    {
+      "title": "OSMIA - Hymenoptera - Revue d'Hyménoptérologie - Journal of ...",
+      "url": "https://www.osmia-journal-hymenoptera.com/",
+      "snippet": "OSMIA is published by the Observatory of Bees (OA), a non-profit society of apidologists (or mellitologists) from French-speaking …"
+    },
+    {
+      "title": "Osmia — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Osmia",
+      "snippet": "Osmia est un genre d' insectes hyménoptères de la famille des Megachilidae, regroupant des abeilles solitaires maçonnes et jouant …"
+    },
+    {
+      "title": "Boutique - OSMIA",
+      "url": "https://osmia.fr/boutique",
+      "snippet": "Les cocons d'osmies que nous fournissons proviennent de vergers français pollinisés par Osmia et sont soigneusement sélectionnés …"
     }
   ]
 }

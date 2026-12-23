@@ -2,87 +2,87 @@
 
 ## Resumen
 
-flung-8b es un modelo de lenguaje de 9.032.779.136 parámetros desarrollado por Black Forest Labs (el mismo laboratorio detrás de FLUX). Este repositorio concreto, publicado por el usuario goodmai, no contiene los pesos originales sino una cuantización de 4 bits en formato MLX, optimizada para ejecutarse en Apple Silicon. La cuantización emplea una técnica propietaria denominada PV-MACaQ, con un esquema de 4 bits para expertos y 4 bits para capas densas, `group_size=64` y `hadamard_block=64`, y reporta un SQNR medio de 21,69 dB sobre 136 módulos cuantizados.
+`goodmai/flung-8b-PV-MACaQ-4bit-Affine-MLX` es un checkpoint cuantizado en formato MLX del modelo base `black-forest-labs/flung-8b`, publicado por el usuario `goodmai` para su ejecucion en Apple Silicon mediante el runtime `goodmai/basalt`. Se trata de una cuantizacion de 4 bits (tanto en capas densas como en expertos) aplicada con la tecnica propietaria PV-MACaQ, que emplea `group_size=64` y `hadamard_block=64` para reducir el error de cuantizacion, consiguiendo una SQNR media de 21,69 dB sobre 136 modulos.
 
-El checkpoint ocupa 9,22 GB, lo que lo hace manejable en equipos Mac con memoria unificada de 16 GB o superior. La librería de referencia es MLX, el framework de Apple para cómputo en silicio propio, y el autor lo integra en su herramienta `goodmai/basalt`. El modelo base pertenece a la familia flung de Black Forest Labs, si bien la información pública disponible sobre arquitectura, entrenamiento y capacidades del modelo original es muy limitada en este repositorio.
+El checkpoint ocupa 9,22 GB en disco y esta pensado para inferencia local en equipos con chips Apple (M-series), donde MLX aprovecha la memoria unificada. La relevancia actual reside en que permite ejecutar un modelo de 8B parametros en hardware de consumo Apple sin salir del ecosistema nativo, con servidores compatibles con APIs OpenAI, Anthropic y MCP a traves de Basalt.
 
-La relevancia de esta ficha radica en que documenta un caso de cuantización agresiva de un modelo de ~9B para hardware de consumo Apple, un escenario cada vez más habitual entre desarrolladores que quieren ejecutar modelos localmente sin GPU dedicada. No obstante, conviene advertir que el repositorio no incluye model card detallada, licencia declarada ni resultados de evaluación, por lo que muchas especificaciones quedan como no disponibles.
+La informacion disponible sobre el modelo base es muy limitada: no se publican datos de licencia, idiomas, arquitectura detallada ni benchmarks en la model card. Esta ficha documenta exclusivamente lo verificable a partir de los metadatos y el README proporcionados.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base black-forest-labs/flung-8b; presumiblemente transformer, sin confirmar) |
-| Parámetros totales | 9.032.779.136 |
-| Parámetros activos | no disponible (no se confirma que sea MoE, aunque la model card menciona "expertos") |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | 4 bits en expertos y 4 bits en capas densas, `group_size=64`, `hadamard_block=64` (esquema PV-MACaQ) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (MLX), cuantización de 4 bits |
+| Arquitectura | No disponible (modelo base `black-forest-labs/flung-8b`; la cuantizacion PV-MACaQ menciona "expertos" y "densas", lo que sugiere arquitectura MoE, sin confirmar) |
+| Parametros totales | No disponible (el nombre indica 8B, dato no verificado en la informacion) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 4 bits en expertos y 4 bits en capas densas; `group_size=64`, `hadamard_block=64` (PV-MACaQ Affine) |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible (el README indica que cada repositorio de modelo lleva su propia licencia de pesos) |
+| Formato de pesos | MLX safetensors (`library_name: mlx`, tags `safetensors`, `mlx`) |
+
+Datos adicionales verificables: tamano del repositorio 9,2 GB; SQNR media de 21,69 dB sobre 136 modulos PV-MACaQ; 59 descargas; 0 likes; creado el 2026-12-11 y actualizado el 2026-12-22.
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo base. La model card del checkpoint cuantizado menciona explícitamente "expertos" y "capas densas" por separado, lo que sugiere una estructura de mezcla de expertos (MoE) con componentes densos, pero no se confirma el número de expertos, el enrutamiento ni los parámetros activos por token. El modelo base es `black-forest-labs/flung-8b`, del que no se aportan datos de entrenamiento, número de tokens, composición del dataset ni si hubo fases de RLHF o DPO.
+No se dispone de informacion sobre la arquitectura interna del modelo base `black-forest-labs/flung-8b` ni sobre su proceso de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO). La model card del checkpoint cuantizado no incluye estos datos.
 
-La innovación técnica documentada en este repositorio es la cuantización PV-MACaQ aplicada sobre MLX, con un SQNR medio de 21,69 dB medido sobre 136 módulos. El uso de `hadamard_block=64` indica una rotación de Hadamard por bloques previa a la cuantización, técnica habitual para reducir valores atípicos y mejorar la fidelidad en regímenes de 4 bits. No se especifica si el proceso incluyó calibración con datos, destilación o ajuste posterior a la cuantización.
+La unica informacion tecnica relevante es el esquema de cuantizacion: PV-MACaQ con precision de 4 bits en expertos y capas densas, `group_size=64` y `hadamard_block=64`. El uso de bloques de Hadamard sugiere una rotacion ortogonal previa a la cuantizacion para reducir valores atipicos y mejorar la fidelidad de reconstruccion, lo que se refleja en la SQNR media reportada de 21,69 dB. La mencion a "expertos" indica que el modelo base probablemente emplea una arquitectura de mezcla de expertos (MoE), aunque no se confirma en la documentacion disponible.
 
 ## Capacidades
 
-- Generación de texto: capacidad esperable en un modelo de ~9B, aunque no verificada en este repositorio.
-- Razonamiento y matemáticas: no disponible.
-- Generación de código: no disponible.
-- Visión: no disponible (el modelo base lo publica Black Forest Labs, laboratorio conocido por modelos de imagen, pero no se confirma que flung-8b sea multimodal).
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Modo thinking: no disponible.
+No se documentan capacidades especificas del modelo en la informacion proporcionada. A partir de los metadatos y del runtime asociado se puede afirmar lo siguiente:
+
+- Inferencia local en Apple Silicon mediante MLX (requiere el runtime Basalt, Swift 6.4 / MLX).
+- Exposicion de API compatible con OpenAI (`/v1/*`), Anthropic (`/v1/messages`) y MCP (`basalt serve --mcp`).
+- Generacion de texto: asumible por tratarse de un modelo de lenguaje, aunque no se detallan tareas concretas.
+- Soporte de tool calling, agentes, razonamiento multi-paso, vision, audio o modo thinking: no disponible en la informacion.
 
 ## Casos de uso
 
-- Inferencia local en Mac: el checkpoint está empaquetado en MLX y ocupa 9,22 GB, por lo que puede cargarse en un Mac con memoria unificada de 16 GB o más para prototipado offline sin conexión a servicios en la nube.
-- Evaluación de cuantización: investigadores que estudien el impacto de PV-MACaQ a 4 bits pueden usar este checkpoint como referencia frente a los pesos originales en fp16/bf16 y medir degradación con su propio conjunto de validación.
-- Desarrollo de aplicaciones de escritorio para macOS: al integrarse con MLX, el modelo puede incrustarse en apps nativas que aprovechen la GPU y la Neural Engine de Apple sin depender de CUDA.
-- Pruebas de integración con `goodmai/basalt`: el autor publica esta herramienta junto al checkpoint, de modo que sirve como caso de prueba para validar pipelines de carga, tokenización y generación en ese ecosistema.
-- Generación de texto asistida en entornos con requisitos de privacidad: al ejecutarse localmente, los datos no salen del equipo, lo que encaja en flujos con información sensible.
-- Benchmarking de hardware Apple: útil para medir latencia y throughput de un modelo de ~9B cuantizado a 4 bits en distintos chips de la familia M.
+- Asistente local en macOS: desplegar el modelo con `basalt serve --model goodmai/flung-8b-PV-MACaQ-4bit-Affine-MLX --rest` para servir peticiones en local a traves de la API compatible con OpenAI, sin enviar datos a la nube.
+- Integracion con clientes Anthropic: al exponer `/v1/messages`, puede conectarse a herramientas que esperan el formato de la API de Anthropic sin adaptadores adicionales.
+- Orquestacion de agentes via MCP: el flag `--mcp` permite exponer el modelo como servidor MCP para que otros agentes o IDEs lo invoquen como herramienta.
+- Prototipado en portatiles Apple: con 9,22 GB de pesos en 4 bits, cabe en equipos con memoria unificada de 16 GB o superior, facilitando pruebas de modelos de 8B sin GPU dedicada.
+- Investigacion sobre cuantizacion: el checkpoint sirve como referencia para evaluar el impacto de PV-MACaQ (SQNR 21,69 dB) frente a otras tecnicas de cuantizacion de 4 bits en MLX.
+- Entornos con requisitos de privacidad: al ejecutarse completamente en local en Apple Silicon, es adecuado para prototipos donde no se permite enviar prompts a servicios externos.
+- Evaluacion comparativa de runtimes: util para comparar el rendimiento de Basalt frente a llama.cpp u Ollama en el mismo hardware Apple.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El único dato de calidad reportado por el autor es el SQNR medio de 21,69 dB sobre 136 módulos PV-MACaQ, que mide fidelidad de la cuantización, no capacidad del modelo.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+El unico dato cuantitativo de calidad es la SQNR media de 21,69 dB sobre 136 modulos PV-MACaQ, que mide la fidelidad de la cuantizacion respecto al modelo original, no el rendimiento en tareas.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: el checkpoint pesa 9,22 GB; para inferencia conviene reservar al menos 12-16 GB de memoria unificada para pesos, caché KV y overhead del runtime.
-- GPU recomendadas: Apple Silicon (familias M1, M2, M3, M4 y variantes Pro/Max/Ultra). No es compatible de forma nativa con CUDA.
-- ¿Cabe en GPU de consumo? Sí, en equipos Apple con 16 GB o más de memoria unificada. En GPUs NVIDIA de consumo requeriría reconversión a otro formato (GGUF, AWQ, GPTQ), no incluida en este repositorio.
-- Opciones de despliegue: MLX (`mlx-lm`) y la herramienta `goodmai/basalt`. No se proporcionan pesos en GGUF, por lo que llama.cpp u Ollama no son utilizables directamente sin conversión.
-- Latencia y throughput: no disponibles.
+- VRAM/memoria unificada estimada: el checkpoint pesa 9,22 GB; se recomienda al menos 16 GB de memoria unificada en Apple Silicon para dejar margen a la cache KV y al runtime.
+- GPU recomendadas: chips Apple M-series (M1, M2, M3, M4 y variantes Pro/Max/Ultra). No esta disenado para GPU NVIDIA o AMD, ya que usa MLX.
+- Cabe en GPU de consumo: si, en equipos Apple con 16 GB o mas de memoria unificada.
+- Opciones de despliegue: Basalt v0.23.0 (`basalt serve --model ... --rest` y `--mcp`), runtime Swift 6.4 / MLX. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este checkpoint.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| goodmai/flung-8b-PV-MACaQ-4bit-Affine-MLX | 9,03B | no disponible | no disponible | safetensors MLX 4-bit | Hugging Face |
-| black-forest-labs/flung-8b (base) | ~8B (por nombre) | no disponible | no disponible | no disponible | Hugging Face |
-| Alternativas de ~8-9B en MLX | no disponible | no disponible | no disponible | MLX | no disponible |
-
-No se dispone de datos suficientes para comparar rendimiento con modelos de la misma categoría. La comparación con el modelo base es la más directa, pero no se han publicado métricas de degradación tras la cuantización más allá del SQNR.
+No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento que permitan establecer una comparativa rigurosa. Como referencia estructural, el checkpoint deriva de `black-forest-labs/flung-8b` (8B parametros segun el nombre) y compite en el nicho de modelos cuantizados para Apple Silicon, pero no se dispone de cifras de alternativas en esta busqueda.
 
 ## Limitaciones y advertencias
 
-- Ausencia de licencia declarada: no se especifican términos de uso comercial, por lo que su explotación en producción requiere contactar con el autor o consultar la licencia del modelo base.
-- Sin model card completa: no hay información sobre sesgos, idiomas, contexto ni datos de entrenamiento, lo que impide evaluar riesgos de alucinación o cobertura lingüística.
-- Cuantización agresiva a 4 bits: aunque el SQNR de 21,69 dB es razonable, puede haber degradación en tareas sensibles a precisión (matemáticas, código, razonamiento largo). Conviene validar con benchmarks propios.
-- Dependencia de Apple Silicon: el formato MLX limita su uso a hardware Apple; no es portable a CUDA sin conversión.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso comunitario ni validación externa.
-- Fecha de creación futura (2026-12-11): conviene verificar la integridad y procedencia del checkpoint antes de usarlo en entornos críticos.
-- Riesgo de alucinación: no cuantificado por el autor; aplicable el riesgo habitual de modelos de ~9B sin evaluación publicada.
+- Licencia no disponible: el README advierte explicitamente de que cada repositorio de modelo lleva su propia licencia de pesos; antes de uso comercial debe verificarse la licencia de `black-forest-labs/flung-8b`.
+- Sin datos de idiomas: no se puede confirmar soporte de castellano ni de otros idiomas.
+- Sin benchmarks: no hay evidencia publicada de calidad en tareas de razonamiento, codigo o matematicas.
+- Dependencia de ecosistema: requiere Apple Silicon y el runtime Basalt; no es portable a GPU NVIDIA/AMD sin reconversion.
+- Cuantizacion de 4 bits: la SQNR de 21,69 dB implica una perdida de fidelidad respecto al modelo original que puede afectar a tareas sensibles.
+- Modelo poco validado: 59 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en produccion.
+- Riesgo de alucinacion: no evaluado en la informacion disponible.
+- Sesgos conocidos: no disponibles.
+- El recuento de parametros del repositorio no esta verificado; no debe inferirse el tamano real a partir de el.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/goodmai/flung-8b-PV-MACaQ-4bit-Affine-MLX
+- Hugging Face: https://huggingface.co/goodmai/flung-8b-PV-MACaQ-4bit-Affine-MLX
 - Modelo base: https://huggingface.co/black-forest-labs/flung-8b
-- Herramienta del autor: https://huggingface.co/goodmai/basalt
-- Framework MLX: https://github.com/ml-explore/mlx
-- MLX-LM: https://github.com/ml-explore/mlx-lm
+- Basalt v0.23.0 (GitHub): https://github.com/goodmai/basalt/releases/tag/v0.23.0
+- Agent Index (`llms.txt`): https://bas-alt.vercel.app/llms.txt
+- ModelScope Index: https://www.modelscope.ai/models/goodmai/Basalt
+- 1-Click Launcher: https://goodmai-run-with-basalt.static.hf.space/

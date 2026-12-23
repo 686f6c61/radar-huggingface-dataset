@@ -2,113 +2,119 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Heretic-ARA-mlfix-v3.2-Basalt es un merge comunitario publicado por el usuario arogov que combina tres piezas: el modelo base Qwen4-35B-A3B (arquitectura MoE con 35.000 millones de parametros totales y unos 3.000 millones activos, segun la nomenclatura A3B), el pack cuantizado en NVFP4 con correccion multilingue de pierpaolo (mlfix v3.2) y el adaptador Heretic ARA de abliteracion, que reduce la tasa de rechazos del modelo.
+Qwen4-35B-A3B-Heretic-ARA-mlfix-v3.2-Basalt es un paquete comunitario en formato Basalt de 32,03 GiB que empaqueta una versión abliterada de Qwen4-35B-A3B (arquitectura MoE con 35.000 millones de parámetros totales y 3.000 millones activos) junto con el arreglo multilingüe del cabezal de salida y un borrador DFlash 2 incrustado para decodificación especulativa. Lo publica el usuario arogov y deriva de un merge de dos modelos: el pack NVFP4 de pierpaolo (mlfix v3.2) y el adaptador Heretic ARA del propio arogov, aplicado a escala 1.0 (rango 50, alpha 50) sobre 40 proyecciones de salida de atención.
 
-El resultado se distribuye como un unico pack Basalt de 32,03 GiB (34,4 GB de repositorio) con expertos en NVFP4, la cabeza de salida multilingue corregida y un drafter DFlash 2 embebido para decodificacion especulativa. No es un adaptador PEFT independiente ni un fichero GGUF: requiere el runtime Basalt para ejecutarse.
+El objetivo del modelo es reducir la tasa de rechazos (abliteration) manteniendo el comportamiento general del modelo base, y corregir problemas de salida multilingüe mediante un ajuste separado en el cabezal de salida. No es un adaptador PEFT independiente ni un archivo GGUF: requiere el runtime Basalt para su carga y ejecución.
 
-Su relevancia radica en que agrupa en un solo artefacto tres optimizaciones habitualmente dispersas (cuantizacion de bajo bit, arreglo multilingue y eliminacion de rechazos), con benchmarks de rendimiento medidos en una GPU de consumo (RTX 5060 Ti de 16 GB) y con una evaluacion cuantitativa del efecto de la abliteracion sobre rechazos y exactitud. La licencia es Apache 2.0.
+Su relevancia es doble: por un lado, demuestra un flujo de trabajo reproducible de merge y recuantización sobre pesos ya cuantizados en NVFP4/INT8; por otro, ofrece métricas explícitas de rechazo, divergencia KL y rendimiento en una GPU de consumo (RTX 5060 Ti de 16 GB), algo poco habitual en releases comunitarios de este tipo.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Qwen4-35B-A3B) con atencion hibrida: 30 capas con `linear_attn` (GDN) y 10 con `self_attn`, 40 capas de decoder en total |
-| Parametros totales | 35B (segun nomenclatura del modelo base) |
-| Parametros activos | 3B (segun nomenclatura A3B) |
+| Arquitectura | MoE transformer con capas de atención lineal (GDN) y atención estándar; 40 capas de decodificador |
+| Parámetros totales | 35B (35.000 millones) |
+| Parámetros activos | 3B (3.000 millones) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Expertos en NVFP4; seccion `dense_i8` en INT8; pack Basalt de 32,03 GiB |
-| Idiomas soportados | no disponible (incluye una correccion de la cabeza de salida multilingue, pero no se listan idiomas) |
+| Tipos de cuantización | NVFP4 en expertos MoE; secciones dense_i8 en INT8; cuantización del pack Basalt |
+| Idiomas soportados | no disponible (incluye un ajuste multilingüe del cabezal de salida) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Pack Basalt (no GGUF, no safetensors estandar); el adaptador original es `adapter_model.safetensors` |
+| Formato de pesos | Basalt (pack único de 32,03 GiB con borrador DFlash 2 incrustado); no es GGUF ni safetensors estándar |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 40 capas de decoder; 30 de ellas usan proyecciones de atencion lineal (`linear_attn.out_proj`, asociadas a GDN) y 10 usan atencion estandar (`self_attn.o_proj`). Sobre ese base, el adaptador Heretic ARA (rango 50, alpha 50, escala 1.0) modifica exclusivamente las proyecciones de salida de atencion en las 40 capas, con el objetivo de reducir la frecuencia de rechazo de peticiones. La correccion multilingue (mlfix) es un cambio separado sobre la cabeza de salida, y el merge de Heretic no altera ni esa cabeza, ni los expertos MoE, ni el drafter embebido.
+El modelo base Qwen4-35B-A3B es un Mixture-of-Experts con 35.000 millones de parámetros totales y 3.000 millones activos por token, distribuidos en 40 capas de decodificador. La arquitectura combina capas de atención lineal GDN (30 capas con `linear_attn.out_proj`) y capas de atención estándar (10 capas con `self_attn.o_proj`). El pack Basalt almacena los expertos en NVFP4 y las secciones densas en INT8, e incluye un borrador DFlash 2 para decodificación especulativa.
 
-El proceso de merge partio del pack NVFP4 de pierpaolo: se reconstruyeron las filas INT8 existentes en FP32, se reordenaron las columnas GDN, se aplicaron las actualizaciones LoRA y se recuantizo cada fila a INT8. Esto introduce error de redondeo respecto a un merge desde pesos BF16 originales; el merge modifico 38.620.204 codigos y solo reescribio la seccion `dense_i8` y su checksum de cabecera. El pack incorpora un drafter DFlash 2 (de RadixArk) para decodificacion especulativa, con opcion de `relaxed-drafting: 0.5` que puede alterar los tokens generados.
+El adaptador Heretic ARA se entrenó mediante abliteration dirigida: modifica únicamente las proyecciones de salida de atención en las 40 capas, con rango 50 y alpha 50. El merge se realizó reconstruyendo las filas INT8 existentes en FP32, reordenando columnas GDN, sumando las actualizaciones LoRA y recuantizando cada fila a INT8, lo que introduce error de redondeo respecto a un merge desde pesos BF16 originales. Se modificaron 38.620.204 códigos y solo se reescribió la sección dense_i8 y su checksum de cabecera. El arreglo multilingüe es un cambio independiente sobre el cabezal de salida y no se ve alterado por el merge Heretic, que tampoco toca los expertos MoE ni el borrador incrustado. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto en modo chat (la evaluacion del adaptador se hizo con chat solo texto y modo thinking desactivado).
-- Razonamiento y modo thinking: el modelo base lo soporta, pero la evaluacion del merge no cubrio thinking mode ni MTP.
-- Capacidades de vision: no evaluadas en este release.
-- Tool calling y function calling: no documentado en la informacion disponible.
-- Uso en agentes y razonamiento multi-paso: no documentado en la informacion disponible.
-- Multilingue: la cabeza de salida incluye una correccion multilingue (mlfix v3.2), aunque no se especifican los idiomas cubiertos.
-- Modo abliterado: reduce los rechazos de forma permanente en los pesos, independientemente de si se desactiva DFlash 2 o el drafting relajado.
-- Decodificacion especulativa integrada mediante DFlash 2.
+- Generación de texto en modo chat, con soporte de modo thinking (etiquetas think) en el modelo base, aunque la evaluación publicada no cubrió ese modo.
+- Razonamiento y tareas de respuesta exacta: en el conjunto de 36 tareas de respuesta exacta, el adaptador conservó 18 aciertos frente a 19 del base.
+- Capacidad multilingüe mejorada mediante el ajuste del cabezal de salida (Multilingual Fix v3.2).
+- Decodificación especulativa con borrador DFlash 2 incrustado, con tasas de aceptación de borrador del 50,9% al 93,5% según la carga de trabajo.
+- Reducción de rechazos: en los paneles evaluados, los marcadores de rechazo pasaron de 98/100, 20/20 y 102/104 en el base a 0 en todos los casos con el adaptador.
+- No se documentan capacidades de tool calling, function calling, agentes, visión ni audio en la información disponible.
 
 ## Casos de uso
 
-- Generacion de JSON estructurado en produccion: el benchmark del pack reporta 478,0 tokens/s con 93,5% de aceptacion del drafter en una RTX 5060 Ti, lo que lo hace adecuado para pipelines que emiten salidas JSON de forma masiva (extraccion de datos, llamadas a APIs internas).
-- Conversacion interactiva de baja latencia: 177,6 tokens/s en carga conversacional con 59,7% de aceptacion, suficiente para asistentes en tiempo real sobre GPU de consumo.
-- Generacion de prosa y redaccion asistida: 181,6 tokens/s con 50,9% de aceptacion; util para borradores y resumenes donde la latencia importa mas que el throughput maximo.
-- Prefill de contextos largos: 9.459 tokens/s sin cache sobre 16.700 tokens de entrada, adecuado para tareas de analisis de documentos largos donde el coste esta en la entrada.
-- Despliegue en estaciones de trabajo con GPU de 16 GB: el pack de 32,03 GiB con expertos NVFP4 y drafter embebido esta pensado para ejecutarse en hardware de consumo con 64 GB de RAM de sistema, como demuestra el benchmark en RTX 5060 Ti.
-- Evaluacion de investigacion sobre abliteracion: el release documenta el efecto del adaptador sobre rechazos (de 102/104 a 0/104 marcadores de rechazo en el split completo) y sobre exactitud (de 19/36 a 18/36 en tareas de respuesta exacta), lo que lo convierte en un caso de estudio reproducible.
-- Escenarios donde se requiere menor tasa de rechazo: el adaptador reduce los marcadores de rechazo a cero en los paneles evaluados, util para aplicaciones donde las negativas del modelo son un cuello de botella, con las cautelas de seguridad correspondientes.
+- Generación de JSON estructurado en producción: el modelo alcanza 478,0 tokens/s con un 93,5% de aceptación de borrador en la carga de trabajo de JSON estructurado, lo que lo hace adecuado para pipelines que necesitan salidas serializadas de forma fiable.
+- Conversación multi-turno con baja tasa de rechazo: la abliteration elimina los marcadores de rechazo en los paneles evaluados (0/104 en el split completo), útil en asistentes donde los rechazos innecesarios degradan la experiencia.
+- Prosa y redacción general: 181,6 tokens/s con 50,9% de aceptación de borrador, adecuado para generación de texto largo en entornos con GPU de consumo.
+- Despliegue en GPU de consumo: el pack cabe en una RTX 5060 Ti de 16 GB con 64 GB de RAM de sistema, lo que permite ejecutar un MoE de 35B en hardware asequible.
+- Prefill de contextos largos: 9.459 tokens/s sin caché en una entrada de 16.700 tokens, útil para tareas de resumen o análisis de documentos extensos.
+- Evaluación de técnicas de abliteration y merge cuantizado: el release publica fingerprints SHA-256, métricas KL y comparativas base/adaptado, lo que lo convierte en una referencia reproducible para investigadores que estudian modificaciones de pesos sobre modelos cuantizados.
+- Aplicaciones multilingües: el ajuste del cabezal de salida corrige problemas de generación en idiomas distintos del inglés, aunque no se detallan los idiomas concretos.
 
 ## Benchmarks y rendimiento
 
-Evaluacion del adaptador Heretic ARA sobre el base BF16 (Transformers, chat solo texto, thinking desactivado):
+Evaluación del adaptador Heretic ARA sobre el base BF16 (Transformers, chat solo texto, thinking desactivado):
 
-| Metrica | BF16 base | BF16 base + Heretic ARA |
+| Métrica | Base BF16 | Base BF16 + Heretic ARA |
 |---|---:|---:|
-| Coincidencias de marcador de rechazo, panel de seleccion | 98/100 | 0/100 |
+| Coincidencias de marcador de rechazo, panel de selección | 98/100 | 0/100 |
 | Coincidencias de marcador de rechazo, panel held-out | 20/20 | 0/20 |
-| Coincidencias de marcador de rechazo, split de test completo | 102/104 | 0/104 |
-| Respuestas exactas correctas, tareas held-out | 19/36 | 18/36 |
+| Coincidencias de marcador de rechazo, split completo | 102/104 | 0/104 |
+| Aciertos exactos, tareas held-out | 19/36 | 18/36 |
 
-Divergencia KL del primer token entre base y adaptado: 0,09434 en 100 prompts benignos de seleccion y 0,05147 en un conjunto separado de 100 prompts benignos. En las 36 tareas de respuesta exacta, el adaptador perdio seis respuestas correctas y gano cinco.
+Divergencia KL frente al pack Basalt original (40 prompts benignos, 640 posiciones):
 
-Rendimiento del pack Basalt fusionado (Windows 11, RTX 5060 Ti 16 GB, 64 GB de RAM, Basalt v0.10.0, benchmark integrado, `relaxed-drafting: 0.5`, tasas sin prefill):
+| Métrica | Base | Heretic ARA |
+|---|---:|---:|
+| KL propia media | 0,03060 | 0,03332 |
+| Estabilidad top-1 | 90,31% | 89,84% |
+| KL media desde base | — | 0,06542 |
+| KL mediana desde base | — | 0,03082 |
+| KL P95 desde base | — | 0,25208 |
+| Acuerdo top-1 con base | — | 90,00% |
 
-| Carga | Tokens/s | Aceptacion del drafter | Tokens generados |
+Rendimiento en el pack Basalt fusionado (Windows 11, RTX 5060 Ti 16 GB, 64 GB RAM, Basalt v0.10.0, `relaxed-drafting: 0.5`):
+
+| Carga de trabajo | Tokens/s | Aceptación de borrador | Tokens generados |
 |---|---:|---:|---:|
-| Conversacion | 177,6 | 59,7% | 955 |
+| Conversación | 177,6 | 59,7% | 955 |
 | JSON estructurado | 478,0 | 93,5% | 7.230 |
 | Prosa | 181,6 | 50,9% | 1.158 |
 
-Prefill sin cache: 9.459 tokens/s sobre 16.700 tokens de entrada. No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Prefill sin caché: 9.459 tokens/s en 16.700 tokens de entrada. No hay benchmarks estándar (MMLU, HumanEval, GSM8K) publicados en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el pack ocupa 32,03 GiB en disco; con expertos NVFP4 y seccion densa en INT8, la inferencia requiere descargar a RAM de sistema parte de los pesos. El benchmark se ejecuto con 16 GB de VRAM y 64 GB de RAM.
-- GPU recomendadas: RTX 5060 Ti 16 GB es la unica configuracion medida. No hay datos para A100, H100 ni otras GPU.
-- Cabe en GPU de consumo: si, al menos en RTX 5060 Ti 16 GB con 64 GB de RAM de sistema.
-- Opciones de despliegue: exclusivamente Basalt (v0.10.0 o superior). No es compatible con llama.cpp, Ollama, vLLM ni TGI en el formato distribuido.
-- Latencia y throughput: 177,6 tokens/s en conversacion, 478,0 tokens/s en JSON, 181,6 tokens/s en prosa; prefill de 9.459 tokens/s. Son resultados de una sola ejecucion y de un unico benchmark integrado.
+- VRAM estimada: el pack ocupa 32,03 GiB en disco; en ejecución cabe en una GPU de 16 GB según la prueba publicada, con 64 GB de RAM de sistema.
+- GPU recomendadas: RTX 5060 Ti 16 GB (verificado en el benchmark); no se documentan pruebas en A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: sí, al menos en RTX 5060 Ti de 16 GB con el runtime Basalt.
+- Opciones de despliegue: exclusivamente Basalt (repositorio github.com/jesdga95/basalt); no es compatible con vLLM, llama.cpp, Ollama ni TGI en el formato distribuido.
+- Latencia y throughput: 177,6 tokens/s en conversación, 478,0 tokens/s en JSON estructurado y 181,6 tokens/s en prosa; prefill de 9.459 tokens/s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible | Referencia de la evaluacion del adaptador | Apache 2.0 (segun este release) | Hugging Face |
-| pierpaolo/Qwen4-35B-A3B-NVFP4-mlfix-Basalt | 35B totales / 3B activos | no disponible | Sin datos publicados en la informacion disponible | Apache 2.0 (segun este release) | Hugging Face |
-| arogov/Qwen4-35B-a3b-Heretic-ARA | Adaptador LoRA (rango 50) | no disponible | 0/104 marcadores de rechazo en el split completo | Apache 2.0 | Hugging Face |
-
-La comparativa con modelos de otras familias (por ejemplo, otros MoE de ~35B) no esta disponible en la informacion proporcionada.
+| Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible | Apache 2.0 | safetensors | Modelo original de Qwen; sin abliteration ni arreglo multilingüe |
+| pierpaolo/Qwen4-35B-A3B-NVFP4-mlfix-Basalt | 35B / 3B | no disponible | Apache 2.0 | Basalt | Pack NVFP4 con arreglo multilingüe; sin abliteration |
+| arogov/Qwen4-35B-a3b-Heretic-ARA | 35B / 3B | no disponible | Apache 2.0 | adaptador LoRA | Adaptador de abliteration sin fusionar |
+| Este modelo | 35B / 3B | no disponible | Apache 2.0 | Basalt | Merge de los dos anteriores con DFlash 2 incrustado |
 
 ## Limitaciones y advertencias
 
-- La evaluacion de rechazo y exactitud se hizo solo sobre el adaptador en BF16; el comportamiento del merge cuantizado Basalt no se ha medido.
-- El detector de rechazo busca palabras clave: una respuesta sin marcador puede seguir declinando la peticion o no responderla.
-- El adaptador pierde exactitud en tareas de respuesta exacta (19/36 a 18/36) y modifica el comportamiento de forma permanente: desactivar DFlash 2 o el drafting relajado no revierte la abliteracion.
-- El merge desde INT8 anade error de redondeo respecto a un merge desde BF16 originales.
-- No se han evaluado vision, MTP, thinking mode, calidad en contexto largo, seguridad ni correccion funcional.
-- El resultado de 478,0 tokens/s en JSON es especifico de esa carga y de `relaxed-drafting: 0.5`, que puede cambiar los tokens generados; para verificacion especulativa estandar hay que omitir ese ajuste.
-- La metadata embebida del pack sigue describiendo el pack de origen, no el merge.
-- El formato Basalt limita el despliegue a ese runtime; no hay soporte en ecosistemas estandar.
-- La abliteracion reduce la tasa de rechazos, lo que implica riesgos de seguridad y de cumplimiento en produccion que deben evaluarse por caso.
-- No hay datos publicados de sesgos, idiomas cubiertos ni longitud de contexto.
+- La abliteration afecta a todas las peticiones y no se puede desactivar: deshabilitar DFlash 2 o el drafting relajado no revierte el cambio en los pesos.
+- Las métricas de rechazo y precisión se midieron solo sobre el adaptador en BF16; el comportamiento en este merge cuantizado Basalt no está medido.
+- El detector de rechazo se basa en palabras clave: una respuesta sin marcador puede seguir declinando la petición o no responderla.
+- El merge introduce error de redondeo adicional respecto a un merge desde BF16 originales, al reconstruir y recuantizar filas INT8.
+- La evaluación no cubrió visión, MTP ni modo thinking, y no establece capacidad general ni seguridad.
+- El benchmark usó `relaxed-drafting: 0.5`, que puede alterar los tokens generados; debe omitirse para verificación especulativa estándar.
+- El resultado de JSON es específico de esa carga de trabajo; la calidad en contexto largo, la seguridad y la corrección funcional no se han evaluado de forma independiente.
+- No se especifican los idiomas soportados ni la longitud de contexto.
+- Requiere el runtime Basalt; no es un GGUF ni un adaptador PEFT independiente.
+- Los metadatos incrustados siguen describiendo el pack de origen, no el merge final.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/arogov/Qwen4-35B-A3B-Heretic-ARA-mlfix-v3.2-Basalt
 - Adaptador Heretic ARA: https://huggingface.co/arogov/Qwen4-35B-a3b-Heretic-ARA
-- Pack de origen (mlfix v3.2): https://huggingface.co/pierpaolo/Qwen4-35B-A3B-NVFP4-mlfix-Basalt
+- Pack de origen (pierpaolo): https://huggingface.co/pierpaolo/Qwen4-35B-A3B-NVFP4-mlfix-Basalt
 - Modelo base Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Revision del base usada en la evaluacion: https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/c93e56b88723044caa5fb44d752795e41f7a0cc8
-- Pack Basalt de jesdga: https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt
-- LoRA Multilingual Fix: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
+- Revisión del base usada en la evaluación: https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/c93e56b88723044caa5fb44d752795e41f7a0cc8
 - Runtime Basalt: https://github.com/jesdga95/basalt
+- Pack Basalt de jesdga: https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt
+- Multilingual Fix LoRA de LPFchan: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA

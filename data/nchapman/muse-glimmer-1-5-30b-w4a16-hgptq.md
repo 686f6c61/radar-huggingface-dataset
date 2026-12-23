@@ -2,100 +2,117 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-W4A16-HGPTQ es una cuantización post-entrenamiento (PTQ) en formato W4A16-HGPTQ del modelo multimodal Muse-Glimmer-1.5-30B de Meta, publicada por el usuario nchapman. El modelo base es un modelo de imagen-texto a texto (pipeline `image-text-to-text`) de 30.000 millones de parámetros, y esta versión reduce los pesos a 4 bits con grupos de 64 pesos y rotaciones Walsh-Hadamard en línea de 64 elementos, manteniendo las activaciones en 16 bits. El repositorio ocupa 18,5 GB repartidos en cinco shards de pesos, con la cabeza de salida no atada en W8 sin rotar y embeddings, patch embedding y normalizaciones en BF16.
+Muse-Glimmer-1.5-30B-W4A16-HGPTQ es una cuantización de 4 bits en pesos con activaciones en 16 bits (W4A16) del modelo multimodal Muse-Glimmer-1.5-30B de Meta, publicada por el usuario nchapman bajo licencia Apache 2.0. El checkpoint emplea el formato compressed-tensors con GPTQ y rotaciones Walsh-Hadamard, y está diseñado específicamente para servirse con vLLM mediante un sidecar de Python que implementa el vocabulario empaquetado.
 
-La relevancia de esta ficha radica en que se trata de una cuantización experimental con requisitos de carga muy específicos: no basta con desempaquetar los pesos, sino que el loader debe aplicar las transformaciones de entrada definidas en `quantization_config.transform_config` exactamente una vez. Además, la ruta de evaluación utilizada descomprime los pesos a BF16 en tiempo de ejecución, por lo que el consumo de memoria real supera el tamaño en disco. No se trata de una conversión de la versión INT4 QAT de Meta, sino de una cuantización propia sobre el modelo BF16.
+La versión v2 del checkpoint reduce el tamaño del repositorio a 23,3 GB y el total de safetensors a 17,524 GB, ahorrando 2,69 GB respecto a la v1 al empaquetar a 4 bits las tablas de embeddings de entrada y la cabeza de salida no atada. El modelo procesa entradas de texto e imagen (pipeline image-text-to-text) y se distribuye como checkpoint cuantizado del modelo base de Meta, con tokenizador, plantilla de chat y procesador de imagen nativos.
 
-El modelo está orientado a cargas conversacionales multimodales (imagen y texto) y se distribuye bajo licencia Apache 2.0, con una política de uso adicional en el repositorio. No se han publicado datos sobre idiomas soportados ni sobre motores de serving optimizados verificados.
+Su relevancia radica en que permite ejecutar un modelo multimodal de 30B parámetros en una única GPU con 15,18 GiB de memoria de carga del modelo, validado con CUDA graphs en una GB10 con tensor-parallel 1. No obstante, requiere código remoto y un sidecar específico, por lo que no es un checkpoint plug-and-play con cargadores genéricos de compressed-tensors.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base multimodal de tipo transformer, detalles no especificados en la informacion proporcionada) |
-| Parametros totales | 30B (segun el nombre del modelo base; recuento no verificado) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible (la calibracion uso secuencias de hasta 4.096 tokens, pero no se confirma como contexto maximo) |
-| Tipos de cuantizacion | W4A16-HGPTQ: pesos simetricos W4 con grupos de 64, activaciones en 16 bits, rotaciones Walsh-Hadamard en linea de 64; cabeza de salida no atada en W8 con grupos de 64 sin rotar; embeddings, patch embedding y normas en BF16 |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 (con politica de uso adicional en USAGE_POLICY.md) |
-| Formato de pesos | safetensors (compressed-tensors, GPTQ, 4-bit); 5 shards, 18,48 GB en disco |
+| Arquitectura | Transformer multimodal (texto e imagen), no disponible el detalle interno exacto |
+| Parametros totales | 30B (según nombre del modelo base; recuento no verificado) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | W4A16: pesos 4 bits (GPTQ simétrico g64 en proyecciones de texto y visión; INT4 afín g256 en embeddings y cabeza de salida), activaciones 16 bits |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (compressed-tensors, GPTQ), 17,524 GB totales |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base (tipo de transformer, atencion, capas, etc.). Lo que si se especifica es el esquema de cuantizacion aplicado: 416 proyecciones de texto y 303 proyecciones de vision usan W4 simetrico con grupos de 64 pesos, orden de activacion estatico y rotaciones Walsh-Hadamard en linea de 64 elementos sobre la entrada. La cabeza de salida no atada emplea grupos W8 de 64 sin rotar, y los embeddings de tokens, el patch embedding y las normalizaciones permanecen en BF16. Se incluye el procesador nativo y la plantilla de chat, pero no el asistente especulativo separado.
+El checkpoint deriva del modelo BF16 de Meta Muse-Glimmer-1.5-30B y aplica cuantización GPTQ con rotaciones Walsh-Hadamard en línea (H64) sobre 416 proyecciones de texto y 303 proyecciones de visión, con cuantización simétrica W4 de grupo 64 y descomposición de Cholesky. Las dos tablas de vocabulario (202.048 × 6.656) se cuantizan de forma independiente con INT4 afín de grupo 256, escala FP16 y offset fraccionario, sin rotación Hadamard; la recogida de embeddings desempaqueta solo las filas seleccionadas y la proyección de salida en Triton reconstruye tiles en registros con acumulación FP32.
 
-La calibracion se realizo con 984 secuencias de texto retenidas de 999 solicitadas (`calib-cascade-v1`, hasta 4.096 tokens) y con imagenes del conjunto `vision-calib-v2`. La evaluacion se llevo a cabo con `warp_quant.hadamard_gptq.load_quant_model_with_transforms` en warp34-quant-lab (commit `1ef80d4`) junto con Transformers `71c2a8c1`. Es importante senalar que esa ruta de evaluacion descomprime los pesos a BF16, de modo que la memoria en tiempo de ejecucion supera el tamano en disco. No se han verificado motores de serving optimizados para este formato.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo base. El checkpoint cuantizado no es un reempaquetado del modelo INT4 QAT de Meta, sino una cuantización posterior sobre el BF16 verificado. Incluye un asistente DFlash2 separado para decodificación especulativa, con una media de 5,82 tokens por verificación en decodificación greedy de referencia (72 prompts, 576 pasos de verificación), aunque el autor advierte que no es un resultado de throughput con decodificación especulativa en vLLM.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato multimodal (entrada de imagen y texto, salida de texto).
-- Comprension de imagenes: el pipeline declarado es `image-text-to-text`, con 303 proyecciones de vision cuantizadas.
-- Conversacion multi-turno mediante la plantilla de chat incluida en el repositorio.
-- Procesamiento de imagenes con el procesador nativo incluido.
-- No se dispone de informacion sobre soporte de tool calling, function calling, agentes, razonamiento multi-paso, modo thinking, audio u otras capacidades especiales.
-- Capacidades multilingues: no disponible.
+- Generación de texto conversacional con plantilla de chat nativa.
+- Comprensión de imágenes y respuesta basada en texto e imagen (pipeline image-text-to-text).
+- Procesamiento de imagen mediante procesador nativo incluido en el repositorio.
+- Razonamiento multimodal verificado en pruebas básicas: el autor reporta respuestas correctas a dos prompts de texto y una imagen de color sólido (París, 56 y Rojo).
+- Soporte de decodificación especulativa mediante el asistente DFlash2 separado (no incluido en este repositorio).
+- Capacidades multilingües: no disponible.
+- Tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional con imagenes: el modelo puede mantener dialogos multi-turno donde el usuario adjunta imagenes y formula preguntas, usando la plantilla de chat y el procesador nativos incluidos en el repositorio. Es adecuado para prototipos de asistencia visual siempre que se use un loader compatible con las transformaciones de entrada.
-- Descripcion y analisis de imagenes en entornos de investigacion: con 303 proyecciones de vision cuantizadas y una fidelidad medida de coseno 0,9751 en el encoder, el modelo sirve para experimentos de captioning o respuesta visual a pregunta (VQA) donde se acepte una ligera perdida de fidelidad frente al BF16.
-- Evaluacion de tecnicas de cuantizacion: el repositorio incluye `fidelity.json` y `rot_receipt.json` con desgloses por dominio y ajustes de cuantizacion, lo que lo convierte en un caso de estudio para investigar PTQ con rotaciones Hadamard y grupos de 64 pesos.
-- Prototipado de pipelines multimodales en local: al ocupar 18,48 GB en disco, puede desplegarse en estaciones de trabajo con GPU de 24 GB o superiores para pruebas de concepto, teniendo en cuenta que la ruta de evaluacion conocida descomprime a BF16 y aumenta el consumo de memoria.
-- Generacion de descripciones accesibles de imagenes: el modelo puede producir texto descriptivo a partir de imagenes en flujos de accesibilidad, con la advertencia de que no se han publicado benchmarks de precision en tareas concretas.
-- Integracion en aplicaciones de chat con soporte visual: mediante la plantilla de chat incluida se puede construir una interfaz conversacional que acepte imagenes y texto, aunque no se ha verificado el rendimiento con motores de serving optimizados como vLLM o TGI.
+- Asistente multimodal de atención al cliente: el modelo puede gestionar conversaciones con entradas de texto e imagen, respondiendo a consultas sobre productos enviados como capturas o fotos, gracias a su pipeline image-text-to-text y plantilla de chat nativa.
+- Clasificación y descripción de imágenes en producción: con 84,65% de precisión de token en respuestas de imagen sobre 96 imágenes de prueba, es adecuado para tareas de etiquetado asistido y generación de descripciones donde se tolera cierta pérdida de fidelidad frente al BF16.
+- Servicio de inferencia en una sola GPU: al cargar en 15,18 GiB con vLLM y CUDA graphs en una GB10, permite desplegar un modelo de 30B multimodal en hardware de gama única sin necesidad de tensor-parallel.
+- Evaluación offline de referencia: el repositorio incluye el camino `warp_quant.hadamard_gptq.load_quant_model_with_transforms` de warp34-quant-lab para evaluación offline con expansión a BF16, útil para validar fidelidad antes de desplegar.
+- Integración en pipelines de vLLM con código remoto: para equipos dispuestos a revisar y habilitar el sidecar Python (`vllm_warp_quant.py`), el checkpoint se sirve con `vllm serve --trust-remote-code` y soporta decodificación especulativa con el asistente DFlash2.
+- Prototipado de aplicaciones de visión y lenguaje con presupuesto de memoria reducido: el ahorro de 2,69 GB respecto a v1 libera memoria para caché KV, activaciones y captura de grafos, facilitando el ajuste en GPUs con VRAM limitada.
+- Investigación sobre cuantización GPTQ con rotaciones Hadamard: el repositorio publica recibos de vocabulario, informes de fidelidad y sumas SHA256 que permiten reproducir y auditar el proceso de cuantización.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Lo que si se proporciona son metricas de fidelidad teacher-forced frente al modelo BF16, que son comparaciones de distribucion y no puntuaciones de precision en tareas:
+El autor publica métricas de fidelidad frente al modelo BF16 de referencia, no benchmarks de tareas estándar como MMLU o HumanEval.
 
-| Split de texto | Tokens | PPL BF16 | PPL W4A16 | Cambio | KL medio | KL ponderado |
-|---|---:|---:|---:|---:|---:|---:|
-| probe-v4 | 860.717 | 5,3433 | 5,3529 | +0,180% | 0,043715 | 0,026656 |
-| probe-guard | 29.731 | 106,5808 | 106,9921 | +0,386% | 0,041461 | 0,028533 |
+| Métrica | BF16 | v2 | Cambio |
+|---|---:|---:|---:|
+| Perplejidad texto Probe (860.717 tokens) | 5,3428 | 5,3480 | +0,097% |
+| Perplejidad texto Guard (29.731 tokens) | 106,1272 | 107,5195 | +1,312% |
+| KL media Probe | no disponible | 0,064270 | no disponible |
+| KL ponderada Probe | no disponible | 0,038016 | no disponible |
+| KL media Guard | no disponible | 0,060101 | no disponible |
+| KL ponderada Guard | no disponible | 0,044785 | no disponible |
+| Concordancia top-1 visión Probe | 100% (referencia) | 96,68% | KL media 0,05370 |
+| Concordancia top-1 visión Guard | 100% (referencia) | 97,79% | KL media 0,00907 |
+| Precisión de token en respuestas de imagen | no disponible | 84,65% (96 imágenes probe) | no disponible |
+| Precisión de token en respuestas de imagen guard | no disponible | 80,15% (48 imágenes guard) | no disponible |
+| Perplejidad en respuestas del asistente (H200 NVL, 571.513 tokens) | no disponible | 2,3966 (v1: 2,3903) | no disponible |
+| Perplejidad en tokens guard (7.312 tokens) | no disponible | 9,7529 (v1: 9,7214) | no disponible |
 
-| Split de vision | Imagenes | Tokens de respuesta | Coseno del encoder | KL medio extremo a extremo | Acuerdo Top-1 |
-|---|---:|---:|---:|---:|---:|
-| vision-probe-v2 | 96 | 241 | 0,9751 | 0,03794 | 97,51% |
-| vision-guard-v2 | 48 | 136 | 0,9788 | 0,00736 | 97,79% |
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Las métricas anteriores son puntuaciones de token con teacher forcing, no tasas de éxito en tareas.
 
 ## Requisitos de hardware
 
-- Tamano en disco: 18,48 GB en cinco shards de safetensors.
-- VRAM estimada para inferencia: no disponible de forma verificada. La ruta de evaluacion conocida descomprime los pesos a BF16 en tiempo de ejecucion, por lo que la memoria real supera el tamano en disco; con un modelo base de 30B en BF16 se requeririan del orden de 60 GB o mas, aunque este dato no esta confirmado en la informacion proporcionada.
-- GPU recomendadas: no disponible. Por el tamano del modelo base (30B) y la descompresion a BF16 de la ruta de evaluacion, serian necesarias GPU de clase A100/H100 de 80 GB o configuraciones multi-GPU; no se confirma que quepa en GPU de consumo.
-- Opciones de despliegue: el loader de referencia es `warp_quant.hadamard_gptq.load_quant_model_with_transforms` en warp34-quant-lab (commit `1ef80d4`) con Transformers `71c2a8c1`. No se han verificado motores de serving optimizados (vLLM, llama.cpp, Ollama, TGI, etc.).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: 15,18 GiB de memoria de carga del modelo en vLLM según el autor (frente a 17,69 GiB en v1), más memoria adicional para caché KV, activaciones, captura de grafos y runtime.
+- GPU recomendadas: GB10 con tensor-parallel 1 validada con vLLM compilado `f247de72b` y CUDA graphs; H200 NVL usada para evaluación de perplejidad.
+- Cabe en GPU consumer: no disponible; el autor no reporta validación en GPUs consumer.
+- Opciones de despliegue: vLLM con soporte nativo de Muse Glimmer, CUDA, BF16 y Triton, más el sidecar Python `vllm_warp_quant.py` habilitado con `--trust-remote-code`. Para evaluación offline, `warp_quant.hadamard_gptq.load_quant_model_with_transforms` de warp34-quant-lab, que expande pesos a BF16 y cuyo uso de memoria no es representativo de vLLM.
+- Latencia y throughput estimados: no disponible. El autor reporta 5,82 tokens por verificación en decodificación greedy de referencia con el asistente DFlash2, pero advierte que no es un resultado de throughput en vLLM.
+- Configuraciones no validadas: otras versiones de motor y configuraciones de tensor-parallel distintas de TP=1.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-W4A16-HGPTQ (este) | 30B (no verificado) | No disponible | W4A16-HGPTQ, safetensors | Apache 2.0 | Cuantizacion PTQ experimental con rotaciones Hadamard; requiere loader especifico |
-| Muse-Glimmer-1.5-30B (BF16, Meta) | 30B (no verificado) | No disponible | BF16 | Apache 2.0 | Modelo base de referencia; mayor fidelidad, mayor huella de memoria |
-| Version INT4 QAT de Meta | No disponible | No disponible | INT4 QAT | No disponible | Mencionada en la model card como distinta de esta cuantizacion; no se dispone de mas datos |
+| Muse-Glimmer-1.5-30B-W4A16-HGPTQ v2 (este) | 30B (no verificado) | no disponible | W4A16 GPTQ, 17,524 GB safetensors | apache-2.0 | Hugging Face, 155 descargas |
+| Muse-Glimmer-1.5-30B-W4A16-HGPTQ v1 | 30B (no verificado) | no disponible | W4A16 GPTQ con embeddings BF16 y cabeza W8 | apache-2.0 | Hugging Face |
+| Muse-Glimmer-1.5-30B (BF16, Meta) | 30B (no verificado) | no disponible | BF16 | apache-2.0 | Hugging Face |
+| Muse-Glimmer-1.5-30B-DFlash2-W4A16-HGPTQ | no disponible | no disponible | W4A16 GPTQ (asistente de decodificación especulativa) | apache-2.0 | Hugging Face |
 
-No se dispone de informacion sobre otros modelos comparables de la misma categoria en la informacion proporcionada.
+La v2 sacrifica fidelidad frente a v1 (KL media 0,064270 frente a 0,043715 en Probe) a cambio de 2,69 GB menos de memoria. El autor recomienda v1 si preservar las distribuciones importa más que reducir memoria. No se dispone de comparativas con modelos de otras familias.
 
 ## Limitaciones y advertencias
 
-- Requisito critico de carga: es imprescindible usar un loader que aplique las transformaciones de entrada de `quantization_config.transform_config` exactamente una vez; desempaquetar los pesos no es suficiente y produce resultados incorrectos.
-- La ruta de evaluacion conocida descomprime los pesos a BF16, por lo que el consumo de memoria en tiempo de ejecucion supera el tamano en disco (18,48 GB).
-- No se han verificado motores de serving optimizados; el despliegue en produccion con vLLM, TGI u otros no esta confirmado.
-- No es una conversion de la version INT4 QAT de Meta, sino una cuantizacion post-entrenamiento propia; los resultados pueden diferir de la version oficial cuantizada.
-- Las metricas publicadas son de fidelidad de distribucion (KL, perplejidad, acuerdo Top-1), no de precision en tareas; no hay benchmarks de MMLU, HumanEval, GSM8K ni similares.
-- El asistente especulativo separado no esta incluido en el repositorio.
-- No se dispone de informacion sobre sesgos conocidos, riesgo de alucinacion, idiomas soportados ni limitaciones de contexto.
-- La licencia es Apache 2.0, pero existe una politica de uso adicional en `USAGE_POLICY.md` que debe revisarse antes de uso comercial.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no ha sido validado por la comunidad.
+- El sidecar Python `vllm_warp_quant.py` es obligatorio: los cargadores genéricos de compressed-tensors no implementan el vocabulario empaquetado de este checkpoint. El autor recomienda revisar el código antes de habilitar código remoto.
+- Solo se ha validado con vLLM compilado `f247de72b`, CUDA graphs y TP=1 en GB10; otras versiones de motor y configuraciones de tensor-parallel no están validadas.
+- La cuantización introduce pérdida de fidelidad: perplejidad +1,312% en el split Guard y concordancia top-1 del 96,68% en visión Probe. Las métricas publicadas son puntuaciones de token con teacher forcing, no tasas de éxito en tareas.
+- Las tablas de vocabulario más pequeñas reducen la fidelidad respecto a v1; usar v1 si la preservación de distribuciones es prioritaria.
+- El camino de evaluación offline expande pesos a BF16, por lo que su uso de memoria no es representativo de vLLM y puede exceder la VRAM disponible.
+- Sesgos conocidos: no disponible en la información proporcionada; se remite a la model card del modelo base de Meta y a su política de uso.
+- Riesgo de alucinación: no cuantificado en la información disponible.
+- Limitaciones de contexto e idioma: no disponible.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el repositorio incluye una política de uso (`USAGE_POLICY.md`) que debe revisarse antes de producción.
+- El recuento de parámetros no está verificado y no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
+- El asistente DFlash2 para decodificación especulativa es un repositorio separado y no está incluido en este checkpoint.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/nchapman/Muse-Glimmer-1.5-30B-W4A16-HGPTQ
-- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B (revision `4bc2b4050e6e7ea0d989131dbe55d7eb5b1a72aa`)
-- Licencia: LICENSE (en el repositorio)
-- Politica de uso: USAGE_POLICY.md (en el repositorio)
-- Metricas de fidelidad: fidelity.json (en el repositorio)
-- Ajustes de cuantizacion: rot_receipt.json (en el repositorio)
-- Repositorio de evaluacion: warp34-quant-lab (commit `1ef80d4`), funcion `warp_quant.hadamard_gptq.load_quant_model_with_transforms`
-- Transformers: commit `71c2a8c1`
+- Hugging Face: https://huggingface.co/nchapman/Muse-Glimmer-1.5-30B-W4A16-HGPTQ
+- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/tree/4bc2b4050e6e7ea0d989131dbe55d7eb5b1a72aa
+- Versión v1: https://huggingface.co/nchapman/Muse-Glimmer-1.5-30B-W4A16-HGPTQ
+- Asistente DFlash2: https://huggingface.co/nchapman/Muse-Glimmer-1.5-30B-DFlash2-W4A16-HGPTQ
+- Recibo de vocabulario: `vocab_receipt.json` (en el repositorio)
+- Informe de fidelidad BF16: `fidelity.json` (en el repositorio)
+- Sumas de verificación: `SHA256SUMS` (en el repositorio)
+- Licencia: `LICENSE` (en el repositorio)
+- Política de uso: `USAGE_POLICY.md` (en el repositorio)
+- Sidecar de vLLM: `vllm_warp_quant.py` (en el repositorio)
+- Librería de cuantización warp34-quant-lab: no disponible como URL en la información proporcionada

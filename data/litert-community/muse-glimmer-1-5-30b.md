@@ -2,101 +2,97 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B en formato LiteRT-LM es una conversión cuantizada del modelo multimodal Muse-Glimmer-1.5-30B de meta-models, empaquetada por la comunidad litert-community en un único archivo `.litertlm` autocontenido. El objetivo es la inferencia local y privada en dispositivos de sobremesa y portátiles, con soporte de texto e imágenes en un mismo archivo y aceleración por GPU mediante el backend ML Drift de Google.
+Muse-Glimmer-1.5-30B (LiteRT-LM) es el empaquetado en formato `.litertlm` del modelo multimodal denso `meta-models/Muse-Glimmer-1.5-30B` (29,6B de parámetros, contexto de hasta 1M de tokens), publicado por la comunidad `litert-community` para su uso con LiteRT-LM, el runtime de inferencia local de Google. El objetivo es ofrecer inferencia privada y local en Windows, Linux y macOS desde un único archivo autocontenido que incluye texto, visión, tokenizador y plantillas de chat y herramientas.
 
-El modelo base es un vision-language de 30B parámetros con una ventana de contexto de 256K tokens por defecto, ampliable hasta 1M mediante el parámetro `--max-num-tokens`. La conversión emplea cuantización INT4 blockwise con activaciones en FP16, lo que reduce el peso en disco a 16,5 GiB y permite ejecutarlo en Macs de 32 GB o más. Incluye modo de razonamiento (thinking) activado por defecto y soporte de tool calling.
+La relevancia de esta ficha radica en que los pesos proceden directamente de la variante INT4 original de Meta (`meta-models/Muse-Glimmer-1.5-30B-INT4`, cuantización QAD) sin recuantizar, con activaciones y caché KV en FP16, lo que permite mantener un contexto muy largo en GPUs de consumo: hasta 720K tokens en una RTX 4090 de 24 GB con un pico de 23,5 GiB de VRAM y sin cuantizar el KV cache. El archivo ocupa 16,5 GiB en disco e incluye visión a 896×896 (1.024 tokens visuales por imagen).
 
-Su relevancia actual radica en que ofrece una alternativa de despliegue on-device verificada sobre Apple Silicon con Metal, con un servidor compatible con la API de OpenAI (`litert-lm serve`) y una calidad preliminar comparable a la release oficial GGUF con llama.cpp.
+El modelo está orientado a cargas agénticas (modo de razonamiento nativo, llamada paralela a herramientas, servidor compatible con OpenAI) y a despliegues on-device con aceleración por TensorRT RTX en NVIDIA y Metal en Apple Silicon, además de backends CPU por defecto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base multimodal image-text-to-text; runtime LiteRT-LM) |
-| Parametros totales | 30B (según el nombre del modelo base) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 256K por defecto, hasta 1M con `--max-num-tokens` |
-| Tipos de cuantizacion | INT4 blockwise con activaciones FP16 |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer denso multimodal (visión-lenguaje); detalles internos no disponibles |
+| Parametros totales | 29,6B (modelo base) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | Hasta 1M de tokens (por defecto 256K en el paquete LiteRT-LM); 720K verificados en RTX 4090 de 24 GB con KV en FP16 |
+| Tipos de cuantizacion | INT4 (QAD original de Meta), activaciones FP16, KV cache FP16 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.litertlm` (archivo único autocontenido, 16,5 GiB en disco) |
+| Formato de pesos | `.litertlm` (archivo único autocontenido, 16,5 GiB / 17.746.370.560 bytes) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de detalles sobre la arquitectura interna del modelo base (tipo de transformer, número de capas, mecanismo de atención) ni sobre el proceso de entrenamiento, el volumen de tokens, la composición del dataset o si se aplicaron técnicas de RLHF o DPO. La información disponible se limita al pipeline declarado (`image-text-to-text`), que indica que el modelo procesa texto e imágenes conjuntamente.
+El modelo base es un transformer denso multimodal de 29,6B de parámetros con capacidad de visión-lenguaje y contexto de hasta 1M de tokens, según la model card. Esta versión de `litert-community` no reentrena el modelo: convierte directamente los pesos INT4 QAD de `meta-models/Muse-Glimmer-1.5-30B-INT4` al formato `.litertlm`, manteniendo activaciones y caché KV en FP16. El paquete integra en un solo archivo el codificador de visión (resolución fija 896×896, 1.024 tokens visuales por imagen), el tokenizador y las plantillas de chat y de llamada a herramientas.
 
-La aportación técnica de esta ficha es el empaquetado: la conversión a LiteRT-LM integra texto y visión en un solo archivo `.litertlm`, con cuantización INT4 blockwise y activaciones FP16. El runtime LiteRT-LM, construido sobre LiteRT, ofrece aceleración por GPU mediante ML Drift (Metal nativo en Apple Silicon) y expone un servidor compatible con OpenAI. No se han añadido datos de entrenamiento durante la conversión.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. Como innovaciones técnicas destacables del empaquetado, la model card menciona la aceleración mediante TensorRT RTX en GPUs NVIDIA (backend `npu`), Metal en Apple Silicon (backend `gpu`) y la hoja de ruta para decodificación especulativa con el drafter DFlash-2, aún no disponible; las velocidades publicadas corresponden a decodificación de un solo token.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo thinking activado por defecto (desactivable con `--thinking=false` o `reasoning_effort: "none"`).
-- Comprensión de imágenes (vision-language) en el mismo archivo que el modelo de texto.
-- Tool calling y function calling.
-- Tareas agénticas y razonamiento multi-paso (el autor recomienda mantener thinking activado para código, matemáticas, tool calling y agentes).
-- Contexto largo de hasta 256K por defecto y 1M opcional.
-- Servidor compatible con la API de OpenAI en `http://localhost:9379/v1`.
-- Inferencia local y privada en macOS, Windows, Linux, Android, iOS y web (solo macOS con Apple Silicon está verificado).
+- Generación de texto y razonamiento con modo de pensamiento nativo (etiquetas think), activado por defecto con nivel `xhigh` y desactivable mediante `--thinking=false` o `reasoning_effort: "none"`.
+- Comprensión de imágenes (pipeline `image-text-to-text`) con entrada de visión a 896×896 y 1.024 tokens visuales por imagen.
+- Llamada a herramientas en paralelo (parallel tool calling) con plantillas integradas.
+- Flujos agénticos y razonamiento multi-paso, verificado con OpenCode v2.6.6.
+- Servidor compatible con la API de OpenAI (`litert-lm serve` en `http://127.0.0.1:9379/v1`).
+- Contexto largo de hasta 1M de tokens (720K verificados en RTX 4090).
+- Capacidades multilingües: no disponible (no se especifican idiomas).
+- Ejecución local multiplataforma en Windows, Linux y macOS desde un único archivo.
 
 ## Casos de uso
 
-- Asistente local de análisis de documentos e imágenes: el modelo puede recibir una imagen adjunta (`--attachment=image.png`) y responder preguntas sobre ella, aprovechando la ventana de 256K tokens para incluir documentos extensos junto a la consulta.
-- Automatización agéntica en escritorio: con tool calling y thinking activado, puede orquestar llamadas a herramientas locales a través del servidor OpenAI-compatible, integrándose en flujos de trabajo de un solo equipo sin enviar datos a la nube.
-- Generación y revisión de código en local: el autor recomienda mantener el modo thinking para tareas de código; el modelo puede servir como backend de un asistente de programación conectado a `litert-lm serve`.
-- Procesamiento de imágenes médicas o confidenciales: al ejecutarse completamente en local con backend GPU, permite analizar imágenes sensibles sin salida de datos a servicios externos.
-- Razonamiento matemático y resolución de problemas multi-paso: el modo thinking por defecto está orientado a este tipo de tareas, con la opción de desactivarlo para respuestas rápidas.
-- Chat multi-turno con contexto muy largo: la ventana de 256K (hasta 1M) permite mantener conversaciones extensas o analizar repositorios y corpus completos en una sola sesión.
-- Prototipado de aplicaciones de visión por computador: el pipeline `image-text-to-text` y el servidor OpenAI-compatible facilitan integrar el modelo en aplicaciones existentes sin reescribir el cliente.
+- Asistente de programación local con agente: integrado en OpenCode u otro cliente compatible con OpenAI contra `litert-lm serve`, el modelo puede razonar, leer imágenes de capturas o diagramas y ejecutar llamadas a herramientas en paralelo sin enviar código a la nube.
+- Análisis de documentos extensos en local: con 720K tokens de contexto verificado en una RTX 4090, es adecuado para resumir o consultar repositorios, expedientes o libros completos manteniendo el KV cache en FP16 sin cuantización adicional.
+- Atención al cliente y soporte técnico on-device: conversaciones multi-turno con historial largo y adjuntos de imagen (capturas de error, fotos de producto) en estaciones de trabajo con GPU de 24 GB o Macs de 36 GB o más.
+- Procesamiento de imágenes en flujos de trabajo de escritorio: clasificación, extracción de información o descripción de imágenes a 896×896 mediante el backend de visión en GPU, útil en herramientas de accesibilidad, archivo documental o inspección visual.
+- Automatización agéntica de tareas de escritorio: el modo de pensamiento y la llamada paralela a herramientas permiten orquestar varios pasos (búsqueda, cálculo, edición) en pipelines locales con requisitos de privacidad.
+- Evaluación e investigación de inferencia en el borde: el paquete `.litertlm` y LiteRT-LM sirven para medir rendimiento real (54–56 tok/s hasta 32K y 50 tok/s a 128K en RTX 4090) y comparar backends TensorRT RTX, Metal y CPU en un mismo archivo.
+- Despliegue en Mac con Apple Silicon: con 13,8–14,0 GiB de uso de GPU en el rango 4K–8K y unos 2 GiB adicionales de proceso, cabe en Macs de 36 GB o más para asistentes locales con visión y contexto de 32K configurable.
 
 ## Benchmarks y rendimiento
 
-Datos preliminares publicados por el autor (Apple M5 Max, Metal GPU):
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible. Los únicos datos de rendimiento proporcionados son de inferencia en RTX 4090 (24 GB), sin decodificación especulativa:
 
-| Benchmark | LiteRT-LM | GGUF oficial (llama.cpp, INT4-Q4_K) |
-|---|---:|---:|
-| MMLU (subconjunto de 100 preguntas) | 85% | 84% |
-| HumanEval (164 completo) | 97,6% | no disponible |
-| ARC-Challenge (subconjunto de 100 preguntas) | 95% | no disponible |
-
-El autor indica que la velocidad y la calidad son comparables a la release oficial GGUF y que se publicarán cifras de rendimiento detalladas próximamente.
+| Metrica | Valor |
+|---|---|
+| Decodificación hasta 32K de contexto | 54–56 tok/s |
+| Decodificación a 128K de contexto | 50 tok/s |
+| Contexto máximo verificado en RTX 4090 | 720K tokens (pico 23,5 GiB VRAM, +13,04 KiB por token) |
+| Uso de VRAM en RTX 4090 (4K–8K) | 14,4 GiB |
+| Uso de GPU en Mac (4K–8K) | 13,8–14,0 GiB (+~2 GiB de proceso) |
 
 ## Requisitos de hardware
 
-- VRAM/GPU memory: aproximadamente 14 GB con 8K de contexto, 22 GB con el contexto por defecto de 256K y 45 GB con 1M (medido en Apple M5 Max).
-- Peso en disco: 16,5 GiB para el archivo `.litertlm`.
-- GPU recomendadas: Apple Silicon con Metal (plataforma verificada: macOS sobre Apple Silicon). El soporte para NVIDIA TensorRT-RTX está anunciado como próximo.
-- Cabe en equipos consumer: sí, en Macs con 32 GB o más de memoria unificada; el contexto máximo requiere configuraciones de gama alta (45 GB a 1M).
-- Opciones de despliegue: LiteRT-LM (CLI `litert-lm run` y servidor `litert-lm serve` compatible con OpenAI); requiere `litert-lm-nightly >= 0.21.0.dev20261217`.
-- Backend por defecto: CPU para texto y visión; es necesario pasar `--backend=gpu --vision-backend=gpu` o configurarlo en `~/.litert-lm/config.json` para usar la GPU.
-- Latencia y throughput: no disponibles de forma detallada; el autor indica que se publicarán cifras próximamente.
+- VRAM estimada: 14,4 GiB en RTX 4090 para contextos de 4K–8K; 23,5 GiB de pico para 720K tokens con KV en FP16; 13,8–14,0 GiB de GPU en Mac más unos 2 GiB de proceso.
+- GPUs recomendadas: NVIDIA RTX de 24 GB o más (RTX 4090 verificada) mediante TensorRT RTX con `--backend=npu`; Apple Silicon con 36 GB o más mediante Metal con `--backend=gpu --vision-backend=gpu`.
+- GPU de consumo: sí, cabe en una RTX 4090 de 24 GB y en Macs de 36 GB o más; no se indican requisitos para GPUs de menor VRAM.
+- Opciones de despliegue: LiteRT-LM (`litert-lm-nightly >= 0.22.0.dev20261219`), con `ai-edge-litert-sdk-nvidia-nightly >= 2.6.0.dev20261219` para TensorRT RTX; CLI `litert-lm run`, importación desde Hugging Face e servidor compatible con OpenAI (`litert-lm serve`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 54–56 tok/s hasta 32K y 50 tok/s a 128K en RTX 4090 con decodificación de un solo token; el backend por defecto es CPU tanto para texto como para visión, por lo que hay que seleccionar explícitamente `npu` o `gpu`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Rendimiento MMLU |
-|---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B (LiteRT-LM, esta ficha) | 30B | 256K / 1M | `.litertlm` INT4 | Apache 2.0 | 85% (subconjunto 100) |
-| Muse-Glimmer-1.5-30B-GGUF (llama.cpp, INT4-Q4_K) | 30B | no disponible | GGUF | Apache 2.0 | 84% (subconjunto 100) |
-| Otros modelos de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada, por lo que la comparativa cuantitativa no está disponible. A modo de referencia estructural, el propio paquete se compara con su modelo base:
 
-La única alternativa comparable documentada es la release oficial GGUF del mismo modelo base, con calidad y velocidad similares según el autor.
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| litert-community/Muse-Glimmer-1.5-30B | 29,6B denso | Hasta 1M (720K verificados en RTX 4090) | `.litertlm` (INT4 QAD, FP16 activaciones) | Apache 2.0 | Hugging Face, 116 descargas, 4 likes |
+| meta-models/Muse-Glimmer-1.5-30B | 29,6B denso | 1M | No disponible | No disponible | Hugging Face (modelo base) |
+| meta-models/Muse-Glimmer-1.5-30B-INT4 | 29,6B denso | 1M | Pesos INT4 QAD | No disponible | Hugging Face (origen de la cuantización) |
 
 ## Limitaciones y advertencias
 
-- Solo macOS sobre Apple Silicon (Metal GPU) está verificado; otras plataformas (Windows, Linux, Android, iOS, web) no están verificadas todavía.
-- El backend por defecto es CPU para texto y visión; sin configurar explícitamente la GPU el rendimiento será mucho menor.
-- El consumo de memoria GPU crece con el contexto: 14 GB a 8K, 22 GB a 256K y 45 GB a 1M.
-- El modo thinking está activado por defecto, lo que aumenta la latencia en respuestas simples; debe desactivarse explícitamente para respuestas directas.
-- Requiere una versión nightly del runtime (`litert-lm-nightly >= 0.21.0.dev20261217`), lo que implica posible inestabilidad.
-- Los benchmarks publicados son preliminares y parciales (subconjuntos de 100 preguntas en MMLU y ARC-Challenge).
-- No hay información sobre sesgos, riesgo de alucinación, idiomas soportados ni limitaciones específicas del modelo base.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base original.
+- Sesgos conocidos: no disponible; la model card no documenta sesgos.
+- Riesgo de alucinación: no se aportan evaluaciones; el modo de pensamiento activado por defecto (`xhigh`) puede alargar las respuestas y, si se limita `max_tokens` por debajo de 25.600–32.768, truncar el razonamiento en tareas complejas.
+- Contexto e idioma: el contexto por defecto del paquete es 256K frente a un máximo de 1M; los idiomas soportados no están especificados. La visión usa una rejilla fija de 896×896 sin preservación dinámica de aspecto (mejora anunciada como próxima).
+- Licencia: Apache 2.0, permisiva para uso comercial, aunque conviene verificar las condiciones del modelo base de Meta.
+- Caveats de producción: el backend por defecto es CPU para texto y visión, lo que degrada gravemente el rendimiento si no se configura `--backend=npu` o `--backend=gpu`; se requiere `litert-lm-nightly` y, en NVIDIA, el SDK nightly de TensorRT RTX; no hay decodificación especulativa DFlash-2 todavía; el archivo único ocupa 16,5 GiB y exige 24 GB de VRAM en NVIDIA o 36 GB en Mac para el contexto máximo; el servidor local expone una API compatible con OpenAI en `127.0.0.1:9379` sin autenticación documentada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/litert-community/Muse-Glimmer-1.5-30B
+- Modelo en Hugging Face: https://huggingface.co/litert-community/Muse-Glimmer-1.5-30B
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Release GGUF oficial: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF
-- LiteRT-LM (documentación): https://developers.google.com/edge/litert-lm
-- LiteRT: https://developers.google.com/edge/litert
-- Repositorio LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM
-- Guía de configuración CLI: https://developers.google.com/edge/litert-lm/cli/configuration
-- Blog ML Drift: https://developers.googleblog.com/ml-drift-next-gen-gpu-aiml-inference-at-the-edge/
+- Pesos INT4 originales: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4
+- Guía en el blog de Hugging Face: https://huggingface.co/blog/litert-community/muse-glimmer-1p5-in-litertlm
+- LiteRT-LM: https://developers.google.com/edge/litert-lm
+- LiteRT: https://ai.google.dev/edge/litert
+- Guía de configuración de la CLI: https://developers.google.com/edge/litert-lm/cli/configuration
+- OpenCode: https://opencode.ai

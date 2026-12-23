@@ -70,7 +70,7 @@
       "task": "Person Search",
       "dataset": "CUHK-SYSU (gallery size 500)",
       "metric": "top-1",
-      "value": 98.3
+      "value": 98.2
     }
   ],
   "sources": []

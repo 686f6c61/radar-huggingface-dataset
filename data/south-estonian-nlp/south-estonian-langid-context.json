@@ -1,0 +1,103 @@
+{
+  "schema": 2,
+  "id": "south-estonian-nlp/south-estonian-langid-context",
+  "slug": "south-estonian-nlp-south-estonian-langid-context",
+  "author": "south-estonian-nlp",
+  "url": "https://huggingface.co/south-estonian-nlp/south-estonian-langid-context",
+  "created_at": "2026-12-22T23:35:00.000Z",
+  "updated_at": "2026-12-22T23:35:04.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "et",
+    "vro",
+    "fi",
+    "lv",
+    "lt",
+    "en",
+    "de",
+    "ru",
+    "ar",
+    "zh",
+    "es",
+    "no",
+    "fr",
+    "sv",
+    "uk",
+    "hu"
+  ],
+  "tags": [
+    "language-identification",
+    "south-estonian",
+    "voro",
+    "seto",
+    "mulgi",
+    "text-classification",
+    "et",
+    "vro",
+    "fi",
+    "lv",
+    "lt",
+    "en",
+    "de",
+    "ru",
+    "ar",
+    "zh",
+    "es",
+    "no",
+    "fr",
+    "sv",
+    "uk",
+    "hu",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 3636768,
+  "storage_human": "4 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "South - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/South",
+      "snippet": "True south is one end of the axis about which the Earth rotates, called the South Pole. The South Pole is located in Antarctica. …"
+    },
+    {
+      "title": "Traduction SOUTH en français - Reverso",
+      "url": "https://dictionnaire.reverso.net/anglais-francais/south",
+      "snippet": "- La côte sud est populaire auprès des touristes. 1. The birds are flying south for the winter. - Les oiseaux volent vers le sud pour …"
+    },
+    {
+      "title": "South - Traduction française – Linguee",
+      "url": "https://www.linguee.fr/anglais-francais/traduction/south.html",
+      "snippet": "De très nombreux exemples de phrases traduites contenant \"South\" – Dictionnaire français-anglais et moteur de recherche de …"
+    },
+    {
+      "title": "south - English-French Dictionary WordReference.com",
+      "url": "https://www.wordreference.com/enfr/south",
+      "snippet": "People in the south are friendly. Les gens du Sud sont sympathiques. Note: In historical contexts, the South may refer to the …"
+    },
+    {
+      "title": "SOUTH | English meaning - Cambridge Dictionary",
+      "url": "https://dictionary.cambridge.org/dictionary/english/south",
+      "snippet": "(also South) uk / saʊθ / us / saʊθ / (written abbreviation S); (UK also Sth); (US also So.) The points of the compass are north, south, …"
+    }
+  ]
+}

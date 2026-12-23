@@ -2,94 +2,94 @@
 
 ## Resumen
 
-SZL-Creative-1.7B (título de tarjeta: Awaq Creative-1.7B) es un adaptador LoRA de tipo QLoRA publicado por SZLHOLDINGS sobre el modelo base Qwen/Qwen3-1.7B. No se trata de un modelo completo, sino de un adapter PEFT entrenado con rsLoRA (r=8, alpha=16) sobre las proyecciones q/k/v/o y gate/up/down del transformer de Qwen3. Su propósito declarado es el ajuste conversacional y creativo mediante el dataset propio SZLHOLDINGS/creativity-sft-v1.
+SZL-Creative-1.7B (titulo de visualizacion: Awaq Creative-1.7B) es un adaptador QLoRA publicado por SZLHOLDINGS sobre el modelo base Qwen/Qwen3-1.7B. Se trata de un LoRA con rango 8 y rsLoRA, entrenado con 120 pasos sobre el dataset SZLHOLDINGS/creativity-sft-v1 (5 filas) en una NVIDIA RTX A6000, con el objetivo declarado de ajustar el comportamiento creativo del modelo base.
 
-El entrenamiento está documentado con recibos verificables en el propio repositorio: 120 pasos, learning rate 1e-4, batch efectivo 2x4, longitud máxima de secuencia 1536, pérdida final de entrenamiento de 0,9658 y un tiempo de ejecución de 103 segundos sobre una NVIDIA RTX A6000. El autor etiqueta explícitamente el estado como MEASURED y "NOT DEPLOYED", es decir, entrenado y medido pero no aprobado para despliegue.
+El repositorio contiene unicamente los pesos del adaptador en formato safetensors y libreria peft, no un modelo completo. La model card lo etiqueta como "MEASURED" y "NOT DEPLOYED", y el propio autor advierte de que la finalizacion del entrenamiento no equivale a aprobacion para despliegue.
 
-La relevancia de esta ficha es limitada pero concreta: sirve como ejemplo de adaptador de bajo coste sobre un modelo pequeño (1.700 millones de parámetros) con trazabilidad de entrenamiento, aunque el volumen de datos (5 filas en el recibo) y la ausencia de benchmarks estándar hacen que su utilidad práctica en producción sea muy reducida sin un reentrenamiento adicional.
+Su relevancia es limitada: el entrenamiento es muy corto (120 pasos, 5 filas, loss final 0,966), la evaluacion interna es de 4 aciertos sobre 6 sondas, y no hay datos publicados de benchmarks estandar ni de idiomas soportados. Es util como ejemplo de pipeline de adaptacion QLoRA con trazabilidad de recibos, no como modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (rsLoRA) sobre transformer Qwen3; no es un modelo completo |
-| Parametros totales | No disponible (el adaptador tiene r=8 sobre q/k/v/o y gate/up/down; el base es de 1,7B) |
+| Arquitectura | Adaptador LoRA (rsLoRA, r=8, alpha=16) sobre transformer Qwen3-1.7B |
+| Parametros totales | No disponible (adaptador; el modelo base Qwen3-1.7B tiene 1.700 millones) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la información proporcionada (max_seq de entrenamiento: 1536) |
-| Tipos de cuantizacion | Carga del base en 4-bit (QLoRA); cuantizaciones posteriores no disponibles |
+| Longitud de contexto | No disponible en la ficha; max_seq de entrenamiento 1536 |
+| Tipos de cuantizacion | Base cargado en 4 bits durante el entrenamiento (QLoRA); no se detallan cuantizaciones de inferencia |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adapter PEFT) |
+| Formato de pesos | safetensors (adaptador PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se monta sobre Qwen/Qwen3-1.7B, un transformer decoder-only de 1.700 millones de parámetros. El ajuste emplea QLoRA: el modelo base se carga en 4 bits y se entrena un adaptador rsLoRA con rango 8 y alpha 16 aplicado a las proyecciones de atención (q, k, v, o) y a las proyecciones del MLP (gate, up, down). La semilla declarada es 20260721 y la librería de entrenamiento es Unsloth, según el recibo `training_receipt.unsloth.json`.
+El adaptador aplica rsLoRA con rango 8 y alpha 16 sobre las proyecciones q/k/v/o y gate/up/down del modelo base Qwen/Qwen3-1.7B, cargado en 4 bits. La semilla utilizada es 20260721. El entrenamiento se realizo con un plan de 120 pasos, learning rate 1e-4, batch 2x4 y longitud maxima de secuencia 1536, sobre el dataset SZLHOLDINGS/creativity-sft-v1 (archivo train.jsonl, 5 filas). El entrenamiento duro 103,038 segundos en una NVIDIA RTX A6000 (49140 MiB, driver 595.91.07), con una loss final medida de 0,9657763910169402 y 120 epocas registradas.
 
-El dataset de entrenamiento es SZLHOLDINGS/creativity-sft-v1 (train.jsonl), con un recibo que registra 5 filas, 120 pasos, batch 2x4, learning rate 1e-4, max_seq 1536 y pérdida de entrenamiento de 0,9658. No se documenta composición del dataset, número de tokens, ni fases de RLHF o DPO. El recibo indica explícitamente "deploy=NOT DEPLOYED". No se describe ninguna innovación técnica adicional (decodificación especulativa, atención lineal, etc.).
+No se documenta el numero total de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO. La innovacion tecnica destacable es de proceso, no de arquitectura: el repositorio incluye recibos verificables (training_receipt.json, training_receipt.unsloth.json y evaluations/estate-battery-6probe.json) con hashes sha256, y una auditoria de "claim check" que marca como VERIFIED las afirmaciones MEASURED y PASS.
 
 ## Capacidades
 
-- Generación de texto conversacional: el adaptador está orientado a respuestas de tipo conversacional y creativo sobre el base Qwen3-1.7B.
-- Razonamiento y conocimiento general: heredados del modelo base Qwen3-1.7B, no documentados de forma específica en la tarjeta.
-- Código y matemáticas: no documentados para este adaptador.
-- Tool calling / function calling: no documentado.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingües: no documentadas; la tarjeta no declara idiomas soportados.
-- Capacidades especiales (thinking mode, visión, audio): no documentadas. La tarjeta no menciona etiquetas think.
+- Generacion de texto conversacional, heredada del modelo base Qwen3-1.7B.
+- Ajuste orientado a creatividad segun el nombre y el dataset de SFT (creativity-sft-v1); el alcance real del ajuste no esta documentado.
+- Razonamiento y codigo: no disponible de forma especifica para el adaptador; depende del modelo base.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponibles (el campo de idiomas aparece vacio).
+- Capacidades especiales (vision, audio, modo pensamiento): no disponibles.
 
 ## Casos de uso
 
-- Prototipado de asistentes creativos de bajo coste: el adaptador puede cargarse sobre Qwen3-1.7B en 4 bits para experimentar con estilos de respuesta creativos en entornos de desarrollo, dado su reducido tamaño y su licencia Apache 2.0.
-- Investigación sobre adaptadores PEFT: sirve como caso de estudio reproducible de un entrenamiento QLoRA con rsLoRA documentado mediante recibos (pasos, pérdida, GPU, semilla), útil para comparar metodologías de ajuste.
-- Fine-tuning incremental sobre dominio propio: al ser un adapter ligero, puede combinarse o sustituirse por otros adaptadores sobre el mismo base para tareas específicas, siempre que se valide previamente la calidad.
-- Generación de borradores de texto en pipelines internos: con 1,7B de parámetros y cuantización 4-bit, puede ejecutarse en GPUs de consumo para generar borradores que luego revise un humano.
-- Docencia y demostraciones de PEFT: el repositorio incluye recibos de entrenamiento y evaluación que permiten ilustrar el ciclo completo de un ajuste LoRA en clase o talleres.
-- Evaluación de robustez ante preguntas sin respuesta: el conjunto de sondas del autor (3 respondibles + 3 no respondibles) puede reutilizarse para medir la tendencia del adaptador a alucinar, aunque el resultado 4/6 es insuficiente para producción.
+- Evaluacion de pipelines QLoRA: el repositorio sirve como referencia reproducible para montar un flujo de adaptacion con recibos y auditoria de resultados, dado que incluye training_receipt.json y evaluaciones con hashes.
+- Prototipado de generacion creativa en local: el adaptador se puede cargar sobre Qwen3-1.7B en una GPU de consumo para experimentar con prompts creativos, aunque sin garantias de calidad por el entrenamiento tan corto.
+- Docencia y formacion: util para explicar diferencias entre LoRA y rsLoRA, carga en 4 bits y verificacion de artefactos de entrenamiento.
+- Pruebas de integracion con PEFT: permite validar el flujo de carga de adaptadores con la libreria peft y el pipeline text-generation en entornos de CI.
+- Investigacion sobre trazabilidad de modelos: el esquema de recibos y "claim check" puede reutilizarse como plantilla para auditar otros adaptadores.
+- Banco de pruebas de evaluacion: el conjunto de 6 sondas (3 respondibles y 3 no respondibles) puede servir como ejemplo minimo de bateria de evaluacion, aunque su tamano es insuficiente para conclusiones solidas.
 
 ## Benchmarks y rendimiento
 
-| Conjunto de sondas | Puntuación | Pérdida (MEASURED) | Filas | Tiempo de ejecución |
+| Conjunto de prueba | Resultado | Loss medida | Filas | Duracion |
 |---|---|---|---|---|
-| Estate battery: 3 respondibles + 3 no respondibles | 4/6 | 0,9657763910169402 | 5 | 103,0 s |
+| Estate battery (3 respondibles + 3 no respondibles) | 4/6 | 0,9657763910169402 | 5 | 103,0 s |
 
-Desglose por sonda: a1=PASS, a2=PASS, a3=PASS, u1=FAIL, u2=FAIL, u3=PASS. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La unica metrica publicada es la bateria interna de 6 sondas, con 4 aciertos sobre 6.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; con el base Qwen3-1.7B en 4-bit se estima un consumo del orden de 2-4 GB, pero es una estimación, no un dato del autor.
-- GPU recomendadas: el entrenamiento se realizó en una NVIDIA RTX A6000 (49.140 MiB). Para inferencia, cualquier GPU con al menos 8 GB es suficiente en la práctica para el base cuantizado.
-- GPU de consumo: sí, cabe en tarjetas como RTX 3060, RTX 4060, RTX 4070 o superiores, siempre que se use el base en 4-bit u 8-bit.
-- Opciones de despliegue: PEFT con Transformers, llama.cpp u Ollama (requiere convertir el adapter y fusionarlo con el base), vLLM y TGI (previa fusión del adaptador). No hay guía oficial de despliegue en la tarjeta.
+- VRAM estimada para inferencia: no disponible de forma explicita; al ser un adaptador sobre Qwen3-1.7B, la huella depende del modelo base y de su cuantizacion (un modelo de 1.700 millones en 4 bits ocupa del orden de 1-2 GB de pesos, mas overhead de contexto y activaciones).
+- GPU recomendadas: el entrenamiento se realizo en una NVIDIA RTX A6000; para inferencia no hay recomendacion publicada.
+- GPU de consumo: no hay datos publicados; por tamano del modelo base es plausible que quepa en GPUs de consumo con cuantizacion, pero no esta verificado en la informacion disponible.
+- Opciones de despliegue: la libreria declarada es peft; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SZL-Creative-1.7B (este) | Adaptador sobre base de 1,7B | No disponible | Apache 2.0 | Hugging Face | 99 descargas, 0 likes, estado NOT DEPLOYED |
-| Qwen/Qwen3-1.7B (base) | 1,7B | No disponible en esta ficha | Apache 2.0 | Hugging Face | Modelo completo, sin ajuste creativo específico |
-| Adaptadores LoRA genéricos sobre Qwen3-1.7B | Variable | Variable | Según autor | Hugging Face | No se dispone de comparación cuantitativa |
+| SZL-Creative-1.7B | Adaptador sobre Qwen3-1.7B | No disponible (max_seq entrenamiento 1536) | 4/6 en bateria interna de 6 sondas | Apache 2.0 | Hugging Face (142 descargas) |
+| Qwen/Qwen3-1.7B | 1.700 millones | No disponible en esta ficha | No disponible en esta ficha | Apache 2.0 (segun el modelo base referenciado) | Hugging Face |
+| Otros adaptadores LoRA sobre Qwen3-1.7B | Variable | Variable | No disponible | Variable | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos entre este adaptador y alternativas de la misma categoría en la información proporcionada.
+La comparativa se limita al modelo base y a adaptadores de la misma familia; no se dispone de datos de rendimiento de alternativas concretas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El adaptador se entrenó con solo 5 filas según el recibo de entrenamiento, lo que hace muy improbable que generalice de forma fiable a dominios amplios.
-- El estado declarado es "NOT DEPLOYED": el propio autor advierte que la finalización del entrenamiento no equivale a aprobación para despliegue.
-- Resultado de la batería de sondas de 4/6, con fallos en dos de las tres preguntas no respondibles (u1 y u2), lo que sugiere una tendencia a responder cuando debería abstenerse; riesgo de alucinación.
-- No se documentan sesgos conocidos, pero al derivar de Qwen3-1.7B hereda los sesgos del base, no evaluados en esta tarjeta.
-- Idiomas soportados no declarados; no se garantiza un rendimiento multilingüe más allá del base.
-- Limitación de contexto: la longitud máxima de entrenamiento fue de 1536 tokens; no se documenta la ventana de contexto efectiva del base en esta tarjeta.
-- Licencia Apache 2.0 permite uso comercial, pero la ausencia de evaluación de calidad y de datos de entrenamiento detallados desaconseja su uso en producción sin validación adicional.
-- El repositorio tiene 0 likes y 99 descargas; no hay evidencia de adopción ni de mantenimiento continuado.
+- Entrenamiento muy corto: 120 pasos sobre 5 filas y loss final de 0,966; el ajuste real sobre el comportamiento del modelo base es cuestionable.
+- Evaluacion insuficiente: 4 aciertos sobre 6 sondas no permite extraer conclusiones de calidad.
+- Estado declarado "NOT DEPLOYED": el propio autor indica que la finalizacion del entrenamiento no es aprobacion para despliegue.
+- Sesgos conocidos: no documentados; al heredar el modelo base, pueden persistir los sesgos de Qwen3-1.7B.
+- Riesgo de alucinacion: no evaluado en la informacion disponible.
+- Idiomas soportados: no disponibles; no hay garantia de comportamiento multilingue.
+- Licencia Apache 2.0: permite uso comercial, pero el adaptador depende del modelo base y de sus condiciones.
+- Trazabilidad: las afirmaciones MEASURED y PASS estan verificadas por recibos en el repositorio, pero no cubren calidad ni seguridad del modelo.
+- Tamano del repositorio declarado como 0.0 GB, coherente con un adaptador pequeno; no incluye pesos completos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/SZLHOLDINGS/SZL-Creative-1.7B
 - Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
-- Dataset de entrenamiento: https://huggingface.co/datasets/SZLHOLDINGS/creativity-sft-v1
-- Recibo de evaluación: https://huggingface.co/SZLHOLDINGS/SZL-Creative-1.7B/blob/0c5133c1e071ec633a0c3b1a4742cdd034d3962a/evaluations/estate-battery-6probe.json
+- Dataset: https://huggingface.co/datasets/SZLHOLDINGS/creativity-sft-v1
+- Organizacion: https://huggingface.co/SZLHOLDINGS
+- GitHub de la organizacion: https://github.com/szl-holdings
+- Recibo de evaluacion: https://huggingface.co/SZLHOLDINGS/SZL-Creative-1.7B/blob/0c5133c1e071ec633a0c3b1a4742cdd034d3962a/evaluations/estate-battery-6probe.json
 - Recibo de entrenamiento: https://huggingface.co/SZLHOLDINGS/SZL-Creative-1.7B/blob/0c5133c1e071ec633a0c3b1a4742cdd034d3962a/training_receipt.json
-- Recibo de entrenamiento (Unsloth): https://huggingface.co/SZLHOLDINGS/SZL-Creative-1.7B/blob/0c5133c1e071ec633a0c3b1a4742cdd034d3962a/training_receipt.unsloth.json
-- Organización en Hugging Face: https://huggingface.co/SZLHOLDINGS
-- GitHub de la organización: https://github.com/szl-holdings

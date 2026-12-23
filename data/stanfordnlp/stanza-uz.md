@@ -2,89 +2,77 @@
 
 ## Resumen
 
-Stanza-uz es el paquete de modelos linguisticos de Stanza para el uzbeko (codigo ISO `uz`), desarrollado por el Stanford NLP Group. Stanza es una coleccion de herramientas para el analisis linguistico de mas de 70 idiomas que cubre desde la tokenizacion hasta el analisis sintactico y el reconocimiento de entidades nombradas, pasando por el etiquetado morfosintactico y la lematizacion. Este repositorio concreto empaqueta los modelos entrenados para uzbeko y se distribuye con la libreria `stanza` como interfaz de inferencia.
+Stanza-uz es el paquete de modelos lingüísticos de Stanza para el idioma uzbeko (código ISO `uz`), desarrollado por el Stanford NLP Group. Stanza es una suite de procesamiento del lenguaje natural que cubre desde la tokenización hasta el análisis sintáctico y el reconocimiento de entidades nombradas, y este repositorio contiene los modelos entrenados específicamente para uzbeko, una lengua túrquica hablada principalmente en Uzbekistán.
 
-El modelo se publica bajo la etiqueta `token-classification` en Hugging Face, pero en la practica se trata de un conjunto de modelos neuronales (tokenizador, etiquetador POS, lematizador, parser de dependencias y NER) que se cargan conjuntamente a traves del pipeline de Stanza. La version empaquetada es la 1.16.0, etiquetada como `v1.16.0` en el repositorio, con un tamano de 0,5 GB y licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales.
+El modelo se distribuye como parte de la versión 1.16.0 de Stanza y se etiqueta en Hugging Face con el pipeline `token-classification`, aunque en la práctica el paquete incluye los componentes habituales de un pipeline lingüístico completo (segmentación de frases, tokenización, lematización, etiquetado POS, análisis de dependencias y NER, según la configuración estándar de Stanza para cada idioma). Su relevancia radica en que ofrece herramientas de análisis lingüístico de calidad académica para un idioma con recursos limitados, con licencia Apache 2.0 y un tamaño de repositorio de 1,0 GB.
 
-Su relevancia radica en que el uzbeko es un idioma de recursos limitados dentro del procesamiento del lenguaje natural: disponer de un pipeline completo y mantenido por un grupo academico de referencia facilita tareas de anotacion linguistica, construccion de corpus y preprocesamiento para aplicaciones downstream en turco y otras lenguas turchicas. No es un modelo generativo ni un LLM, sino una cadena de modelos discriminativos especializados por tarea.
+No se dispone de información detallada sobre la arquitectura interna, el número de parámetros ni los datos de entrenamiento en la documentación proporcionada; la model card remite a la web y al repositorio de Stanza para más detalles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline neuronal de Stanza (tokenizador, etiquetador POS, lematizador, parser de dependencias y NER; redes neuronales recurrentes con embeddings contextualizados) |
+| Arquitectura | no disponible (suite de modelos neuronales de Stanza; detalles no especificados en la model card) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (procesa a nivel de frase/oracion, sin ventana fija documentada) |
-| Tipos de cuantizacion | no disponible (pesos en precision completa; no se documentan variantes GGUF/AWQ/GPTQ) |
+| Parametros activos | no aplica |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | uzbeko (`uz`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | pesos PyTorch (`.pt`) cargados por la libreria `stanza`; repositorio de 0,5 GB |
+| Formato de pesos | no disponible (repositorio de 1,0 GB gestionado por la librería `stanza`) |
 
 ## Arquitectura y entrenamiento
 
-Stanza emplea una arquitectura de pipeline neuronal en la que cada componente (segmentacion de frases, tokenizacion, etiquetado POS y de rasgos morfologicos, lematizacion, analisis de dependencias y reconocimiento de entidades) se entrena de forma independiente. Los componentes se basan en redes neuronales profundas con embeddings de palabras y de caracteres, y en el caso del parser y del etiquetador se apoyan en representaciones contextualizadas derivadas de modelos tipo BiLSTM. El entrenamiento se realiza sobre treebanks y corpus anotados del idioma correspondiente, en este caso el uzbeko, siguiendo la metodologia descrita en el paper de Stanza (Qi et al., 2020).
+La model card no describe la arquitectura concreta ni el proceso de entrenamiento. Stanza, en su configuración habitual, emplea una combinación de modelos neuronales (redes recurrentes y/o transformers según el componente) para las distintas tareas del pipeline lingüístico: segmentación de frases, tokenización, lematización, etiquetado de partes de la oración, análisis de dependencias y reconocimiento de entidades nombradas. El paquete se genera automáticamente mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`, lo que indica que los pesos se empaquetan de forma estandarizada para su uso con la librería Stanza.
 
-No se detalla en la informacion disponible el numero exacto de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO (no aplicables a este tipo de modelos discriminativos). La innovacion principal del proyecto es la unificacion de todas las tareas linguisticas en una sola interfaz y la cobertura multilingue con modelos mantenidos y versionados de forma automatica.
+No se han publicado en la información disponible datos sobre el número de tokens de entrenamiento, la composición del corpus uzbeko utilizado, ni sobre si se aplicaron técnicas de ajuste como RLHF o DPO. Tampoco se documentan innovaciones técnicas específicas para esta variante lingüística.
 
 ## Capacidades
 
-- Tokenizacion y segmentacion de frases en uzbeko.
-- Etiquetado morfosintactico (POS) con rasgos morfologicos (caso, numero, persona, tiempo verbal, etc.).
-- Lematizacion de formas superficiales.
-- Analisis sintactico de dependencias (Universal Dependencies).
-- Reconocimiento de entidades nombradas (NER): personas, organizaciones, lugares y otras categorias segun el esquema del corpus de entrenamiento.
-- Procesamiento por lotes y en GPU o CPU a traves de la API de Stanza.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generacion de texto: es un conjunto de modelos discriminativos de etiquetado.
-- Capacidad multilingue limitada al uzbeko en este repositorio (el proyecto Stanza cubre otros idiomas en repositorios separados).
+- Análisis lingüístico del uzbeko: segmentación de frases, tokenización, lematización y etiquetado morfosintáctico (POS) según el pipeline estándar de Stanza.
+- Análisis sintáctico de dependencias y reconocimiento de entidades nombradas (NER), conforme a las tareas que Stanza cubre para cada idioma.
+- Procesamiento por lotes de texto uzbeko mediante la librería `stanza` y su API de Python.
+- Integración con el ecosistema Hugging Face a través del pipeline `token-classification`.
+- No se documentan capacidades de generación de texto, razonamiento, código, visión, tool calling ni modo de razonamiento extendido; se trata de un paquete de análisis lingüístico, no de un modelo generativo.
 
 ## Casos de uso
 
-- Preprocesamiento linguistico para NLP downstream en uzbeko: tokenizacion, POS y lemas como entrada para modelos de clasificacion, busqueda o traduccion automatica. Es adecuado porque ofrece anotaciones consistentes con Universal Dependencies.
-- Construccion y enriquecimiento de corpus: anotacion automatica de grandes volumenes de texto en uzbeko para entrenar o evaluar otros sistemas, aprovechando el procesamiento por lotes de Stanza.
-- Extraccion de entidades en documentos: deteccion de nombres de personas, organizaciones y lugares en noticias, informes o textos administrativos en uzbeko.
-- Analisis sintactico para linguistica computacional: generacion de arboles de dependencias para estudios gramaticales y comparativos de lenguas turchicas.
-- Normalizacion y lematizacion en motores de busqueda: reducir variantes morfologicas del uzbeko a su lema para mejorar la recuperacion de informacion.
-- Enriquecimiento de pipelines de moderacion o analisis de sentimiento: el etiquetado POS y las dependencias ayudan a resolver negaciones y estructuras complejas antes de clasificar.
-- Investigacion academica en idiomas de bajos recursos: base reproducible y con licencia permisiva para experimentos con el uzbeko.
+- Procesamiento de corpus uzbekos para investigación lingüística: el paquete permite tokenizar, lematizar y etiquetar morfosintácticamente textos en uzbeko, lo que facilita la construcción de corpus anotados y estudios morfológicos o sintácticos.
+- Extracción de entidades nombradas en documentos uzbekos: útil para identificar personas, organizaciones y lugares en noticias, documentos administrativos o registros históricos en uzbeko.
+- Análisis sintáctico para sistemas de extracción de información: el análisis de dependencias permite construir grafos de relaciones entre palabras que alimentan pipelines de extracción de relaciones y eventos.
+- Normalización y preprocesado de texto uzbeko en pipelines de NLP: la tokenización y lematización sirven como paso previo para tareas posteriores como clasificación de texto o búsqueda.
+- Indexación y búsqueda semántica en uzbeko: la lematización reduce la variabilidad morfológica del uzbeko (lengua aglutinante) y mejora la recuperación de documentos.
+- Anotación asistida de datasets para entrenamiento de modelos supervisados: el etiquetado POS y NER automático acelera la creación de datos etiquetados en uzbeko, un idioma con recursos escasos.
+- Análisis de opiniones y redes sociales en uzbeko: la segmentación y el etiquetado permiten preprocesar texto informal antes de aplicar clasificadores de sentimiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 0,5 GB; en GPU la carga completa requiere aproximadamente 1-2 GB de VRAM, aunque no se documenta una cifra oficial.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona correctamente en tarjetas consumer como GTX 1650, RTX 3060 o superiores. Tambien puede ejecutarse en CPU con latencia mayor.
-- Cabe en GPU consumer: si, practicamente cualquier GPU moderna e incluso en CPU para volumenes moderados.
-- Opciones de despliegue: libreria `stanza` (PyTorch) como via principal; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, ya que no es un modelo generativo.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 1,0 GB en disco, pero no se especifica el desglose por componente ni el consumo en memoria durante la inferencia.
+- GPU recomendadas: no disponible. Al tratarse de modelos de análisis lingüístico de tamaño moderado, es habitual que funcionen en CPU, pero no se confirma en la documentación proporcionada.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: la librería `stanza` (Python) es la vía principal de uso; también puede cargarse a través del pipeline `token-classification` de Hugging Face. No se documentan opciones como vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma | Tareas | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| stanfordnlp/stanza-uz | uzbeko | Tokenizacion, POS, lemas, dependencias, NER | no disponible | no disponible | Apache 2.0 | Hugging Face, libreria stanza |
-| spaCy (modelos para lenguas turchicas) | varios | Tokenizacion, POS, dependencias, NER | no disponible | no disponible | MIT | pip, Hugging Face |
-| UDPipe (modelos UD) | varios | Tokenizacion, POS, lemas, dependencias | no disponible | no disponible | CC BY-NC-SA (segun modelo) | LINDAT, API |
-| TurkuNLP / modelos UD especificos | varios | POS, lemas, dependencias | no disponible | no disponible | variable | Hugging Face |
-
-La comparacion cuantitativa de rendimiento no esta disponible en la informacion proporcionada. La principal ventaja de Stanza-uz es la cobertura completa del pipeline en una sola libreria con licencia Apache 2.0 y mantenimiento activo por parte del Stanford NLP Group.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencia de categoría, Stanza compite con otras suites de análisis lingüístico multilingüe (como spaCy o UDPipe), pero no se han facilitado datos de rendimiento ni especificaciones de esos sistemas en esta ficha, por lo que no se incluye comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Modelo discriminativo: no genera texto ni mantiene conversaciones; no debe emplearse como sustituto de un LLM.
-- Cobertura limitada al uzbeko; no procesa otros idiomas sin cargar los modelos correspondientes.
-- El rendimiento depende de la calidad y el dominio del corpus de entrenamiento; el texto informal, dialectal o con errores ortograficos puede degradar las anotaciones.
-- Riesgo de errores en la lematizacion y en la desambiguacion morfologica en formas poco frecuentes.
-- No se documentan sesgos especificos, pero al derivarse de corpus anotados puede heredar sesgos de dominio y de genero presentes en dichos datos.
-- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las licencias de los corpus de entrenamiento subyacentes si se redistribuyen los pesos.
-- El repositorio se actualiza automaticamente; fijar la version (`v1.16.0`) es recomendable para reproducibilidad en produccion.
+- Cobertura limitada al uzbeko: el paquete solo procesa textos en uzbeko (`uz`); no debe esperarse un rendimiento adecuado en otros idiomas.
+- Sesgos desconocidos: al no documentarse la composición del corpus de entrenamiento, no es posible evaluar sesgos lingüísticos, dialectales o de dominio.
+- Riesgo de errores en texto informal: como en cualquier modelo entrenado sobre corpus mayoritariamente estándar, el rendimiento puede degradarse en texto coloquial, redes sociales o variedades dialectales del uzbeko.
+- Licencia Apache 2.0: permite uso comercial y modificación con atribución, pero conviene revisar las obligaciones de la licencia (incluir aviso de copyright y licencia) en productos derivados.
+- Ausencia de datos de rendimiento: no hay benchmarks publicados en la información disponible, por lo que no se puede garantizar una precisión concreta en tareas de producción sin una evaluación propia.
+- Repositorio de 1,0 GB: el tamaño puede ser relevante en entornos con almacenamiento o ancho de banda limitados.
+- Modelo no generativo: no es adecuado para tareas de generación de texto, diálogo ni razonamiento; su uso está restringido al análisis lingüístico.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/stanfordnlp/stanza-uz
-- Sitio web de Stanza: https://stanfordnlp.github.io/stanza
+- Hugging Face: https://huggingface.co/stanfordnlp/stanza-uz
+- Web de Stanza: https://stanfordnlp.github.io/stanza
 - Repositorio GitHub de Stanza: https://github.com/stanfordnlp/stanza
-- Repositorio de preparacion de modelos de Hugging Face: https://github.com/stanfordnlp/huggingface-models
-- Paper de Stanza (Qi et al., 2020): https://arxiv.org/abs/2003.07082

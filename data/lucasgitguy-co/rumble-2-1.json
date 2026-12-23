@@ -5,7 +5,7 @@
   "author": "Lucasgitguy-co",
   "url": "https://huggingface.co/Lucasgitguy-co/Rumble-2.1",
   "created_at": "2026-12-06T06:10:24.000Z",
-  "updated_at": "2026-12-08T09:27:47.000Z",
+  "updated_at": "2026-12-22T10:02:33.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -30,6 +30,7 @@
     "base_model:Reson8/Rumble-2-Flash",
     "base_model:adapter:Reson8/Rumble-2-Flash",
     "license:apache-2.0",
+    "model-index",
     "region:us"
   ],
   "likes": 0,

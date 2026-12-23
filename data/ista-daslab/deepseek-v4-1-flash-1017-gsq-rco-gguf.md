@@ -2,90 +2,94 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1017 es un modelo de lenguaje de tipo mezcla de expertos (MoE) disperso desarrollado por DeepSeek, con 763.200 millones de parametros totales y 384 expertos enrutados por capa, de los cuales 6 se activan por token. Este repositorio concreto, publicado por ISTA-DASLab (Institute of Science and Technology Austria), no contiene el modelo original, sino cuantizaciones GGUF no uniformes del mismo, generadas mediante dos tecnicas propias: GSQ (Gumbel-Softmax Quantization) y RCO (Riemannian Constrained Optimization).
+Este repositorio contiene cuantizaciones GGUF no uniformes de **DeepSeek-V4.1-Flash-1017**, un modelo de mezcla de expertos (MoE) disperso de 763,2 mil millones de parámetros desarrollado por DeepSeek. La cuantización ha sido producida por el laboratorio DASLab del Institute of Science and Technology Austria (ISTA) mediante dos técnicas propias: GSQ (Gumbel-Softmax Quantization) y RCO (Riemannian Constrained Optimization), que asignan un tipo de cuantización distinto a cada tensor en función de su sensibilidad, sujeto a un presupuesto de tamaño total.
 
-El problema que resuelve esta publicacion es el de hacer desplegable un modelo de escala frontera en hardware modesto. Frente a la cuantizacion uniforme, que aplica un unico tipo a todas las matrices, aqui se asigna un tipo de cuantizacion distinto a cada tensor mediante una busqueda basada en gradientes que reparte la precision segun la sensibilidad de cada tensor, sujeto a un presupuesto de tamano total. El resultado son ficheros GGUF estandar de 1,75, 2,00 y 2,25 bits por peso (bpw), con un contexto declarado de 1M de tokens.
+El modelo base emplea 384 expertos enrutados por capa (6 activos por token) y una ventana de contexto de 1 millón de tokens. La particularidad de esta ficha es que se distribuyen tres builds (IQ1_M a 1,75 bpw, IQ2_XXS a 2,00 bpw e IQ2_XS a 2,25 bpw) que comprimen el backbone de 551,9B parámetros a entre 120 y 155 GB, mientras que las dos tablas de búsqueda Engram (196,6B parámetros) se almacenan aparte en un único fichero compartido a IQ4_NL.
 
-La relevancia actual es doble: por un lado, demuestra que es posible comprimir un MoE de 763B a rangos de 231-266 GB manteniendo gran parte del rendimiento en tareas de razonamiento y codigo; por otro, la integracion con llama.cpp y con el motor Strata permite ejecutar estos modelos en una unica GPU con 12 GB de VRAM, lo que cambia radicalmente el perfil de hardware necesario.
+La relevancia práctica es alta: con la herramienta Strata, cada build puede ejecutarse en una única GPU con 12 GB de VRAM, lo que hace viable en hardware de consumo un modelo que en precisión completa requeriría infraestructura de centro de datos. La licencia MIT facilita su uso comercial.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE disperso (384 expertos enrutados por capa, 6 activos por token) |
-| Parametros totales | 763.200 millones (196.613.849.600 en safetensors del modelo base segun metadatos de HF; 763,2B segun la model card del cuantizado) |
-| Parametros activos | 6 de 384 expertos por token (numero exacto de parametros activos no disponible) |
-| Longitud de contexto | 1.000.000 de tokens |
-| Tipos de cuantizacion | GGUF no uniforme: IQ1_M (1,75 bpw), IQ2_XXS (2,00 bpw), IQ2_XS (2,25 bpw); Engram fijo en IQ4_NL (4,50 bpw) |
+| Arquitectura | Transformer MoE disperso (384 expertos enrutados por capa, 6 activos por token) con tablas Engram |
+| Parámetros totales | 763,2B (551,9B en backbone + 196,6B en tablas Engram) |
+| Parámetros activos | 6 de 384 expertos por token (número exacto de parámetros activos no disponible) |
+| Longitud de contexto | 1.000.000 tokens |
+| Tipos de cuantización | IQ1_M (1,75 bpw), IQ2_XXS (2,00 bpw), IQ2_XS (2,25 bpw); Engram a IQ4_NL (4,50 bpw) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (5 shards de backbone + 1 fichero Engram compartido) |
+| Formato de pesos | GGUF (5 shards de backbone + 1 shard Engram enlazado) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con 384 expertos enrutados por capa y 6 activos por token, lo que concentra la mayor parte de los parametros en los expertos. Incorpora ademas dos tablas de busqueda ("Engram") que suman 196,6B parametros y que no son matrices de multiplicacion, sino tablas de consulta, por lo que en estas cuantizaciones se mantienen a un tipo fijo (IQ4_NL) y quedan excluidas de la busqueda de precision.
+DeepSeek-V4.1-Flash-1017 es un modelo de mezcla de expertos disperso con 763,2B parámetros totales. Cada capa contiene 384 expertos enrutados, de los cuales se activan 6 por token. El modelo incorpora además dos tablas de búsqueda Engram (196,6B parámetros) que no son pesos de matmul y que se mantienen a tipo fijo en todas las builds. La ventana de contexto es de 1M tokens.
 
-Sobre el proceso de cuantizacion, GSQ es un metodo de cuantizacion escalar post-entrenamiento que aprende conjuntamente las asignaciones de rejilla por coordenada y las escalas por grupo mediante una relajacion de Gumbel-Softmax, cerrando buena parte de la brecha entre cuantizacion escalar y vectorial en regimenes de 2 a 3 bits. RCO asigna uno de K tipos de cuantizacion a cada uno de N tensores bajo un presupuesto de tamano total, reformulando la restriccion como una variedad riemanniana suave en el espacio de logits, lo que permite optimizar directamente sobre la perdida de tarea con la restriccion de presupuesto exacta y sin hiperparametros especificos. La busqueda asigna tipo por capa (no por experto, algo que GGUF no puede expresar). No se dispone de informacion sobre el dataset de entrenamiento del modelo base, el numero de tokens ni si hubo RLHF o DPO.
+El entrenamiento del modelo base no está detallado en la información disponible. Lo que sí se documenta es el proceso de cuantización posterior: GSQ aprende conjuntamente las asignaciones de rejilla por coordenada y las escalas por grupo mediante una relajación Gumbel-Softmax, cerrando buena parte de la brecha entre cuantización escalar y vectorial a 2-3 bits. RCO asigna uno de K tipos de cuantización a cada uno de N tensores bajo un presupuesto de tamaño total, reformulando la restricción como una variedad riemanniana suave en el espacio de logits que permite optimización basada en gradientes directamente sobre la pérdida de la tarea. El resultado es una asignación de precisión por tensor (no por experto, algo que GGUF no puede expresar) que concentra la mayor parte de la libertad de presupuesto en los expertos enrutados, que dominan el recuento de parámetros.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno (pipeline `text-generation`, tag `conversational`).
-- Razonamiento de tipo "thinking" segun los benchmarks reportados (AIME25, GPQA-Diamond).
-- Generacion y evaluacion de codigo (LiveCodeBench v6).
-- Procesamiento de imagenes: la actualizacion de octubre de 2026 indica que los ficheros cargan en llama.cpp b11870 o superior "including images", lo que implica soporte multimodal en el formato.
-- Contexto largo de hasta 1M de tokens.
-- Despliegue en llama.cpp estandar con formato GGUF.
-- Compatibilidad con el motor Strata para ejecucion en GPU de 12 GB.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponibles en la informacion proporcionada.
-- Cobertura multilingue: no disponible.
+- Generación de texto conversacional y de propósito general (pipeline text-generation).
+- Razonamiento y resolución de problemas matemáticos (evaluado en AIME25).
+- Razonamiento científico y de conocimiento avanzado (evaluado en GPQA-Diamond).
+- Generación de código (evaluado en LiveCodeBench v6).
+- Capacidad multimodal de imagen, según la nota de actualización que indica que los ficheros cargan en llama.cpp b11870 o superior "including images".
+- Soporte de contexto largo de hasta 1M tokens.
+- Capacidades de agente y razonamiento multi-paso: no documentadas explícitamente en la información disponible.
+- Tool calling / function calling: no documentado explícitamente en la información disponible.
+- Capacidades multilingües: no disponibles.
 
 ## Casos de uso
 
-- Razonamiento matematico asistido: el modelo se evalua en AIME25, por lo que es adecuado para resolver problemas de competicion y verificar cadenas de razonamiento paso a paso en entornos educativos o de investigacion.
-- Analisis de documentos tecnicos extensos: con 1M de tokens de contexto, permite cargar bases de codigo completas, expedientes o manuales enteros y consultarlos sin fragmentacion, algo critico en auditoria legal o ingenieria.
-- Generacion de codigo en pipelines de desarrollo: su evaluacion en LiveCodeBench v6 lo situa como candidato para autocompletado, generacion de tests y revision de parches en integracion continua, siempre que se valide el soporte de tool calling en la implementacion concreta.
-- Investigacion en cuantizacion: el repositorio sirve como referencia reproducible para estudiar el impacto de GSQ y RCO frente a cuantizacion uniforme, con tres presupuestos de bits comparables sobre el mismo modelo.
-- Despliegue en estaciones de trabajo con GPU unica: gracias a Strata, un equipo con 12 GB de VRAM puede servir el modelo, lo que habilita prototipado y demos locales sin infraestructura de centro de datos.
-- Analisis de imagenes en flujos documentales: la carga de imagenes en llama.cpp b11870 permite procesar capturas, diagramas o formularios escaneados junto con texto en una misma conversacion.
-- Evaluacion comparativa de modelos frontera en hardware de gama media: util para laboratorios que quieran medir la degradacion de calidad a 1,75, 2,00 y 2,25 bpw sobre el mismo checkpoint.
+- **Ejecución local en GPU de consumo**: con Strata, cualquiera de las tres builds funciona en una única GPU con 12 GB de VRAM, lo que permite desplegar un modelo de 763B en un equipo personal o en una estación de trabajo con una RTX 4090 o similar.
+- **Análisis de documentos extensos**: la ventana de 1M tokens permite procesar libros completos, expedientes legales o bases de código enteras en una sola pasada sin fragmentación ni pérdida de contexto entre fragmentos.
+- **Asistente de código en pipelines de CI/CD**: el rendimiento en LiveCodeBench v6 lo hace adecuado para revisión automática de código, generación de tests y corrección de errores en integración continua.
+- **Razonamiento matemático y científico**: los resultados en AIME25 y GPQA-Diamond lo sitúan como candidato para tutoría matemática, verificación de demostraciones y respuesta a preguntas de nivel universitario en ciencias.
+- **Investigación sobre cuantización**: el repositorio sirve como caso de estudio reproducible de GSQ y RCO, con código disponible en GitHub, para investigadores que quieran comparar cuantización no uniforme frente a uniforme a 2 bits.
+- **Despliegue en entornos con presupuesto de VRAM ajustado**: la build IQ1_M (231,32 GB totales) es la opción más ligera para servidores con memoria limitada, mientras que IQ2_XXS se recomienda por ser la más cercana al modelo base.
+- **Prototipado de agentes conversacionales multi-turno**: el pipeline text-generation y el formato GGUF permiten integrarlo en llama.cpp y en servidores compatibles para experimentar con diálogos largos.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una grafica comparativa ("Base model vs GSQ-RCO quants on AIME25, GPQA-Diamond and LiveCodeBench v6") pero no se proporcionan los valores numericos en la informacion disponible.
+La model card incluye una gráfica comparativa ("Base model vs GSQ-RCO quants on AIME25, GPQA-Diamond and LiveCodeBench v6"), pero los valores numéricos concretos no están presentes en la información textual proporcionada. Por tanto, no se reproducen cifras.
 
-No se han publicado resultados de benchmarks numericos en la informacion disponible.
+| Benchmark | Base model | IQ1_M | IQ2_XXS | IQ2_XS |
+|---|---|---|---|---|
+| AIME25 | no disponible | no disponible | no disponible | no disponible |
+| GPQA-Diamond | no disponible | no disponible | no disponible | no disponible |
+| LiveCodeBench v6 | no disponible | no disponible | no disponible | no disponible |
+
+No se han publicado resultados numéricos de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: los tres builds ocupan 231,32 GB (IQ1_M), 248,84 GB (IQ2_XXS) y 265,83 GB (IQ2_XS) en disco; con el motor Strata pueden ejecutarse en una unica GPU con 12 GB de VRAM, segun la model card.
-- GPU recomendadas: no se especifican modelos concretos; el requisito declarado es una GPU con 12 GB de VRAM usando Strata. Para despliegue sin Strata se necesitaria memoria agregada del orden del tamano del fichero (varias GPU o CPU con RAM suficiente).
-- Cabe en GPU de consumo: si, en el rango de 12 GB de VRAM con Strata (por ejemplo, RTX 3060 de 12 GB o superiores), segun la afirmacion del autor.
-- Opciones de despliegue: llama.cpp b11870 o superior (soporte nativo del layout DeepSeek-V4.1, incluidas imagenes) y el motor Strata.
-- Latencia y throughput: no disponibles.
-- Nota operativa: el fichero Engram (`DeepSeek-V4.1-Flash-Engram-IQ4_NL.gguf`, 110,60 GB) es comun a los tres builds y debe enlazarse como shard 6 con `ln -s` antes de cargar. Existe un script `convert_ds41_upstream.py` para actualizar descargas antiguas sin volver a bajar el modelo.
+- **VRAM estimada**: según la model card, cada build puede ejecutarse en una única GPU con 12 GB de VRAM usando Strata. Los tamaños en disco de cada build son: IQ1_M 231,32 GB, IQ2_XXS 248,84 GB e IQ2_XS 265,83 GB (backbone + Engram).
+- **GPU recomendadas**: no se especifican modelos concretos en la información disponible; la única referencia es la ejecución en una GPU de 12 GB con Strata.
+- **Cabe en GPU de consumo**: sí, según la afirmación de 12 GB de VRAM; no se detallan modelos concretos.
+- **Opciones de despliegue**: llama.cpp (versión b11870 o superior), que carga el fichero Engram como shard 6 mediante un enlace simbólico; Strata para la ejecución en GPU única.
+- **Latencia y throughput**: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1017 (GSQ-RCO, este repo) | 763,2B (MoE, 6/384 activos) | 1M | GGUF no uniforme, 1,75-2,25 bpw | MIT | Hugging Face, llama.cpp b11870+ |
-| DeepSeek-V4.1-Flash-1017 (base) | 763,2B (MoE) | 1M | safetensors (BF16/FP8 no disponible) | MIT | Hugging Face (deepseek-ai) |
-| Alternativas de mismo tamano y tarea | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de modelos comparables en la información proporcionada. La comparativa natural sería frente al modelo base sin cuantizar (deepseek-ai/DeepSeek-V4.1-Flash-1017) y frente a cuantizaciones GGUF uniformes del mismo modelo, pero no se aportan cifras de rendimiento ni de tamaño para esas alternativas.
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la informacion proporcionada para establecer una comparacion cuantitativa con alternativas de la misma categoria.
+| Modelo | Parámetros | Contexto | Licencia | Formato |
+|---|---|---|---|---|
+| DeepSeek-V4.1-Flash-1017 (base) | 763,2B | 1M | no disponible | no disponible |
+| Este repo (GSQ-RCO GGUF) | 763,2B (551,9B backbone + 196,6B Engram) | 1M | MIT | GGUF |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 1,75-2,25 bpw introduce degradacion de calidad respecto al modelo base; la propia model card presenta la comparativa frente al base, lo que implica diferencias medibles en AIME25, GPQA-Diamond y LiveCodeBench v6 (sin cifras publicadas aqui).
-- Los expertos enrutados se cuantizan por capa, no por experto, porque GGUF no permite granularidad por experto; esto limita la precision de la asignacion.
-- Las tablas Engram se mantienen a IQ4_NL fijo y no se optimizan en la busqueda, por lo que su contribucion al error no se reduce con el presupuesto.
-- El repositorio pesa 1.287,5 GB en total y el fichero Engram solo ya son 110,60 GB; el almacenamiento y la transferencia son un cuello de botella real.
-- Los ficheros anteriores al 27 de octubre de 2026 requieren ejecutar `convert_ds41_upstream.py` para adaptarse al layout de llama.cpp; sin ello pueden no cargar correctamente.
-- El enlace simbolico del shard Engram es un paso manual obligatorio; omitirlo impide la carga.
-- No hay informacion sobre sesgos, idiomas soportados ni comportamiento en dominios sensibles.
-- Licencia MIT: permite uso comercial, pero conviene verificar las condiciones del modelo base DeepSeek-V4.1-Flash-1017, ya que la cuantizacion hereda las obligaciones del original.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; no se han publicado evaluaciones de factualidad en la informacion disponible.
+- **Cuantización extrema**: las builds operan a 1,75-2,25 bits por peso en el backbone, muy por debajo de la precisión completa; aunque GSQ y RCO reducen la degradación, cabe esperar pérdida de calidad frente al modelo base, especialmente en IQ1_M.
+- **Dependencia de llama.cpp reciente**: los ficheros requieren llama.cpp b11870 o superior; versiones anteriores no cargan el layout DeepSeek-V4.1.
+- **Gestión manual del shard Engram**: es necesario crear un enlace simbólico para que cada build cargue el fichero Engram compartido como shard 6; sin ese paso la carga falla.
+- **Descargas antiguas**: quien descargara los ficheros anteriores al 27 de octubre de 2026 debe ejecutar `convert_ds41_upstream.py` para reescribirlos localmente; no es necesario volver a descargar el modelo.
+- **Idiomas no documentados**: no hay información sobre cobertura multilingüe, por lo que no se puede garantizar un rendimiento adecuado fuera del inglés.
+- **Riesgo de alucinación**: no cuantificado en la información disponible; como en todo modelo generativo, persiste el riesgo.
+- **Sesgos**: no documentados.
+- **Licencia**: MIT, permisiva para uso comercial, pero conviene verificar las condiciones del modelo base DeepSeek-V4.1-Flash-1017, cuya licencia no se detalla en esta información.
+- **Tamaño de descarga**: el repositorio completo ocupa 1287,5 GB, aunque cada build individual ronda los 230-266 GB más el fichero Engram compartido.
 
 ## Enlaces
 
@@ -93,8 +97,8 @@ No se dispone de datos de benchmarks ni de especificaciones de modelos comparabl
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
 - Paper GSQ: https://arxiv.org/abs/2604.18556
 - Paper RCO: https://arxiv.org/abs/2605.00649
-- Codigo GSQ: https://github.com/IST-DASLab/GSQ
-- Codigo RCO: https://github.com/IST-DASLab/RCO
-- Laboratorio DASLab: https://github.com/IST-DASLab
-- Motor Strata: https://github.com/Niko1221/Strata
-- Release de llama.cpp b11870: https://github.com/ggml-org/llama.cpp/releases/tag/b11870
+- Código GSQ: https://github.com/IST-DASLab/GSQ
+- Código RCO: https://github.com/IST-DASLab/RCO
+- DASLab GitHub: https://github.com/IST-DASLab
+- Strata: https://github.com/Niko1221/Strata
+- llama.cpp b11870: https://github.com/ggml-org/llama.cpp/releases/tag/b11870

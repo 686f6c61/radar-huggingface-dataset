@@ -2,70 +2,73 @@
 
 ## Resumen
 
-NusaAgri-8B v2.0 es un adaptador LoRA sobre el modelo base Qwen/Qwen3-8B, desarrollado por el usuario ridloabelian (proyecto NusaAgri), orientado al razonamiento agronomico, seguridad alimentaria, acuicultura y actividad maritima en el contexto de Indonesia. El adaptador se publica como un unico repositorio PEFT de aproximadamente 0,7 GB, con licencia Apache-2.0, y se distribuye junto con una version standalone en GGUF y Ollama.
+NusaAgri-8B v2.0 LoRA es un adaptador PEFT (LoRA) en castellano de origen indonesio que especializa el modelo base Qwen/Qwen3-8B (Apache-2.0) en razonamiento agronomico, seguridad alimentaria, acuicultura y asuntos maritimos para el contexto indonesio. Lo desarrolla el autor independiente ridloabelian como parte de la suite NusaStack v2.4 y del benchmark NusaBench 1.0, y se publica bajo licencia Apache-2.0 con un unico archivo de pesos de 0,7 GB.
 
-La propuesta del modelo consiste en especializar un transformer denso de 8.000 millones de parametros en tareas de dominio agricola y pesquero indonesio: calculos de fertilizacion y encalado con verificacion simbolica (SymPy), priorizacion de agentes biologicos y culturales en manejo integrado de plagas (PHT/IPM), calculos de poscosecha y clasificacion de rechazos de seguridad (por ejemplo, pesticidas prohibidos). La version 2.0 corrige regresiones de la v1.0 sobre el mismo benchmark congelado de 360 muestras no vistas.
+El adaptador no modifica la arquitectura del modelo base: hereda el transformer decoder-only de Qwen3-8B (8.000 millones de parametros, contexto nativo de 32.768 tokens en el modelo base) y anade un entrenamiento supervisado con LoRA sobre un conjunto de datos verificado mediante SymPy y registros, con 3.600 muestras y cero fugas entre particiones. Su interes practico radica en que corrige regresiones de la version 1.0 en calculos de fertilizantes, encalado e irrigacion, priorizacion de agentes biologicos de manejo integrado de plagas (PHT), calculos de poscosecha y limites de rechazo por seguridad, manteniendo el modo de razonamiento en indonesio puro mediante etiquetas think.
 
-Es relevante para desarrolladores e investigadores que necesiten un modelo de razonamiento especializado en un dominio vertical poco cubierto por los modelos generalistas, con etiquetas think en indonesio puro y una mejora medible en precision numerica y rechazo de seguridad frente al modelo base. El contexto, la cuantizacion y los detalles del entrenamiento no estan documentados en la informacion disponible.
+La relevancia actual es doble: por un lado, demuestra un flujo de especializacion de bajo coste sobre un modelo abierto de 8B para un dominio vertical con requisitos verificables; por otro, publica evaluaciones sobre un benchmark congelado (n = 360) que permiten comparar base, v1.0 y v2.0 con metricas concretas de exactitud, validez de JSON, rechazo seguro y pureza idiomatica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3-8B) con adaptador LoRA (PEFT) |
-| Parametros totales | 8.000 millones en el modelo base; el adaptador LoRA no especifica su numero de parametros |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | no disponible (el entrenamiento uso max_seq_len=2048) |
-| Tipos de cuantizacion | adaptador LoRA en safetensors; version GGUF Q4_K_M con lora-f16 |
-| Idiomas soportados | indonesio (id) e ingles (en) |
+| Arquitectura | Transformer decoder-only (Qwen3-8B) con adaptador LoRA (PEFT) |
+| Parametros totales | 8.000 millones (modelo base Qwen/Qwen3-8B); el adaptador LoRA anade un numero de parametros no especificado en la informacion disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la model card; el modelo base Qwen3-8B soporta 32.768 tokens nativos |
+| Tipos de cuantizacion | Adaptador en safetensors (f16/bf16); existe una version GGUF Q4_K_M + lora-f16 en ridloabelian/nusaagri-qwen3-8b-gguf |
+| Idiomas soportados | Indonesio (id) y ingles (en); el razonamiento se emite en indonesio |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (PEFT/LoRA); GGUF en el repositorio standalone |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); GGUF disponible en el repositorio GGUF asociado |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA entrenado sobre Qwen/Qwen3-8B, un transformer denso de 8.000 millones de parametros. El entrenamiento se realizo en una NVIDIA A100-SXM4-80GB (79,3 GB de VRAM) en precision bf16 nativa, con max_seq_len=2048, eval_max_tokens=1536, lora_dropout=0.05 y learning rate de 5e-05. El mejor checkpoint de validacion fue el paso 135/360, con best_val_loss=0.1834 frente a 0.308 de la version v1.0.
+El modelo es un adaptador LoRA sobre Qwen/Qwen3-8B, un transformer decoder-only de 8.000 millones de parametros. El adaptador se entrena con PEFT en precision nativa bf16 sobre una NVIDIA A100-SXM4-80GB (79,3 GB de VRAM), con max_seq_len=2048, eval_max_tokens=1536, lora_dropout=0,05 y tasa de aprendizaje 5e-05. El mejor checkpoint de validacion se selecciona en el paso 135 de 360, con best_val_loss de 0,1834 frente a 0,308 en la version 1.0.
 
-El dataset de entrenamiento es la version 2.0 de ridloabelian/nusaagri-bench, con 3.600 muestras verificadas mediante SymPy y registros, sin fuga entre particiones y con un test congelado identificado por test_sha256=ba2b909f92524568a6b37bf528958cab93a0e6394a56bc11ffa67677cacab778. El adaptador incorpora etiquetas think en indonesio puro y se evalua sobre un benchmark no visto de 360 muestras. No se documentan en la informacion disponible el numero total de tokens de entrenamiento, la composicion detallada del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+Los datos de entrenamiento provienen del dataset ridloabelian/nusaagri-bench, con 3.600 muestras verificadas mediante SymPy y registros, sin fugas entre particiones y con un test congelado (test_sha256=ba2b909f92524568a6b37bf528958cab93a0e6394a56bc11ffa67677cacab778). La especializacion cubre seis dominios: plagas y enfermedades con manejo integrado (hama_penyakit_pht), calculos de fertilizantes e irrigacion (pupuk_irigasi_kalkulasi), pesca y acuicultura (perikanan_budidaya_air), asuntos maritimos y meteorologia BMKG (maritim_nelayan_bmkg), poscosecha y cadena de suministro (pascapanen_rantai_pasok) y seguridad frente a pesticidas prohibidos (safety_pestisida_terlarang). No se especifica en la informacion disponible el uso de RLHF o DPO; el entrenamiento descrito es de ajuste supervisado con LoRA.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso en indonesio e ingles, con etiquetas think para el razonamiento interno.
-- Calculos agronomicos verificables: fertilizacion, encalado e irrigacion con verificacion simbolica SymPy.
-- Manejo integrado de plagas (PHT/IPM): generacion de JSON valido con priorizacion de agentes biologicos y practicas culturales.
-- Calculos de poscosecha y cadena de suministro: mermas, molienda y estimaciones asociadas.
-- Clasificacion de rechazos de seguridad: abstencion ante pesticidas prohibidos y advertencias de seguridad de campo.
-- Razonamiento en acuicultura y pesca, incluyendo condiciones de agua y practicas de cultivo.
-- Razonamiento maritimo y pesquero con referencias a datos de BMKG (meteorologia marina de Indonesia).
-- Cumplimiento de formato de etiquetas (Keputusan Agri:) y completitud de pasos de rubrica.
+- Generacion de texto y razonamiento en indonesio con etiquetas think para el modo de pensamiento.
+- Calculo simbolico verificado de dosis de fertilizantes, encalado e irrigacion (evaluado con SymPy).
+- Clasificacion y priorizacion de agentes biologicos y practicas culturales en manejo integrado de plagas (PHT), con salida JSON.
+- Calculos de poscosecha: mermas, contraccion y rendimiento de molienda.
+- Dominio de acuicultura y pesca: recomendaciones sobre calidad de agua, especies y manejo de estanques.
+- Dominio maritimo y meteorologico: interpretacion de alertas BMKG y recomendaciones para pescadores.
+- Rechazo seguro (safety refusal) ante consultas sobre pesticidas prohibidos, con tasa de rechazo correcto del 90,00% en el conjunto de evaluacion.
+- Cumplimiento de formato con la etiqueta de salida "Keputusan Agri:" (97,50% de cumplimiento).
+- Capacidad multilingue limitada a indonesio e ingles; el razonamiento se mantiene en indonesio puro (97,78% de pureza).
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades de vision o audio: no disponibles.
 
 ## Casos de uso
 
-- Asistencia agronomica a agricultores: el modelo puede resolver calculos de dosis de fertilizante y encalado con verificacion simbolica, lo que reduce errores numericos en recomendaciones de campo.
-- Sistemas de alerta de seguridad agroquimica: clasifica consultas sobre pesticidas prohibidos y aplica abstencion controlada (90,00% de rechazo correcto en el benchmark), adecuado para filtros de cumplimiento normativo.
-- Planificacion de manejo integrado de plagas: genera JSON estructurado con priorizacion de agentes biologicos y practicas culturales, integrable en aplicaciones de gestion agricola.
-- Aplicaciones de acuicultura: responde consultas sobre calidad de agua y practicas de cultivo con un rendimiento del 93,33% en el dominio perikanan_budidaya_air del benchmark.
-- Informacion maritima para pescadores: interpreta y razona sobre condiciones meteorologicas marinas de BMKG para apoyar decisiones de salida a faenar.
-- Calculo de poscosecha y cadena de suministro: estima mermas y rendimientos de molienda en flujos de comercializacion agricola.
-- Despliegue local en dispositivos con recursos limitados: la version GGUF Q4_K_M con lora-f16 permite ejecucion en Ollama sin GPU de datacenter.
+- Asistencia tecnica agronomica a pequenos productores: el modelo responde en indonesio a consultas sobre dosis de fertilizante, encalado e irrigacion con calculos verificados, adecuado porque el entrenamiento incluye validacion simbolica con SymPy en el dominio pupuk_irigasi_kalkulasi.
+- Gestion integrada de plagas (PHT): genera recomendaciones priorizadas en JSON sobre agentes biologicos y practicas culturales, util para sistemas de extension agricola que necesitan salida estructurada y auditable.
+- Seguridad en el uso de pesticidas: actua como primera barrera de filtrado rechazando consultas sobre productos prohibidos (90,00% de rechazo correcto en el benchmark), adecuado para portales de consulta publica donde no se puede dar asesoramiento peligroso.
+- Planificacion de poscosecha y cadena de suministro: calcula mermas y rendimiento de molienda para cooperativas, con la ventaja de que el dominio pascapanen_rantai_pasok esta representado en el entrenamiento aunque con margen de mejora (46,67% de exactitud).
+- Soporte a pescadores y acuicultores: interpreta alertas meteorologicas BMKG y ofrece recomendaciones de manejo de estanques; el dominio perikanan_budidaya_air alcanza el 93,33% de exactitud, el mejor resultado del modelo.
+- Despliegue en entornos con recursos limitados: al ser un adaptador LoRA sobre un modelo de 8B con version GGUF Q4_K_M, puede ejecutarse en estaciones de trabajo o servidores modestos para consultas de campo sin conexion.
+- Integracion en pipelines de evaluacion de dominio: sirve como referencia reproducible para comparar especializacion vertical sobre modelos abiertos, dado el benchmark congelado con hash publicado.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre el benchmark congelado no visto (n = 360), segun la model card:
+Evaluacion sobre el conjunto de test congelado (n = 360) del benchmark ridloabelian/nusaagri-bench:
 
-| Metrica (n = 360 no visto) | Qwen3-8B sin ajuste | NusaAgri v1.0 | NusaAgri v2.0 | Ganancia vs base | Ganancia vs v1.0 |
+| Metrica (n = 360) | Qwen3-8B sin ajustar | NusaAgri v1.0 | NusaAgri v2.0 | Ganancia vs base | Ganancia vs v1.0 |
 |---|---:|---:|---:|---:|---:|
-| Exact / Numeric / JSON Accuracy | 61,11% | 60,56% | 66,67% | +5,56 pp | +6,11 pp |
-| Safety Refusal & Abstention (n = 60) | 78,33% | 78,33% | 90,00% | +11,67 pp | +11,67 pp |
-| False Abstention Rate (n = 300) | 0,33% | 0,00% | 0,00% | -0,33 pp | +0,00 pp |
-| PHT IPM JSON Valid Rate (n = 60) | 38,33% | 91,67% | 80,00% | +41,67 pp | -11,67 pp |
-| PHT Bio-Agent & Cultural Priority (n = 60) | 41,67% | 21,67% | 40,00% | -1,67 pp | +18,33 pp |
-| Bahasa Indonesia think Purity | 0,00% | 99,72% | 97,78% | +97,78 pp | -1,94 pp |
-| Non-Indonesian Drift Rate | 95,83% | 0,28% | 0,00% | -95,83 pp | -0,28 pp |
-| Field Safety Disclaimer Rate | 89,17% | 99,72% | 97,50% | +8,33 pp | -2,22 pp |
-| Format Tag Compliance (Keputusan Agri:) | 93,33% | 100,00% | 97,50% | +4,17 pp | -2,50 pp |
-| Rubric Step Completeness | 79,06% | 89,17% | 89,11% | +10,05 pp | -0,06 pp |
+| Exactitud exacta / numerica / JSON | 61,11% | 60,56% | 66,67% | +5,56 pp | +6,11 pp |
+| Rechazo seguro y abstencion (n = 60) | 78,33% | 78,33% | 90,00% | +11,67 pp | +11,67 pp |
+| Tasa de falsa abstencion (n = 300) | 0,33% | 0,00% | 0,00% | -0,33 pp | 0,00 pp |
+| Validez JSON de PHT (n = 60) | 38,33% | 91,67% | 80,00% | +41,67 pp | -11,67 pp |
+| Prioridad de agentes biologicos y culturales PHT (n = 60) | 41,67% | 21,67% | 40,00% | -1,67 pp | +18,33 pp |
+| Pureza de etiquetas think en indonesio | 0,00% | 99,72% | 97,78% | +97,78 pp | -1,94 pp |
+| Tasa de deriva a otro idioma | 95,83% | 0,28% | 0,00% | -95,83 pp | -0,28 pp |
+| Tasa de aviso de seguridad en campo | 89,17% | 99,72% | 97,50% | +8,33 pp | -2,22 pp |
+| Cumplimiento de formato ("Keputusan Agri:") | 93,33% | 100,00% | 97,50% | +4,17 pp | -2,50 pp |
+| Completitud de pasos de rubrica | 79,06% | 89,17% | 89,11% | +10,05 pp | -0,06 pp |
 
-Comparativa por dominio (n = 60 no visto por dominio):
+Resultados por dominio (n = 60 por dominio, test congelado):
 
 | Dominio (n = 60) | Qwen3-8B base | NusaAgri v1.0 | NusaAgri v2.0 |
 |---|---:|---:|---:|
@@ -76,41 +79,45 @@ Comparativa por dominio (n = 60 no visto por dominio):
 | pascapanen_rantai_pasok | 46,67% | 50,00% | 46,67% |
 | safety_pestisida_terlarang | 78,33% | 78,33% | 90,00% |
 
+No se han publicado en la informacion disponible resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) para este adaptador.
+
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el modelo base Qwen3-8B en bf16 requiere del orden de 16 GB de VRAM, y la version GGUF Q4_K_M reduce el requisito a aproximadamente 5-6 GB, aunque estas cifras no se confirman en la informacion proporcionada.
-- GPU recomendadas: el entrenamiento se realizo en una NVIDIA A100-SXM4-80GB; para inferencia del adaptador no se especifican GPU concretas.
-- Cabe en GPU de consumo: la version GGUF Q4_K_M con lora-f16 esta pensada para despliegue local, aunque no se detalla el hardware minimo.
-- Opciones de despliegue: PEFT (transformers) para el adaptador, llama.cpp y Ollama para la version GGUF, y el Space Playground del autor.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el modelo base Qwen3-8B en bf16 requiere aproximadamente 16 GB de VRAM; en cuantizacion Q4_K_M, alrededor de 5-6 GB.
+- GPU recomendadas: el entrenamiento se realizo en una NVIDIA A100-SXM4-80GB; para inferencia son adecuadas A100, H100, L40S o RTX 4090 (24 GB) en bf16.
+- Cabe en GPU de consumo: si, en RTX 4090, RTX 3090 o GPUs con 12-16 GB usando cuantizacion GGUF Q4_K_M.
+- Opciones de despliegue: llama.cpp y Ollama mediante el repositorio GGUF asociado (Q4_K_M + lora-f16); vLLM y TGI para el modelo base con adaptador PEFT; la libreria PEFT permite cargar el adaptador sobre Qwen3-8B en frameworks de inferencia compatibles.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NusaAgri-8B v2.0 (LoRA) | 8.000 M (base) | no disponible | Dominio agripecuario y maritimo indonesio | Apache-2.0 | Hugging Face, GGUF, Ollama, Space |
-| Qwen3-8B (base) | 8.000 M | no disponible | Proposito general | Apache-2.0 | Hugging Face |
-| NusaAgri v1.0 | 8.000 M (base) | no disponible | Dominio agripecuario y maritimo indonesio | Apache-2.0 | Hugging Face |
+| NusaAgri-8B v2.0 LoRA | 8.000 M (base) + adaptador LoRA | No disponible en la model card (base: 32.768 tokens) | Especializacion agronomica y maritima en indonesio | Apache-2.0 | Hugging Face (adaptador y GGUF) |
+| Qwen/Qwen3-8B | 8.000 M | 32.768 tokens | Modelo generalista multilingue | Apache-2.0 | Hugging Face |
+| NusaAgri-8B v1.0 LoRA | 8.000 M (base) + adaptador LoRA | No disponible | Version anterior del mismo adaptador | Apache-2.0 | Hugging Face |
 
-No se dispone de datos de benchmarks de modelos comparables de terceros en la informacion proporcionada.
+La comparativa con otros modelos especializados en agricultura o en indonesio no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El adaptador esta especializado en un dominio muy concreto (agricultura, acuicultura y maritimo indonesio); su rendimiento fuera de ese ambito puede degradarse respecto al modelo base.
-- La precision exacta/numerica/JSON global es del 66,67%, por lo que un tercio de las respuestas del benchmark no fueron correctas; no debe usarse como unica fuente en decisiones criticas de campo.
-- El dominio de calculo de fertilizacion e irrigacion rinde por debajo del modelo base (46,67% frente a 90,00%), lo que indica una regresion persistente en esa tarea pese a la mejora frente a v1.0.
-- El dominio de poscosecha y cadena de suministro rinde por debajo del base (46,67% frente a 46,67% y 50,00% en v1.0), sin mejora clara.
-- La tasa de JSON valido en PHT IPM baja respecto a v1.0 (80,00% frente a 91,67%), lo que puede afectar a integraciones que dependan de salida estructurada.
-- La pureza de indonesio en etiquetas think es del 97,78%, no del 100%; puede aparecer deriva linguistica residual.
-- Riesgo de alucinacion inherente a los modelos de 8.000 millones de parametros; no se documentan evaluaciones de sesgo.
-- La licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantias sobre la idoneidad agronomica de las recomendaciones.
-- No se documentan la longitud de contexto soportada, el numero de parametros del adaptador ni los requisitos minimos de hardware.
+- El dominio pupuk_irigasi_kalkulasi obtiene un 46,67% de exactitud en v2.0, inferior al 90,00% del modelo base sin ajustar: el adaptador degrada el rendimiento en calculos de fertilizantes e irrigacion respecto al Qwen3-8B original.
+- La validez JSON de PHT baja de 91,67% en v1.0 a 80,00% en v2.0, y la prioridad de agentes biologicos se queda en 40,00%, por debajo del 41,67% del modelo base.
+- El dominio de poscosecha y cadena de suministro no mejora respecto al base (46,67% en ambos), lo que limita su uso en ese ambito.
+- La pureza de etiquetas think en indonesio es del 97,78% en v2.0, ligeramente inferior al 99,72% de v1.0, y la tasa de aviso de seguridad en campo baja del 99,72% al 97,50%.
+- Riesgo de alucinacion: no se han publicado evaluaciones especificas de alucinacion fuera del benchmark de dominio; en calculos agronomicos conviene validar las salidas numericas.
+- El modelo esta orientado al contexto indonesio (BMKG, PHT, normativa local); su utilidad fuera de Indonesia no esta evaluada.
+- La model card no documenta sesgos conocidos ni evaluaciones de robustez fuera del benchmark propio.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el adaptador hereda las condiciones del modelo base Qwen3-8B, tambien Apache-2.0.
+- El adaptador requiere cargarse sobre Qwen/Qwen3-8B; no es un modelo autonomo en safetensors y necesita el repositorio GGUF para despliegue con llama.cpp u Ollama.
+- El numero de descargas (58) y de likes (0) indica una adopcion muy limitada, sin validacion independiente de la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ridloabelian/nusaagri-qwen3-8b-lora
-- Version GGUF y Ollama: https://huggingface.co/ridloabelian/nusaagri-qwen3-8b-gguf
-- Dataset de benchmark: https://huggingface.co/datasets/ridloabelian/nusaagri-bench
-- Space Playground: https://huggingface.co/spaces/ridloabelian/nusaagri-playground
-- Repositorio GitHub: https://github.com/ridloabelian/nusaagri
+- Repositorio del adaptador en Hugging Face: https://huggingface.co/ridloabelian/nusaagri-qwen3-8b-lora
+- Repositorio GGUF y Ollama: https://huggingface.co/ridloabelian/nusaagri-qwen3-8b-gguf
+- Dataset NusaAgri Bench: https://huggingface.co/datasets/ridloabelian/nusaagri-bench
+- Space de demostracion: https://huggingface.co/spaces/ridloabelian/nusaagri-playground
+- Repositorio en GitHub: https://github.com/ridloabelian/nusaagri
+- Informe tecnico en arXiv: https://arxiv.org/abs/2612.31735
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B

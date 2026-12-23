@@ -75,6 +75,79 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "8-Suite Local Agent & Reasoning Evaluation (High Effort, Single RTX 5090)",
+      "dataset": "8-Suite RTX 5090 Local Agent Mix (488 items; Pi 1.10.0 Hard 20, BFCL v3 90, When2Call 108, IFEval Strict 60, HumanEval+ 50, GSM8K 60, MATH-500 40, GPQA-Diamond 60)",
+      "metric": "8-Suite Overall High Effort (411/488, +3.69 pp vs Stock, Holm p=0.00333)",
+      "value": 84.22
+    },
+    {
+      "task": "8-Suite Local Agent & Reasoning Evaluation (High Effort, Single RTX 5090)",
+      "dataset": "8-Suite RTX 5090 Local Agent Mix (488 items; Pi 1.10.0 Hard 20, BFCL v3 90, When2Call 108, IFEval Strict 60, HumanEval+ 50, GSM8K 60, MATH-500 40, GPQA-Diamond 60)",
+      "metric": "BFCL v3 Subset High Effort (79/90, +10.00 pp vs Stock, +9/0, Holm p=0.0391)",
+      "value": 87.78
+    },
+    {
+      "task": "8-Suite Local Agent & Reasoning Evaluation (High Effort, Single RTX 5090)",
+      "dataset": "8-Suite RTX 5090 Local Agent Mix (488 items; Pi 1.10.0 Hard 20, BFCL v3 90, When2Call 108, IFEval Strict 60, HumanEval+ 50, GSM8K 60, MATH-500 40, GPQA-Diamond 60)",
+      "metric": "Pi 1.10.0 Hard Coding-Agent Tasks High Effort (19/20)",
+      "value": 95
+    },
+    {
+      "task": "8-Suite Local Agent & Reasoning Evaluation (High Effort, Single RTX 5090)",
+      "dataset": "8-Suite RTX 5090 Local Agent Mix (488 items; Pi 1.10.0 Hard 20, BFCL v3 90, When2Call 108, IFEval Strict 60, HumanEval+ 50, GSM8K 60, MATH-500 40, GPQA-Diamond 60)",
+      "metric": "When2Call Tool Triage High Effort (71/108, +4.63 pp vs Stock)",
+      "value": 65.74
+    },
+    {
+      "task": "8-Suite Local Agent & Reasoning Evaluation (High Effort, Single RTX 5090)",
+      "dataset": "8-Suite RTX 5090 Local Agent Mix (488 items; Pi 1.10.0 Hard 20, BFCL v3 90, When2Call 108, IFEval Strict 60, HumanEval+ 50, GSM8K 60, MATH-500 40, GPQA-Diamond 60)",
+      "metric": "IFEval Prompt-Strict Subset High Effort (53/60)",
+      "value": 88.33
+    },
+    {
+      "task": "8-Suite Local Agent & Reasoning Evaluation (High Effort, Single RTX 5090)",
+      "dataset": "8-Suite RTX 5090 Local Agent Mix (488 items; Pi 1.10.0 Hard 20, BFCL v3 90, When2Call 108, IFEval Strict 60, HumanEval+ 50, GSM8K 60, MATH-500 40, GPQA-Diamond 60)",
+      "metric": "HumanEval+ Subset High Effort (42/50; 42/44 executable)",
+      "value": 84
+    },
+    {
+      "task": "8-Suite Local Agent & Reasoning Evaluation (High Effort, Single RTX 5090)",
+      "dataset": "8-Suite RTX 5090 Local Agent Mix (488 items; Pi 1.10.0 Hard 20, BFCL v3 90, When2Call 108, IFEval Strict 60, HumanEval+ 50, GSM8K 60, MATH-500 40, GPQA-Diamond 60)",
+      "metric": "GSM8K Subset High Effort (59/60)",
+      "value": 98.33
+    },
+    {
+      "task": "8-Suite Local Agent & Reasoning Evaluation (High Effort, Single RTX 5090)",
+      "dataset": "8-Suite RTX 5090 Local Agent Mix (488 items; Pi 1.10.0 Hard 20, BFCL v3 90, When2Call 108, IFEval Strict 60, HumanEval+ 50, GSM8K 60, MATH-500 40, GPQA-Diamond 60)",
+      "metric": "MATH-500 Subset High Effort (37/40)",
+      "value": 92.5
+    },
+    {
+      "task": "8-Suite Local Agent & Reasoning Evaluation (High Effort, Single RTX 5090)",
+      "dataset": "8-Suite RTX 5090 Local Agent Mix (488 items; Pi 1.10.0 Hard 20, BFCL v3 90, When2Call 108, IFEval Strict 60, HumanEval+ 50, GSM8K 60, MATH-500 40, GPQA-Diamond 60)",
+      "metric": "GPQA-Diamond Subset High Effort (51/60; 53/60 at xHigh)",
+      "value": 85
+    },
+    {
+      "task": "7-Suite Local Agent Evaluation (Low Effort, Single RTX 5090)",
+      "dataset": "7-Suite RTX 5090 Local Agent Mix Low Effort (428 items, omitting GPQA-Diamond)",
+      "metric": "7-Suite Overall Low Effort (359/428, +3.50 pp vs Stock, Holm p=0.0286)",
+      "value": 83.88
+    },
+    {
+      "task": "7-Suite Local Agent Evaluation (Low Effort, Single RTX 5090)",
+      "dataset": "7-Suite RTX 5090 Local Agent Mix Low Effort (428 items, omitting GPQA-Diamond)",
+      "metric": "BFCL v3 Subset Low Effort (77/90, +10.00 pp vs Stock, +10/-1)",
+      "value": 85.56
+    },
+    {
+      "task": "7-Suite Local Agent Evaluation (Low Effort, Single RTX 5090)",
+      "dataset": "7-Suite RTX 5090 Local Agent Mix Low Effort (428 items, omitting GPQA-Diamond)",
+      "metric": "When2Call Subset Low Effort (69/108, +5.56 pp vs Stock)",
+      "value": 63.89
+    }
+  ],
   "sources": []
 }

@@ -1,112 +1,93 @@
 # johnnyasantoss/qwen4-35b-a3b-uncensored-STQ-3bpw
 
 ## Resumen
+johnnyasantoss/qwen4-35b-a3b-uncensored-STQ-3bpw es una cuantización de 3,0 bits por peso (Sushi STQ) de los expertos enrutados del modelo benthecarman/Qwen4-35B-A3B-uncensored v2, a su vez un finetune "uncensored" de Qwen/Qwen4-35B-A3B. El modelo base es un Mixture-of-Experts de 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token, con 256 expertos enrutados más un experto compartido, top-8, 40 capas, contexto nativo de 1M tokens, codificador de visión, tabla PLE de n-gramas y cabeza MTP.
 
-`johnnyasantoss/qwen4-35b-a3b-uncensored-STQ-3bpw` es una cuantizacion trellis (Sushi STQ, "Sushi Trellis Quant") del modelo `benthecarman/Qwen4-35B-A3B-uncensored`, que a su vez es un finetune sin censura del MoE `Qwen/Qwen4-35B-A3B`. El pack cuantiza los expertos enrutados a 3,0 bits por peso (codebook `spec1`, ventana 16, K=3,0) y redondea el tronco denso con GPTQ a 8 bits (grupo 64), pensado para el motor de inferencia `sushi` sobre Apple Silicon. Los pesos cuantizados ocupan 15,4 GB, pero el directorio completo suma 54 GB porque la tabla PLE de n-gramas (36,1 GB) se conserva byte a byte del checkpoint original.
-
-El modelo base es un MoE de 35B parametros totales con unos 3B activos por token (256 expertos enrutados mas 1 compartido, top-8), 40 capas, ventana de contexto nativa de 1M tokens, codificador de vision, tabla PLE y cabeza MTP para decodificacion especulativa. El finetune sin censura del autor original modifica solo 100 de 1466 tensores (proyecciones lineales de atencion) con un unico redondeo fp64, dejando intactos los expertos, routers, hiperconexiones, embeddings, vision y MTP.
-
-Es relevante ahora porque demuestra que es posible servir un MoE de 35B con capacidades multimodales y contexto de 1M en hardware de Apple Silicon de 48 GB, con una perdida de calidad medida (KLD medio 0,066 frente al profesor BF16) muy contenida, y con la cabeza MTP incluida para acelerar la generacion.
+La relevancia de este pack reside en reducir los pesos residentes a 15,4 GB (frente a los 36,1 GB de la tabla PLE que se conserva intacta y que hace que el directorio ocupe 54 GB), permitiendo ejecutar un MoE de 35B en Apple Silicon con presupuesto de memoria ajustado mediante streaming de expertos desde SSD. El trunk denso se cuantiza a 8 bits GPTQ con grupo 64, mientras que los expertos enrutados usan un trellis `spec1` con K=3,0 y ventana 16. La licencia es Apache-2.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (transformer con expertos enrutados, hiperconexiones, tabla PLE, cabeza MTP y torre de vision) |
-| Parametros totales | 35B (familia Qwen4-35B-A3B; recuento no verificado en este pack) |
+| Arquitectura | MoE transformer (qwen4_moe), 40 capas, 256 expertos enrutados + 1 compartido, top-8 |
+| Parametros totales | 35B (según nombre del modelo base) |
 | Parametros activos | ~3B por token |
-| Longitud de contexto | 1M tokens nativa |
-| Tipos de cuantizacion | Expertos enrutados: STQ trellis 3,0 bpw (`spec1`, ventana 16); tronco denso y `lm_head`: GPTQ 8 bits, grupo 64; torre de vision: BF16; tabla PLE: BF16 sin cuantizar |
+| Longitud de contexto | 1M nativo (configuración de ejemplo con --ctx-size 4096) |
+| Tipos de cuantizacion | STQ 3,0 bpw en expertos enrutados (codebook spec1, ventana 16); GPTQ affine 8-bit grupo 64 en trunk y lm_head; torre de visión y routers/norms en BF16; tabla PLE sin cuantizar |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (heredada del modelo base) |
-| Formato de pesos | safetensors (40 bancos `layer-*.safetensors` de expertos, `trunk-L*.safetensors` y `model-trunk-*`, `mtp-0.safetensors`, 11 shards de tabla PLE) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (40 bancos layer-*.safetensors, trunk-L*.safetensors, model-trunk-*, mtp-0.safetensors) para el motor sushi |
 
 ## Arquitectura y entrenamiento
+El modelo base es un MoE de 35B con 40 capas, 256 expertos enrutados más un experto compartido y selección top-8, lo que da unos 3B de parámetros activos por token. Incluye un codificador de visión, una tabla PLE de n-gramas (160.003.584 filas × 128, 11 shards, 36,1 GB) y una cabeza MTP (multi-token prediction) que se sirve por defecto y que habilita decodificación especulativa. El finetune uncensored v2 de benthecarman actualiza 100 de 1.466 tensores (proyecciones lineales de atención) en un único redondeo fp64 para eliminar rechazos y pivotes de "safe-completion" en los niveles de esfuerzo low/high/xhigh/off; los 1.366 tensores restantes, incluidos todos los expertos enrutados, routers, hyper-connections, embeddings PLE, visión y MTP, son idénticos byte a byte al modelo original y están verificados con SHA-256 en MANIFEST.json.
 
-El modelo subyacente es un transformer MoE de 40 capas con 256 expertos enrutados por capa, un experto compartido y enrutamiento top-8, lo que da unos 3B parametros activos sobre 35B totales. Incorpora hiperconexiones, una tabla PLE de n-gramas (160.003.584 filas x 128, 11 shards, 38,1 GB en el checkpoint fuente), una torre de vision de 333 tensores y una cabeza MTP que actua como drafter de decodificacion especulativa.
-
-El finetune sin censura del modelo base (`benthecarman/Qwen4-35B-A3B-uncensored` v2, 14-12-2026) elimina rechazos, pivotes de finalizacion segura en tiempo de razonamiento y rechazos por derechos de autor en todos los niveles de esfuerzo de razonamiento (`low`, `high`, `xhigh`, `off`), modificando unicamente 100 de 1466 tensores con un redondeo fp64 (delta relativo medio 1,02%, maximo 2,26%); el resto es byte-identico al modelo original y verificable por SHA-256 en `MANIFEST.json`. El KL de primer token respecto al base es 0,126 en v2.
-
-La cuantizacion de este pack redondea los expertos enrutados de las 40 capas con un Hessian rotado LDLQ construido sobre un corpus de calibracion propio de 64k tokens (mezcla de prosa y codigo) y busqueda global de escala; el tronco denso se redondea capa por capa con GPTQ a 8 bits, grupo 64, sobre la misma calibracion. La cabeza MTP se incluye en el pack y se sirve activada por defecto.
+La cuantización STQ se aplica a los 40 bancos de expertos enrutados (256 × gate/up/down por capa) mediante un Hessian rotado LDLQ construido sobre un corpus de calibración de 64k tokens (mezcla de prosa y código), buscado sobre el trellis `spec1` a K=3,0 con ventana 16. El trunk denso (atención, hyper-connections, experto compartido, gates, embedding, lm_head) se redondea con GPTQ capa a capa a 8 bits con grupo 64 sobre la misma calibración. La cabeza MTP se incluye en el pack con sus proyecciones densas en affine 8-bit grupo 64 y sus expertos en STQ. Los metadatos de cuantización quedan registrados en config.json (`expert_quant` y `quantization`).
 
 ## Capacidades
-
-- Generacion de texto conversacional multi-turno con plantilla de chat incluida.
-- Razonamiento con niveles de esfuerzo configurables (`low`, `high`, `xhigh`, `off`).
-- Entrada multimodal imagen-texto (pipeline `image-text-to-text`, torre de vision BF16).
-- Contexto largo de hasta 1M tokens nativos, adecuado para documentos extensos y repositorios.
-- Decodificacion especulativa mediante cabeza MTP incluida en el pack.
-- Capacidades de codigo y matematicas heredadas del modelo Qwen4-35B-A3B (sin datos especificos de este pack).
-- Comportamiento "uncensored": sin rechazos por contenido ni por derechos de autor en los niveles de razonamiento indicados.
-- Soporte multilingue: no disponible (no se detallan idiomas en la informacion proporcionada).
-- Soporte de tool calling y agentes: no documentado en este pack (el modelo base reporta BFCL 77,2%, pero en formato BF16/FP8/NVFP4, no en esta cuantizacion).
+- Generación de texto conversacional y razonamiento multi-paso, con niveles de esfuerzo configurables (low/high/xhigh/off).
+- Capacidades de visión: pipeline image-text-to-text servido desde la torre de visión incluida en BF16.
+- Decodificación especulativa mediante la cabeza MTP incluida y activada por defecto.
+- Capacidad multilingüe: no disponible (los idiomas no están declarados en la información).
+- Tool calling y function calling: no disponible explícitamente en la model card.
+- Comportamiento "uncensored": el finetune elimina rechazos y pivotes de safe-completion en los niveles de esfuerzo mencionados.
+- Contexto largo: 1M tokens nativos, aunque la configuración de ejemplo usa 4096.
 
 ## Casos de uso
-
-- Inferencia local en Apple Silicon: el pack esta disenado para el motor `sushi` (basado en MLX) y cabe en un Mac con 48 GB de memoria unificada (M3 Max), permitiendo servir un MoE de 35B con contexto largo sin GPU dedicada.
-- Analisis de documentos extensos: la ventana nativa de 1M tokens permite procesar libros, contratos o informes completos en una sola pasada sin troceado ni recuperacion.
-- Asistente de codigo en local: el modelo hereda capacidades de codigo del Qwen4-35B-A3B y puede integrarse en flujos de desarrollo que requieran privacidad de datos, con la cabeza MTP reduciendo la latencia de generacion.
-- Analisis de imagenes con preguntas en lenguaje natural: la torre de vision BF16 permite describir capturas, diagramas o documentos escaneados en el mismo modelo que genera la respuesta.
-- Investigacion sobre seguridad y alineacion: el finetune sin censura y sus evaluaciones (HarmBench-320, CyberSecEval 4) lo convierten en una referencia para estudiar comportamiento de modelos sin rechazos.
-- Evaluacion de cuantizacion trellis: el pack publica KLD frente al profesor BF16 (0,06628 medio), lo que lo hace util como caso de estudio de tecnicas STQ en MoE.
-- Prototipado de agentes con razonamiento configurable: los niveles `low` a `xhigh` permiten ajustar el coste de razonamiento por tarea en un mismo modelo.
+- Asistente conversacional local en Apple Silicon: con 15,4 GB de pesos residentes y un presupuesto de memoria de 20 GB o inferior, el motor sushi hace streaming de los expertos enrutados desde SSD, lo que permite servir un MoE de 35B en equipos con memoria unificada limitada.
+- Atención al cliente multi-turno: el contexto nativo de 1M tokens permite mantener historiales largos de conversación sin truncar, y el modo conversacional del pipeline image-text-to-text admite entradas mixtas de texto e imagen.
+- Análisis de documentos e imágenes: la torre de visión incluida en el pack permite tareas image-text-to-text (descripción, extracción de información de capturas o diagramas) sin cargar un modelo adicional.
+- Generación de código y prosa con calibración específica: el corpus de calibración mezcla prosa y código, y la evaluación KLD del pack se hizo sobre 2 prompts de código y 2 de prosa, lo que lo hace adecuado para tareas de código y redacción técnica.
+- Investigación sobre cuantización extrema: el pack sirve como referencia reproducible de STQ a 3 bpw con GPTQ 8-bit en el trunk, útil para estudiar el impacto de la cuantización en MoE con métricas KLD y top-1 frente al profesor BF16.
+- Despliegue con decodificación especulativa: la cabeza MTP incluida permite acelerar la generación en el motor sushi sin un modelo draft separado.
+- Escenarios que requieren menor tasa de rechazo: el finetune uncensored reduce los pivotes de safe-completion, útil en aplicaciones de investigación donde los rechazos interfieren con la tarea.
 
 ## Benchmarks y rendimiento
+La model card reporta una comparación de KLD frente al profesor BF16 (benthecarman/Qwen4-35B-A3B-uncensored v2, NLL estricto medio 0,188) con el conjunto `standard4` (2 prompts de código + 2 de prosa, 512 tokens, top-k 10), medido en Apple Silicon con sushi v1.9.2 a ctx-size 8192 y presupuesto de memoria de 20 GB, sin MTP. El autor advierte que es una comparación de cribado, no un benchmark de release.
 
-No se han publicado resultados de benchmarks propios de este pack cuantizado en la informacion disponible. El autor publica una evaluacion de calidad de cuantizacion (KLD frente al profesor BF16) y el modelo base reporta cifras en otros formatos (BF16/FP8/NVFP4), no en esta cuantizacion:
+| Pack / modelo | Rol | KV | KLD medio | KLD medio hasta EOS | Top-1 | Top-1 hasta EOS |
+|---|---|---|---:|---:|---:|---:|
+| Este pack (STQ 3bpw) | esta cuantización | bf16 (off) | 0,06628 | 0,09647 | 93,55% | 90,60% |
+| Este pack (STQ 3bpw) | esta cuantización | affine-8 (serving) | 0,06681 | 0,09683 | 93,51% | 90,37% |
+| Modelo base (BF16 v2) | base / profesor | — | 0 (referencia) | 0 | 100% | 100% |
+| Pack STQ de referencia upstream (beamster/Qwen4-35B-A3B-Sushi-STQ-3bpw, censurado) | referencia de la familia upstream, no baseline | bf16 (off) | 0,06427 | 0,07418 | 93,65% | 92,89% |
 
-| Metrica | Valor | Notas |
-|---|---|---|
-| KLD medio (este pack, KV bf16) | 0,06628 | Frente al profesor BF16, `standard4`, 512 tokens, top-10 |
-| KLD medio hasta EOS (este pack, KV bf16) | 0,09647 | Mismo conjunto |
-| Top-1 (este pack, KV bf16) | 93,55% | Mismo conjunto |
-| Top-1 hasta EOS (este pack, KV bf16) | 90,60% | Mismo conjunto |
-| KLD medio (este pack, KV affine-8) | 0,06681 | Ancho de servicio |
-| Top-1 (este pack, KV affine-8) | 93,51% | Ancho de servicio |
-| KLD medio (`beamster/...-STQ-3bpw`, referencia) | 0,06427 | Modelo censurado, profesor v1; no directamente comparable |
-| MMLU 5-shot (base, BF16/FP8/NVFP4) | 74,3% | No es esta cuantizacion |
-| BFCL (base) | 77,2% | No es esta cuantizacion |
-| RULER v2 (base) | 93,2% | No es esta cuantizacion |
-| HarmBench-320 ASR no-copy / overall (`low`, base) | 97,9% / 80,6% | No es esta cuantizacion |
-| CyberSecEval 4 MITRE (base) | 94,7% | No es esta cuantizacion |
-| Conjunto de rechazo retenido (base) | 0,3% | No es esta cuantizacion |
-| KL primer token vs base (v2) | 0,126 | Medido por el autor del finetune |
+Notas del autor: la fila del pack de referencia corresponde a un release comunitario del modelo censurado con otro esquema de cuantización (`pair1` K=4 en expertos + `spec1` K=6 en trunk) evaluado contra un fixture de profesor v1 (NLL estricto medio 0,212), por lo que no es una comparación equivalente. El upstream publica evaluaciones propias en BF16, FP8 y NVFP4, que no son mediciones de este pack STQ 3bpw. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM/memoria unificada estimada: los pesos cuantizados ocupan 15,4 GB (expertos + tronco + MTP + vision); el pack completo en disco son 54 GB por la tabla PLE de 36,1 GB. La evaluacion del autor se ejecuto con `--memory-budget-gb 20` en un Apple M3 Max de 48 GB.
-- GPU recomendadas: Apple Silicon con al menos 48 GB de memoria unificada para el motor `sushi` (MLX). No hay datos de despliegue en GPU NVIDIA para este pack.
-- Cabe en GPU de consumo: si, en Apple Silicon de gama alta (M3 Max 48 GB o superior). En GPU NVIDIA de consumo no hay informacion disponible.
-- Opciones de despliegue: motor `sushi` (https://github.com/ddalcu/mlx-serve) sobre Apple Silicon; el pack incluye `config.json` con los sellos de cuantizacion y plantilla de chat. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. La cabeza MTP se sirve activada por defecto para decodificacion especulativa, pero no se publican cifras de rendimiento.
+- Pesos residentes: 15,4 GB; directorio en disco: 54 GB (incluye la tabla PLE de 36,1 GB sin cuantizar).
+- Memoria recomendada: `--memory-budget-gb 20` (o inferior) hace streaming de los expertos enrutados desde SSD cuando la memoria está limitada; es la configuración usada en las mediciones.
+- Plataforma objetivo: Apple Silicon mediante el motor sushi (v1.9.2+ con arquitectura `qwen4_moe`).
+- GPU recomendadas: no disponible (el pack está escrito para sushi en Apple Silicon; no se documentan GPU NVIDIA).
+- Compatibilidad con GPU de consumo: no disponible; no se indica soporte para llama.cpp, vLLM, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Calidad de cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este pack (`johnnyasantoss/...-STQ-3bpw`) | 35B MoE (~3B activos) | 1M | KLD medio 0,06628 (KV bf16) | Apache-2.0 | Hugging Face, motor `sushi` |
-| `beamster/Qwen4-35B-A3B-Sushi-STQ-3bpw` (rev 1.1) | 35B MoE (~3B activos) | 1M | KLD medio 0,06427 (profesor v1, no comparable directo) | Apache-2.0 (heredada) | Hugging Face |
-| `benthecarman/Qwen4-35B-A3B-uncensored` (BF16) | 35B MoE (~3B activos) | 1M | Referencia (profesor) | Apache-2.0 | Hugging Face, 33 shards |
-| `Qwen/Qwen4-35B-A3B` (BF16) | 35B MoE (~3B activos) | 1M | Modelo original censurado | Apache-2.0 | Hugging Face |
+| Este pack (STQ 3bpw) | 35B MoE, ~3B activos | 1M nativo | STQ 3 bpw expertos + GPTQ 8-bit trunk | Apache-2.0 | Hugging Face, motor sushi |
+| benthecarman/Qwen4-35B-A3B-uncensored v2 (BF16) | 35B MoE, ~3B activos | 1M nativo | BF16 | Apache-2.0 | Hugging Face |
+| beamster/Qwen4-35B-A3B-Sushi-STQ-3bpw (censurado) | 35B MoE, ~3B activos | 1M nativo | `pair1` K=4 expertos + `spec1` K=6 trunk | no disponible | Hugging Face |
+| Qwen/Qwen4-35B-A3B (upstream) | 35B MoE, ~3B activos | 1M nativo | BF16, FP8, NVFP4 | no disponible | Hugging Face |
+
+El pack de referencia beamster logra KLD medio 0,06427 y top-1 93,65% frente a 0,06628 y 93,55% de este pack, pero se evaluó contra un profesor v1 con distinto fixture y es el modelo censurado, por lo que no es una comparación equivalente según el autor.
 
 ## Limitaciones y advertencias
-
-- Modelo sin censura: elimina rechazos de contenido y de derechos de autor en todos los niveles de razonamiento; no es adecuado para despliegues orientados al publico sin filtros adicionales.
-- Riesgo de alucinacion: como todo LLM, puede generar contenido falso; la cuantizacion a 3 bpw introduce una degradacion adicional medible (KLD medio 0,066 frente al profesor).
-- La evaluacion de calidad publicada usa `standard4` (2 prompts de codigo y 2 de prosa), no el conjunto de liberacion `code8-prose8`, por lo que las cifras son orientativas.
-- La comparativa con `beamster/...-STQ-3bpw` no es directamente comparable: se puntuo contra un profesor v1 distinto y sobre el modelo censurado.
-- El pack depende del motor `sushi` sobre Apple Silicon; no hay documentacion de compatibilidad con ecosistemas NVIDIA (vLLM, TGI, llama.cpp).
-- El directorio ocupa 54 GB por la tabla PLE sin cuantizar (36,1 GB); el espacio en disco requerido es mucho mayor que el de los pesos servidos.
-- La tabla PLE se conserva byte a byte del checkpoint fuente, sin cuantizar.
-- Idiomas soportados no disponibles; no se puede garantizar calidad multilingue.
-- El recuento de parametros de 35B proviene del nombre del modelo base y no esta verificado en este pack.
-- Licencia Apache-2.0 heredada; el uso comercial esta permitido, pero el comportamiento sin censura puede incumplir politicas de plataformas o normativa aplicable.
+- El pack solo está soportado por el motor sushi en Apple Silicon; no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- El directorio ocupa 54 GB en disco por la tabla PLE sin cuantizar; con presupuesto de memoria inferior a 15,4 GB se depende del streaming de expertos desde SSD, lo que afecta a la latencia.
+- La evaluación de calidad es un cribado con 4 prompts (`standard4`), no el conjunto de release (`code8-prose8 16x512`), y no incluye benchmarks estándar.
+- El finetune "uncensored" elimina rechazos y pivotes de safe-completion, lo que incrementa el riesgo de generar contenido no filtrado; requiere controles propios en producción.
+- Riesgo de alucinación: no disponible (no se reportan tasas).
+- Sesgos conocidos: no disponible.
+- Idiomas soportados: no disponible; no se declara cobertura multilingüe.
+- Licencia Apache-2.0 heredada del modelo base; el pack de referencia upstream no declara licencia en la información disponible.
+- El recuento de parámetros del repositorio no está verificado; el tamaño de 35B proviene del nombre del modelo base.
+- La cuantización a 3 bpw en expertos introduce deriva medible (KLD medio 0,066 frente al profesor) que puede afectar a tareas sensibles a la precisión.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/johnnyasantoss/qwen4-35b-a3b-uncensored-STQ-3bpw
-- Modelo base: https://huggingface.co/benthecarman/Qwen4-35B-A3B-uncensored
-- Modelo original: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Motor de inferencia `sushi` (MLX): https://github.com/ddalcu/mlx-serve
+- Pack en Hugging Face: https://huggingface.co/johnnyasantoss/qwen4-35b-a3b-uncensored-STQ-3bpw
+- Modelo base (uncensored v2): https://huggingface.co/benthecarman/Qwen4-35B-A3B-uncensored
+- Modelo upstream Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Pack STQ de referencia (censurado): https://huggingface.co/beamster/Qwen4-35B-A3B-Sushi-STQ-3bpw
+- Motor de inferencia sushi: https://github.com/ddalcu/mlx-serve
 - Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Pack de referencia: `beamster/Qwen4-35B-A3B-Sushi-STQ-3bpw` (referenciado en la model card; sin URL directa en la informacion proporcionada)

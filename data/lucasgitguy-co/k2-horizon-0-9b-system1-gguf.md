@@ -2,102 +2,91 @@
 
 ## Resumen
 
-K2-Horizon-0.9B-System1 es un ajuste fino de tipo "System 1" (sin modo de razonamiento previo) del modelo base IFM/K2-Horizon-0.9B, distribuido en formato GGUF por el usuario Lucasgitguy-co. El objetivo del ajuste es que el modelo responda de inmediato en lugar de generar primero un bloque largo de razonamiento, lo que reduce la latencia percibida y el consumo de tokens en aplicaciones conversacionales.
+K2-Horizon-0.9B-System1-GGUF es la distribucion en formato GGUF de K2-Horizon-0.9B-System1, un ajuste fino "System 1" (sin modo de razonamiento extendido) del modelo base IFM/K2-Horizon-0.9B. Lo publica el usuario Lucasgitguy-co y responde de forma directa en lugar de generar primero un bloque de razonamiento largo, lo que reduce la latencia de la primera respuesta. El modelo cuenta con 1.078.285.824 parametros (aproximadamente 0,9B) y esta pensado para ejecutarse en llama.cpp, con plantilla de chat embebida y configuracion por defecto en modo no-think.
 
-El modelo tiene 1.078.285.824 parametros (aproximadamente 1,08 mil millones) y esta pensado para ejecutarse en hardware modesto mediante llama.cpp. La model card indica una arquitectura tipo llama con un pre-tokenizador propio denominado `k2-horizon` y RoPE con escalado YaRN (factor 16, beta 128/4) sobre un contexto original de 8K tokens.
-
-La relevancia de esta publicacion esta en la combinacion de un modelo pequeno, licencia Apache-2.0 y cuantizaciones dinamicas con matriz de importancia (imatrix) generadas por el propio autor, que reducen la divergencia KL frente al modelo en bf16 en comparacion con cuantizaciones planas del mismo tipo. No obstante, la informacion publica disponible es limitada: no hay datos de benchmarks, idiomas declarados ni detalles del dataset de entrenamiento en la informacion proporcionada.
+La relevancia practica de esta publicacion esta en las cuantizaciones dinamicas: se ofrecen variantes `*-dyn-*.gguf` generadas con una importance matrix (imatrix) propia del modelo, que asignan mas bits a embeddings, capa de salida, atencion V, FFN down y bloques de borde. Segun los datos del autor, estas variantes reducen la divergencia KL frente al modelo en BF16 entre 2,7 y 4,3 veces respecto a cuantizaciones planas del mismo tipo. La licencia es Apache-2.0 y el idioma declarado es ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo llama con pre-tokenizador `k2-horizon` y YaRN RoPE (factor 16, beta 128/4) |
-| Parametros totales | 1.078.285.824 (aprox. 1,08B) |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
-| Longitud de contexto | 8K originales; YaRN con factor 16 (contexto extendido no cuantificado en la informacion) |
-| Tipos de cuantizacion | Q8_0, Q4_K_M, dyn-Q3_K_M, dyn-Q4_K_M, dyn-Q5_K_M (con imatrix) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer tipo Llama, pre-tokenizer `k2-horizon`, RoPE con YaRN (factor 16, beta 128/4) |
+| Parametros totales | 1.078.285.824 (aprox. 0,9B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 8K originales; YaRN con factor 16 configurado |
+| Tipos de cuantizacion | Q8_0, Q4_K_M y variantes dinamicas dyn-Q3_K_M, dyn-Q4_K_M, dyn-Q5_K_M |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp); modelo base en safetensors/bf16 |
-| Tamano del repo | 4,1 GB |
-| Token de fin de turno | `<|ifm|im_end|>` |
-| Token BOS | `<|begin_of_text|>` (la plantilla lo anade; `add_bos_token` es false) |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer tipo llama con atencion RoPE escalada mediante YaRN (factor 16, parametros beta 128/4) sobre una ventana original de 8K tokens. El modelo incorpora un pre-tokenizador propio (`k2-horizon`) y una plantilla de chat embebida que por defecto opera en modo sin razonamiento (no-think). El ajuste "System 1" parte de IFM/K2-Horizon-0.9B y elimina la generacion de bloques de pensamiento previos a la respuesta, de modo que el modelo contesta directamente.
+El modelo sigue una arquitectura transformer de tipo Llama con el pre-tokenizer `k2-horizon` y RoPE extendido mediante YaRN (factor 16, parametros beta 128/4) sobre un contexto original de 8K tokens. El token de fin de turno es `<|ifm|im_end|>`, la plantilla de chat va embebida y por defecto opera en modo no-think, es decir, sin generar un bloque de razonamiento previo a la respuesta. La plantilla anade el token BOS por si misma, por lo que `add_bos_token` es falso; en prompts en bruto debe iniciarse con `<|begin_of_text|>`.
 
-La informacion disponible no detalla el volumen de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. La model card remite a la tarjeta del modelo base para metodo y resultados. El autor si documenta el proceso de cuantizacion: las variantes `*-dyn-*` se generan con una matriz de importancia (`imatrix.gguf`) calculada sobre un conjunto de calibracion propio del modelo, asignando mas bits a embeddings, capa de salida, atencion V, FFN down y bloques de borde. El autor indica que el metodo es propio, inspirado en las cuantizaciones dinamicas de Unsloth pero sin afiliacion.
+El ajuste System 1 se deriva de IFM/K2-Horizon-0.9B y se ha entrenado con el dataset Lucasgitguy-co/k2-horizon-system1-distill, segun los metadatos del repositorio. La conversion a GGUF se realizo con `convert_hf_to_gguf.py` de llama.cpp en noviembre de 2026. El autor indica que, en modo greedy, las respuestas a 5 prompts de prueba coinciden con el modelo en bf16 y que la generacion se detiene correctamente en el token de fin de turno. No se dispone de informacion sobre numero de tokens de entrenamiento, composicion del dataset ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional en modo sin razonamiento (respuesta inmediata, sin bloque de pensamiento previo).
-- Conversacion multi-turno mediante plantilla de chat embebida y token de fin de turno dedicado.
-- Compatibilidad con endpoints (tag `endpoints_compatible`) para despliegue como servicio de generacion de texto.
-- Inferencia en CPU y GPU mediante llama.cpp (`llama-cli`, `llama-server`).
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no documentado; el ajuste System 1 esta disenado explicitamente para evitar cadenas de razonamiento largas.
-- Capacidades de vision o audio: no disponibles.
+- Generacion de texto conversacional en ingles, con respuestas directas sin bloque de razonamiento previo (modo System 1).
+- Plantilla de chat embebida con modo no-think por defecto.
+- Generacion determinista verificada en modo greedy frente al modelo en bf16.
+- Compatible con endpoints de inferencia (`endpoints_compatible` en los tags del repositorio).
+- Soporte de cuantizacion dinamica con imatrix propia para reducir perdida de calidad en modelos pequenos.
+- No se documentan capacidades de tool calling, agentes, vision, audio ni razonamiento multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente conversacional de baja latencia: al no generar bloques de razonamiento previos, el modelo responde de inmediato, lo que lo hace adecuado para chat interactivo en el que el tiempo hasta el primer token es critico.
-- Despliegue en hardware de gama baja: con la cuantizacion Q4_K_M (0,67 GB) puede ejecutarse en CPU o en GPU consumer con poca VRAM, lo que permite prototipos locales sin infraestructura dedicada.
-- Clasificacion y etiquetado de texto a pequena escala: tareas de extraccion o categorizacion simple donde no se requiere razonamiento profundo y prima el coste por inferencia.
-- Generacion de respuestas en pipelines por lotes: el modelo cabe varias instancias en una sola GPU, lo que permite procesar lotes de prompts cortos con alto throughput agregado.
-- Base para ajuste fino adicional: al estar bajo Apache-2.0 y con pesos bf16 disponibles en el modelo base, sirve como punto de partida para fine-tunes especificos de dominio con requisitos de computo reducidos.
-- Evaluacion y experimentacion con cuantizaciones dinamicas: las variantes `dyn-*` con imatrix permiten comparar la perdida de calidad (KLD) frente a cuantizaciones planas en un caso real de modelo pequeno.
-- Educacion e investigacion: modelo pequeno y abierto para estudiar el efecto de eliminar el razonamiento explicito (System 1 frente a System 2) en modelos de menos de 2B parametros.
+- Asistente conversacional de baja latencia: el modo System 1 evita el bloque de razonamiento inicial, por lo que la primera respuesta llega antes, algo adecuado para chat interactivo en CPU o GPU de gama baja.
+- Ejecucion local en portatiles y equipos sin GPU dedicada: la cuantizacion Q4_K_M ocupa 0,67 GB, lo que permite cargar el modelo en memoria RAM y servir respuestas con llama.cpp.
+- Clasificacion y etiquetado de texto en pipelines por lotes: con 0,9B de parametros y contexto de 8K, puede procesar volumenes altos de prompts cortos en ingles con coste minimo.
+- Prototipado de aplicaciones con llama-server: el repositorio incluye instrucciones para lanzar `llama-server -hf Lucasgitguy-co/K2-Horizon-0.9B-System1-GGUF:Q4_K_M` y exponer una API compatible con endpoints.
+- Evaluacion de tecnicas de cuantizacion: las variantes dyn-Q3_K_M, dyn-Q4_K_M y dyn-Q5_K_M, junto con los conjuntos de calibracion y held-out publicados, sirven para medir el impacto de la cuantizacion dinamica con KLD frente a BF16.
+- Fine-tuning posterior sobre tareas concretas: el directorio `training/` del modelo base explica como entrenarlo y ajustarlo, y el tamano reducido permite iterar en hardware modesto.
+- Base para experimentos de destilacion de modelos "System 1": el dataset de destilacion asociado permite reproducir o ampliar el ajuste sin modo de razonamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica cuantitativa publicada es la divergencia KL de las cuantizaciones dinamicas frente al modelo en bf16 sobre texto no visto por la imatrix:
+No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta la divergencia KL frente a BF16 en texto held-out para las cuantizaciones dinamicas:
 
-| Archivo | Tamano (MiB) | KLD | Cuantizacion plana (MiB) | KLD plana |
+| Archivo | MiB | KLD | Cuantizacion plana (MiB) | KLD plana |
 |---|---:|---:|---:|---:|
-| dyn-Q3_K_M | 574,8 | 0,078759 | 524,5 | 0,213237 |
-| dyn-Q4_K_M | 710,7 | 0,016147 | 635,3 | 0,080231 |
-| dyn-Q5_K_M | 856,1 | 0,004875 | 737,7 | 0,020740 |
-
-El autor indica ademas que las respuestas greedy a 5 prompts de prueba coinciden con el modelo en bf16 y que la generacion se detiene correctamente en el token de fin de turno.
+| `K2-Horizon-0.9B-System1-dyn-Q3_K_M.gguf` | 574,8 | 0,078759 | 524,5 | 0,213237 |
+| `K2-Horizon-0.9B-System1-dyn-Q4_K_M.gguf` | 710,7 | 0,016147 | 635,3 | 0,080231 |
+| `K2-Horizon-0.9B-System1-dyn-Q5_K_M.gguf` | 856,1 | 0,004875 | 737,7 | 0,02074 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 0,7 GB para Q4_K_M, 1,2 GB para Q8_0 y 0,6-0,9 GB para las variantes dinamicas Q3-Q5 (los pesos deben sumarse al contexto KV, que crece con la longitud de secuencia).
-- Cabe en cualquier GPU consumer moderna (GTX 1060 6 GB, RTX 3060, RTX 4060, RTX 4090) y en CPU con al menos 2-4 GB de RAM libre.
-- GPU recomendadas para produccion: no disponible; para despliegue de alto throughput se puede usar vLLM o TGI si existe soporte para la arquitectura, aunque la informacion proporcionada solo documenta llama.cpp.
-- Opciones de despliegue documentadas: `llama-cli` y `llama-server` de llama.cpp, con descarga directa desde Hugging Face mediante el flag `-hf`. Ollama y otros runners basados en llama.cpp son compatibles en principio con los GGUF, aunque no se documentan explicitamente.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 0,67 GB en Q4_K_M, 1,15 GB en Q8_0 y entre 0,57 y 0,86 GB en las variantes dinamicas (Q3_K_M a Q5_K_M), mas la memoria del contexto KV.
+- GPU recomendadas: no se especifican; por tamano, cualquier GPU consumer reciente (por ejemplo, RTX 3060 o superior) es suficiente para cargar el modelo completo en VRAM.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con 2 GB o mas de VRAM, y tambien en CPU.
+- Opciones de despliegue: llama.cpp (`llama-cli` y `llama-server`), con descarga directa desde el Hub mediante `-hf`; no se documentan otras opciones como vLLM, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---:|---|---|---|
-| K2-Horizon-0.9B-System1 (este) | 1,08B | 8K (YaRN x16) | Apache-2.0 | GGUF, bf16 | Ajuste sin razonamiento previo; cuantizaciones dinamicas con imatrix |
-| Qwen2.5-0.5B / 1.5B | 0,5B / 1,5B | 32K | Apache-2.0 | safetensors, GGUF | Familia ampliamente soportada; benchmarks publicos |
-| Llama 3.2 1B | 1,24B | 128K | Llama 3.2 Community License | safetensors, GGUF | Contexto mucho mayor; licencia con restricciones de uso |
-| SmolLM2-1.7B | 1,7B | 8K | Apache-2.0 | safetensors, GGUF | Orientado a eficiencia en dispositivo |
+|---|---|---|---|---|---|
+| K2-Horizon-0.9B-System1-GGUF | 0,9B | 8K (YaRN factor 16) | Apache-2.0 | GGUF | Modo no-think, cuantizaciones dinamicas con imatrix |
+| IFM/K2-Horizon-0.9B | 0,9B | 8K (segun modelo base) | No disponible | No disponible | Modelo base del que deriva el ajuste System 1 |
+| K2-Horizon-0.9B-System1 | 0,9B | 8K (segun modelo base) | No disponible | Pesos HF (bf16) | Version sin cuantizar del mismo ajuste |
 
-La comparacion de rendimiento con estas alternativas no esta disponible, ya que el modelo no publica resultados de benchmarks en la informacion proporcionada.
+No se dispone de datos de benchmarks para comparar el rendimiento frente a alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- No hay datos publicados de benchmarks, por lo que el rendimiento real en tareas estandar (MMLU, HumanEval, GSM8K, etc.) es desconocido.
-- El ajuste System 1 elimina el razonamiento explicito, lo que puede degradar el desempeno en tareas que requieren cadenas de pensamiento (matematicas complejas, logica multi-paso).
-- La ventana original es de 8K tokens; la extension mediante YaRN (factor 16) no esta cuantificada en calidad en la informacion disponible.
-- No se declaran idiomas soportados; el comportamiento multilingue es incierto.
-- Riesgo de alucinacion inherente a modelos de este tamano; no se documentan evaluaciones de fidelidad.
-- No se documentan sesgos conocidos ni proceso de alineacion (RLHF/DPO) en la informacion proporcionada.
-- La licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte.
-- La cuantizacion Q3_K_M presenta una KLD de 0,079, notablemente superior a Q4_K_M (0,016); para produccion se recomienda Q4_K_M o superior.
-- El modelo tiene 0 likes y 264 descargas en el momento de la consulta, lo que sugiere validacion comunitaria limitada.
+- El modelo solo declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta documentado.
+- Al ser un ajuste System 1 sin bloque de razonamiento, es previsible una menor precision en tareas que requieren razonamiento multi-paso, aunque no hay evaluaciones publicadas que lo cuantifiquen.
+- Riesgo de alucinacion propio de un modelo de 0,9B de parametros; no se han publicado evaluaciones de fidelidad.
+- La ventana de contexto original es de 8K tokens; la extension con YaRN (factor 16) no viene acompanada de resultados de evaluacion en contextos largos.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base IFM/K2-Horizon-0.9B no tiene licencia documentada en la informacion disponible, lo que conviene verificar antes de un despliegue en produccion.
+- Las cuantizaciones dinamicas son un metodo propio del autor (inspirado en las dynamic quants de Unsloth, sin afiliacion); los datos de KLD provienen del propio autor y no de una evaluacion independiente.
+- No se documentan capacidades de tool calling ni de agentes, por lo que no debe asumirse su soporte en produccion.
 
 ## Enlaces
 
-- Modelo GGUF en Hugging Face: https://huggingface.co/Lucasgitguy-co/K2-Horizon-0.9B-System1-GGUF
-- Modelo base (bf16): https://huggingface.co/Lucasgitguy-co/K2-Horizon-0.9B-System1
-- Modelo original IFM/K2-Horizon-0.9B: https://huggingface.co/IFM/K2-Horizon-0.9B
-- Conjunto de calibracion y resultados: https://huggingface.co/Lucasgitguy-co/K2-Horizon-0.9B-System1/tree/main/calibration
-- Herramienta de calibracion lvw-calibrate: https://github.com/Gitguy268/lvw-calibrate
+- Repositorio GGUF: https://huggingface.co/Lucasgitguy-co/K2-Horizon-0.9B-System1-GGUF
+- Modelo base (sin cuantizar): https://huggingface.co/Lucasgitguy-co/K2-Horizon-0.9B-System1
+- Modelo original: https://huggingface.co/IFM/K2-Horizon-0.9B
+- Dataset de destilacion: https://huggingface.co/datasets/Lucasgitguy-co/k2-horizon-system1-distill
+- Conjuntos de calibracion y held-out: https://huggingface.co/Lucasgitguy-co/K2-Horizon-0.9B-System1/tree/main/calibration
+- Herramienta de calibracion: https://github.com/Gitguy268/lvw-calibrate

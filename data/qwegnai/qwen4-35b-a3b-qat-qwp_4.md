@@ -2,107 +2,111 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-QAT-QWP_4 es un checkpoint cuantizado y sometido a Quantization-Aware Training (QAT) del modelo multimodal Qwen4-35B-A3B, publicado por el usuario qwegnai. Se distribuye en el formato propietario QWP1 del runtime Qwegn, un motor de inferencia nativo para Apple Silicon (Metal 4) sin dependencias de Python ni de C. El modelo base pertenece a la familia Qwen4 y combina una arquitectura MoE híbrida de 40 capas con atención lineal Gated DeltaNet y compresión Key-Pool QSA, además de una torre de visión y un contexto máximo de 1 millón de tokens.
+Qwen4-35B-A3B-QAT-QWP_4 es un checkpoint cuantizado con entrenamiento consciente de cuantizacion (QAT) del modelo Qwen/Qwen4-35B-A3B, publicado por el usuario qwegnai. Se distribuye en el formato propietario QWP1 de Qwegn, disenado para ejecucion nativa en Apple Silicon (M1-M6) sin dependencias de runtime en Python o C, y no es compatible con safetensors, GGUF ni MLX.
 
-El pack aplica una receta de QAT en dos etapas sobre el modelo BF16 original: primero un ajuste por bloques con STE sobre las 40 capas y después un LoRA global destilado contra un profesor BF16 exacto mediante divergencia forward-KL. El resultado declarado es una reducción del 48,8 % en la KL forward respecto a la cuantización post-entrenamiento estándar, manteniendo el backbone en unos 20,73 GiB y añadiendo una tabla PLE de n-gramas de 10,9 GiB. La licencia es Apache 2.0.
+El modelo base es un transformer hibrido MoE de 40 capas con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos (8+1 expertos enrutados de 256), que combina 30 capas Gated DeltaNet con 10 capas QSA de Key-Pool comprimido, conexiones Hyper-Connections de 4 ramas, MTP-1 nativo, un ViT de Qwen4 y una ventana de contexto maxima de 1 millon de tokens. El pack aplica cuantizacion mixta de 4,90 bits por peso (HQ4_G32, HQ8_G32 y HQ4_G64) con QAT en dos etapas y destilacion KL contra el BF16 exacto.
 
-La relevancia de este checkpoint es doble: por un lado demuestra que es posible llevar un MoE de 35B parámetros totales a un portátil o equipo de sobremesa con Apple Silicon manteniendo una fidelidad cercana al BF16; por otro, introduce un formato de pesos y un runtime alternativos a safetensors, GGUF y MLX, lo que limita su interoperabilidad pero habilita decodificación especulativa integrada y un rendimiento declarado superior a 250 tok/s en decodificación.
+Es relevante porque demuestra que un MoE de 35B con vision y contexto de 1M puede ejecutarse en un Mac con memoria unificada a velocidades de decodificacion superiores a 250 tok/s en configuracion HTTP y mas de 400 tok/s con decodificacion especulativa, manteniendo una fidelidad cercana al modelo original en BF16.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MoE híbrida de 40 capas: 30 capas Gated DeltaNet con gating sigmoide de salida + 10 capas QSA con Key-Pool comprimido; 256 expertos enrutados con 8+1 activos; Hyper-Connections de 4 ramas con hc_lowrank=256; MTP-1 nativo; torre ViT Qwen4 |
-| Parámetros totales | 36.342.803.056 (backbone + ViT + MTP); 35,36 B en pesos cuantizados; la tabla PLE añade 160.003.584 filas × 128 dimensiones |
-| Parámetros activos | 8+1 expertos enrutados por token (el número exacto de parámetros activos no está disponible) |
-| Longitud de contexto | 1.000.000 tokens (máximo declarado) |
-| Tipos de cuantización | HQ4_G32 (500 proyecciones densas 2D), HQ8_G32 (lm_head), HQ4_G64 (82 stacks 3D de expertos), BF16 (752 tensores de normas, embeddings, routers y visión); 4,90 bpw medios; tabla PLE en VQ2_G32 |
-| Idiomas soportados | Inglés (en) y chino (zh) según la model card |
+| Arquitectura | Transformer hibrido MoE: 40 capas (30 Gated DeltaNet con output gating sigmoide + 10 QSA de Key-Pool comprimido), 256 expertos enrutados con 8+1 activos, 4-branch Hyper-Connections (hc_lowrank=256), MTP-1 nativo, ViT de Qwen4 |
+| Parametros totales | 36.342.803.056 (backbone + ViT + MTP) |
+| Parametros activos | No disponible de forma explicita; el nombre A3B indica aproximadamente 3.000 millones activos |
+| Longitud de contexto | 1.000.000 tokens (1M) |
+| Tipos de cuantizacion | HQ4_G32 (500 proyecciones densas 2D), HQ8_G32 (lm_head), HQ4_G64 (82 stacks 3D de expertos); 752 tensores en BF16; 4,90 bpw medios |
+| Idiomas soportados | Ingles (en) y chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | QWP1 + QNGRAM v3 (model.qwp de 20,727 GiB + ngram.bin de 10,900 GiB; total 31,626 GiB). No es safetensors, GGUF ni MLX |
+| Formato de pesos | QWP1 + QNGRAM v3 (propietario de Qwegn); no compatible con safetensors, GGUF ni MLX |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer híbrido que alterna 30 capas de Gated DeltaNet (atención lineal con compuerta sigmoide de salida) y 10 capas de QSA con pool de claves comprimido, lo que reduce el coste de atención en contextos largos hasta 1M tokens. El MoE cuenta con 256 expertos enrutados de los que se activan 8 más 1 compartido, y emplea Hyper-Connections de 4 ramas con rango bajo (hc_lowrank=256) para estabilizar el flujo residual. Incorpora además Multi-Token Prediction (MTP-1) nativo, una capa PLE en la posición 2 y una torre de visión Qwen4 para entrada image-text-to-text.
+La arquitectura base es un MoE hibrido de 40 capas que mezcla 30 capas Gated DeltaNet (con gating de salida sigmoide) y 10 capas QSA de Key-Pool comprimido. Cada capa MoE enruta entre 256 expertos con 8+1 activos. Incorpora Hyper-Connections de 4 ramas con rango bajo de 256, una capa PLE en el indice 2, prediccion multi-token nativa (MTP-1), un codificador visual ViT de Qwen4 y soporte de contexto de hasta 1M de tokens. El pipeline es image-text-to-text.
 
-El proceso de cuantización con QAT se estructura en dos etapas. La etapa 1 aplica STE por bloques sobre las 40 capas, calibrando cada una secuencialmente contra activaciones BF16 exactas (64 filas estratificadas × 512 tokens, 36 pasos por capa, 16,01 GiB de pico en memoria unificada) con un optimizador SplitBlockOptimizer que combina AdamW con tope de learning rate de 1e-5 para densas y una región de confianza RMS por experto con tope de 2e-4; esto eleva la SQNR de los expertos 3D de 19,34 dB a 21,33 dB y la de las densas de 20,97 dB a 22,53 dB. La etapa 2 entrena un LoRA global (rank 16, alpha 32, 43,7 M parámetros entrenables) durante 90 pasos destilando exclusivamente contra un profesor BF16 MLX con caché top-128 (400 filas balanceadas Think+Direct, 346.478 tokens supervisados, masa top-k media de 0,99867), sin contaminación de SFT/CE (distill_ce_weight=0,0). La exportación final se hace en una sola pasada desde el BF16 original más los deltas FP32, evitando la doble cuantización.
+El entrenamiento QAT se realizo en dos etapas con Qwegn-Gym. La etapa 1 aplica STE por bloques sobre las 40 capas (dense y expertos 3D enrutados), calibrando secuencialmente contra activaciones BF16 exactas de 40 capas (64 filas estratificadas x 512 tokens, 36 pasos por capa, 16,01 GiB de pico en Metal UMA, 0/40 reversiones), con SplitBlockOptimizer (dense_lr_cap=1e-5 AdamW y trust-region RMS por experto con expert_lr_cap=2e-4). Esto mejora el SQNR de los expertos 3D de 19,34 dB a 21,33 dB (+1,99 dB) y el de las capas densas de 20,97 dB a 22,53 dB. La etapa 2 aplica LoRA global con forward_kl puro contra BF16 exacto durante 90 pasos (rank 16, alpha 32, 43,7M parametros entrenables, 34,84 GiB de pico), destilando contra una cache teacher top-128 de 400 filas Think+Direct y 346.478 tokens supervisados, con zero SFT/CE contamination. La exportacion se hace en una sola pasada desde el BF16 original, sin doble cuantizacion.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso, con modos Think y Direct diferenciados en el entrenamiento de destilación.
-- Generación de código: la model card reporta 76/100 en Code-100 y resultados en EvalPlus HumanEval para el pack hermano Mixed.
-- Razonamiento matemático: 96,7 % en GSM8K declarado para este pack.
-- Razonamiento científico: 80,0 % en GPQA-30 declarado.
-- Comprensión de imágenes: pipeline image-text-to-text con torre ViT Qwen4 integrada.
-- Contexto largo de hasta 1M tokens, adecuado para documentos extensos y conversaciones multi-turno prolongadas.
-- Capacidades multilingües limitadas a inglés y chino según la model card.
-- Soporte de decodificación especulativa mediante el pack DFlash-2 complementario (block-diffusion Split-KV/NAX).
-- Conformidad de API declarada: 294/294 en MUST API Conformance.
+- Generacion de texto, razonamiento y modo thinking (etiquetas think en el modelo base).
+- Capacidades multimodales de imagen a texto mediante el ViT de Qwen4 (pipeline image-text-to-text).
+- Generacion de codigo y matematicas: el pack reporta 76/100 en Code-100, 71/92 en Core-92, 96,7% en GSM8K y 80,0% en GPQA-30.
+- Contexto largo de hasta 1M de tokens, con pruebas a 4K, 16K, 56,7K y 65,4K.
+- Soporte multilingue limitado a ingles y chino.
+- Decodificacion especulativa mediante el pack complementario DFlash2 (block-diffusion Split-KV/NAX).
+- Inferencia nativa en Apple Silicon (M1-M6) con Metal 4 y sin dependencias de Python o C.
+- Conformidad de API: 294/294 pruebas MUST de API Conformance.
 
 ## Casos de uso
 
-- Asistente de código en local sobre Apple Silicon: el pack cabe en un Mac con 32 GiB o más de memoria unificada y ofrece 301,9 tok/s en CLI con DFlash-2, lo que permite integrarlo en editores y terminales sin conexión a la nube.
-- Análisis de repositorios completos: con 1M tokens de contexto se pueden cargar árboles de código extensos y hacer preguntas cruzadas entre ficheros, algo inviable en modelos de contexto corto.
-- Atención al cliente multi-turno: la ventana de 1M tokens y la caché de prefijo (7-8 ms exactos en 4K en caliente) permiten mantener historiales largos con baja latencia percibida.
-- Procesamiento de documentos con imagen y texto: la torre ViT permite extraer información de capturas, formularios escaneados y diagramas combinándolos con texto en la misma conversación.
-- Razonamiento matemático y científico asistido: los resultados declarados en GSM8K (96,7 %) y GPQA-30 (80,0 %) lo hacen utilizable para tutoría y verificación de cálculos en entornos educativos o de investigación.
-- Despliegue en flujos agénticos con tool calling: la conformidad 294/294 en MUST API Conformance y el soporte de MTP-1 y decodificación especulativa facilitan pipelines de agentes con múltiples llamadas a herramientas.
-- Prototipado de investigación en cuantización: al ser un checkpoint QAT con métricas de KL publicadas, sirve como referencia para estudiar el impacto de HQ4/HQ8 en MoE híbridos.
+- Asistente local en Mac con contexto de 1M: el modelo puede mantener conversaciones multi-turno sobre documentos extensos (informes, libros, bases de codigo) gracias a la ventana de 1M tokens y a la decodificacion de 250-430 tok/s en hardware Apple Silicon, sin necesidad de servidores externos.
+- Analisis de imagenes y documentos escaneados: el ViT integrado permite extraer informacion de capturas, diagramas o PDFs renderizados como imagen y responder preguntas sobre ellos en el mismo flujo conversacional.
+- Generacion de codigo asistida en el editor: con 76/100 en Code-100 y soporte de modo thinking, es adecuado para autocompletado, refactorizacion y explicacion de codigo en un IDE local sobre Mac.
+- Razonamiento matematico y cientifico: el 96,7% en GSM8K y 80,0% en GPQA-30 lo hacen util para resolver problemas de nivel escolar y preguntas de posgrado en un entorno sin conexion.
+- Procesamiento por lotes de alto rendimiento: con 5.676 tok/s de prefill a 4K y 614,6 tok/s con concurrencia x8, sirve para clasificar, resumir o extraer informacion de grandes volumenes de texto en una estacion de trabajo.
+- Investigacion sobre cuantizacion QAT: el pack incluye metricas detalladas de fidelidad KL frente al BF16 y sirve como referencia reproducible para estudiar el impacto de la cuantizacion mixta en MoE.
+- Despliegue en entornos con restricciones de privacidad: al ejecutarse integramente en local con licencia Apache 2.0, encaja en escenarios donde los datos no pueden salir de la maquina.
 
 ## Benchmarks y rendimiento
 
-Datos declarados en la model card para este pack (no verificados de forma independiente):
-
 | Benchmark | Resultado |
 |---|---|
-| GSM8K | 96,7 % |
-| GPQA-30 | 80,0 % |
+| GSM8K | 96,7% |
+| GPQA-30 | 80,0% |
 | Code-100 | 76/100 |
 | Core-92 | 71/92 |
-| MUST API Conformance | 294/294 |
-| Forward KL vs BF16 | 0,03484 (-48,8 % vs PTQ estándar) |
+| API Conformance (MUST) | 294/294 en 6m 11s |
 | Prefill @4K | 5.676 tok/s |
-| Prefill 16K HTTP q4 | 5.425 tok/s |
-| Decodificación especulativa | 424,3–433,0 tok/s |
-| Decodificación q4 / f16 HTTP | 250,4 / 234,7–246,0 tok/s |
-| CLI DFlash-2 sin pérdida | 301,9 tok/s |
-| GPU estocástica T=1.0 | 254,1 tok/s |
+| Prefill @16K (HTTP q4) | 5.425 tok/s |
+| Decodificacion especulativa | 424,3-433,0 tok/s |
+| Decodificacion HTTP q4 | 250,4 tok/s |
+| Decodificacion HTTP f16 | 234,7-246,0 tok/s |
+| CLI DFlash-2 (lossless) | 301,9 tok/s |
+| GPU estocastico T=1.0 | 254,1 tok/s |
+| GPU T=0.7 LC | 113,3 tok/s (+380%) |
+| Contexto 65,4K predecible | 362,4 tok/s (212,8 estocastico) |
 | Concurrencia x8 | 614,6 tok/s |
+| Cache caliente 4K | 7-8 ms exacto, 57 ms turno 2, 122 ms parcial |
+| KL frente a BF16 | -48,8% menor que PTQ estandar |
+| Apple9 DFlash-2 | 190,6 tok/s |
+| Perplejidad BF16 de referencia | 2,0185 (NLL 0,70235) |
 
 ## Requisitos de hardware
 
-- Memoria: el pack ocupa 31,626 GiB en disco (20,727 GiB model.qwp + 10,900 GiB ngram.bin); se necesita memoria unificada suficiente para cargar ambos, por lo que un equipo de 32 GiB es el mínimo teórico y 48-64 GiB es recomendable para margen.
-- Plataforma: exclusivamente Apple Silicon (M1 a M6) con Metal 4; el runtime Qwegn no tiene dependencias de Python ni de C.
-- GPU: no se soportan GPUs NVIDIA (A100, H100, RTX 4090) ni AMD con este formato; el checkpoint no carga en vLLM, llama.cpp, Ollama ni TGI.
-- Despliegue: únicamente mediante el runtime Qwegn v0.48.0 o superior (verificado en v0.52.1), con soporte de servidor HTTP y CLI.
-- Rendimiento: pico de 16,01 GiB de memoria unificada durante la calibración QAT; en inferencia, latencias de caché caliente de 7-8 ms exactos, 57 ms en turno 2 y 122 ms parciales en 4K.
-- Latencia y throughput: los valores declarados oscilan entre 234,7 y 614,6 tok/s según modo y concurrencia; no hay datos de latencia en GPUs de datacenter.
+- El pack ocupa 20,727 GiB en `model.qwp` y 10,900 GiB en la tabla PLE QNGRAM v3, para un total de 31,626 GiB en disco.
+- Requiere Apple Silicon (M1-M6) con macOS 26.2 o superior y Metal 4; no se ejecuta en GPU NVIDIA ni AMD.
+- El pico de memoria unificada reportado durante el entrenamiento QAT fue de 16,01 GiB (etapa 1) y 34,84 GiB (etapa 2); para inferencia se necesita memoria suficiente para los 31,6 GiB del pack mas el KV cache, por lo que se recomienda un Mac con al menos 48-64 GB de memoria unificada.
+- Opciones de despliegue: exclusivamente el runtime Qwegn (v0.48.0+, verificado en v0.52.1), instalable via `brew install --cask qwegnai/tap/qwegn`. No es compatible con vLLM, llama.cpp, Ollama, TGI ni MLX.
+- El pack complementario DFlash2 (`qwegnai/Qwen4-35B-A3B-DFlash2-QWP_4`, 401,73 MiB) anade decodificacion especulativa con +144,7% de velocidad.
+- Latencia y throughput estimados: ver tabla de benchmarks (250 tok/s en HTTP q4, 430 tok/s con especulacion, 5.676 tok/s de prefill a 4K).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-QAT-QWP_4 (este) | 35,36 B cuantizados (36,34 B backbone+ViT+MTP) | 1M | Apache 2.0 | QWP1 + QNGRAM v3 | Solo runtime Qwegn en Apple Silicon |
-| Qwen4-35B-A3B-QAT-QWP-Mixed (mismo autor) | Similar, +0,85 GiB | 1M | Apache 2.0 | QWP1 + QNGRAM v3 | Solo runtime Qwegn; declara 83,0 % MMLU-Pro-100 y 77,26 % IFEval |
-| Qwen/Qwen4-35B-A3B (base BF16) | 36,34 B | 1M | Apache 2.0 | Safetensors | Hugging Face, múltiples runtimes |
-| Qwen4-35B-A3B-QWP_4 (PTQ estándar) | Similar | 1M | Apache 2.0 | QWP1 | Solo runtime Qwegn; KL de 0,06800 frente a 0,03484 del QAT |
+| Qwen4-35B-A3B-QAT-QWP_4 (este) | 36,3B totales, ~3B activos | 1M | QWP1 (Qwegn) | Apache 2.0 | 4,90 bpw, 20,73 GiB, solo Apple Silicon |
+| Qwen4-35B-A3B-QAT-QWP-Mixed | 36,3B totales | 1M | QWP1 (Qwegn) | Apache 2.0 | 21,58 GiB, +0,85 GiB, tronco denso HQ8, -62,1% KL, 289/372 en benchmarks duros, 83,0% MMLU-Pro-100, 77,26% IFEval |
+| Qwen/Qwen4-35B-A3B (BF16 original) | 36,3B totales | 1M | safetensors | Apache 2.0 | Referencia sin cuantizar, PPL 2,0185, requiere mucho mas espacio y memoria |
 
 ## Limitaciones y advertencias
 
-- El formato QWP1 no es compatible con safetensors, GGUF ni MLX: no se puede cargar en vLLM, llama.cpp, Ollama, TGI ni MLX, lo que limita su uso a Apple Silicon con el runtime Qwegn.
-- La model card solo declara soporte de inglés y chino; el rendimiento en castellano no está documentado y probablemente sea inferior.
-- Riesgo de alucinación inherente a los modelos generativos; no se han publicado evaluaciones de factualidad ni de calibración.
-- Los benchmarks reportados (GSM8K, GPQA-30, Code-100, Core-92) proceden del autor y no han sido verificados de forma independiente; además, varios se presentan con muestras pequeñas (GPQA-30, Code-100), lo que reduce su significancia estadística.
-- La licencia Apache 2.0 permite uso comercial, pero el runtime Qwegn y su ecosistema deben evaluarse por separado en cuanto a soporte y mantenimiento.
-- El checkpoint depende de una tabla PLE de n-gramas de 10,9 GiB que debe distribuirse junto al modelo; sin ella el pack no funciona correctamente.
-- El autor no reporta sesgos específicos; al entrenarse sobre datos de Qwen4, hereda los sesgos del modelo base, no documentados en esta ficha.
-- El tamaño del repo (55,9 GB) y la madurez del runtime (versión 0.52.1) implican un riesgo de estabilidad en producción mayor que el de stacks consolidados.
+- El formato QWP1 es propietario de Qwegn: solo se carga en ese runtime y no es portable a ecosistemas estandar (safetensors, GGUF, MLX, vLLM).
+- Solo funciona en Apple Silicon con macOS 26.2+ y Metal 4; no hay soporte para GPU NVIDIA, AMD ni CPU x86.
+- Idiomas limitados a ingles y chino; el rendimiento en castellano no esta documentado.
+- La cuantizacion de 4 bits introduce perdida de fidelidad frente al BF16 original, aunque el autor reporta -48,8% de KL respecto a PTQ estandar; no se dispone de la tabla completa de fidelidad en la informacion proporcionada.
+- Riesgo de alucinacion inherente a los modelos de lenguaje, no mitigado de forma especifica en la documentacion.
+- El pack depende de un archivo PLE externo (`ngram.bin`, 10,9 GiB) que debe descargarse junto al modelo; omitirlo degrada el comportamiento.
+- El modelo base soporta etiquetas think; en produccion conviene gestionar el modo thinking para controlar latencia y coste.
+- Licencia Apache 2.0 permite uso comercial, pero el runtime Qwegn tiene sus propias condiciones que deben revisarse.
+- Los datos de rendimiento son del autor y se midieron en hardware Apple Silicon concreto; no hay verificacion independiente disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/qwegnai/Qwen4-35B-A3B-QAT-QWP_4
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Pack hermano Mixed: https://huggingface.co/qwegnai/Qwen4-35B-A3B-QAT-QWP-Mixed
-- Pack de decodificación especulativa: https://huggingface.co/qwegnai/Qwen4-35B-A3B-DFlash2-QWP_4
-- Repositorio del runtime: https://github.com/qwegnai/qwegn
-- Documentación de cuantización: https://github.com/qwegnai/qwegn/blob/main/docs/quantization.md
+- Pack mixto: https://huggingface.co/qwegnai/Qwen4-35B-A3B-QAT-QWP-Mixed
+- Pack especulativo DFlash2: https://huggingface.co/qwegnai/Qwen4-35B-A3B-DFlash2-QWP_4
+- Repositorio Qwegn: https://github.com/qwegnai/qwegn
+- Documentacion de cuantizacion: https://github.com/qwegnai/qwegn/blob/main/docs/quantization.md
+- Web oficial: https://qwegn.app

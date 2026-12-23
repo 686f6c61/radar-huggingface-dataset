@@ -2,93 +2,106 @@
 
 ## Resumen
 
-IMDB Sentiment (DistilBERT) es un modelo de clasificación de texto en inglés desarrollado por el usuario Sassa3 como proyecto de curso de procesamiento de lenguaje natural. Se trata de un fine-tuning de `distilbert-base-uncased` sobre el conjunto de datos `stanfordnlp/imdb`, con el objetivo de determinar si una reseña de película en inglés tiene una polaridad positiva o negativa. El modelo se publica en Hugging Face con soporte para `transformers`, pesos en `safetensors` y `onnx`, y está etiquetado para su uso con Text Embeddings Inference y endpoints compatibles.
+`Sassa3/imdb-distilbert-sentiment` es un modelo de clasificacion de texto basado en DistilBERT, un transformer encoder destilado de BERT, afinado para determinar si una resena de pelicula en ingles es positiva o negativa. Lo publica el usuario Sassa3 como proyecto de un curso de procesado de lenguaje natural, entrenando `distilbert-base-uncased` sobre el conjunto de datos IMDB con un bucle de entrenamiento estandar de PyTorch.
 
-El problema que resuelve es acotado pero habitual: clasificación binaria de sentimiento en reseñas cinematográficas. Su relevancia es limitada, ya que se trata de un artefacto educativo sin licencia declarada, sin métricas publicadas más allá de la precisión en el conjunto de test de IMDB (91,31 %) y sin comparaciones frente a otros modelos. Aun así, puede resultar útil como ejemplo reproducible de un pipeline de fine-tuning completo y como componente ligero para tareas de análisis de sentimiento en inglés.
+El modelo resuelve una tarea binaria de analisis de sentimiento sobre dominios de resenas cinematograficas, alcanzando un 91,08 % de exactitud sobre las 25.000 resenas del split de test de IMDB. Con 66,96 millones de parametros y un maximo de 256 tokens por entrada, es un modelo pequeno y ligero pensado para inferencia rapida y despliegue sencillo, no para razonamiento generativo ni tareas abiertas.
 
-Los metadatos del Hub indican 66.955.010 parámetros totales y un tamaño de repositorio de 0,6 GB, coherente con un DistilBERT base más la cabeza de clasificación y los artefactos de exportación.
+Su relevancia practica radica en que sirve como linea base reproducible y como ejemplo de fine-tuning de un encoder compacto con licencia de uso no especificada, util para clasificacion de opiniones a bajo coste computacional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DistilBERT (transformer encoder destilado de BERT base) |
+| Arquitectura | DistilBERT (transformer encoder, 6 capas, destilado de BERT) |
 | Parametros totales | 66.955.010 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 256 tokens (longitud máxima usada en entrenamiento) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors y onnx; no se documentan cuantizaciones) |
-| Idiomas soportados | inglés (en) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 256 tokens (longitud maxima usada en entrenamiento) |
+| Tipos de cuantizacion | no disponible; se distribuyen pesos safetensors y ONNX |
+| Idiomas soportados | ingles (en) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors, onnx |
+| Formato de pesos | safetensors, ONNX |
+| Pipeline | text-classification |
+| Conjunto de datos | stanfordnlp/imdb |
+| Tamano del repositorio | 0,9 GB |
+| Etiquetas | transformers, onnx, safetensors, distilbert, text-embeddings-inference, endpoints_compatible |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `distilbert-base-uncased`, un transformer encoder de 6 capas obtenido mediante destilación de conocimiento de BERT base, y le añade una cabeza de clasificación binaria para sentimiento. El entrenamiento se realizó con un bucle estándar de PyTorch sobre las 25.000 reseñas del split de entrenamiento de `stanfordnlp/imdb`, durante 2 épocas, con tamaño de lote 32, tasa de aprendizaje 2e-5, longitud máxima de 256 tokens y optimizador AdamW, todo ello en una única GPU T4.
+El modelo parte de `distilbert-base-uncased`, un transformer encoder de 6 capas y 66,96 millones de parametros obtenido mediante destilacion de conocimiento a partir de BERT-base. Sobre esa base se anade una cabeza de clasificacion binaria y se afina para predecir dos clases, `positive` y `negative`.
 
-No se documenta el uso de RLHF, DPO ni técnicas de alineación adicionales, lo cual es esperable en un modelo discriminativo de clasificación. Tampoco se detalla la composición exacta del dataset más allá de la referencia a IMDB, ni si se aplicó algún tipo de aumento de datos o validación cruzada. La innovación técnica es nula: se trata de un fine-tuning convencional de un encoder preentrenado.
+El entrenamiento se realizo con un bucle de PyTorch sobre 23.000 resenas del split de entrenamiento de IMDB, reservando 2.000 para validacion, con batch de 32, tasa de aprendizaje 2e-5, 10 % de warm-up con decaimiento lineal, weight decay 0,01, gradient clipping de 1,0, AdamW y hasta 5 epocas con early stopping (se detuvo en la epoca 5). La longitud maxima de secuencia fue de 256 tokens. El modelo se entreno en una unica GPU T4. No se menciona uso de RLHF, DPO ni tecnicas de decodificacion especulativa, algo coherente con un modelo discriminativo de clasificacion.
 
 ## Capacidades
 
-- Clasificación binaria de sentimiento (positivo/negativo) en reseñas de películas en inglés.
-- Salida con etiqueta y puntuación de confianza mediante el pipeline `text-classification` de `transformers`.
-- Procesamiento de textos de hasta 256 tokens; los textos más largos se truncan.
-- Compatible con Text Embeddings Inference y endpoints compatibles del Hub.
-- Exportación a ONNX para inferencia optimizada.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de texto.
-- No dispone de modo de razonamiento ni capacidades de visión o audio.
-- Capacidad multilingüe limitada al inglés.
+- Clasificacion binaria de sentimiento (positivo/negativo) sobre resenas de pelicula en ingles.
+- Inferencia rapida y ligera gracias al tamano reducido del encoder.
+- Compatible con la libreria `transformers` mediante `pipeline("text-classification")`.
+- Exportacion a ONNX y compatibilidad con Text Embeddings Inference (TEI) y endpoints compatibles.
+- No soporta generacion de texto, razonamiento, codigo, matematicas, vision ni audio.
+- No soporta tool calling ni comportamiento de agente.
+- No dispone de modo de razonamiento ni etiquetas think.
+- Capacidad multilingue limitada exclusivamente al ingles.
 
 ## Casos de uso
 
-- Análisis de sentimiento en reseñas cinematográficas: el modelo clasifica directamente reseñas de IMDB o de plataformas similares en inglés, con una precisión del 91,31 % en el conjunto de test oficial, lo que lo hace adecuado para prototipos de moderación o agregación de opiniones.
-- Monitorización de opinión pública sobre estrenos: se puede integrar en un pipeline que recoja reseñas de críticos y público y agregue la polaridad por película, aprovechando su bajo coste computacional y su compatibilidad con ONNX.
-- Filtrado previo en pipelines de datos: como clasificador rápido, puede etiquetar grandes volúmenes de texto en inglés antes de pasarlos a modelos más costosos, reduciendo el coste total del procesamiento.
-- Educación y reproducción de experimentos: sirve como ejemplo completo y reproducible de fine-tuning de un transformer para clasificación, útil en cursos de NLP o como plantilla para adaptar a otros dominios.
-- Clasificación de comentarios en inglés en foros o redes: aunque entrenado en reseñas de cine, su precisión razonable permite usarlo como línea base en dominios cercanos (crítica cultural, opinión sobre productos) siempre que se valide previamente.
-- Servicio ligero en producción con Text Embeddings Inference: al estar etiquetado como compatible con TEI y endpoints, puede desplegarse como microservicio de clasificación con latencia baja en CPU o GPU modesta.
-- Componente de un sistema de análisis de campañas: combinado con agregadores y dashboards, permite medir la evolución temporal del sentimiento de reseñas sobre un estreno o una plataforma.
+- Clasificacion de resenas de cine o series: el modelo puede etiquetar automaticamente criticas de usuarios como positivas o negativas en plataformas de contenido, aprovechando su entrenamiento especifico sobre el dominio IMDB.
+- Moderacion y analisis de opinion en foros de cine: permite agregar el sentimiento de miles de comentarios de forma rapida y a bajo coste computacional para generar informes de recepcion.
+- Filtrado previo en pipelines de analitica de producto: como modelo ligero, puede clasificar rapidamente grandes volumenes de texto antes de pasar los casos ambiguos a un modelo mayor.
+- Prototipado academico y docencia: sirve como linea base reproducible para comparar tecnicas de fine-tuning de encoders en tareas de clasificacion.
+- Despliegue en entornos con recursos limitados: al tener 66,96 millones de parametros, puede ejecutarse en CPU o en GPU de gama baja para servicios de clasificacion en tiempo real.
+- Deteccion de sentimiento en resenas de peliculas para sistemas de recomendacion: la salida de probabilidad puede usarse como caracteristica adicional en un motor de recomendacion basado en contenido.
 
 ## Benchmarks y rendimiento
 
-| Split | Reseñas | Precisión |
-|---|---|---|
-| IMDB test (no visto en entrenamiento) | 25.000 | 91,31 % (22.827 correctas) |
-| Reseñas positivas | 12.500 | 91,91 % |
-| Reseñas negativas | 12.500 | 90,70 % |
+Resultados publicados en la model card sobre el split de test de IMDB (25.000 resenas no vistas en entrenamiento):
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la información disponible, lo cual es coherente con la naturaleza del modelo: es un clasificador binario, no un modelo generativo.
+| Split | Resenas | Exactitud |
+|---|---|---|
+| IMDB test | 25.000 | 91,08 % (22.771 correctas) |
+| Resenas positivas | 12.500 | 89,91 % |
+| Resenas negativas | 12.500 | 92,26 % |
+
+Curva de validacion por epoca (2.000 resenas reservadas):
+
+| Epoca | Train loss | Val loss | Val accuracy |
+|---|---|---|---|
+| 1 | 0,3496 | 0,2202 | 91,90 % |
+| 2 | 0,1962 | 0,2850 | 90,25 % |
+| 3 | 0,1237 | 0,2759 | 92,05 % |
+| 4 | 0,0685 | 0,5151 | 88,30 % |
+| 5 | 0,0448 | 0,5142 | 88,80 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en torno a 250-300 MB en fp32 para los 67 M de parámetros, más el overhead de activaciones; con cuantización a int8 o fp16 bajaría a unos 70-150 MB.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el modelo se entrenó en una T4 y la inferencia funciona sin problemas en GTX 1660, RTX 3060, RTX 4090, A100 o H100, aunque estas últimas son sobredimensionadas para la tarea.
-- Cabe holgadamente en GPU consumer de gama baja e incluso en CPU con latencias aceptables para lotes pequeños.
-- Opciones de despliegue: `transformers` (pipeline), ONNX Runtime, Text Embeddings Inference, y potencialmente servidores compatibles con endpoints del Hub. No se documenta soporte explícito para vLLM, llama.cpp u Ollama, que no están orientados a clasificadores encoder.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño del modelo se espera latencia de milisegundos por muestra en GPU y de decenas de milisegundos en CPU, pero son estimaciones no verificadas.
+- VRAM estimada para inferencia en FP32: aproximadamente 0,3 GB de pesos; en FP16 alrededor de 0,14 GB.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM, incluidas T4, RTX 3060, RTX 4090, A100 o H100; el modelo es muy ligero y no requiere GPUs de gran capacidad.
+- Cabe holgadamente en GPU de consumo, incluso en modelos basicos como GTX 1650 o inferiores, y puede ejecutarse en CPU con latencia aceptable.
+- Opciones de despliegue: `transformers` con `pipeline`, ONNX Runtime, Text Embeddings Inference (TEI) y endpoints compatibles con Hugging Face.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo se espera inferencia de milisegundos por muestra en GPU y decenas de milisegundos en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Precisión IMDB | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Sassa3/imdb-distilbert-sentiment | 66,9 M | 256 tokens | 91,31 % (test) | no disponible | Hugging Face |
-| distilbert-base-uncased-finetuned-sst-2-english | ~67 M | 512 tokens | no disponible en la información | Apache 2.0 (según el modelo base, no verificado aquí) | Hugging Face |
-| roberta-base fine-tuned en IMDB | ~125 M | 512 tokens | no disponible en la información | no disponible | Hugging Face |
-| BERT base fine-tuned en IMDB | ~110 M | 512 tokens | no disponible en la información | no disponible | Hugging Face |
+| Sassa3/imdb-distilbert-sentiment | 66,96 M | 256 tokens | Clasificacion de sentimiento (IMDB) | no disponible | Hugging Face |
+| distilbert-base-uncased-finetuned-sst-2-english | 66,96 M | 512 tokens | Clasificacion de sentimiento (SST-2) | Apache 2.0 | Hugging Face |
+| nlptown/bert-base-multilingual-uncased-sentiment | 177 M | 512 tokens | Clasificacion de sentimiento multilingue (1-5 estrellas) | no disponible | Hugging Face |
 
-La comparativa se limita a modelos de la misma familia y tarea; no se dispone de métricas verificadas de los alternativos en la información proporcionada, por lo que la comparación cuantitativa no es posible más allá del dato de precisión del modelo analizado.
+El modelo de Sassa3 esta especializado en el dominio IMDB y reporta exactitud concreta sobre ese test, mientras que las alternativas cubren dominios mas generales o multilingues. Los datos de comparativa directa de rendimiento entre estos modelos no estan disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan análisis de sesgo; al entrenarse solo con reseñas de IMDB anteriores a 2011, puede reflejar sesgos de ese corpus y de la distribución de opiniones de la época.
-- Riesgo de alucinación: no aplica en sentido generativo, pero sí puede producir clasificaciones erróneas en casos ambiguos; el autor advierte que el sarcasmo y las reseñas mixtas pueden confundirlo.
-- Limitaciones de contexto e idioma: solo inglés y solo dominio de reseñas de películas; el vocabulario coloquial o jerga posterior a 2011 puede no estar bien representado. Los textos de más de 256 tokens se truncan, lo que puede perder información relevante en reseñas largas.
-- Restricciones de licencia: la licencia no está disponible, lo que impide determinar si el uso comercial está permitido; en producción conviene contactar con el autor o asumir que no hay garantías.
-- Caveats para producción: es un proyecto de curso sin mantenimiento declarado, con 0 descargas y 0 likes en el momento de la consulta; no hay tests, versionado ni soporte documentado. No debe usarse como componente crítico sin validación propia en el dominio objetivo.
-- La precisión reportada (91,31 %) procede del propio autor y no ha sido verificada de forma independiente; además, el conjunto de test de IMDB es conocido y puede estar parcialmente contaminado en modelos preentrenados, aunque en este caso el fine-tuning es explícito sobre el split de entrenamiento.
+- Entrenado exclusivamente con resenas de pelicula en ingles anteriores a 2011; el vocabulario y las expresiones recientes pueden no estar bien cubiertas.
+- No comprende el significado factual del texto: el sarcasmo, la ironia y las resenas mixtas pueden clasificarse de forma incorrecta.
+- Solo admite entradas de hasta 256 tokens; resenas mas largas se truncan.
+- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido, por lo que conviene verificar antes de desplegarlo en produccion.
+- Modelo de proyecto academico con 104 descargas y sin likes; no hay evidencia de validacion en dominios distintos de IMDB.
+- No apto para tareas generativas, de razonamiento, codigo ni multilingues.
+- Riesgo de sesgo derivado del corpus IMDB, que puede no representar la distribucion de opiniones de otros dominios.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Sassa3/imdb-distilbert-sentiment
+- Hugging Face: https://huggingface.co/Sassa3/imdb-distilbert-sentiment
 - Demo en Spaces: https://huggingface.co/spaces/Sassa3/imdb-sentiment-demo
 - Dataset IMDB: https://huggingface.co/datasets/stanfordnlp/imdb
 - Modelo base: https://huggingface.co/distilbert-base-uncased

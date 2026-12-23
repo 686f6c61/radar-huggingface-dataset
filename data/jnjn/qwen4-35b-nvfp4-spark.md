@@ -2,92 +2,104 @@
 
 ## Resumen
 
-Qwen4-35B-NVFP4-Spark es una derivacion cuantizada del checkpoint `nvidia/Qwen4-35B-NVFP4`, publicada por el usuario jnjn y orientada a la inferencia nativa con vLLM sobre NVIDIA DGX Spark (GB10, arquitectura SM121a). El modelo conserva la arquitectura Qwen4 MoE del original (con atencion QSA, capas GDN y tabla PLE/Engram) y aplica una receta de cuantizacion mixta NVFP4/MXFP8/BF16 identica a la de `jnjn/Qwen4-35B-A3B-Spark-UC-NVFP4` (SU v0.41), con 413 entradas cuantizadas y 176 modulos ignorados en BF16.
+Qwen4-35B-NVFP4-Spark es una derivacion del checkpoint `nvidia/Qwen4-35B-NVFP4` publicada por el usuario jnjn, orientada a servir el modelo Qwen4-35B-A3B (un MoE multimodal de Qwen con vision, video y razonamiento) de forma nativa en vLLM sobre NVIDIA DGX Spark (GB10, SM121a). No es un modelo nuevo: es una re-cuantizacion con una receta mixta NVFP4/MXFP8/BF16 identica a la del proyecto hermano `jnjn/Qwen4-35B-A3B-Spark-UC-NVFP4`, pensada para minimizar la huella de memoria unificada (UMA) del Spark y habilitar el contexto completo de 1M tokens.
 
-El objetivo principal es servir el modelo en paralelo con vLLM sobre DGX Spark reduciendo el consumo de memoria UMA, manteniendo la ventana completa de 1M tokens y habilitando cache KV en NVFP4. Ademas, soporta decodificacion especulativa mediante DFlash2 (con un modelo draft companion) o MTP nativo, y capacidades de vision, video, razonamiento y tool calling.
+El objetivo declarado es equilibrar capacidad logica y velocidad en un dispositivo de memoria compartida: decodificacion de un solo flujo de ~100 tok/s, soporte nativo de KV-cache en NVFP4, decodificacion especulativa DFlash2 y MTP, y un rendimiento medido de 85,86 % en GPQA Diamond con `frequency_penalty=0.01`. El repositorio ocupa 46,7 GB en safetensors y se distribuye bajo licencia Apache 2.0.
 
-Su relevancia actual radica en que demuestra una receta reproducible de cuantizacion de 4 bits (NVFP4) para un MoE de gran tamano en hardware Blackwell de consumo/escritorio, con verificacion de consistencia de formas frente a la receta SU (127.667 claves, 0 discrepancias) y un rendimiento de decodificacion de un solo flujo de aproximadamente 100 tok/s.
+Es relevante ahora porque muestra una ruta practica para ejecutar un MoE de 35B con vision y contexto de 1M en hardware Blackwell de consumo/estacion de trabajo, con recetas de cuantizacion reproducibles y verificadas tensor a tensor frente al checkpoint original de NVIDIA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atencion QSA, capas GDN y tabla PLE/Engram (segun configuracion de cuantizacion del modelo base) |
-| Parametros totales | No disponible (el nombre indica 35B, pero el recuento no esta verificado) |
-| Parametros activos | No disponible (el nombre indica A3B, pero no verificado) |
-| Longitud de contexto | 1M tokens (soporte declarado en la model card) |
-| Tipos de cuantizacion | NVFP4 W4A4 (expertos MoE enrutados), NVFP4 W4A16 (lm_head, out_proj GDN, MLP de vision), MXFP8 (QSA, shared experts, in_proj_qkv/z, atencion y merger de vision), FP8-E4M3 (tabla PLE/Engram), BF16 (embeddings, norms, conv1d, router, MTP no-experto) |
+| Arquitectura | MoE Qwen4 (`qwen4_moe`) con atencion QSA, capas GDN y torre de vision; incluye modulo MTP |
+| Parametros totales | No disponible (el nombre indica 35B en el modelo base; el recuento no esta verificado) |
+| Parametros activos | No disponible (el nombre del base indica A3B, ~3B activos; no verificado) |
+| Longitud de contexto | 1M tokens (objetivo declarado de la derivacion) |
+| Tipos de cuantizacion | Mixta: NVFP4 W4A4 (expertos MoE enrutados), NVFP4 W4A16 (lm_head, GDN out_proj, MLP de vision), MXFP8 E4M3 grupo 32 (GDN in_proj_qkv/in_proj_z, QSA q/k/v/o + indexer, shared experts gate/up/down, atencion y merger de vision), FP8-E4M3 (tabla PLE/Engram), BF16 (embeddings, norms, conv1d, router, MTP no-experto) |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 43,0 GB) |
+| Formato de pesos | safetensors (413 entradas cuantizadas + 176 modulos ignorados en `config.json`, esquema modelopt MIXED_PRECISION) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe el modelo como una derivacion cuantizada del checkpoint `nvidia/Qwen4-35B-NVFP4`. La arquitectura subyacente es la de Qwen4 MoE, que segun los metadatos del esquema de cuantizacion incluye 40 capas con 256 expertos enrutados, 30 capas GDN (con proyecciones `in_proj_qkv`, `in_proj_z` y `out_proj`), 10 capas de self-attention QSA con indexer, expertos compartidos en 40 capas, una tabla PLE/Engram de 128 shards y un tower de vision con atencion y merger. No se proporcionan datos sobre el entrenamiento original (numero de tokens, composicion del dataset, RLHF/DPO) ni sobre innovaciones de entrenamiento.
+La arquitectura subyacente es un transformer MoE de la familia Qwen4 (`qwen4_moe`) con 40 capas de expertos enrutados (40 x 256 expertos), capas GDN (atención lineal/gated delta) en 30 capas, atención QSA con indexer en 10 capas, torre de vision con merger y una tabla PLE/Engram de 128 shards. El checkpoint incluye un modulo MTP (multi-token prediction) para decodificacion especulativa y es compatible con un draft model DFlash2 externo.
 
-La innovacion tecnica de esta derivacion es la receta de cuantizacion mixta: los expertos MoE enrutados y la tabla PLE/Engram se reutilizan literalmente del release de NVIDIA (formatos NVFP4 W4A4 y FP8-E4M3), mientras que el resto de modulos cuantizados se recuantizan con la receta SU (MXFP8 para QSA, shared experts y proyecciones GDN; NVFP4 W4A16 para lm_head, out_proj y MLP de vision). El resultado se verifico como identico en formas a SU en las 127.667 claves del checkpoint. Ademas, el modelo habilita cache KV en NVFP4 y decodificacion especulativa DFlash2 (plugin `qwen4-dflash-plugin`) o MTP nativo con 2 tokens especulativos.
+Esta derivacion no entrena el modelo: re-cuantiza los pesos de `nvidia/Qwen4-35B-NVFP4` con la receta del proyecto SU v0.5. Los expertos enrutados y la tabla PLE/Engram se reutilizan literalmente del release de NVIDIA; el resto de modulos cuantizados se re-cuantizan con la receta SU y se verifican forma a forma (127.667 claves, 0 discrepancias). En v0.2 el modulo MTP se sustituye por el de SU v0.5, cuantizado a partir de los pesos BF16 oficiales de `Qwen/Qwen4-35B-A3B` (commit `e45bb95`), con un error absoluto medio de dequantizacion de ~0,0024 frente al BF16 oficial. No se dispone de datos sobre el dataset de entrenamiento, el numero de tokens ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento (el modelo declara soporte de reasoning y puntua 82,6% en GPQA Diamond).
-- Vision-lenguaje: pipeline `image-text-to-text`, con tower de vision cuantizado en MXFP8/NVFP4.
-- Soporte de video (etiqueta `video` en los metadatos).
-- Tool calling y function calling nativo (parsers `qwen4` para tool-call y reasoning en vLLM).
-- Modo de razonamiento con etiquetas think (soportado via `--reasoning-parser qwen4`).
-- Decodificacion especulativa DFlash2 y MTP nativo.
+- Generacion de texto y razonamiento, con modo de razonamiento (etiquetas think) segun los tags del modelo.
+- Vision-lenguaje: pipeline `image-text-to-text`, con torre de vision cuantizada en MXFP8/NVFP4.
+- Comprension de video (tag `video`).
+- Tool calling / function calling (tag `tool-calling`).
+- Razonamiento multi-paso y uso en agentes.
 - Contexto largo de hasta 1M tokens.
+- Decodificacion especulativa mediante MTP integrado y mediante draft model DFlash2 (`jnjn/Qwen4-35B-A3B-Dflash2-NVFP4-vLLM-VocaTrim`).
+- KV-cache nativo en NVFP4 en vLLM.
 - Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 1M tokens, lo que permite mantener historiales extensos y documentacion de producto en la misma ventana sin truncar.
-- Generacion de codigo en produccion: soporta tool calling nativo y parsers dedicados en vLLM, por lo que puede integrarse en pipelines de CI/CD para revision de codigo, generacion de tests o agentes de desarrollo con llamadas a herramientas.
-- Analisis de documentos largos con vision: al ser image-text-to-text y soportar video, puede procesar capturas, diagramas o fotogramas junto con texto extenso en una unica peticion.
-- Agentes multi-paso: la combinacion de razonamiento, tool calling y contexto de 1M tokens permite orquestar tareas de varios pasos con estado persistente.
-- Despliegue en DGX Spark para prototipado: la receta vLLM validada en GB10/SM121a con `--gpu-memory-utilization 0.35` y cache KV NVFP4 permite servir el modelo en un equipo de escritorio con memoria unificada.
-- Servicio de inferencia de alto rendimiento con decodificacion especulativa: el uso de DFlash2 con 3 tokens especulativos alcanza aproximadamente 100 tok/s en decodificacion de un solo flujo, adecuado para aplicaciones interactivas.
-- Evaluacion de razonamiento cientifico: con 82,6% en GPQA Diamond, es util para tareas de preguntas y respuestas de nivel avanzado en dominios cientificos.
+- Servicio local en DGX Spark: el modelo esta optimizado para vLLM nativo en GB10 con `--gpu-memory-utilization 0.35`, lo que permite ejecutar un MoE multimodal de 35B en memoria unificada compartida con el sistema operativo y otros procesos.
+- Analisis de documentos largos: con 1M tokens de contexto se pueden procesar contratos, informes o bases de codigo completas en una sola pasada sin troceado ni recuperacion externa.
+- Revision de codigo y generacion asistida: el soporte de tool calling y razonamiento multi-paso permite integrarlo en pipelines de CI/CD como revisor o generador de parches con acceso a herramientas.
+- Atencion al cliente multimodal: al aceptar imagen y texto, puede gestionar conversaciones multi-turno donde el usuario adjunta capturas, facturas o fotos de producto.
+- Analisis de video para vigilancia o catalogacion: el tag `video` y la torre de vision permiten describir, etiquetar o resumir clips en flujos automatizados.
+- Agentes de investigacion con contexto largo: combinando tool calling y 1M de contexto puede mantener el estado de tareas largas con muchas llamadas a herramientas.
+- Evaluacion cientifica y tecnica: el rendimiento medido en GPQA Diamond (85,86 %) lo hace adecuado para preguntas de nivel posgrado en ciencias, con `frequency_penalty=0.01` como ajuste recomendado.
+- Despliegue con decodificacion especulativa: usando el draft model DFlash2 o el modulo MTP se reduce la latencia en generaciones largas, util en asistentes interactivos.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Notas |
+| Benchmark | Resultado | Condiciones |
 |---|---|---|
-| GPQA Diamond | 82,6% | Media de rondas con `repetition_penalty=1.1`; el base `nvidia/Qwen4-35B-NVFP4` con `repetition_penalty=1.0` obtiene 82,32% |
-| Decodificacion single-stream | ~100 tok/s | Medido en DGX Spark con DFlash2 spec=3 |
+| GPQA Diamond | 85,86 % | `frequency_penalty=0.01` (mejor brazo del barrido de penalizaciones) |
+| GPQA Diamond | 85,35 % | `repetition_penalty=1.12` (segundo mejor de la familia rep) |
+| GPQA Diamond | 82,6 % (media) | rondas previas con `repetition_penalty=1.1` |
+| GPQA Diamond (base NVIDIA) | 82,32 % | `nvidia/Qwen4-35B-NVFP4` con `repetition_penalty=1.0` |
+| Throughput de decodificacion | ~100 tok/s | un solo flujo, DGX Spark |
+| Aceptacion MTP | 58,6 % acumulada (ventanas dominadas por generacion larga); 74,4 % (ventanas de salida corta); longitud media aceptada 2,1-2,6 de 3 | `method: mtp`, spec=2 |
 
-La model card menciona resultados de un benchmark de rendimiento TEB (`--perf-only`, pp=2048/tg=128, runs=3) medidos el 2026-12-16 en DGX Spark con vLLM `0.35.0rc1.dev911`, pero la tabla no aparece completa en la informacion proporcionada. No se han publicado resultados de MMLU, HumanEval o GSM8K en la informacion disponible.
+No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el repo ocupa 43,0 GB en safetensors y la receta recomienda `--gpu-memory-utilization 0.35` sobre DGX Spark (memoria unificada), lo que sugiere un consumo de memoria del orden de decenas de GB.
-- GPU recomendadas: NVIDIA DGX Spark (GB10 / SM121a) es el objetivo principal y el unico hardware validado segun la model card. No se proporcionan datos para A100, H100 o RTX 4090.
-- Cabe en GPU de consumo: no disponible; el modelo esta orientado a hardware Blackwell con soporte NVFP4 y requiere parches especificos para QSA y cache KV NVFP4.
-- Opciones de despliegue: vLLM (nightly con build nativo SM121a desde `sunshinejnjn/qwen4-sm121a-native`), con `--kv-cache-dtype nvfp4`, `--moe-backend marlin`, `--enable-prefix-caching`, `--enable-chunked-prefill` y `--async-scheduling`. Para DFlash2 se requiere el plugin `qwen4-dflash-plugin`. No se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput: aproximadamente 100 tok/s en decodificacion single-stream con DFlash2 spec=3; no se proporcionan cifras de latencia de prefill ni de throughput agregado.
+- VRAM/UMA estimada: no disponible de forma explicita; el repo pesa 46,7 GB en safetensors y la receta recomienda `--gpu-memory-utilization 0.35` en DGX Spark, lo que sugiere un presupuesto de memoria unificada de aproximadamente 45 GB para pesos, KV-cache y buffers.
+- GPU objetivo: NVIDIA DGX Spark (GB10, SM121a, arquitectura Blackwell). Los formatos NVFP4 y MXFP8 requieren hardware Blackwell para ejecutarse de forma nativa.
+- GPU consumer: no se indica compatibilidad con RTX 4090 u otras GPU consumer; NVFP4 no es nativo en Ada.
+- Despliegue: vLLM nightly nativo con `--kv-cache-dtype nvfp4`, `--max-num-batched-tokens 8192`, `--gpu-memory-utilization 0.35` y `frequency_penalty=0.01`. Para DFlash2 se requiere el plugin `qwen4-dflash-plugin` del repositorio de GitHub del autor (`pip install -e plugin/`); en vLLM dev617+ hay que anadir `--hf-overrides '{"aux_hidden_state": "hc_mix"}'`.
+- Throughput: ~100 tok/s en decodificacion de un solo flujo en DGX Spark.
+- Latencia: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento conocido | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| jnjn/Qwen4-35B-NVFP4-Spark | No disponible (nombre indica 35B totales / A3B activos) | 1M | GPQA Diamond 82,6%; ~100 tok/s single-stream | Apache 2.0 | Hugging Face, vLLM |
-| nvidia/Qwen4-35B-NVFP4 | No disponible (nombre indica 35B / A3B) | No disponible | GPQA Diamond 82,32% (`repetition_penalty=1.0`) | No disponible | Hugging Face |
-| jnjn/Qwen4-35B-A3B-Spark-UC-NVFP4 (SU v0.41) | No disponible (nombre indica 35B / A3B) | No disponible | No disponible | No disponible | Hugging Face |
-
-La derivacion de jnjn mantiene un rendimiento en GPQA Diamond practicamente identico al checkpoint de NVIDIA (82,6% frente a 82,32%) con una receta de cuantizacion que coincide en formas con SU v0.41 (127.667 claves verificadas), lo que permite intercambiar checkpoints sin cambios de layout.
+| jnjn/Qwen4-35B-NVFP4-Spark | 35B (nombre; no verificado) | 1M | GPQA Diamond 85,86 % | Apache 2.0 | Hugging Face, vLLM |
+| nvidia/Qwen4-35B-NVFP4 | 35B (nombre; no verificado) | no disponible | GPQA Diamond 82,32 % | no disponible en la informacion | Hugging Face |
+| jnjn/Qwen4-35B-A3B-Spark-UC-NVFP4 (SU v0.5) | 35B (nombre; no verificado) | no disponible | MTP: 56-60 % aceptacion en generacion larga, ~86 % en salida corta | no disponible en la informacion | Hugging Face |
+| Qwen/Qwen4-35B-A3B | 35B (nombre; no verificado) | no disponible | no disponible | no disponible en la informacion | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Riesgo de alucinacion: no se documenta; el modelo declara modo de razonamiento, pero no hay evaluaciones de fidelidad.
-- Limitaciones de contexto o idioma: los idiomas soportados no estan disponibles; el contexto de 1M tokens se declara, pero no se detallan degradaciones en contextos extremos.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la model card no detalla obligaciones adicionales derivadas del modelo base de NVIDIA.
-- Caveats para produccion: requiere vLLM nightly con build nativo para SM121a y parches especificos para QSA y cache KV NVFP4; el plugin `qwen4-dflash-plugin` es obligatorio para el modo DFlash2 (sin el, vLLM falla con "arch not found"); la receta recomienda `--gpu-memory-utilization 0.35` y `repetition_penalty=1.1`; el recuento de parametros no esta verificado y no debe inferirse el tamano de pesos ni la VRAM a partir del nombre.
-- El modelo esta etiquetado como version v0.1 inicial, con descargas y likes muy bajos (92 descargas, 3 likes), lo que indica poca validacion comunitaria.
+- Es una re-cuantizacion de terceros, no un modelo oficial de NVIDIA ni de Qwen; la calidad depende de la receta de cuantizacion y de la verificacion del autor.
+- La cuantizacion NVFP4/MXFP8 introduce ruido (error medio de dequantizacion ~0,0024 en el modulo MTP); puede degradar tareas sensibles a precision numerica.
+- Requiere hardware Blackwell (SM121a); no es portable a GPU sin soporte nativo de FP4.
+- El plugin DFlash2 es obligatorio para el modo especulativo con draft model; sin el, vLLM falla con "arch not found".
+- Las versiones recientes de vLLM (dev617+) exigen `--hf-overrides '{"aux_hidden_state": "hc_mix"}'` para el draft; sin ese flag el arranque falla.
+- El ajuste de penalizacion afecta notablemente al rendimiento (82,6 % a 85,86 % en GPQA Diamond segun el parametro); hay que fijarlo explicitamente en produccion.
+- Riesgo de alucinacion y sesgos: no hay informacion especifica en la model card; aplican los riesgos habituales de un modelo de lenguaje grande.
+- Idiomas soportados no declarados; no se garantiza cobertura multilingue.
+- El recuento de parametros no esta verificado; no deben inferirse tamanos de pesos o VRAM a partir del nombre.
+- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base `nvidia/Qwen4-35B-NVFP4` y de `Qwen/Qwen4-35B-A3B`.
+- El modelo se actualizo por ultima vez el 2026-12-22; los benchmarks se midieron en v0.1 y el autor indica que se mantienen en v0.2.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/jnjn/Qwen4-35B-NVFP4-Spark
+- Modelo en Hugging Face: https://huggingface.co/jnjn/Qwen4-35B-NVFP4-Spark
 - Modelo base: https://huggingface.co/nvidia/Qwen4-35B-NVFP4
-- Derivacion SU de referencia: https://huggingface.co/jnjn/Qwen4-35B-A3B-Spark-UC-NVFP4
-- Modelo draft DFlash2: https://huggingface.co/jnjn/Qwen4-35B-A3B-Dflash2-NVFP4-vLLM-VocaTrim
-- Repositorio GitHub (scripts, docs, recetas): https://github.com/sunshinejnjn/qwen4-sm121a-native
+- Proyecto hermano (SU v0.5): https://huggingface.co/jnjn/Qwen4-35B-A3B-Spark-UC-NVFP4
+- Draft model DFlash2: https://huggingface.co/jnjn/Qwen4-35B-A3B-Dflash2-NVFP4-vLLM-VocaTrim
+- Modelo oficial Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Repositorio GitHub con scripts y recetas: https://github.com/sunshinejnjn/qwen4-sm121a-native

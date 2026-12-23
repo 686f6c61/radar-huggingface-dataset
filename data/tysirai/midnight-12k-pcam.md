@@ -2,95 +2,100 @@
 
 ## Resumen
 
-Midnight-12k-PCam es un clasificador de imagenes histopatologicas publicado por TysirAI (usuario tysirai) sobre Hugging Face. Se trata de un modelo de clasificacion multiclase orientado a patologia digital que combina un encoder congelado (Kaiko Midnight-12k, sin modificar) con una cabeza lineal de regresion logistica para detectar tejido metastasico en el centro de un parche PCam (dos clases). El modelo se distribuye como artefacto "hosted" dentro del ecosistema tysirai, con una interfaz declarada de entrada `images` y salidas `cls:logits`, `cls:probs` y `cls:label`.
+Midnight-12k-PCam es un modelo de clasificacion multiclase de imagenes histopatologicas publicado por TysirAI. Se construye sobre el encoder Midnight-12k de Kaiko AI (descrito en el articulo arXiv:2504.05186) y anade una cabeza lineal de regresion logistica entrenada especificamente para la tarea PatchCamelyon (PCam), que consiste en detectar tejido metastasico en el centro de un parche de 96x96 pixeles.
 
-El modelo deriva del trabajo de Karasikov et al. (arXiv:2504.05186), centrado en entrenar modelos fundacionales de patologia de ultima generacion con ordenes de magnitud menos datos que los enfoques convencionales. Midnight-12k-PCam no es un modelo de lenguaje: es un clasificador de vision especializado en un unico benchmark (PatchCamelyon), con 1.136.486.914 parametros totales en el repositorio (4,5 GB en safetensors) y licencia MIT en los pesos.
+El modelo es de tipo "hosted": se distribuye a traves de la libreria `tysirai`, que expone una interfaz de entrada `images` y salidas de logits, probabilidades y etiqueta. El encoder se mantiene congelado y solo se entrena la cabeza, con 262.144 parches del split de entrenamiento de PCam. El repositorio pesa 4,5 GB y los metadatos del Hub indican 1.136.486.914 parametros totales, lo que corresponde al encoder de aproximadamente 1,1 mil millones de parametros mas la cabeza lineal.
 
-Es relevante ahora porque demuestra un patron de reutilizacion de encoders fundacionales en patologia: congelar el encoder y ajustar una cabeza lineal barata (regresion logistica con C = 0,0001) permite obtener resultados competitivos en PCam (accuracy 0,929, AUROC 0,976) sin reentrenar el backbone. Su publicacion es muy reciente (diciembre de 2026) y no registra descargas ni likes en el momento de la consulta.
+Es relevante porque demuestra una receta de adaptacion de un foundation model de patologia a una tarea concreta de clasificacion con un coste de entrenamiento minimo (regresion logistica sobre caracteristicas estandarizadas), manteniendo resultados competitivos en PCam (AUROC 97,58 y accuracy 92,89). La licencia de pesos es MIT, aunque el autor restringe el uso a investigacion y prohibe explicitamente el uso diagnostico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder de vision fundacional para patologia (Kaiko Midnight-12k) congelado + cabeza lineal de regresion logistica (scikit-learn) |
-| Parametros totales | 1.136.486.914 (metadatos del Hub) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de vision; no aplica contexto de texto) |
+| Arquitectura | Encoder Midnight-12k (Kaiko AI) congelado mas cabeza lineal de regresion logistica (scikit-learn) sobre caracteristicas estandarizadas |
+| Parametros totales | 1.136.486.914 |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (modelo de vision, no de texto) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles (modelo de vision) |
-| Licencia | MIT (pesos); Apache-2.0 (codigo); CC0-1.0 (datos de entrenamiento) |
+| Idiomas soportados | no disponible (entrada de imagen) |
+| Licencia | MIT (pesos), Apache-2.0 (codigo), CC0-1.0 (datos de entrenamiento) |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un pipeline de dos etapas: un encoder de vision fundacional para imagenes de patologia (Kaiko Midnight-12k, version v1, sin cambios) que actua como extractor de caracteristicas congelado, seguido de una cabeza de clasificacion consistente en una regresion logistica de scikit-learn sobre caracteristicas estandarizadas. La estandarizacion esta plegada dentro de la propia cabeza. La cabeza fue ajustada con C = 0,0001 sobre el split de entrenamiento de PCam (262.144 parches), seleccionando C mediante accuracy sobre el split oficial de validacion. El encoder no se reentrena en ningun momento.
+El modelo combina un encoder de patologia de aproximadamente 1,1 mil millones de parametros (Midnight-12k, de Kaiko AI) con una cabeza de clasificacion lineal. El encoder se mantiene completamente congelado y se utiliza para extraer caracteristicas de cada parche de imagen. Sobre esas caracteristicas se aplica una estandarizacion (cuyos parametros se integran en la propia cabeza) y una regresion logistica de scikit-learn con regularizacion C = 0,0001, entrenada sobre el split de entrenamiento de PCam (262.144 parches). El valor de C se selecciono en el split oficial de validacion optimizando accuracy.
 
-Los datos de entrenamiento declarados son TCGA (split de entrenamiento) y tysirai/PatchCamelyon-Cls@v1 (split de entrenamiento). La tarea concreta es clasificacion binaria (dos clases) de tejido metastasico en el centro de un parche PCam, aunque la etiqueta de tarea del Hub indica `medical/classification/multiclass`. No se documentan procesos de RLHF, DPO ni tecnicas de decodificacion especulativa, al no tratarse de un modelo generativo. La innovacion tecnica destacable es de eficiencia: reutilizar el encoder Midnight-12k congelado y una sonda lineal extremadamente regularizada (C muy bajo) para obtener resultados competitivos sin coste de reentrenamiento del backbone.
+La tarea resuelta es de dos clases: deteccion de tejido metastasico en el centro de un parche de PCam. Los datos de entrenamiento declarados son TCGA y `tysirai/PatchCamelyon-Cls@v1`. El articulo de referencia (Karasikov et al., arXiv:2504.05186) aborda el entrenamiento de foundation models de patologia con ordenes de magnitud menos datos que los enfoques convencionales. No se dispone de informacion sobre el proceso de entrenamiento del encoder original (numero de tokens, composicion exacta del dataset, uso de RLHF/DPO u otras tecnicas) en la informacion proporcionada.
 
 ## Capacidades
 
-- Clasificacion de imagenes histopatologicas de parches PCam en dos clases (tejido metastasico en el centro del parche frente a tejido no metastasico).
-- Extraccion de caracteristicas mediante el encoder fundacional Midnight-12k, reutilizable potencialmente para otras tareas de patologia.
-- Salidas estructuradas: logits (`cls:logits`, Tensor(B, C)), probabilidades opcionales (`cls:probs`, Tensor(B, C)) y etiqueta opcional (`cls:label`, Tensor(B) int64).
-- Procesamiento por lotes: la interfaz declara dimension de batch B en todas las salidas.
-- Carga mediante el cliente `tysirai` con referencia `hf://tysirai/Midnight-12k-PCam@v1`.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues (no es un modelo de lenguaje).
-- No dispone de modo de razonamiento (thinking) ni de capacidades de audio o vision general fuera del dominio histopatologico.
+- Clasificacion multiclase de imagenes histopatologicas (parches de PCam) en dos clases: tejido metastasico presente o ausente en el centro del parche.
+- Salida de logits (`cls:logits`, tensor de forma B x C), probabilidades opcionales (`cls:probs`) y etiqueta opcional (`cls:label`, int64).
+- Inferencia por lotes sobre imagenes de entrada (`images`).
+- Extraccion de caracteristicas mediante el encoder Midnight-12k subyacente.
+- No soporta generacion de texto, razonamiento, codigo, matematicas, tool calling, agentes ni capacidades multilingues: es un modelo puramente de vision para clasificacion.
 
 ## Casos de uso
 
-- Investigacion en patologia digital: evaluacion de la capacidad de encoders fundacionales congelados para clasificar parches histopatologicos, usando la cabeza lineal como sonda de referencia frente a otros backbones.
-- Deteccion de metastasis en ganglio linfatico en pipelines de investigacion: el modelo clasifica parches PCam de 96x96 pixeles y devuelve probabilidades, util como modulo de cribado preliminar en estudios retrospectivos sobre cohortes TCGA.
-- Reproduccion de benchmarks: comparar el resultado declarado (accuracy 0,929, AUROC 0,976 en el split de test de PCam) con otras sondas o encoders para validar metodologias de evaluacion.
-- Prototipado rapido de clasificadores histopatologicos: al congelar el encoder y usar una cabeza lineal, el coste de adaptacion a nuevas tareas es minimo, lo que permite iterar sobre conjuntos de datos pequenos.
-- Analisis de sensibilidad a la regularizacion: el hiperparametro C = 0,0001 documentado sirve como punto de partida para estudiar el compromiso entre sesgo y varianza en sondas lineales sobre caracteristicas de patologia.
-- Docencia y formacion en IA medica: ejemplo reproducible de pipeline encoder congelado + sonda lineal con metricas y protocolo de evaluacion documentados (protocolo histo/pcam@v1).
+- Investigacion en patologia computacional: evaluar el rendimiento de foundation models de patologia en la tarea PCam como referencia para comparar encoders y recetas de adaptacion (probe lineal frente a fine-tuning completo).
+- Deteccion automatizada de metastasis en parches de ganglio linfatico: el modelo clasifica cada parche de 96x96 pixeles y devuelve probabilidades que pueden agregarse a nivel de imagen completa para priorizar revisiones.
+- Construccion de pipelines de cribado histologico: integrar el modelo como etapa de primera pasada que marca parches sospechosos para revision por un patologo humano, reduciendo el volumen de parches a inspeccionar.
+- Benchmarking de encoders de patologia: usar la cabeza lineal congelada como sonda estandarizada para medir la calidad de las representaciones del encoder Midnight-12k frente a otros foundation models.
+- Prototipado rapido de clasificadores histologicos: la receta de regresion logistica sobre caracteristicas congeladas permite adaptar el encoder a nuevas tareas con coste computacional minimo, sirviendo como linea base antes de invertir en fine-tuning.
+- Docencia y formacion en IA medica: ejemplo reproducible de adaptacion de un foundation model a una tarea de clasificacion binaria con datos publicos (PCam) y metricas verificables.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Notas |
-|---|---|---|
-| Accuracy (PCam test, protocolo histo/pcam@v1) | 0,929 | Intervalo de confianza del 95 %: 0,926 a 0,932 |
-| AUROC (PCam test) | 0,976 | — |
-| Balanced accuracy (PCam test) | 0,929 | — |
-| Accuracy reportada en el README de Midnight | 0,931 | Metrica y sonda no especificadas |
+Resultados declarados por el autor en el model-index de la model card (no verificados):
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, al no ser un modelo de lenguaje.
+| Dataset | Metrica | Valor |
+|---|---|---|
+| PCam (split test, revision v1) | accuracy | 92,89 |
+| PCam (split test, revision v1) | AUROC | 97,58 |
+| PCam (split test, revision v1) | balanced accuracy | 92,89 |
+| PCam (split test, revision v1) | f1_macro | 92,87 |
+| histo/pcam@v1 average (revision 2026.2) | accuracy (media) | 92,89 |
+| histo/pcam@v1 average (revision 2026.2) | AUROC (media) | 97,58 |
+| histo/pcam@v1 average (revision 2026.2) | balanced accuracy (media) | 92,89 |
+| histo/pcam@v1 average (revision 2026.2) | f1_macro (media) | 92,87 |
+
+La model card indica que el README original de Midnight reporta 0,931 de accuracy en PCam, sin especificar metrica ni sonda. El intervalo de confianza al 95 % para la accuracy en el split de test es de 0,926 a 0,932.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio ocupa 4,5 GB en safetensors con 1.136.486.914 parametros, lo que sugiere un consumo en torno a 4-5 GB en precision de 32 bits y aproximadamente 2-3 GB en 16 bits, aunque no se documenta el tipo de cuantizacion soportado.
-- GPU recomendadas: no disponibles en la documentacion. Por tamano, cabria en GPUs de consumo con 8 GB o mas de VRAM (por ejemplo, RTX 3060 Ti, RTX 4070, RTX 4090), asi como en A100 o H100 para lotes grandes.
-- Cabe en GPU de consumo: probablemente si, en modelos con 8 GB o mas de VRAM, aunque no hay confirmacion oficial.
-- Opciones de despliegue: carga mediante el cliente `tysirai` (`tysirai.load("hf://tysirai/Midnight-12k-PCam@v1")`). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita. Con 1.136.486.914 parametros, la inferencia en precision completa (fp32) requiere aproximadamente 4,5 GB solo para pesos; en fp16/bf16, unos 2,3 GB, mas el espacio de activaciones y el lote de imagenes.
+- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano, cabria en GPUs consumer con 8 GB o mas de VRAM (por ejemplo, RTX 3070, RTX 4060 Ti, RTX 4070) en fp16, y en GPUs de datacenter como A100, H100 o L40S para lotes grandes.
+- Cabeza de clasificacion: la regresion logistica es ligera y puede ejecutarse en CPU sin coste apreciable.
+- Opciones de despliegue: la model card solo documenta el uso mediante la libreria `tysirai` (`tysirai.load("hf://tysirai/Midnight-12k-PCam@v2")`). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de vision de este tipo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento en PCam | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| tysirai/Midnight-12k-PCam | 1.136.486.914 | no aplica (vision) | Accuracy 0,929; AUROC 0,976 | MIT (pesos) | Hugging Face (hosted tysirai) |
-| kaiko-ai/midnight (encoder original) | no disponible | no aplica (vision) | Accuracy 0,931 reportada (metrica y sonda no especificadas) | no disponible | Hugging Face |
-| Otras sondas lineales sobre encoders de patologia | no disponible | no aplica (vision) | no disponible | no disponible | no disponible |
+| tysirai/Midnight-12k-PCam | 1.136.486.914 | no aplica (vision) | accuracy 92,89; AUROC 97,58 | MIT (pesos) | Hugging Face, libreria tysirai |
+| kaiko-ai/midnight (encoder original) | no disponible | no aplica (vision) | accuracy 0,931 segun README (metrica y sonda no especificadas) | no disponible en la informacion proporcionada | Hugging Face |
+| Otros foundation models de patologia | no disponible | no aplica (vision) | no disponible | no disponible | no disponible |
 
-La comparativa se limita al encoder original de Kaiko, del que este modelo reutiliza los pesos sin cambios. No se dispone de datos de otros clasificadores PCam comparables en la informacion proporcionada.
+No se dispone de datos suficientes en la informacion proporcionada para comparar con alternativas concretas como UNI, CONCH, Virchow o Prov-GigaPath.
 
 ## Limitaciones y advertencias
 
-- Uso exclusivamente de investigacion: la model card indica explicitamente "Research use only; not for diagnosis". No debe emplearse en decision clinica.
-- Sesgos conocidos: no documentados, pero el entrenamiento se basa en TCGA y en el split de entrenamiento de PCam, con posible sesgo de dominio hacia esos conjuntos y hacia las condiciones de tincion y escaneo de esas cohortes.
-- Riesgo de alucinacion: no aplica en el sentido generativo, pero si existe riesgo de falsos positivos y falsos negativos en la clasificacion; el intervalo de confianza del 95 % de la accuracy (0,926 a 0,932) refleja la incertidumbre en el split de test.
-- Limitaciones de contexto o idioma: no aplica contexto de texto ni idiomas; el modelo solo procesa imagenes de parches PCam.
-- Restricciones de licencia: pesos bajo MIT, codigo bajo Apache-2.0 y datos de entrenamiento bajo CC0-1.0, lo que permite uso comercial segun las licencias, pero la model card restringe el uso a investigacion y excluye el diagnostico.
-- Caveat de produccion: el modelo es un artefacto hosted dependiente del cliente `tysirai` y de la referencia `hf://tysirai/Midnight-12k-PCam@v1`; no se documentan cuantizaciones, latencias ni soporte de frameworks de inferencia estandar, lo que complica su integracion en produccion.
-- Fidelidad numerica: la model card declara tolerancias de fidelidad para `cls:logits` (atol 0,001, rtol 0) y `cls:probs` (atol 0,0001, rtol 0), lo que debe tenerse en cuenta al comparar salidas entre versiones.
-- Sin descargas ni likes registrados en el momento de la consulta, lo que implica ausencia de validacion comunitaria independiente.
+- Uso exclusivamente de investigacion: la model card indica explicitamente "Research use only; not for diagnosis". No debe emplearse en decisiones clinicas ni diagnosticas.
+- Sesgos conocidos: no disponibles. Al entrenarse sobre TCGA y PCam, el modelo puede reflejar los sesgos de esos datasets (distribucion de centros, tecnicas de tincion, poblaciones).
+- Riesgo de alucinacion: no aplica en el sentido generativo, pero si existe riesgo de falsos positivos y falsos negativos en la clasificacion; la accuracy reportada es del 92,89, con un intervalo de confianza de 0,926 a 0,932.
+- Limitaciones de contexto o idioma: el modelo solo procesa imagenes; no tiene capacidades de texto ni multilingues.
+- Restricciones de licencia: los pesos son MIT, el codigo Apache-2.0 y los datos de entrenamiento CC0-1.0, pero la restriccion de uso solo investigacion y no diagnostico prevalece como caveat de uso.
+- Dependencia de la libreria `tysirai`: el modelo se distribuye como "hosted" y la model card solo documenta la carga mediante esa libreria, lo que limita la portabilidad a otros frameworks.
+- La cabeza de clasificacion esta entrenada especificamente para PCam (dos clases, metastasis en el centro del parche); no es directamente reutilizable para otras tareas histologicas sin reentrenar la cabeza.
+- Los resultados de benchmarks son declarados por el autor y no estan verificados (`verified: false` en el model-index).
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/tysirai/Midnight-12k-PCam
-- Paper: Karasikov et al., "Training state-of-the-art pathology foundation models with orders of magnitude less data", arXiv:2504.05186 (https://arxiv.org/abs/2504.05186)
-- Codigo original: https://huggingface.co/kaiko-ai/midnight
-- Pesos originales: https://huggingface.co/kaiko-ai/midnight/resolve/adc6b15679c981cce6f9b018bbad09d16eeeda9f/model.safetensors
-- Receta de la sonda: https://github.com/tysirai/tysirai/blob/6698ad6/src/tysirai/packs/histo/recipes/midnight-pcam-v1.yaml
-- Dataset de entrenamiento: tysirai/PatchCamelyon-Cls@v1 y TCGA
+- Modelo en Hugging Face: https://huggingface.co/tysirai/Midnight-12k-PCam
+- Encoder original (Kaiko Midnight): https://huggingface.co/kaiko-ai/midnight
+- Pesos originales del encoder: https://huggingface.co/kaiko-ai/midnight/resolve/adc6b15679c981cce6f9b018bbad09d16eeeda9f/model.safetensors
+- Articulo de referencia: https://arxiv.org/abs/2504.05186
+- Dataset de resultados del leaderboard: https://huggingface.co/datasets/tysirai/Histopathology-PCam-Leaderboard-results/tree/2026.2
+- Receta de entrenamiento (probe/1): https://github.com/tysirai/tysirai/blob/6698ad6/src/tysirai/packs/histo/recipes/midnight-pcam-v1.yaml
+- Dataset PatchCamelyon-Cls: https://huggingface.co/datasets/tysirai/PatchCamelyon-Cls

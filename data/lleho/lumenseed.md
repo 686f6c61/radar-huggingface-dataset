@@ -2,49 +2,50 @@
 
 ## Resumen
 
-LumenSeed es un modelo de lenguaje publicado por el usuario lleho en Hugging Face bajo licencia Apache 2.0. Se distribuye en formato GGUF, lo que indica que está pensado para inferencia local con motores compatibles con este formato (llama.cpp, Ollama, LM Studio y similares). Los metadatos del Hub registran 17.308.032 parámetros de pesos completos, lo que lo sitúa en la categoría de modelos muy pequeños, aptos para ejecución en CPU o en GPU de gama baja.
+LumenSeed es un modelo de lenguaje pequeño (17.308.032 parámetros según los metadatos del Hub) publicado por el usuario lleho bajo licencia Apache 2.0. Se trata de un modelo entrenado desde cero ("TrainedFromScratch", "Scratch", "Homemade"), lo que indica que no deriva de un modelo preentrenado de terceros, sino que sus pesos se han inicializado y entrenado de forma propia, presumiblemente con un corpus y un presupuesto de cómputo reducidos.
 
-El repositorio se etiqueta como "conversational" y "endpoints_compatible", por lo que su uso previsto es el diálogo y la integración mediante API compatible con endpoints de tipo OpenAI. La model card no aporta información sobre arquitectura, datos de entrenamiento, idiomas o contexto, y el repositorio no registra descargas ni likes en el momento de la consulta.
+El repositorio ocupa 0,1 GB e incluye una cuantización en formato GGUF, lo que facilita su ejecución en CPU o en GPU de gama baja mediante llama.cpp u Ollama. El modelo está etiquetado como conversacional y compatible con endpoints, y declara únicamente el idioma inglés.
 
-Su relevancia es limitada en el panorama actual: se trata de una publicación experimental de un autor individual, sin benchmarks ni documentación técnica publicada. Resulta útil únicamente como punto de partida para pruebas de inferencia local en entornos muy restringidos de recursos.
+Su relevancia es más experimental que productiva: sirve como ejemplo reproducible de entrenamiento desde cero de un transformer pequeño y como banco de pruebas para pipelines de cuantización y despliegue ligero. No hay información pública sobre arquitectura interna, datos de entrenamiento ni evaluación de calidad.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 17.308.032 (según metadatos del Hub) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (niveles concretos no disponibles) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer (no se especifica variante ni configuración de capas) |
+| Parámetros totales | 17.308.032 |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | GGUF (niveles concretos no disponibles) |
+| Idiomas soportados | Inglés (según la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (repositorio de 0,1 GB); no se indica si hay safetensors en el repo |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la model card ni en los metadatos disponibles. El tamaño de 17,3 millones de parámetros sugiere un transformer pequeño o una arquitectura compacta, pero no hay confirmación documental de ello. Tampoco se indica si emplea atención completa, atención lineal, SSM o una combinación híbrida.
+La model card únicamente declara que el modelo fue entrenado desde cero ("TrainedFromScratch", "Scratch", "Homemade"). No se publican detalles sobre el número de capas, dimensión del modelo, número de cabezas de atención, mecanismo de atención empleado ni función de activación. Tampoco se indica el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de ajuste supervisado, RLHF o DPO.
 
-No hay datos sobre el número de tokens de entrenamiento, la composición del dataset, la existencia de fases de ajuste supervisado, RLHF o DPO, ni sobre innovaciones técnicas como decodificación especulativa. La model card únicamente declara la licencia Apache 2.0.
+No consta ninguna innovación técnica destacable (decodificación especulativa, atención lineal, arquitecturas híbridas SSM/transformer, etc.). Dado el tamaño de 17,3 millones de parámetros y el repositorio de 0,1 GB, es razonable asumir un modelo de escala muy reducida orientado a experimentación, pero la información disponible no permite confirmar la configuración exacta.
 
 ## Capacidades
 
-- Generación de texto conversacional, según la etiqueta "conversational" del repositorio.
-- Compatibilidad con endpoints de tipo API, según la etiqueta "endpoints_compatible".
-- No hay información publicada sobre razonamiento, generación de código, matemáticas o capacidades multimodales.
-- No hay información publicada sobre soporte de tool calling o function calling.
-- No hay información publicada sobre capacidades de agentes o razonamiento multi-paso.
-- No hay información publicada sobre capacidades multilingües.
-- No hay información publicada sobre modos especiales (thinking, visión, audio).
+- Generación de texto en inglés, en modo conversacional según las etiquetas del Hub.
+- Compatibilidad declarada con endpoints (etiqueta "endpoints_compatible").
+- Cuantización GGUF lista para usar en motores de inferencia locales.
+- No hay evidencia publicada de capacidades de razonamiento complejo, matemáticas o generación de código.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta capacidad multimodal (visión, audio) ni modo de razonamiento explícito con etiquetas think.
+- Capacidades multilingües: no disponibles; solo se declara inglés.
 
 ## Casos de uso
 
-- Pruebas de inferencia local en CPU: al tratarse de un GGUF de 17,3 millones de parámetros, puede cargarse en equipos sin GPU dedicada para validar pipelines de llama.cpp u Ollama antes de escalar a modelos mayores.
-- Prototipado de integraciones de API: la etiqueta "endpoints_compatible" permite usarlo como sustituto de bajo coste en pruebas de integración de clientes que esperan una API compatible con OpenAI.
-- Experimentación educativa: su tamaño reducido facilita estudiar el formato GGUF, la carga de pesos y el ciclo completo de inferencia en un entorno controlado.
-- Chatbots de demostración con requisitos mínimos: puede servir para montar una demo conversacional en un contenedor pequeño, siempre que se acepte la ausencia de garantías de calidad.
-- Validación de cuantizaciones: útil para comparar el comportamiento de distintos niveles de cuantización GGUF en un modelo de tamaño manejable.
-- Evaluación de licencias y cumplimiento: al ser Apache 2.0, puede integrarse en pruebas internas de cumplimiento de licencias para modelos open source sin restricciones de uso comercial.
+- Experimentación educativa sobre entrenamiento desde cero: el modelo permite estudiar el ciclo completo de definición de arquitectura, tokenización, entrenamiento y cuantización en un entorno de cómputo muy reducido, lo que lo hace adecuado para docencia o proyectos de aprendizaje.
+- Pruebas de pipelines de cuantización GGUF: con 17,3 millones de parámetros, se puede iterar rápidamente sobre niveles de cuantización y medir el impacto en tamaño y perplejidad sin consumir recursos significativos.
+- Despliegue de referencia en llama.cpp u Ollama: sirve para validar integraciones de servidores de inferencia locales, plantillas de prompt y flujos de streaming antes de pasar a modelos mayores.
+- Desarrollo de aplicaciones de chat de bajo coste en entornos embebidos: su tamaño permite ejecutarlo en dispositivos con poca memoria, aunque la calidad de las respuestas no está evaluada.
+- Benchmark de infraestructura: útil para medir latencia, throughput y consumo de memoria de un servidor de inferencia con una carga trivial y reproducible.
+- Fines de investigación sobre escalado: comparar el comportamiento de un modelo de 17 millones de parámetros frente a modelos de mayor tamaño en tareas sencillas de generación de texto en inglés.
 
 ## Benchmarks y rendimiento
 
@@ -52,29 +53,31 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en cuantizaciones habituales de GGUF, dado el tamaño de 17,3 millones de parámetros; el valor exacto depende del nivel de cuantización, no disponible.
-- GPU recomendadas: cualquier GPU consumer sirve; no se requiere una GPU dedicada, ya que el modelo cabe holgadamente en memoria de sistema.
-- Cabe en GPU consumer: sí, en cualquier modelo (RTX 3060, RTX 4090, etc.), e incluso en CPU.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y otros motores compatibles con GGUF; también servidores que expongan endpoints compatibles con OpenAI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: inferior a 1 GB en cuantización GGUF de 4 bits (17,3 millones de parámetros equivalen a unos 9 MB en pesos a 4 bits, más overhead de contexto y runtime).
+- GPU recomendadas: cualquier GPU con más de 1 GB de VRAM es suficiente; no se requiere A100, H100 ni RTX 4090. Funciona en GPUs de gama de entrada e incluso en CPU.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna, y también en Raspberry Pi o dispositivos similares.
+- Opciones de despliegue: llama.cpp, Ollama y cualquier runtime compatible con GGUF; la etiqueta "endpoints_compatible" sugiere compatibilidad con endpoints de inferencia estándar.
+- Latencia y throughput estimados: no disponibles; por el tamaño del modelo se espera una latencia muy baja en CPU y GPU, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de documentación técnica de LumenSeed que permitan una comparativa rigurosa. Como referencia de categoría (modelos muy pequeños en GGUF), podrían citarse alternativas como TinyLlama o Qwen2.5-0.5B, pero no hay información publicada que permita comparar parámetros, contexto, rendimiento ni calidad con LumenSeed.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| LumenSeed | 17,3 M | No disponible | Apache 2.0 | GGUF en Hugging Face | Entrenado desde cero; sin benchmarks |
+| SmolLM2-135M | 135 M | 8.192 tokens (según documentación pública del modelo) | Apache 2.0 | Safetensors y GGUF | Modelo pequeño con evaluación publicada |
+| GPT-2 (124M) | 124 M | 1.024 tokens | MIT (según publicación original) | Safetensors y GGUF | Referencia histórica de modelos pequeños |
+| TinyLlama-1.1B | 1,1 B | 2.048 tokens | Apache 2.0 | Safetensors y GGUF | Escala superior, con benchmarks publicados |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| LumenSeed | 17,3 M | no disponible | Apache 2.0 | Hugging Face (GGUF) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+La comparación es orientativa: LumenSeed es aproximadamente un orden de magnitud menor que los modelos pequeños habituales y no dispone de evaluación pública, por lo que no es posible comparar rendimiento de forma rigurosa.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; no hay documentación sobre el dataset de entrenamiento.
-- Riesgo de alucinación: previsiblemente alto en un modelo de 17,3 millones de parámetros, aunque no hay evaluaciones publicadas que lo cuantifiquen.
-- Limitaciones de contexto o idioma: no disponibles; se desconoce la ventana de contexto y los idiomas soportados.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución; no se han documentado restricciones adicionales.
-- Caveats para producción: el repositorio no registra descargas ni likes, la model card está vacía y no hay benchmarks ni ficha técnica; no se recomienda su uso en producción sin una evaluación propia previa.
-- El tamaño del repositorio figura como 0.0 GB, lo que puede indicar que los pesos no están subidos o que el cálculo de tamaño no se ha actualizado.
+- Sesgos conocidos: no disponibles; al estar entrenado desde cero con un corpus no documentado, es probable que herede sesgos del dataset, pero no hay análisis publicado.
+- Riesgo de alucinación: alto en términos relativos, dado el tamaño reducido y la ausencia de evaluación; no se recomienda su uso en tareas que requieran precisión factual.
+- Limitaciones de contexto o idioma: solo se declara inglés; la longitud de contexto no está documentada, lo que impide planificar aplicaciones multi-turno con contexto largo.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución y aviso de cambios; no obstante, la ausencia de documentación sobre el dataset de entrenamiento introduce incertidumbre sobre la procedencia de los datos.
+- Caveats para producción: no hay benchmarks, ni model card detallada, ni historial de versiones; el modelo tiene 0 likes y 254 descargas, lo que indica una adopción muy baja. No debe usarse en producción sin una evaluación propia exhaustiva.
+- La etiqueta "Homemade" y la falta de documentación técnica sugieren un proyecto personal sin garantías de mantenimiento.
 
 ## Enlaces
 

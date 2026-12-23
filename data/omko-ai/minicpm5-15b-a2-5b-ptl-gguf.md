@@ -2,96 +2,92 @@
 
 ## Resumen
 
-MiniCPM5-15B-A2.5B-PTL-GGUF es un repositorio de cuantización y aceleración de hardware publicado por omko-ai sobre el modelo base openbmb/MiniCPM5-15B-A2.5B, un modelo de lenguaje de arquitectura mixta de expertos (MoE) con 15.000 millones de parámetros totales y 2.500 millones activos por token. El repositorio no contiene pesos: distribuye un paquete de despliegue (`omko`) y un parche de código fuente para llama.cpp con kernels Vulkan optimizados para la ruta de decodificación de un solo token.
+MiniCPM5-15B-A2.5B-PTL-GGUF es un paquete de despliegue publicado por omko-ai que permite ejecutar el modelo openbmb/MiniCPM5-15B-A2.5B (un MoE de 15B parametros totales con 2,5B activos por token) sobre la GPU Arc B390 integrada en los procesadores Intel Core Ultra serie 3 (Panther Lake) bajo Linux. El repositorio no contiene pesos: distribuye un wheel de la herramienta `omko`, el codigo fuente parcheado de llama.cpp y un script que compila llama.cpp con kernels Vulkan especificos para la cuantizacion IQ2_S del archivo GGUF de 5,3 GB alojado en otro repositorio del mismo autor.
 
-El objetivo declarado es acelerar la inferencia del fichero GGUF de 2 bits (IQ2_S, 5,3 GB) sobre la GPU Arc B390 integrada en los procesadores Intel Core Ultra serie 3 (Panther Lake). Según las mediciones del autor, el parche eleva la velocidad de generación de 38,0 a 77,1 tok/s en un único flujo, es decir, unas 2,0 veces respecto a llama.cpp sin modificar, manteniendo la misma fidelidad frente al modelo original en BF16.
+El valor diferencial es el rendimiento: segun el autor, la decodificacion alcanza 77,1 tok/s frente a los 38,0 tok/s de llama.cpp sin parches en la misma maquina (Core Ultra serie 3, Arc B390, Ubuntu 24.04, Mesa 26, modo de energia equilibrado), es decir, aproximadamente el doble. La calidad se mantiene identica entre ambas builds (90,3 % de mismo token top y KLD medio de 0,085 frente al modelo BF16 original sobre 123.446 tokens).
 
-Su relevancia es práctica: demuestra que un MoE de 15B puede ejecutarse a velocidad interactiva en hardware de portátil con GPU integrada Intel, sin GPU dedicada, mediante cuantización agresiva de 2 bits y kernels Vulkan específicos. Es un caso de estudio de optimización de runtime más que un modelo nuevo.
+Es relevante porque demuestra que un MoE de 15B puede correr a velocidad interactiva en GPU integrada de portatil con una cuantizacion de 2 bits, un escenario hasta ahora reservado a GPUs dedicadas. La licencia es OOML (propia del autor), distinta de la del modelo base.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE), según la model card del repositorio |
-| Parámetros totales | 15B |
-| Parámetros activos | 2,5B por token |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | GGUF IQ2_S (2 bits, fichero de 5,3 GB) |
-| Idiomas soportados | No disponible |
-| Licencia | OOML (licencia propia de Omko; el modelo base usa licencia distinta, no detallada) |
-| Formato de pesos | GGUF (los pesos residen en el repositorio omko-ai/MiniCPM5-15B-A2.5B-llama_cpp-GGUF; este repo no incluye pesos) |
+| Arquitectura | Mezcla de expertos (MoE) tipo transformer, segun el modelo base MiniCPM5-15B-A2.5B |
+| Parametros totales | 15B |
+| Parametros activos | 2,5B por token |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | IQ2_S (archivo GGUF de 5,3 GB); el repositorio no incluye pesos |
+| Idiomas soportados | no disponible (el conjunto de evaluacion mezcla prompts multilingues) |
+| Licencia | OOML (licencia propia del autor, `license: other`) |
+| Formato de pesos | GGUF (alojado en omko-ai/MiniCPM5-15B-A2.5B-llama_cpp-GGUF); este repo solo contiene wheel, fuente parcheada y scripts |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente, openbmb/MiniCPM5-15B-A2.5B, es un transformer de tipo mixture-of-experts con 15B parámetros totales y 2,5B activos por token. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO, ya que la información proporcionada corresponde únicamente al repositorio de cuantización y no a la model card del modelo base.
+El modelo subyacente es MiniCPM5-15B-A2.5B de openbmb, un transformer con arquitectura de mezcla de expertos: 15B parametros totales y 2,5B activos por token, lo que reduce el coste computacional por token a la sexta parte del total. Este repositorio no entrena ni modifica el modelo: cuantiza a IQ2_S (5,3 GB) y aplica parches a llama.cpp con kernels Vulkan para la ruta de decodificacion de un token especifica de esa cuantizacion.
 
-La innovación técnica de este repositorio no está en el modelo sino en el runtime: incluye un parche de llama.cpp (compilado sobre la build b12969) con kernels Vulkan para la cuantización IQ2_S en la ruta de decodificación de un solo token, más un script de compilación que se ejecuta en la máquina del usuario la primera vez que se lanza el modelo (unos 4 minutos). El parche se distribuye como código fuente en `runtime/llama-server-source.tar.gz` bajo la licencia de llama.cpp.
+Los parches se distribuyen como codigo fuente (`runtime/llama-server-source.tar.gz`, sha256 `dcf4240e...`) y se compilan en la maquina del usuario la primera vez que se ejecuta el modelo (llama.cpp b12969, unos 4 minutos). El proceso esta documentado como "Omko Fit v1". No se dispone de datos sobre tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO. La evaluacion de calidad compara las builds parcheada y sin parchear contra el BF16 original sobre 123.446 tokens de 60 prompts publicos de chat, codigo, uso de herramientas, matematicas y multilingue, sin que esos prompts se usaran para construir las builds.
 
 ## Capacidades
 
-- Generación de texto en modo texto a texto (pipeline `text-generation`).
-- Razonamiento, código, matemáticas y uso de herramientas: el conjunto de evaluación de fidelidad del autor incluye prompts de chat público, programación, tool-use, matemáticas y multilingüe, lo que indica que el modelo base cubre esas áreas.
-- Capacidades multilingües: el conjunto de evaluación menciona prompts multilingües, aunque no se detallan los idiomas soportados.
-- Ejecución en GPU integrada Intel Arc B390 mediante Vulkan y llama.cpp.
-- No se documentan capacidades de visión, audio, modo thinking ni agentes multi-paso en la información disponible.
+- Generacion de texto en modo texto a texto (`pipeline: text-generation`), con entrada exclusivamente textual.
+- Razonamiento, codigo, matematicas y uso de herramientas segun el modelo base, evidenciado por el conjunto de evaluacion (chat, coding, tool-use, math, multilingual).
+- Capacidad multilingue segun el modelo base; no se detallan idiomas concretos.
+- No se documentan capacidades de vision, audio, agentes multi-paso ni modo de razonamiento extendido en la informacion disponible.
+- Aceleracion especifica: kernels Vulkan para la cuantizacion IQ2_S en la ruta de decodificacion de un token sobre Arc B390.
 
 ## Casos de uso
 
-- Asistente de código en portátil: el modelo puede ejecutarse en un equipo con Intel Core Ultra serie 3 y GPU Arc B390 a 77,1 tok/s, lo que permite autocompletado y generación de funciones en un IDE local sin GPU dedicada ni conexión a la nube.
-- Chat local con privacidad de datos: al correr íntegramente en el equipo del usuario con llama.cpp, es adecuado para conversaciones sobre documentos sensibles que no deben salir de la máquina.
-- Evaluación de cuantizaciones de 2 bits: el repositorio publica métricas de fidelidad (90,3 % de mismo token top y KLD medio de 0,085 frente al modelo BF16 sobre 123.446 tokens), lo que lo convierte en referencia para estudiar el impacto de IQ2_S en un MoE de 15B.
-- Desarrollo de kernels Vulkan para llama.cpp: el parche fuente incluido sirve como base para optimizar otras cuantizaciones o arquitecturas en GPU Intel integrada.
-- Prototipado de aplicaciones de tool-use y matemáticas en entornos sin GPU NVIDIA: el modelo base se ha evaluado en prompts de tool-use y matemáticas, y el despliegue ligero facilita pruebas de integración en pipelines locales.
-- Inferencia en entornos con restricciones de memoria: el fichero IQ2_S de 5,3 GB permite cargar un MoE de 15B en equipos con 8-16 GB de RAM compartida, algo inviable en BF16 (unos 30 GB).
+- Ejecucion local en portatiles Intel Panther Lake: el modelo corre a 77,1 tok/s en la GPU integrada Arc B390, lo que permite asistentes de texto interactivos sin GPU dedicada ni conexion a la nube.
+- Prototipado de aplicaciones con MoE en hardware de consumo: sirve para validar prompts y flujos de generacion con un modelo de 15B (2,5B activos) en un equipo portatil antes de desplegar en servidor.
+- Evaluacion de cuantizacion de 2 bits: el repositorio incluye metricas de fidelidad (90,3 % de mismo token top, KLD 0,085) que permiten a investigadores medir el impacto de IQ2_S frente al BF16 original.
+- Generacion de codigo asistida en local: con 2,5B parametros activos y 5,3 GB de pesos, cabe en memoria unificada de portatil y responde a velocidad interactiva para autocompletado y explicacion de fragmentos.
+- Uso sin conexion en entornos con requisitos de privacidad: al ejecutarse integramente en la maquina del usuario, el texto no sale del equipo, adecuado para documentos internos.
+- Benchmarking de kernels Vulkan: los parches y el script de compilacion permiten reproducir la comparativa de 38,0 frente a 77,1 tok/s y medir mejoras en la ruta de decodificacion de un token.
 
 ## Benchmarks y rendimiento
 
-Las métricas publicadas son de velocidad y fidelidad de la cuantización, no de tareas estándar como MMLU o HumanEval.
-
-| Métrica | llama.cpp sin parche | llama.cpp con parche |
+| Metrica | llama.cpp sin parches | llama.cpp con parches |
 |---|---|---|
-| Velocidad de generación (tok/s, un flujo) | 38,0 | 77,1 |
+| Velocidad de generacion (tok/s) | 38,0 | 77,1 |
 | Mismo token top frente a BF16 | 90,3 % | 90,3 % |
 | KLD medio frente a BF16 | 0,085 | 0,085 |
 
-Condiciones de medida: portátil Intel Core Ultra serie 3 (Panther Lake) con GPU Arc B390, Ubuntu 24.04 con Mesa 26, modo de energía equilibrado, dos prompts de 128 tokens greedy, un flujo, peticiones en caliente. La fidelidad se midió sobre 123.446 tokens generados por el modelo original a partir de 60 prompts de chat, código, tool-use, matemáticas y multilingüe, comparando frente a los 1.024 tokens más probables del original.
-
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la información disponible.
+Condiciones: un flujo, dos prompts de 128 tokens greedy, peticiones en caliente, Intel Core Ultra serie 3 (Panther Lake) con Arc B390, Ubuntu 24.04, Mesa 26, modo de energia equilibrado. La calidad se midio sobre 123.446 tokens de 60 prompts publicos; KLD calculado sobre los 1.024 tokens mas probables del original. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: unos 5,3 GB para el fichero IQ2_S, más overhead de contexto y del runtime; el modelo se ejecuta sobre memoria compartida de la GPU integrada.
-- GPU recomendada: Intel Arc B390 integrada en Intel Core Ultra serie 3 (Panther Lake). Es el único hardware validado en la documentación.
-- No cabe en GPU consumer NVIDIA/AMD según la información disponible; no se documenta soporte para A100, H100 ni RTX 4090.
-- Sistema operativo: Linux con Mesa 26.3 o superior (el arranque instala Mesa 26.3.1 en el espacio del usuario si la del sistema es más antigua).
-- Dependencias: `cmake`, `g++`, `git`, cabeceras de Vulkan, `curl` y acceso a red para descargar el código de llama.cpp y el compilador de shaders la primera vez.
-- Despliegue: `omko serve omko-ai/MiniCPM5-15B-A2.5B-PTL-GGUF`, que compila llama.cpp b12969 con el parche y descarga el GGUF del repositorio omko-ai/MiniCPM5-15B-A2.5B-llama_cpp-GGUF.
-- Throughput estimado: 77,1 tok/s en un flujo con el parche; 38,0 tok/s sin él. No se publica latencia de primer token ni throughput con batching.
+- GPU: Arc B390 integrada en Intel Core Ultra serie 3 (Panther Lake), unico hardware soportado segun el autor.
+- Memoria: el archivo GGUF IQ2_S ocupa 5,3 GB; se requiere memoria unificada suficiente para pesos y contexto.
+- Sistema operativo: Linux con Mesa 26.3 o superior (el arranque instala Mesa 26.3.1 para el usuario si la del sistema es anterior).
+- Dependencias: `cmake`, `g++`, `git`, cabeceras Vulkan, `curl` y acceso a red la primera vez para descargar el codigo de llama.cpp y el compilador de shaders.
+- Despliegue: `omko serve omko-ai/MiniCPM5-15B-A2.5B-PTL-GGUF`; compila llama.cpp b12969 con el parche en el primer arranque.
+- No hay datos de VRAM para otras GPU, ni de latencia o throughput en hardware distinto al citado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Activos | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MiniCPM5-15B-A2.5B (base) | 15B | 2,5B | No disponible | No disponible | Hugging Face (openbmb) |
-| MiniCPM5-15B-A2.5B IQ2_S (omko-ai) | 15B | 2,5B | No disponible | OOML (runtime); modelo base con licencia propia | Hugging Face (omko-ai) |
-| Alternativas de MoE de tamaño similar | No disponible | No disponible | No disponible | No disponible | No disponible |
+| MiniCPM5-15B-A2.5B-PTL-GGUF (este repo) | 15B | 2,5B | no disponible | OOML | GGUF IQ2_S de 5,3 GB en repo del autor; despliegue via omko en Panther Lake |
+| MiniCPM5-15B-A2.5B (openbmb) | 15B | 2,5B | no disponible | no disponible | Modelo base BF16 en Hugging Face |
+| MiniCPM5-15B-A2.5B-llama_cpp-GGUF (omko-ai) | 15B | 2,5B | no disponible | OOML | GGUF IQ2_S de 5,3 GB; mismas metricas de calidad sin parches |
 
-La información proporcionada no incluye modelos comparables de otros autores ni datos de rendimiento en tareas que permitan una comparación cuantitativa.
+No se dispone de datos de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización IQ2_S introduce una deriva medible: el 9,7 % de los tokens siguientes no coinciden con el token top del modelo BF16 y el KLD medio es de 0,085; para tareas sensibles a la precisión (matemáticas complejas, código crítico) conviene validar frente al modelo original.
-- El parche y el paquete `omko` están atados a hardware Intel Panther Lake con Arc B390 y a Linux con Mesa 26.3+; no hay soporte documentado para otras GPU ni para Windows o macOS.
-- La licencia OOML es propia de Omko y no se detalla su texto en la información disponible; el modelo base tiene una licencia distinta que tampoco se especifica. Antes de uso comercial hay que revisar ambas.
-- El repositorio no contiene pesos: depende de otro repositorio de Hugging Face y de acceso a red en el primer arranque para compilar llama.cpp y descargar shaders.
-- No se documentan sesgos conocidos, idiomas soportados ni longitud de contexto; son datos ausentes que impiden evaluar el comportamiento multilingüe y el uso con contextos largos.
-- Riesgo de alucinación: no se han publicado evaluaciones de veracidad ni de benchmarks de tareas para este modelo en la información disponible.
-- El repositorio tiene 72 descargas y 1 like, por lo que la validación comunitaria es muy limitada.
+- Hardware restringido: solo funciona en Intel Core Ultra serie 3 (Panther Lake) con Arc B390 bajo Linux; no hay soporte documentado para NVIDIA, AMD ni macOS.
+- El repositorio no contiene pesos: depende de descargar el GGUF de otro repositorio y de compilar llama.cpp en la primera ejecucion, lo que exige red y herramientas de compilacion.
+- Licencia OOML propia del autor, distinta de la del modelo base; deben revisarse las condiciones de uso comercial en el archivo LICENSE antes de produccion.
+- Cuantizacion de 2 bits (IQ2_S): aunque el autor reporta 90,3 % de mismo token top y KLD 0,085, existe deriva de probabilidades frente al BF16 que puede afectar a tareas sensibles.
+- Riesgo de alucinacion inherente a modelos de lenguaje; no se documentan evaluaciones de seguridad ni de sesgos.
+- Idiomas soportados y longitud de contexto no disponibles; no se garantiza cobertura multilingue concreta.
+- Las metricas de velocidad y calidad proceden de un unico conjunto de evaluacion y una unica maquina; KLD depende del texto y no es comparable con valores de otros conjuntos.
+- El modelo base puede tener limitaciones adicionales no recogidas en esta ficha.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/omko-ai/MiniCPM5-15B-A2.5B-PTL-GGUF
+- Repositorio: https://huggingface.co/omko-ai/MiniCPM5-15B-A2.5B-PTL-GGUF
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B
-- Repositorio GGUF con los pesos: https://huggingface.co/omko-ai/MiniCPM5-15B-A2.5B-llama_cpp-GGUF
+- GGUF con los pesos: https://huggingface.co/omko-ai/MiniCPM5-15B-A2.5B-llama_cpp-GGUF
 - Receta Omko Fit v1: https://huggingface.co/spaces/omko-ai/README/blob/main/README.md#changelog
 - llama.cpp: https://github.com/ggml-org/llama.cpp

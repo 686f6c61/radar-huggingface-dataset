@@ -5,7 +5,7 @@
   "author": "DenizDius",
   "url": "https://huggingface.co/DenizDius/Bilge-9B-Talimat-MLX-5bit",
   "created_at": "2026-12-22T20:27:13.000Z",
-  "updated_at": "2026-12-22T20:31:34.000Z",
+  "updated_at": "2026-12-22T21:06:40.000Z",
   "license": "bilge-community-1.0",
   "license_family": "non-commercial",
   "pipeline_tag": "text-generation",
@@ -35,7 +35,7 @@
     "5-bit",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": 9031693312,

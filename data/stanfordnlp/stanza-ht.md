@@ -2,88 +2,83 @@
 
 ## Resumen
 
-Stanza-ht es el paquete de modelos lingüísticos de Stanza para el criollo haitiano (código ISO `ht`), distribuido por el Stanford NLP Group bajo el identificador `stanfordnlp/stanza-ht`. Stanza es una suite de procesamiento del lenguaje natural que cubre desde la tokenización hasta el análisis sintáctico y el reconocimiento de entidades nombradas, y este repositorio contiene los modelos entrenados específicamente para haitiano en su versión 1.16.0.
+Stanza-ht es el paquete de modelos lingüísticos de Stanza (Stanford NLP) para el criollo haitiano (ht). Stanza es una colección de herramientas de análisis lingüístico que cubre desde la tokenización hasta el análisis sintáctico y el reconocimiento de entidades nombradas, con modelos entrenados específicamente para cada idioma. En este repositorio se distribuye la versión 1.16.0 del modelo para haitiano, empaquetada para su uso con la librería `stanza`.
 
-El repositorio está etiquetado en Hugging Face con el pipeline `token-classification`, lo que refleja que el componente principal expuesto es un modelo de etiquetado por token (tokenización, POS tagging, lematización y NER según los módulos incluidos en el paquete). No se trata de un modelo generativo ni de un LLM: es un conjunto de modelos discriminativos ligeros pensados para análisis lingüístico estructurado.
+El modelo se publica bajo la tarea de `token-classification` y está orientado a pipelines de procesamiento del lenguaje natural sobre texto en haitiano, un idioma con recursos limitados en comparación con lenguas mayoritarias. Su relevancia radica en que ofrece una cadena de análisis lingüístico completa y reproducible para un idioma de bajos recursos, con licencia Apache 2.0 y un tamaño de repositorio de 0,9 GB, lo que facilita su integración en proyectos de investigación y aplicaciones multilingües.
 
-Su relevancia radica en que el haitiano es un idioma de bajos recursos con muy pocas herramientas de PLN disponibles. Stanza ofrece una pipeline unificada y mantenida activamente (la versión 1.16.0 se actualizó en diciembre de 2026) con licencia Apache 2.0, lo que facilita su integración en proyectos de investigación y producción sin restricciones comerciales.
+No se dispone de información pública en la model card sobre arquitectura interna, número de parámetros ni longitud de contexto; el repositorio se describe únicamente como un paquete Stanza para haitiano.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelos de etiquetado por token de la suite Stanza; la arquitectura concreta de cada módulo no se detalla en la información proporcionada) |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (depende del módulo; Stanza procesa documentos por oraciones) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Haitiano (ht) |
+| Arquitectura | no disponible (paquete Stanza; la model card no detalla la arquitectura interna) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | haitiano (ht) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Pesos de Stanza (checkpoints de PyTorch gestionados por la librería `stanza`); tamano del repo 0.4 GB |
+| Formato de pesos | no disponible (repositorio Stanza de 0,9 GB; la model card no especifica el formato de los ficheros) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna de los módulos de Stanza para haitiano. Stanza es una colección de herramientas de análisis lingüístico que, en su versión moderna, emplea redes neuronales (habitualmente arquitecturas basadas en transformers o BiLSTM con embeddings contextuales) para tareas de tokenización, etiquetado morfosintáctico, lematización, análisis de dependencias y reconocimiento de entidades nombradas. Cada módulo se entrena de forma independiente sobre corpus anotados del idioma correspondiente.
+La model card no proporciona detalles sobre la arquitectura concreta del modelo (transformer, red recurrente, etc.), el número de parámetros ni el volumen o composición de los datos de entrenamiento. Lo que sí se indica es que forma parte de Stanza, una colección de herramientas de análisis lingüístico que cubre desde texto bruto hasta análisis sintáctico y reconocimiento de entidades, con modelos entrenados por idioma.
 
-No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de ajuste como RLHF o DPO (poco probable en modelos discriminativos de este tipo). El repositorio se genera automáticamente mediante el script `hugging_stanza.py` del proyecto `stanfordnlp/huggingface-models`, lo que indica que los pesos se empaquetan de forma estandarizada a partir de los modelos oficiales de Stanza.
+El repositorio corresponde a la versión 1.16.0 del modelo, etiquetada como `v1.16.0`, y fue generado automáticamente mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`. No se documentan innovaciones técnicas específicas, procesos de RLHF/DPO ni detalles del dataset de entrenamiento en la información disponible.
 
 ## Capacidades
 
-- Tokenización de texto en haitiano.
-- Etiquetado morfosintáctico (POS tagging) y análisis morfológico.
-- Lematización.
-- Análisis sintáctico de dependencias (según los módulos incluidos en el paquete).
-- Reconocimiento de entidades nombradas (NER), coherente con la etiqueta `token-classification`.
-- Procesamiento por oraciones dentro de documentos completos mediante la pipeline de Stanza.
-- No soporta generación de texto, razonamiento, código, matemáticas ni visión.
-- No dispone de tool calling, modo agente ni capacidades multimodales.
-- Capacidad multilingüe limitada al haitiano en este repositorio concreto (Stanza cubre muchos idiomas mediante repositorios separados).
+- Análisis lingüístico de texto en haitiano (ht) dentro del ecosistema Stanza.
+- Tarea declarada de `token-classification`, orientada a etiquetado a nivel de token (por ejemplo, reconocimiento de entidades nombradas según el pipeline de Stanza).
+- Integración con la librería `stanza` para construir pipelines de procesamiento lingüístico (tokenización, análisis morfosintáctico y sintáctico según los componentes disponibles del paquete).
+- Soporte monolingüe para haitiano; no se documentan capacidades multilingües en este repositorio.
+- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, audio, tool calling ni agentes en la información disponible.
 
 ## Casos de uso
 
-- Análisis lingüístico de corpus en haitiano: investigadores que estudian el criollo haitiano pueden aplicar la pipeline de Stanza para obtener tokenización, POS y dependencias sobre corpus textuales, algo poco habitual dado el escaso soporte de PLN para este idioma.
-- Preprocesamiento para búsqueda y recuperación de información: extraer lemas y entidades de documentos en haitiano para indexar y normalizar consultas en motores de búsqueda o sistemas de recuperación.
-- Sistemas de atención al ciudadano en Haití: etiquetar entidades (nombres, lugares, organizaciones) en mensajes o formularios para enrutar solicitudes o extraer datos estructurados.
-- Anonimización y extracción de PII: el módulo de NER permite detectar nombres de personas y lugares en textos en haitiano antes de almacenarlos o publicarlos.
-- Construcción de datasets anotados: usar la pipeline como etiquetador automático para preanotar corpus en haitiano y acelerar la creación de conjuntos de datos supervisados.
-- Análisis de redes sociales y prensa: procesar textos en criollo haitiano para estudios de opinión, detección de temas o análisis sintáctico de titulares, aprovechando que Stanza gestiona documentos largos por oraciones.
-- Integración en pipelines de PLN multilingües: incorporar el haitiano a un sistema que ya use Stanza para otros idiomas, manteniendo una interfaz común y evitando dependencias adicionales.
+- Procesamiento de corpus en haitiano: el modelo permite aplicar un pipeline Stanza a colecciones de texto en criollo haitiano para obtener anotaciones lingüísticas de forma reproducible, útil en investigación sobre lenguas de bajos recursos.
+- Reconocimiento de entidades nombradas en textos haitianos: al estar etiquetado como `token-classification`, puede emplearse para extraer entidades en documentos y noticias en haitiano dentro de un pipeline Stanza.
+- Normalización y preparación de datos para entrenamiento: sirve como paso previo de tokenización y análisis para construir datasets anotados en haitiano antes de entrenar otros modelos.
+- Análisis de contenido en medios y redes sociales en haitiano: permite segmentar y anotar texto no estructurado para estudios sociolingüísticos o de monitorización de contenidos.
+- Sistemas de búsqueda y recuperación de información en haitiano: las anotaciones lingüísticas facilitan la indexación y el procesamiento de consultas en ese idioma.
+- Apoyo a traducción automática y sistemas multilingües: las anotaciones morfosintácticas del haitiano pueden alimentar pipelines de preprocesamiento o postprocesamiento en sistemas de traducción que incluyan este idioma.
+- Docencia y evaluación lingüística: útil para proyectos académicos que requieran análisis automático de texto en haitiano con herramientas estándar de Stanza.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el repositorio ocupa 0,4 GB, por lo que la inferencia cabe holgadamente en GPU de consumo (por debajo de 2 GB de VRAM en la mayoría de configuraciones).
-- GPU recomendadas: cualquier GPU moderna; para uso en producción con alto throughput, GPU de gama media como RTX 3060/4090 o T4 son suficientes. No requiere A100 ni H100.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU con al menos 2-4 GB de VRAM, e incluso puede ejecutarse en CPU para cargas moderadas.
-- Opciones de despliegue: la librería oficial `stanza` (Python/PyTorch). No hay soporte documentado en la información proporcionada para vLLM, llama.cpp, Ollama o TGI, ya que no es un modelo generativo.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible en la model card; el repositorio ocupa 0,9 GB, por lo que el modelo es manejable en hardware modesto, aunque no se especifica el desglose por componente.
+- GPU recomendadas: no disponible; al tratarse de un paquete Stanza de tamaño moderado, es razonable esperar ejecución en CPU y en GPU consumer, pero no hay datos oficiales que lo confirmen.
+- Cabe en GPU consumer: no disponible de forma explícita; el tamaño del repositorio (0,9 GB) sugiere que sí, sin cifras oficiales.
+- Opciones de despliegue: la librería `stanza` (instalación vía pip y carga del paquete desde Hugging Face o desde los recursos de Stanza). No se documentan opciones como vLLM, llama.cpp, Ollama o TGI para este repositorio.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma | Tipo | Licencia | Disponibilidad |
+| Modelo | Idioma | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| stanfordnlp/stanza-ht | Haitiano (ht) | Pipeline de etiquetado por token (tokenización, POS, NER, dependencias) | Apache 2.0 | Hugging Face, librería `stanza` |
-| spaCy (modelos para idiomas de bajos recursos) | Variable; haitiano sin modelo oficial | Pipeline de PLN | MIT (librería); modelos con licencias variables | No disponible para haitiano |
-| UDPipe (modelos UD) | Haitiano si existe treebank UD | Tokenización, POS, dependencias | Variable según modelo | No disponible confirmado para haitiano |
+| stanfordnlp/stanza-ht | Haitiano (ht) | token-classification (pipeline Stanza) | Apache 2.0 | Hugging Face (repo Stanza) |
+| Otros paquetes Stanza por idioma | Distintos idiomas | token-classification / pipeline Stanza | Apache 2.0 | Hugging Face (organización stanfordnlp) |
+| Modelos NER multilingües (p. ej. spaCy o XLM-R) | Multilingüe | token-classification | Variable | Hugging Face / repositorios propios |
 
-No se dispone de información suficiente en la documentación proporcionada para establecer una comparativa cuantitativa con alternativas concretas para haitiano. La principal ventaja diferencial de Stanza-ht es la existencia de una pipeline mantenida y con licencia permisiva para un idioma con escaso soporte.
+No se dispone de datos de rendimiento ni de parámetros para establecer una comparativa cuantitativa con alternativas concretas; la comparación se limita a la categoría y la licencia.
 
 ## Limitaciones y advertencias
 
-- El modelo está restringido al haitiano; no debe esperarse un rendimiento correcto en francés ni en otros idiomas criollos.
-- Al ser modelos entrenados sobre corpus anotados, pueden heredar sesgos de las fuentes utilizadas (no se detalla la composición del dataset).
-- Riesgo de errores en textos informales, con ortografía no estándar o mezcla de idiomas (frecuente en redes sociales en Haití).
-- No es un modelo generativo: no puede responder preguntas ni producir texto; solo etiqueta y analiza.
-- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las licencias de los corpus subyacentes si se redistribuyen datos derivados.
-- El repositorio se actualiza automáticamente; fijar la versión (v1.16.0) en producción para evitar cambios inesperados en los pesos.
-- No se han publicado métricas de evaluación en la información disponible, por lo que el rendimiento real en tareas concretas debe validarse empíricamente.
+- La model card no documenta sesgos conocidos; al ser un modelo entrenado para un idioma de bajos recursos, la cobertura y calidad pueden variar según el dominio del texto.
+- Riesgo de alucinación: no aplica de forma directa a una tarea de etiquetado, pero sí existe riesgo de errores de anotación en textos fuera de dominio.
+- Limitación de idioma: el modelo está orientado exclusivamente al haitiano (ht); no se documenta soporte para otros idiomas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución y sin garantías; conviene revisar las condiciones completas de la licencia.
+- Caveats para producción: no se especifican requisitos de hardware, latencia ni formato de pesos; el repositorio se genera automáticamente y la versión está fijada a 1.16.0, por lo que cambios de versión pueden alterar el comportamiento.
+- No se documentan procesos de evaluación ni métricas oficiales en la información disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/stanfordnlp/stanza-ht
-- Web oficial de Stanza: https://stanfordnlp.github.io/stanza
+- Web de Stanza: https://stanfordnlp.github.io/stanza
 - Repositorio GitHub de Stanza: https://github.com/stanfordnlp/stanza
-- Repositorio de empaquetado de modelos: https://github.com/stanfordnlp/huggingface-models
+- Repositorio de modelos de Hugging Face de Stanza: https://github.com/stanfordnlp/huggingface-models

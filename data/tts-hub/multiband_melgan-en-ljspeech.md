@@ -2,85 +2,89 @@
 
 ## Resumen
 
-`tts-hub/multiband_melgan-en-ljspeech` es un modelo de síntesis de voz (text-to-speech) publicado por el usuario `tts-hub` en Hugging Face, cuyo nombre indica que se trata de un generador vocacional Multi-Band MelGAN entrenado o ajustado sobre el corpus LJSpeech en inglés. Multi-Band MelGAN es una arquitectura de vocoder generativo adversarial que convierte espectrogramas mel en formas de onda de audio, y se utiliza habitualmente como etapa final de un pipeline TTS junto a un modelo acústico (por ejemplo, Tacotron 2 o FastSpeech) que produce el espectrograma.
+Multi-band MelGAN (English, LJ Speech) es un vocoder neuronal desarrollado por Coqui (entrenado originalmente por @erogol) que convierte espectrogramas mel de 80 bandas en audio de 22,05 kHz. No es un modelo de lenguaje, sino el componente final de una cadena de síntesis de voz (TTS): recibe la representación espectral producida por un modelo acústico como Tacotron2-DCA o Glow-TTS y la transforma en una forma de onda audible.
 
-El modelo se publica bajo licencia MPL-2.0 y la model card disponible es mínima: solo contiene la declaración de licencia, sin descripción de arquitectura, datos de entrenamiento, métricas ni instrucciones de uso. La información técnica detallada (tamaño de parámetros, frecuencia de muestreo, longitud de contexto, formatos de pesos) no está disponible en la información proporcionada.
+Su relevancia práctica radica en que es el vocoder por defecto de los pipelines `tts_models/en/ljspeech/tacotron2-DCA` y `tts_models/en/ljspeech/glow-tts` en Coqui TTS, por lo que se carga automáticamente al usar esos modelos. La arquitectura Multi-band MelGAN, presentada en el artículo arXiv 2005.05106, genera varias sub-bandas de la señal en paralelo y las sintetiza mediante un banco de filtros, lo que reduce el coste computacional frente a vocoders de banda completa y permite inferencia rápida incluso en CPU.
 
-Su relevancia es limitada por el momento: el repositorio no registra descargas ni interacciones, y la ausencia de documentación impide verificar su calidad o su equivalencia con implementaciones de referencia. Se trata, por tanto, de un artefacto que requiere inspección directa del repositorio antes de considerarlo en producción.
+Esta versión del checkpoint ha sido re-guardada en el formato zipfile de PyTorch para poder cargarse con `weights_only=True` en PyTorch 2.16 o superior, sin cambios en el contenido de los pesos. El repositorio ocupa aproximadamente 0,1 GB y se distribuye bajo licencia MPL 2.0.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Multi-Band MelGAN (vocoder GAN; inferida del nombre del modelo, no documentada en la model card) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no aplica a un vocoder; depende de la longitud del espectrograma de entrada) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | inglés (inferido del sufijo `en-ljspeech`; no documentado) |
-| Licencia | MPL-2.0 |
-| Formato de pesos | no disponible |
+| Arquitectura | Multi-band MelGAN (vocoder generativo basado en GAN, con generacion en sub-bandas y banco de filtros) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de conversion espectrograma a audio) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | Ingles (en) |
+| Licencia | MPL 2.0 |
+| Formato de pesos | Checkpoint de PyTorch en formato zipfile (compatible con `weights_only=True` en PyTorch 2.16+) |
 
 ## Arquitectura y entrenamiento
 
-El nombre del repositorio apunta a Multi-Band MelGAN, un vocoder basado en redes generativas adversariales que divide la señal de audio en bandas de frecuencia y las genera en paralelo mediante subredes independientes, lo que reduce el coste computacional frente a vocoders de una sola banda y permite síntesis de audio de alta frecuencia de muestreo. En la literatura original, Multi-Band MelGAN se entrena de forma adversaria con discriminadores multi-escala y multi-periodo sobre espectrogramas mel.
+Multi-band MelGAN es un vocoder generativo adversarial (GAN) que sigue la linea de MelGAN pero introduce una descomposicion en sub-bandas: el generador produce varias sub-bandas de la forma de onda de forma paralela y un banco de filtros las sintetiza en la señal final. Este diseno reduce la carga computacional respecto a la generacion de banda completa a 22,05 kHz, manteniendo calidad perceptual. La entrada es un espectrograma mel de 80 bandas y la salida es audio PCM a 22,05 kHz.
 
-No obstante, la model card proporcionada no contiene información sobre la arquitectura exacta implementada, el número de parámetros, la frecuencia de muestreo de salida, el número de tokens o clips de entrenamiento, la composición del dataset ni si se aplicaron técnicas de ajuste fino o destilación. El sufijo `ljspeech` sugiere el uso del corpus LJSpeech (audio en inglés de una única hablante, aproximadamente 24 horas), pero este dato no está confirmado en la documentación disponible.
+El modelo fue entrenado sobre el dataset LJ Speech (keithito/lj_speech), un corpus de dominio publico de una sola hablante en ingles. El autor original es @erogol y la publicacion original se realizo en los releases de Coqui TTS (v0.6.1_models). El checkpoint distribuido en este repositorio conserva los mismos pesos, solo re-guardados en el formato zipfile de PyTorch exigido por versiones recientes de PyTorch al cargar con `weights_only=True`. No se dispone de informacion detallada sobre hiperparametros de entrenamiento, composicion exacta del dataset ni funciones de perdida en la informacion proporcionada.
 
 ## Capacidades
 
-- Conversión de espectrogramas mel en audio (vocoder), siempre que la implementación siga la arquitectura estándar de Multi-Band MelGAN.
-- Síntesis de voz en inglés, inferida del nombre del modelo y del corpus LJSpeech; no confirmada en la model card.
-- No se documenta soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multimodales.
-- No se documenta modo de pensamiento ni capacidades de visión o audio de entrada más allá de la conversión espectrograma-a-onda.
-- No se documenta control de prosodia, clonación de voz ni multihablante.
+- Conversion de espectrogramas mel de 80 bandas en audio de 22,05 kHz.
+- Integracion directa como vocoder por defecto en Coqui TTS para los pipelines `tts_models/en/ljspeech/tacotron2-DCA` y `tts_models/en/ljspeech/glow-tts`.
+- Uso combinable con otros modelos acusticos mediante el parametro `vocoder_name="vocoder_models/en/ljspeech/multiband-melgan"`.
+- Inferencia rapida gracias a la generacion en sub-bandas, adecuada para entornos con recursos limitados.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es exclusivamente un vocoder para ingles.
+- No dispone de modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Integración en pipelines TTS de dos etapas: el modelo actuaría como vocoder final tras un modelo acústico (Tacotron 2, FastSpeech 2) que genere el espectrograma mel, convirtiéndolo en audio audible.
-- Lectura automática de textos en inglés: generación de locuciones para artículos, documentación o contenidos web, siempre que se valide la calidad subjetiva del audio producido.
-- Sistemas de accesibilidad: conversión de texto a voz para lectores de pantalla o asistentes en inglés, aprovechando la arquitectura ligera típica de los vocoders MelGAN.
-- Prototipado de asistentes conversacionales: evaluación interna de la calidad del pipeline TTS antes de sustituir el vocoder por una alternativa documentada.
-- Generación de avisos y notificaciones de voz en aplicaciones: síntesis de mensajes cortos en inglés en entornos con recursos limitados.
-- Investigación en síntesis de voz: uso como línea base para comparar vocoders Multi-Band MelGAN frente a HiFi-GAN o vocoders neuronales más recientes.
-- Doblaje y locución de bajo coste: producción de audio preliminar para vídeos o podcasts en inglés, sujeto a revisión humana por la falta de documentación sobre calidad.
+- Sintesis de voz en ingles con Coqui TTS: al instanciar `TTS("tts_models/en/ljspeech/tacotron2-DCA")` o `glow-tts`, este vocoder se carga automaticamente y convierte la salida del modelo acustico en audio WAV.
+- Generacion de audiolibros y narracion: el modelo produce audio a 22,05 kHz a partir de texto en ingles, adecuado para lectura de articulos o documentos largos con una voz femenina consistente (LJ Speech).
+- Asistentes de voz y prototipos de interfaz conversacional: su bajo coste computacional permite ejecutar TTS en tiempo real en servidores modestos o incluso en CPU para demos y pruebas de concepto.
+- Sistemas de accesibilidad: lectura en voz alta de notificaciones, correos o contenidos web en ingles dentro de aplicaciones de escritorio o moviles.
+- Pipeline de investigacion en TTS: como vocoder de referencia para comparar modelos acusticos (Tacotron2, Glow-TTS) manteniendo constante la etapa de sintesis de audio.
+- Generacion de datos sinteticos de audio: produccion de clips de voz en ingles para aumento de datos o pruebas de sistemas de reconocimiento de voz, con la advertencia de las limitaciones de licencia y calidad.
+- Integracion en flujos de doblaje o postproduccion: combinado con un modelo acustico ajustado, permite generar pistas de voz temporales para maquetas de video.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; los vocoders Multi-Band MelGAN suelen ser ligeros (decenas de millones de parámetros), pero no hay datos confirmados para este repositorio.
-- GPU recomendadas: no disponible; por la naturaleza de la arquitectura, es probable que funcione en GPU consumer, pero no está verificado.
-- Ejecución en CPU: no disponible.
-- Opciones de despliegue: no disponible (no se documentan integraciones con vLLM, llama.cpp, Ollama, TGI ni frameworks TTS como Coqui o ESPnet).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio ocupa 0,1 GB, por lo que el checkpoint cabe holgadamente en cualquier GPU consumer con 4 GB o mas.
+- GPU recomendadas: cualquier GPU NVIDIA moderna (RTX 3060, RTX 4090, A100, H100) funciona sin problemas; el modelo es lo suficientemente pequeno para ejecutarse tambien en CPU.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer, e incluso en CPU para inferencia en tiempo real o casi real.
+- Opciones de despliegue: Coqui TTS (libreria `TTS.api`), con soporte indirecto a traves de los pipelines de Coqui; no se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a un vocoder.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; la arquitectura multi-banda esta disenada para reducir el coste frente a vocoders de banda completa.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto / entrada | Licencia | Disponibilidad |
+| Modelo | Tipo | Entrada / salida | Idioma | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| tts-hub/multiband_melgan-en-ljspeech | Vocoder Multi-Band MelGAN (inferido) | no disponible | espectrograma mel | MPL-2.0 | Hugging Face, sin descargas |
-| Vocoder Multi-Band MelGAN de referencia (Yang et al.) | Vocoder GAN | no disponible en la información | espectrograma mel | según implementación | Repositorios de investigación |
-| HiFi-GAN | Vocoder GAN | no disponible en la información | espectrograma mel | según implementación | Ampliamente disponible |
-| Parallel WaveGAN | Vocoder GAN | no disponible en la información | espectrograma mel | según implementación | Ampliamente disponible |
+| Multi-band MelGAN (este) | Vocoder GAN multi-banda | Mel 80 bandas -> audio 22,05 kHz | Ingles | MPL 2.0 | Hugging Face (tts-hub), Coqui TTS |
+| HiFi-GAN (vocoder) | Vocoder GAN | Mel -> audio 22,05 kHz | Ingles (LJ Speech) | MPL 2.0 (en Coqui TTS) | Coqui TTS, Hugging Face |
+| MelGAN (vocoder original) | Vocoder GAN banda completa | Mel -> audio 22,05 kHz | Ingles | MPL 2.0 (en Coqui TTS) | Coqui TTS |
+| WaveGlow | Vocoder basado en flujo normalizador | Mel -> audio 22,05 kHz | Ingles | MPL 2.0 (en Coqui TTS) | Coqui TTS |
 
-La comparación cuantitativa no es posible con los datos disponibles: no hay métricas (MOS, RTF, PESQ) ni recuento de parámetros para este repositorio.
+No se dispone de datos comparativos de benchmarks en la informacion proporcionada para cuantificar diferencias de calidad o velocidad entre estos vocoders.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta arquitectura, datos de entrenamiento ni métricas; cualquier afirmación sobre su calidad es una inferencia a partir del nombre.
-- No se confirma el idioma real de entrenamiento ni el número de hablantes; el sufijo `ljspeech` sugiere inglés y una sola hablante, pero no está verificado.
-- Riesgo de alucinación acústica: como todo vocoder GAN, puede generar artefactos, ruido o inestabilidades en espectrogramas fuera de la distribución de entrenamiento.
-- Sesgos potenciales derivados del corpus LJSpeech (voz femenina, dominio de lectura de libros) si efectivamente se entrenó con él.
-- La licencia MPL-2.0 permite uso comercial con obligaciones de copyleft a nivel de archivo; conviene revisar el cumplimiento antes de redistribuir.
-- El repositorio no tiene descargas ni documentación de uso; no se recomienda su adopción en producción sin inspección directa de los pesos y del código asociado.
-- No hay información sobre formatos de pesos, por lo que se desconoce si requiere conversión para frameworks de inferencia habituales.
+- Entrenado exclusivamente con LJ Speech (una sola hablante, ingles, dominio publico): la voz generada esta limitada al timbre y estilo de esa hablante y no generaliza a otros idiomas ni acentos.
+- Calidad de audio limitada a 22,05 kHz, inferior a los 24 kHz o 44,1 kHz de vocoders mas recientes; puede ser insuficiente para produccion musical o alta fidelidad.
+- Riesgo de artefactos y alucinaciones acusticas en entradas fuera de distribucion (espectrogramas con ruido, silencios largos o entradas mal condicionadas por el modelo acustico).
+- Licencia MPL 2.0: permite uso comercial, pero impone obligaciones de copyleft a nivel de archivo y de distribucion del codigo fuente modificado; conviene revisar el cumplimiento antes de integrarlo en productos propietarios.
+- El checkpoint esta re-guardado en formato zipfile de PyTorch para compatibilidad con `weights_only=True` en PyTorch 2.16+; versiones antiguas de PyTorch podrian requerir ajustes de carga.
+- No es un modelo de lenguaje: no genera texto, no razona y no soporta tool calling ni agentes; debe combinarse con un modelo acustico y un frontend de texto a fonemas.
+- El repositorio tiene muy pocas descargas (61) y ningun like en el momento de la consulta, lo que sugiere una adopcion limitada y poca validacion comunitaria de esta copia concreta.
+- No se dispone de informacion sobre sesgos especificos mas alla de los inherentes al corpus LJ Speech.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/tts-hub/multiband_melgan-en-ljspeech
-- Paper de referencia de Multi-Band MelGAN (no enlazado en la información proporcionada): no disponible
-- Repositorio de código del autor: no disponible
-- Demos: no disponible
+- Articulo Multi-band MelGAN: https://arxiv.org/abs/2005.05106
+- Dataset LJ Speech: https://keithito.com/LJ-Speech-Dataset/
+- Publicacion original (Coqui TTS v0.6.1_models): https://github.com/coqui-ai/TTS/releases/v0.6.1_models/
+- Documentacion de Coqui TTS: https://coqui-tts.readthedocs.io
+- Perfil del autor original: https://huggingface.co/erogol

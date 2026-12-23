@@ -65,13 +65,13 @@
       "task": null,
       "dataset": "K-AI 7-Bench Average (Strict, eval8)",
       "metric": "Accuracy",
-      "value": 44.26
+      "value": 44.38
     },
     {
       "task": null,
       "dataset": "KMMLU-Pro",
       "metric": "Accuracy",
-      "value": 33.88
+      "value": 34.27
     },
     {
       "task": null,
@@ -83,7 +83,7 @@
       "task": null,
       "dataset": "Ko-MuSR",
       "metric": "Accuracy",
-      "value": 56.4
+      "value": 56.8
     },
     {
       "task": null,
@@ -95,19 +95,19 @@
       "task": null,
       "dataset": "KoBALT-700 (Strict)",
       "metric": "Accuracy",
-      "value": 18.14
+      "value": 17.86
     },
     {
       "task": null,
       "dataset": "IFEval-Ko (Prompt Strict)",
       "metric": "Accuracy",
-      "value": 64.04
+      "value": 64.33
     },
     {
       "task": null,
       "dataset": "Hard-STEM-500",
       "metric": "Accuracy",
-      "value": 35.8
+      "value": 35.4
     }
   ],
   "sources": []

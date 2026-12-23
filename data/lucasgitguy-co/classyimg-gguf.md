@@ -2,90 +2,84 @@
 
 ## Resumen
 
-ClassyImg-GGUF es la distribucion en formato GGUF del modelo ClassyImg, un adaptador de clasificacion de imagenes zero-shot construido sobre la arquitectura SigLIP y publicado por el desarrollador independiente Lucasgitguy-co. El modelo resuelve el problema de asignar etiquetas arbitrarias a imagenes sin reentrenamiento, apoyandose en la correspondencia texto-imagen que proporciona el codificador SigLIP subyacente. La relevancia de esta variante concreta es que empaqueta los pesos en un contenedor GGUF, un formato habitual en el ecosistema llama.cpp.
+ClassyImg-GGUF es la distribucion en formato GGUF de ClassyImg, un modelo de clasificacion de imagenes zero-shot construido sobre la arquitectura SigLIP y desarrollado por el usuario Lucasgitguy-co. El modelo resuelve el problema de clasificar imagenes en categorias arbitrarias definidas en tiempo de inferencia mediante etiquetas textuales, sin necesidad de reentrenar el clasificador para cada conjunto de clases. Se entrenó sobre el dataset CIFAR-100 (uoft-cs/cifar100).
 
-Conviene subir la advertencia principal a primera linea: pese a la extension `.gguf`, este repositorio no contiene un modelo ejecutable directamente por llama.cpp ni por mlx-lm. Segun la model card, se trata de un adaptador pequeno que requiere el script `adapter_runtime.py` para aplicarse sobre el modelo base fijado en `adapter.json`. El autor verifica que los tensores son identicos valor por valor al checkpoint original, por lo que los resultados del modelo base aplican sin cambios.
-
-El modelo acumula 33 descargas y ningun "like" en el momento de la consulta, lo que lo situa en una fase muy temprana de adopcion. Su tamano real de parametros reportado en safetensors es de 768, coherente con un adaptador ligero y no con un transformer completo.
+Este repositorio no contiene un modelo completo, sino un adaptador pequeno en formato GGUF que se aplica sobre un modelo base fijado en `adapter.json` mediante el script `adapter_runtime.py`. Es relevante porque demuestra un patron de distribucion de adaptadores ligeros en GGUF para arquitecturas SigLIP, aunque con una salvedad importante: llama.cpp y mlx-lm no pueden ejecutar esta arquitectura directamente, por lo que el GGUF solo es util a traves del runtime propio del proyecto. El repositorio tiene 65 descargas y 0 likes, y los parametros totales no estan verificados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SigLIP (adaptador sobre modelo base SigLIP para clasificacion zero-shot de imagenes) |
-| Parametros totales | 768 (adaptador; el modelo base SigLIP no se incluye en el repo) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (el repo declara formato GGUF; no se detallan niveles concretos) |
+| Arquitectura | SigLIP (adaptador sobre modelo base) |
+| Parametros totales | no disponible (recuento sin verificar) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de vision, no de texto) |
+| Tipos de cuantizacion | GGUF (adaptador; el repo contiene 1 tensor en 1 archivo) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (adaptador); variantes MLX y original en repos separados |
+| Formato de pesos | GGUF (adaptador) y MLX en repositorio separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en SigLIP, un codificador de vision-lenguaje que sustituye la perdida contrastiva softmax de CLIP por una perdida sigmoide, lo que permite clasificacion zero-shot mediante comparacion de embeddings de imagen y de texto. ClassyImg no es un SigLIP completo, sino un adaptador entrenado que se aplica sobre un modelo base SigLIP fijado (identificado en `adapter.json`). El repositorio GGUF contiene un unico tensor segun la verificacion del autor, lo que confirma que se trata de un artefacto minimo y no de un checkpoint completo.
+El modelo se basa en SigLIP, un codificador vision-lenguaje que permite clasificacion zero-shot mediante la comparacion de embeddings de imagen con embeddings de etiquetas textuales. El repositorio GGUF contiene unicamente el adaptador entrenado, no los pesos completos del modelo base. Segun la model card, el unico tensor del repositorio es identico valor por valor al checkpoint original de ClassyImg en el commit `2fac160`, por lo que los resultados del modelo original aplican sin cambios.
 
-Sobre el entrenamiento, la model card remite a la carpeta `training/` del repositorio de GitHub para explicar como se entreno el modelo y como reentrenarlo, y a `calibration/README.md` para el procedimiento de calibracion. No se especifican en la informacion disponible el numero de tokens, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. Tampoco se documentan innovaciones como decodificacion especulativa o atencion lineal, improcedentes en un modelo de clasificacion de imagenes.
+El entrenamiento se realizo sobre el dataset CIFAR-100. La model card remite a los directorios `calibration/` y `training/` del repositorio de codigo para detalles sobre calibracion y proceso de entrenamiento, y menciona la herramienta lvw-calibrate. No se especifican en la informacion disponible el numero de tokens, la composicion del dataset ni si hubo tecnicas de alineacion como RLHF o DPO.
 
 ## Capacidades
 
-- Clasificacion de imagenes zero-shot: asigna etiquetas arbitrarias definidas en texto sin necesidad de reentrenar el clasificador.
-- Clasificacion de imagenes supervisada mediante el adaptador entrenado sobre el modelo base SigLIP.
-- Correspondencia texto-imagen: aprovecha los embeddings conjuntos de SigLIP para puntuar la similitud entre una imagen y un conjunto de etiquetas candidatas.
-- Integracion en pipelines de clasificacion: el tag `image-classification` indica uso como clasificador dentro de flujos de procesamiento de imagenes.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible (no es un modelo generativo de texto).
-- Capacidades multilingues: no disponible; la model card no documenta idiomas.
-- Capacidades especiales (thinking mode, vision, audio): vision como entrada para clasificacion; no se documentan otras.
+- Clasificacion de imagenes zero-shot: permite definir las clases en tiempo de inferencia mediante etiquetas textuales (por ejemplo, `["invoice", "photo of a dog", "map"]`).
+- Clasificacion de imagenes con etiquetas arbitrarias sin reentrenamiento.
+- Inferencia mediante el runtime propio `adapter_runtime.py`, que aplica el adaptador GGUF sobre el modelo base.
+- Compatibilidad con el ecosistema Hugging Face para descarga de pesos.
+- No se dispone de informacion sobre tool calling, capacidades de agentes, razonamiento multi-paso ni soporte multilingue.
+- No se dispone de informacion sobre modos especiales (thinking, vision adicional, audio).
 
 ## Casos de uso
 
-- Moderacion de contenido visual: el modelo puede puntuar imagenes contra un conjunto de etiquetas definidas por el operador (por ejemplo, categorias de riesgo) y priorizar la revision humana, gracias a la clasificacion zero-shot que evita reentrenar por cada nueva politica.
-- Etiquetado automatico de catalogos de producto: clasificar imagenes de e-commerce en categorias arbitrarias definidas en texto, usando el adaptador para ajustar el comportamiento al dominio concreto.
-- Organizacion de bibliotecas de imagenes: asignar etiquetas tematicas a grandes volumenes de fotos sin un esquema fijo previo, aprovechando la flexibilidad de las etiquetas en lenguaje natural.
-- Filtrado previo en pipelines de vision: descartar o enrutar imagenes segun criterios textuales antes de pasarlas a modelos mas costosos, reduciendo el coste computacional del pipeline.
-- Investigacion en clasificacion zero-shot: servir como punto de partida reproducible (licencia MIT, scripts de entrenamiento y calibracion publicos) para experimentar con adaptadores sobre SigLIP.
-- Prototipado rapido de clasificadores: validar un esquema de etiquetas antes de invertir en un modelo supervisado dedicado, dado el bajo coste de iteracion del enfoque zero-shot.
-- Despliegue en entornos con recursos limitados: al ser un adaptador de 768 parametros sobre un base SigLIP, el coste adicional de almacenamiento y memoria es minimo frente a un modelo completo.
+- Clasificacion de documentos en pipelines de gestion documental: el modelo puede etiquetar imagenes como facturas, mapas o fotografias usando etiquetas textuales definidas por el desarrollador, sin entrenar un clasificador especifico.
+- Filtrado y moderacion de contenido visual: permite definir categorias arbitrarias en tiempo de inferencia para clasificar imagenes entrantes antes de almacenarlas o publicarlas.
+- Organizacion automatica de bibliotecas de imagenes: clasificacion zero-shot de fotografias en categorias definidas por el usuario, util en herramientas de gestion de activos digitales.
+- Prototipado rapido de clasificadores: al no requerir reentrenamiento, permite validar esquemas de etiquetas en fase de experimentacion antes de invertir en un clasificador supervisado.
+- Clasificacion en entornos con recursos limitados: el adaptador GGUF es pequeno (1 tensor), lo que facilita su distribucion y despliegue junto al modelo base.
+- Investigacion en vision-lenguaje: util como referencia para estudiar adaptadores ligeros sobre SigLIP y comparar con el checkpoint original.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que, al ser los tensores identicos al checkpoint original, los resultados de la ficha de ClassyImg aplican sin cambios a esta copia GGUF, pero no reproduce cifras concretas en el texto proporcionado.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que los resultados del modelo original ClassyImg aplican sin cambios a esta copia GGUF, pero no se incluyen cifras concretas en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma especifica; el adaptador de 768 parametros es despreciable y el consumo dominante corresponde al modelo base SigLIP fijado en `adapter.json`.
-- GPU recomendadas: no disponible; depende del modelo base SigLIP empleado.
-- Cabe en GPU de consumo: previsiblemente si, siempre que el modelo base SigLIP quepa en la GPU, pero no se confirma en la informacion disponible.
-- Opciones de despliegue: llama.cpp y mlx-lm no pueden ejecutar esta arquitectura directamente segun la model card; se requiere `adapter_runtime.py` junto con el modelo base. No se documentan opciones como vLLM ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible. El repositorio contiene solo un adaptador (1 tensor), por lo que el consumo real dependera del modelo base SigLIP que se cargue.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible; depende del modelo base.
+- Opciones de despliegue: el modelo NO puede ejecutarse directamente con llama.cpp ni mlx-lm. Requiere clonar el repositorio de codigo y usar `adapter_runtime.py` con las dependencias `mlx`, `torch`, `transformers`, `pillow` y `gguf`.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ClassyImg-GGUF | 768 (adaptador) | no disponible | Clasificacion zero-shot de imagenes | MIT | Hugging Face (33 descargas) |
-| CLIP (variantes) | no disponible en la informacion | no disponible | Clasificacion zero-shot de imagenes | no disponible | Amplia |
-| SigLIP (modelo base) | no disponible en la informacion | no disponible | Vision-lenguaje | no disponible | Amplia |
+| Modelo | Arquitectura | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| ClassyImg-GGUF | SigLIP (adaptador) | no aplica | MIT | Hugging Face, 65 descargas |
+| ClassyImg (original) | SigLIP | no aplica | MIT | Hugging Face |
+| ClassyImg-MLX | SigLIP (adaptador MLX) | no aplica | MIT | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada para establecer una comparacion cuantitativa con alternativas.
+No se dispone de informacion sobre otros modelos comparables de clasificacion zero-shot en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio no es ejecutable directamente con llama.cpp ni mlx-lm pese al formato GGUF; requiere `adapter_runtime.py` y el modelo base fijado en `adapter.json`.
-- El adaptador no incluye el modelo base SigLIP; el usuario debe obtenerlo por separado, lo que complica el despliegue en comparacion con un checkpoint autonomo.
-- No se documentan sesgos conocidos ni evaluaciones de robustez; al derivar de SigLIP, hereda los sesgos del modelo base, pero no hay datos concretos en la informacion disponible.
-- Riesgo de alucinacion: en clasificacion zero-shot, el modelo puede asignar etiquetas incorrectas con alta confianza cuando las clases son ambiguas o el dominio difiere del entrenamiento; no se documentan metricas de calibracion.
-- Limitaciones de contexto e idioma: no disponibles; las etiquetas en texto dependen de la cobertura linguistica del modelo base SigLIP.
-- Licencia MIT, permisiva para uso comercial, siempre que se respete la licencia del modelo base SigLIP subyacente, que no se detalla en la informacion disponible.
-- Adopcion muy temprana (33 descargas, 0 likes) y autor independiente: menor garantia de mantenimiento y soporte a largo plazo.
-- Las fechas de creacion y actualizacion (diciembre de 2026) deben tratarse con cautela al planificar su uso en produccion.
+- El repositorio contiene solo un adaptador, no un modelo completo; el modelo base debe descargarse por separado.
+- llama.cpp y mlx-lm no pueden ejecutar esta arquitectura directamente; se requiere el runtime propio `adapter_runtime.py`.
+- El recuento de parametros no esta verificado y no debe usarse para estimar tamano de pesos ni VRAM.
+- No se dispone de informacion sobre sesgos conocidos, riesgo de alucinacion ni limitaciones de idioma.
+- La licencia MIT permite uso comercial, pero debe verificarse la licencia del modelo base SigLIP subyacente.
+- El modelo tiene muy poca adopcion (65 descargas, 0 likes), lo que limita la evidencia de uso en produccion.
+- No hay datos de benchmarks publicados en la informacion disponible para validar el rendimiento de forma independiente.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Lucasgitguy-co/ClassyImg-GGUF
-- Modelo original: https://huggingface.co/Lucasgitguy-co/ClassyImg
-- Variante MLX: https://huggingface.co/Lucasgitguy-co/ClassyImg-MLX
-- Codigo, scripts de entrenamiento y evaluacion: https://github.com/Gitguy268/classyimg
-- Script de verificacion de contenedores: https://github.com/Gitguy268/lvw-clone/tree/main/bench-sweep
+- Modelo base: https://huggingface.co/Lucasgitguy-co/ClassyImg
+- Version MLX: https://huggingface.co/Lucasgitguy-co/ClassyImg-MLX
+- Codigo y scripts de entrenamiento: https://github.com/Gitguy268/classyimg
+- Scripts de verificacion: https://github.com/Gitguy268/lvw-clone/tree/main/bench-sweep
 - Herramienta de calibracion: https://github.com/Gitguy268/lvw-calibrate

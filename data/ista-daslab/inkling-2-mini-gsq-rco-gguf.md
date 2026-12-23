@@ -2,107 +2,117 @@
 
 ## Resumen
 
-Inkling-2-Mini GSQ-RCO GGUF es una familia de cuantizaciones no uniformes del modelo base thinkingmachines/Inkling-2-Mini, un MoE disperso con arquitectura "looped" de 26.070 millones de parámetros. Lo desarrolla el Deep Algorithms and Systems Lab (DASLab) del Institute of Science and Technology Austria (ISTA), que aplica dos técnicas propias de compresión: GSQ (Gumbel-Softmax Quantization) para la cuantización escalar de cada tensor y RCO (Riemannian Constrained Optimization) para asignar un tipo de cuantización distinto a cada tensor bajo una restricción de tamaño total.
+Inkling-2-Mini GSQ-RCO GGUF es un conjunto de cuantizaciones no uniformes en formato GGUF del modelo base thinkingmachines/Inkling-2-Mini, un modelo de mezcla de expertos (MoE) con 26.070.385.152 parámetros totales y una ventana de contexto de 1 millón de tokens. Lo publica ISTA-DASLab (Deep Algorithms and Systems Lab, Institute of Science and Technology Austria) aplicando dos técnicas propias: GSQ (Gumbel-Softmax Quantization) para cuantización escalar de baja precisión y RCO (Riemannian Constrained Optimization) para asignar un tipo de cuantización distinto a cada tensor bajo una restricción exacta de tamaño. El resultado son ficheros GGUF estándar de 2,75 a 3,50 bits por peso que caben en GPU de consumo.
 
-El modelo base es un transformer MoE de 24 capas, de las cuales las 12 centrales se ejecutan tres veces reutilizando los mismos pesos, con 128 expertos enrutados por capa (8 activos por token) y una ventana de contexto de 1M de tokens. Esta combinación de bucle de capas y enrutamiento disperso reduce el coste computacional por token manteniendo una capacidad paramétrica alta, lo que lo hace atractivo para razonamiento de contexto largo y tareas agénticas.
+La relevancia del repositorio es doble: por un lado, permite ejecutar un MoE de 26B con 128 expertos enrutados por capa y un contexto de 1M tokens en tarjetas gráficas de gama alta de consumo; por otro, demuestra que la cuantización escalar no uniforme, guiada por búsqueda de gradiente sobre la pérdida de la tarea, cierra buena parte de la brecha entre cuantización escalar y vectorial en el rango de 2 a 3 bits. El build recomendado (IQ3_S) se queda a menos de 1,0 punto del modelo base en AIME25, GPQA-Diamond y LiveCodeBench v6 y alcanza el 99,2% de su promedio de tarea.
 
-La relevancia de este repositorio es práctica: ofrece el modelo en formato GGUF estándar con cuatro tamaños entre 2,75 y 3,50 bits por peso, lo que permite ejecutar un modelo de 26B en GPUs de consumo con 8-11 GB de VRAM para los pesos en GPU. La build IQ3_S se sitúa a menos de 1,0 punto del modelo base en AIME25, GPQA-Diamond y LiveCodeBench v6, alcanzando el 99,2 % de su media de tarea (88,61). La licencia es Apache 2.0.
+El repositorio incluye además el proyector de visión (mmproj, 0,64 GB) y un borrador DSpark para decodificación especulativa (0,40 GB en Q8_0 o 0,75 GB en BF16), ambos compatibles con los cuatro builds. La licencia es Apache 2.0 y el modelo acumula 544.962 descargas y 1.184 likes en el Hub.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE disperso con capas en bucle (24 capas, las 12 centrales repetidas 3 veces) |
-| Parámetros totales | 26.070.385.152 (26,07B) |
-| Parámetros activos | 8 de 128 expertos enrutados por capa (número de parámetros activos no disponible) |
-| Longitud de contexto | 1.000.000 tokens |
-| Tipos de cuantización | IQ2_S (2,75 bpw), Q2_K_XL (3,00 bpw), IQ3_XXS (3,25 bpw), IQ3_S (3,50 bpw); embedding en BF16 en todas las builds |
+| Arquitectura | MoE disperso con bucle (looped sparse MoE): 24 capas, las 12 centrales se ejecutan tres veces con los mismos pesos; 128 expertos enrutados por capa, 8 activos por token |
+| Parametros totales | 26.070.385.152 (26,07B) |
+| Parametros activos | no disponible (la model card solo indica 8 expertos activos por token, sin total de parametros activos) |
+| Longitud de contexto | 1.000.000 tokens (1M) |
+| Tipos de cuantizacion | IQ2_S (2,75 bpw), Q2_K_XL (3,00 bpw), IQ3_XXS (3,25 bpw), IQ3_S (3,50 bpw); asignacion por tensor mediante GSQ + RCO; embedding de tokens fijado en BF16 |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (un único archivo por build); pesos base en safetensors |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (single-file por build); mmproj BF16 y borrador DSpark Q8_0/BF16 en GGUF |
+
+Tamaños de fichero por build (GB = 10^9 bytes):
+
+| Build | bpw | En GPU | Embedding | Total | Notas |
+|---|---|---|---|---|---|
+| IQ2_S | 2,75 | 8,05 GB | 0,93 GB | 8,98 GB | El mas pequeño |
+| Q2_K_XL | 3,00 | 8,86 GB | 0,93 GB | 9,79 GB | |
+| IQ3_XXS | 3,25 | 9,68 GB | 0,93 GB | 10,61 GB | |
+| IQ3_S | 3,50 | 10,50 GB | 0,93 GB | 11,43 GB | Recomendado; el mas cercano al modelo base |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Inkling-2-Mini es un MoE disperso con 24 capas, de las cuales las 12 intermedias se ejecutan tres veces con los mismos pesos (arquitectura "looped"). Cada capa contiene 128 expertos enrutados, de los que se activan 8 por token. Los expertos enrutados concentran la mayor parte de los parámetros, por lo que también dominan el presupuesto de tamaño en la cuantización. El modelo soporta una ventana de contexto de 1M de tokens. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni las etapas de alineación (RLHF/DPO) en la información proporcionada.
+El modelo base es un MoE disperso con bucle: 24 capas en total, de las cuales las 12 centrales se aplican tres veces reutilizando los mismos pesos, con 128 expertos enrutados por capa y 8 activos por token. Los expertos enrutados concentran la mayor parte de los 26,07B parámetros y, por tanto, dominan también el presupuesto de tamaño. La ventana de contexto es de 1M tokens. La model card no detalla la composición del dataset de entrenamiento, el número de tokens vistos ni si hubo RLHF o DPO.
 
-La innovación de este repositorio es el pipeline de cuantización, no el entrenamiento. GSQ es una cuantización escalar post-entrenamiento que aprende conjuntamente las asignaciones de rejilla por coordenada y las escalas por grupo mediante una relajación Gumbel-Softmax, cerrando buena parte de la brecha entre cuantización escalar y vectorial a 2-3 bits. RCO asigna uno de K tipos de cuantización a cada uno de N tensores bajo un presupuesto de tamaño total, reformulando la restricción como una variedad riemanniana suave en el espacio de logits, lo que permite optimizar directamente sobre la pérdida de tarea con la restricción de presupuesto exacta. El resultado es una asignación de precisión por tensor (y por capa para los expertos, ya que GGUF no puede expresar tipos por experto). El token embedding se mantiene en BF16 en todas las builds porque llama.cpp lo aloja en memoria del sistema y no consume VRAM.
+La innovación de este repositorio es el pipeline de cuantización, no el entrenamiento. GSQ (Gumbel-Softmax Quantization) es una cuantización escalar post-entrenamiento que aprende conjuntamente las asignaciones de rejilla por coordenada y las escalas por grupo mediante una relajación de Gumbel-Softmax; según la model card, cierra buena parte de la brecha entre cuantización escalar y vectorial a 2-3 bits manteniéndose en formatos escalares estándar como GGUF. RCO (Riemannian Constrained Optimization) asigna uno de K tipos de cuantización a cada uno de N tensores bajo un presupuesto total de tamaño: reformula la restricción como una variedad riemanniana suave en espacio de logits, lo que permite optimizar con gradiente directamente sobre la pérdida de la tarea imponiendo el presupuesto de forma exacta y sin hiperparámetros específicos de la restricción. Por limitaciones de GGUF, la asignación se hace por capa y no por experto. El embedding de tokens (`token_embd.weight`, 201.024 x 2.304, 0,93 GB) se mantiene en BF16 en todos los builds porque es una tabla de búsqueda, no un operando de matmul, y llama.cpp lo mantiene en memoria de sistema en lugar de VRAM. El repositorio incluye además un borrador DSpark para decodificación especulativa.
 
 ## Capacidades
 
-- Generación de texto conversacional y razonamiento multi-paso, con modo de pensamiento extendido implícito en el modelo base.
-- Razonamiento matemático y de competición (evaluado en AIME25).
-- Razonamiento científico de nivel experto (evaluado en GPQA-Diamond).
-- Generación de código (evaluado en LiveCodeBench v6).
-- Capacidad multimodal: el repositorio incluye el proyector de visión `mmproj-Inkling-2-Mini-BF16.gguf` (0,64 GB), compatible con todas las builds.
-- Decodificación especulativa mediante el draft DSpark (`dspark-Inkling-2-Mini-Q8_0.gguf` de 0,40 GB o `dspark-Inkling-2-Mini-BF16.gguf` de 0,75 GB), compatible con todas las builds.
-- Procesamiento de contexto largo gracias a la ventana de 1M de tokens.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes: no disponible explícitamente en la información proporcionada.
-- Capacidades multilingües: no disponible.
+- Generación de texto conversacional en formato GGUF, con pipeline `text-generation`.
+- Razonamiento y matemáticas de competición: la model card reporta evaluaciones en AIME25 y GPQA-Diamond.
+- Generación de código: evaluado en LiveCodeBench v6.
+- Capacidad multimodal de visión mediante el proyector `mmproj-Inkling-2-Mini-BF16.gguf` (0,64 GB), compartido por los cuatro builds.
+- Decodificación especulativa con el borrador DSpark (`dspark-Inkling-2-Mini-Q8_0.gguf`, 0,40 GB, o `dspark-Inkling-2-Mini-BF16.gguf`, 0,75 GB).
+- Contexto largo de hasta 1M tokens, adecuado para tareas que requieren arrastrar documentos extensos.
+- Compatibilidad con endpoints (`endpoints_compatible` en los tags del Hub).
+- Soporte de tool calling, function calling y agentes multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible (el campo de idiomas del Hub figura como no disponible).
+- Modo de razonamiento con etiquetas think: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Razonamiento matemático asistido: el modelo mantiene una precisión cercana al base en AIME25 con la build IQ3_S, lo que permite desplegar un solucionador de problemas de competición en una única GPU de consumo con 10,5 GB de VRAM para los pesos.
-- Análisis de documentación técnica extensa: con 1M de tokens de contexto, se puede cargar un repositorio completo o un conjunto de especificaciones y realizar preguntas cruzadas sin fragmentación por chunks.
-- Generación de código en local: la build IQ3_S se mantiene a menos de 1,0 punto del base en LiveCodeBench v6, lo que la hace viable para autocompletado y generación de funciones en entornos sin acceso a la nube.
-- Evaluación científica y QA de dominio experto: GPQA-Diamond se usa como referencia de rendimiento; el modelo sirve para responder preguntas de nivel posgrado en física, química y biología con degradación controlada respecto al base.
-- Asistente multimodal con imágenes: el proyector `mmproj-Inkling-2-Mini-BF16.gguf` añade visión a cualquier build, útil para extracción de información de capturas, diagramas y documentos escaneados.
-- Despliegue en hardware limitado: la build IQ2_S ocupa 8,05 GB en GPU más 0,93 GB de embedding en RAM del sistema, lo que permite ejecutar un modelo de 26B en GPUs de 8-12 GB.
-- Servicio de inferencia con latencia reducida: la decodificación especulativa con el draft DSpark acelera la generación en llama.cpp sin cambiar los pesos del modelo principal.
+- Análisis de repositorios y documentos extensos: con 1M tokens de contexto, el modelo puede ingerir un codebase mediano o un conjunto de informes completos en una sola pasada y responder preguntas cruzadas sin troceado previo, algo inviable en modelos de 8K-32K.
+- Asistente de programación en local: el build IQ3_S (11,43 GB totales, 10,50 GB en GPU) cabe en una GPU de consumo de gama alta y permite autocompletado, revisión de parches y generación de tests sin depender de APIs externas.
+- Razonamiento matemático y científico asistido: los benchmarks AIME25 y GPQA-Diamond indican que el modelo está orientado a problemas de competición y preguntas de nivel graduado; encaja en herramientas de estudio o validación de soluciones.
+- Atención al cliente multi-turno con historial largo: la ventana de 1M tokens permite mantener conversaciones con todo el historial de tickets y documentación de producto en contexto, reduciendo la pérdida de información por truncado.
+- Despliegue en estaciones de trabajo con presupuesto de VRAM ajustado: el build IQ2_S (8,05 GB en GPU) permite ejecutar un MoE de 26B en tarjetas de 12-16 GB, útil para prototipado y entornos de desarrollo.
+- Aceleración de inferencia con decodificación especulativa: el borrador DSpark incluido (0,40 GB en Q8_0) puede cargarse junto al modelo para reducir la latencia de generación en despliegues interactivos.
+- Procesamiento de imágenes con texto asociado: el proyector de visión (0,64 GB) habilita tareas de descripción de imágenes, extracción de información de capturas o documentos escaneados combinadas con el contexto largo.
+- Evaluación comparativa de técnicas de cuantización: el repositorio publica cuatro puntos de operación con bpw y tamaño explícitos, lo que lo convierte en una referencia práctica para medir el compromiso precisión/tamaño en MoE.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una comparación gráfica entre el modelo base y las cuantizaciones GSQ-RCO en AIME25, GPQA-Diamond y LiveCodeBench v6, pero los valores numéricos por benchmark no se detallan en el texto proporcionado. El único dato numérico explícito es la media de tarea del modelo base (88,61) y la afirmación de que la build IQ3_S alcanza el 99,2 % de esa media, manteniéndose a menos de 1,0 punto en los tres benchmarks. La build Q2_K_XL cede 1,0 punto de media de tarea a cambio de 1,6 GB menos de tamaño.
+La model card incluye una gráfica comparativa (base model frente a cuantizaciones GSQ-RCO) sobre AIME25, GPQA-Diamond y LiveCodeBench v6, pero no tabula los valores numéricos por benchmark en el texto extraído. Los únicos datos cuantitativos disponibles son:
 
-| Build | bpw | Tamaño en GPU | Media de tarea relativa al base |
-|---|---|---|---|
-| IQ2_S | 2,75 | 8,05 GB | no disponible |
-| Q2_K_XL | 3,00 | 8,86 GB | base menos 1,0 punto |
-| IQ3_XXS | 3,25 | 9,68 GB | no disponible |
-| IQ3_S | 3,50 | 10,50 GB | 99,2 % (88,61 de base) |
+| Metrica | Valor |
+|---|---|
+| Promedio de tarea del modelo base | 88,61 |
+| Promedio de tarea de IQ3_S | 99,2% del base (dentro de 1,0 punto en los tres benchmarks) |
+| Diferencia de Q2_K_XL respecto a IQ3_S | 1,0 punto de promedio de tarea a cambio de 1,6 GB menos |
 
 No se han publicado resultados numéricos desglosados por benchmark en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM para pesos en GPU: 8,05 GB (IQ2_S), 8,86 GB (Q2_K_XL), 9,68 GB (IQ3_XXS) y 10,50 GB (IQ3_S).
-- Memoria del sistema adicional: 0,93 GB para el token embedding en BF16, que llama.cpp aloja siempre en CPU independientemente de `-ngl`.
-- VRAM adicional para el proyector de visión: 0,64 GB si se usa el modo multimodal.
-- VRAM adicional para el draft especulativo: 0,40 GB (Q8_0) o 0,75 GB (BF16).
-- GPU de consumo: todas las builds caben en GPUs con 12 GB o más (RTX 3060 12 GB, RTX 4070, RTX 4070 Ti). La IQ2_S y la Q2_K_XL caben ajustadamente en GPUs de 8-10 GB, aunque el contexto largo consume VRAM adicional para la caché KV.
-- GPU de datacenter: A100, H100 y L40S pueden ejecutar cualquier build con contexto largo holgado.
-- Despliegue: llama.cpp es el runtime de referencia (formato GGUF); también es compatible con cualquier frontend que consuma GGUF, como Ollama o LM Studio. vLLM y TGI no se mencionan en la información disponible para este formato.
-- Latencia y throughput: no disponibles. La decodificación especulativa con DSpark está pensada para reducir la latencia de generación en llama.cpp, pero no se publican cifras.
+- VRAM estimada para inferencia: 8,05 GB (IQ2_S), 8,86 GB (Q2_K_XL), 9,68 GB (IQ3_XXS) y 10,50 GB (IQ3_S), según la tabla de la model card. El embedding de tokens (0,93 GB) queda en memoria de sistema, no en VRAM.
+- Tamaño total en disco: 8,98 GB, 9,79 GB, 10,61 GB y 11,43 GB respectivamente, más 0,64 GB del proyector de visión y 0,40-0,75 GB del borrador DSpark si se usan.
+- GPU recomendadas: no disponible de forma explícita en la información proporcionada. Por tamaño de VRAM, los builds encajan en tarjetas de consumo de 12 GB o más (por ejemplo, RTX 3060 de 12 GB para IQ2_S y IQ3_S con margen justo, RTX 4070 Ti/4080/4090 para todos los builds) y en GPUs de datacenter como A100 o H100 sin problema.
+- Cabe en GPU de consumo: sí, todos los builds, siempre que la tarjeta tenga al menos 12 GB de VRAM para IQ3_S; IQ2_S puede caber en 10-12 GB.
+- Opciones de despliegue: llama.cpp (formato nativo, con gestión del embedding en CPU), Ollama y servidores compatibles con GGUF; la model card menciona `-ngl` como parámetro de offload de capas. vLLM y TGI no están confirmados en la información disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato / disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Inkling-2-Mini GSQ-RCO (IQ3_S) | 26,07B (MoE, 8/128 activos) | 1M | Apache 2.0 | GGUF, 10,50 GB en GPU | 99,2 % de la media de tarea del base |
-| Inkling-2-Mini (base) | 26,07B (MoE, 8/128 activos) | 1M | Apache 2.0 | safetensors | Referencia de precisión completa |
-| Alternativas de tamaño similar | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de modelos comparables en la información proporcionada |
+No se dispone de datos de modelos comparables en la información proporcionada. La referencia más directa es el propio modelo base sin cuantizar, thinkingmachines/Inkling-2-Mini, frente al que se mide el compromiso de precisión:
 
-No se dispone de información sobre otros modelos de la misma categoría (MoE de ~26B con contexto de 1M) en la documentación proporcionada, por lo que la comparativa con alternativas externas queda como no disponible.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| thinkingmachines/Inkling-2-Mini (base) | 26,07B | 1M | apache-2.0 | safetensors (presumible, no confirmado) | Referencia de precisión; promedio de tarea 88,61 |
+| ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF (IQ3_S) | 26,07B | 1M | apache-2.0 | GGUF, 3,50 bpw | 99,2% del promedio de tarea del base, 10,50 GB en GPU |
+| ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF (IQ2_S) | 26,07B | 1M | apache-2.0 | GGUF, 2,75 bpw | 8,05 GB en GPU, el build más pequeño |
+
+Otros modelos de la misma categoría (MoE de ~25-30B con cuantizaciones GGUF de terceros) no están disponibles en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización a 2,75-3,50 bpw introduce degradación medible: la IQ3_S pierde hasta 1,0 punto en cada benchmark respecto al base, y las builds de menor precisión (IQ2_S, Q2_K_XL) degradan más.
-- La asignación de precisión por capa para los expertos es una aproximación: GGUF no permite tipos de cuantización por experto individual, por lo que la búsqueda de RCO opera a granularidad de capa.
-- El token embedding en BF16 añade 0,93 GB de RAM del sistema que no se puede eliminar ni mover a VRAM en llama.cpp.
-- El contexto de 1M de tokens requiere VRAM adicional significativa para la caché KV; no se dispone de cifras exactas en la información proporcionada.
-- Riesgo de alucinación: no se documenta en la model card; aplica el riesgo habitual de los modelos generativos, sin datos específicos de mitigación.
-- Sesgos conocidos: no disponibles.
-- Idiomas soportados: no disponibles, lo que impide garantizar calidad fuera del inglés sin evaluación previa.
-- Soporte de tool calling y comportamiento agéntico: no documentado explícitamente para este modelo.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base thinkingmachines/Inkling-2-Mini, ya que la cuantización hereda sus restricciones.
-- Los benchmarks publicados son tres (AIME25, GPQA-Diamond, LiveCodeBench v6); no hay evaluación de MMLU, HumanEval ni GSM8K en la información disponible.
+- Sesgos conocidos: no disponible en la información proporcionada.
+- Riesgo de alucinación: no cuantificado en la model card; los benchmarks reportados son de razonamiento y código, no de fidelidad factual.
+- Idiomas soportados: no disponible; el campo de idiomas del Hub figura como no disponible, por lo que no se puede garantizar cobertura multilingüe.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución; conviene conservar el aviso de licencia y el reconocimiento a ISTA-DASLab y a thinkingmachines.
+- La asignación de precisión se hace por capa y no por experto, porque GGUF no puede expresar cuantización por experto; esto limita la granularidad de la optimización dentro de cada capa.
+- El embedding de tokens se mantiene en BF16 (0,93 GB) en todos los builds y reside en memoria de sistema con llama.cpp; hay que contar con esa RAM adicional y con el comportamiento de offload correspondiente.
+- Los builds de menor bpw (IQ2_S, Q2_K_XL) degradan el promedio de tarea; para producción conviene IQ3_S salvo que la VRAM sea el cuello de botella.
+- El proyector de visión y el borrador DSpark son ficheros separados: sin ellos no hay capacidades multimodales ni decodificación especulativa.
+- El contexto de 1M tokens no implica que el modelo mantenga calidad uniforme en toda la ventana; no se han publicado evaluaciones de recuperación en contexto largo.
+- No se han publicado datos de latencia ni throughput, por lo que las estimaciones de rendimiento en producción deben medirse en el hardware objetivo.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Paper GSQ: https://arxiv.org/abs/2604.18556
-- Paper RCO: https://arxiv.org/abs/2605.00649
+- Paper GSQ (arXiv:2604.18556): https://arxiv.org/abs/2604.18556
+- Paper RCO (arXiv:2605.00649): https://arxiv.org/abs/2605.00649
 - Código GSQ: https://github.com/IST-DASLab/GSQ
 - Código RCO: https://github.com/IST-DASLab/RCO
-- GitHub del laboratorio: https://github.com/IST-DASLab
+- Organización DASLab en GitHub: https://github.com/IST-DASLab
+- Gráfica de benchmarks: https://huggingface.co/ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF/resolve/main/assets/plots/Inkling-2-Mini-benchmarks_bars.png

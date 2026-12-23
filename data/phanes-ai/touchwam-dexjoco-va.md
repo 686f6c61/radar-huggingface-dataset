@@ -2,49 +2,50 @@
 
 ## Resumen
 
-TouchWAM DexJoCo VA es un checkpoint de tipo world-action model (WAM) desarrollado por PHANES-AI, especializado en manipulacion dexteromanual bimanual en simulacion. Se trata de un ajuste fino (post-training) del modelo fundacional TouchWAM-Pretrain sobre el conjunto de tareas del benchmark DexJoCo, con el objetivo de generar trayectorias de accion de efector final (end-effector) a partir de observaciones visuales y senales tactiles. El modelo combina un backbone de difusion de video (Wan2.2-TI2V-5B) con un Action DiT de 1024 dimensiones y una arquitectura de flujo tactil de 6 capas, todo ello integrado en un espacio unificado de accion/propiocepcion de 80 dimensiones.
+TouchWAM DexJoCo VA es un checkpoint de un modelo de accion-mundo (world-action model) para manipulacion robotica diestra, desarrollado por PHANES-AI y publicado bajo el identificador `PHANES-AI/TouchWAM-DexJoCo-VA`. Se trata de un ajuste fino (post-entrenamiento) del modelo base `PHANES-AI/TouchWAM-Pretrain` sobre el conjunto de tareas de simulacion DexJoCo, orientado a la prediccion de trayectorias de efector final relativo a partir de observaciones visuales y tactiles. El checkpoint ocupa 25,1 GB y contiene 12.461.175.348 parametros segun los metadatos del Hub.
 
-El modelo resuelve el problema de la generacion de acciones motoras finas en entornos simulados con realimentacion tactil, un area donde los modelos puramente visuales suelen fallar en tareas que requieren precision de contacto (ensamblaje, pinza, etc.). Con 12.461 millones de parametros totales y un checkpoint de 23,26 GiB en safetensors, esta pensado para investigacion y evaluacion en el benchmark DexJoCo, no para despliegue directo en robot real sin adaptacion.
+El modelo sigue una arquitectura dual-system regional denominada TouchWAM, que combina un DiT de video `Wan2.2-TI2V-5B` para la parte visual, un Action DiT de 1024 dimensiones y una arquitectura tactil de flujo de 6 capas, todo operando en un espacio unificado de accion y propiocepcion de 80 dimensiones. El contrato de accion emite chunks de 32 pasos en un espacio de accion bruto de 50 dimensiones, mapeado a los 80 slots unificados mediante normalizacion cuantil por paso.
 
-Es relevante ahora porque representa un paso hacia la unificacion de modalidades (video, tacto, accion) en un unico modelo generativo, una tendencia creciente en robotica de manipulacion. Su licencia Apache 2.0 facilita la reutilizacion en investigacion y desarrollo comercial con las debidas validaciones de seguridad.
+Su relevancia actual radica en que unifica modalidades (video, accion y tacto) en un unico modelo escalable para manipulacion diestra, un area donde los enfoques previos solian tratar vision, accion y tacto por separado. La licencia CC BY-NC 4.0 restringe el uso comercial sin permiso adicional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Dual-system regional TouchWAM (Wan2.2-TI2V-5B video DiT + Action DiT 1024-d + flujo tactil de 6 capas, espacio unificado 80-D) |
+| Arquitectura | TouchWAM dual-system regional: DiT de video Wan2.2-TI2V-5B + Action DiT (1024-d) + arquitectura tactil de flujo de 6 capas en espacio unificado de 80-d |
 | Parametros totales | 12.461.175.348 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (bundle touchwam-checkpoint-dir-v1) |
+| Licencia | cc-by-nc-4.0 |
+| Formato de pesos | safetensors (bundle `touchwam-checkpoint-dir-v1`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un sistema dual que combina un modelo de difusion de video (Wan2.2-TI2V-5B) como backbone visual, un Action DiT de 1024 dimensiones para la generacion de acciones y un modulo de flujo tactil de 6 capas. Todo opera en un espacio unificado de accion y propiocepcion de 80 dimensiones, donde las acciones brutas de 50 dimensiones se mapean mediante normalizacion cuantilica por pasos. El contrato de accion es de tipo end-effector relativo con horizonte de 32 pasos.
+TouchWAM DexJoCo VA emplea una arquitectura dual-system regional. Por un lado, un DiT de video basado en `Wan2.2-TI2V-5B` procesa las observaciones visuales; por otro, un Action DiT de 1024 dimensiones genera las acciones, apoyado por una arquitectura tactil de flujo de 6 capas. Todo el sistema opera en un espacio unificado de accion y propiocepcion de 80 dimensiones. El checkpoint es autocontenido: incluye los pesos del DiT de video, el VAE, el codificador de texto UMT5-XXL, el Action DiT, los bloques tactiles y los puentes entre componentes en un unico `model.safetensors` de 23,26 GiB.
 
-El entrenamiento parte del modelo fundacional TouchWAM-Pretrain y se ajusta sobre demostraciones de simulacion de la fase 2 de DexJoCo, cubriendo 11 tareas de manipulacion dexteromanual (ensamblaje bimanual, hanoi, microondas, fotografia, desbloqueo de iPad, clic de raton, plegado de gafas, martillo, recogida de cubo, pinza y riego de planta). La modalidad de entrenamiento es video_action, con observaciones visuales y trayectorias de accion de efector final relativo. No se dispone de informacion sobre el numero de tokens de entrenamiento ni sobre el uso de RLHF o DPO.
+El modelo parte del modelo fundacional `PHANES-AI/TouchWAM-Pretrain` y se ajusta sobre demostraciones de simulacion de DexJoCo Fase 2 que cubren 11 tareas de manipulacion diestra (`bimanual_assembly`, `bimanual_hanoi`, `bimanual_microwave_cook`, `bimanual_photograph`, `bimanual_unlock_ipad`, `click_mouse`, `fold_glasses`, `hammer_nail`, `pick_bucket`, `pinch_tongs` y `water_plant`), con observaciones visuales y trayectorias de accion de efector final relativo en la modalidad `video_action`. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de trayectorias de accion de efector final relativo con horizonte de 32 pasos en un espacio de 80 dimensiones.
-- Manipulacion dexteromanual bimanual en simulacion (11 tareas de DexJoCo).
-- Integracion de realimentacion tactil mediante un codificador tactil unificado congelado.
-- Procesamiento de observaciones visuales a resolucion 384x320.
-- Generacion condicionada por video (video_action) con backbone de difusion Wan2.2-TI2V-5B.
-- No se ha documentado soporte de tool calling, function calling ni razonamiento multi-paso en el sentido de agentes de lenguaje.
-- Capacidades multilingues: no disponibles (el modelo no procesa lenguaje natural como tarea principal, aunque incluye un tokenizador UMT5-XXL).
+- Prediccion de acciones de manipulacion diestra en simulacion: genera chunks de accion de efector final relativo con horizonte de 32 pasos en un espacio de accion bruto de 50 dimensiones mapeado a 80 slots unificados.
+- Procesamiento multimodal de observaciones visuales y tactiles: integra un codificador tactil congelado (encoder_target.safetensors) y un DiT de video para la parte visual.
+- Normalizacion cuantil por paso para acciones y estados (`eef` y `eef_state`) mediante `normalization_stats.json`.
+- Contrato de accion y estado explicito (`action_contract.json`) con metadatos de desnormalizacion para el serving.
+- Soporte de codificacion de texto mediante el tokenizador UMT5-XXL incluido en el bundle.
+- Capacidad de ejecucion multi-tarea sobre las 11 tareas de DexJoCo.
+- No se documentan capacidades de tool calling, function calling, agentes, razonamiento general ni generacion de texto libre en la informacion disponible.
 
 ## Casos de uso
 
-- Evaluacion en el benchmark DexJoCo: el modelo se carga con `load_from_checkpoint_dir` y se ejecuta sobre las 11 tareas de simulacion para medir tasas de exito en manipulacion dexteromanual, siendo este su proposito principal declarado.
-- Investigacion en world-action models: sirve como base para estudiar la fusion de modalidades video-tacto-accion en un unico modelo generativo, comparando con variantes del mismo checkpoint.
-- Desarrollo de politicas de manipulacion bimanual: las trayectorias de efector final generadas pueden usarse como referencia para entrenar politicas mas ligeras o para inicializar modelos de control.
-- Estudio de integracion tactil en robotica: el codificador tactil congelado y las estadisticas latentes permiten analizar como la informacion de contacto mejora tareas de precision como pinza o ensamblaje.
-- Prototipado en simulacion antes de transferencia a robot real: el modelo permite iterar sobre contratos de accion y normalizacion en un entorno simulado antes de validar en hardware.
-- Benchmarking de modelos de robotica: al estar disponible con licencia Apache 2.0, puede usarse como linea base en comparativas de modelos de accion visual para manipulacion.
+- Evaluacion en el benchmark DexJoCo: el modelo puede ejecutarse directamente sobre las 11 tareas de manipulacion diestra de DexJoCo Fase 2 para medir tasas de exito y comparar con otros metodos, ya que el checkpoint esta ajustado especificamente sobre esas tareas y ese entorno.
+- Investigacion en manipulacion visuomotora diestra: sirve como punto de partida para estudiar como la fusion de vision, tacto y accion en un espacio unificado afecta al rendimiento en tareas bimanuales como `bimanual_assembly` o `bimanual_hanoi`.
+- Transferencia a nuevos dominios de simulacion: al ser un modelo fundacional ajustado, puede emplearse como base para fine-tuning en otros entornos simulados con contrato de accion compatible, siempre que se adapten las estadisticas de normalizacion.
+- Estudio de representaciones tactiles: el codificador tactil congelado y las estadisticas latentes incluidas permiten analizar como el modelo integra senales tactiles en la prediccion de acciones.
+- Generacion de datos sinteticos de accion: las trayectorias de efector final generadas pueden usarse para aumentar datasets de manipulacion en simulacion antes de entrenar politicas.
+- Prototipado de pipelines de serving robotico: el bundle autocontenido y el contrato de accion explicito facilitan integrar el modelo en un stack de inferencia con `touchwam.serving.model_loader.load_from_checkpoint_dir` sobre GPU CUDA.
+- Referencia para el desarrollo de world-action models: el checkpoint y su configuracion sirven como ejemplo reproducible de una arquitectura dual-system con espacio de accion unificado.
 
 ## Benchmarks y rendimiento
 
@@ -52,31 +53,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint pesa 23,26 GiB en safetensors; en precision completa requiere al menos 24 GB de VRAM, y mas con overhead de activaciones y VAE.
-- GPU recomendadas: A100 (40/80 GB), H100, o GPUs consumer de gama alta con 24 GB o mas (RTX 4090, RTX 3090) para carga en precision reducida.
-- Cabe en GPU consumer: si, en RTX 4090/3090 con 24 GB, aunque con margen ajustado; se recomienda cuantizacion o carga parcial si el pipeline lo permite.
-- Opciones de despliegue: el modelo se carga mediante la libreria `touchwam` (`load_from_checkpoint_dir`); no se documenta soporte para vLLM, llama.cpp, Ollama o TGI, al no ser un modelo de lenguaje.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el `model.safetensors` pesa 23,26 GiB; en precision completa se requiere al menos ~24 GB de VRAM solo para los pesos, mas memoria para activaciones, VAE y buffers del DiT de video. No se dispone de cifras oficiales de VRAM total recomendada.
+- GPU recomendadas: no disponible en la informacion proporcionada; por tamano de pesos, serian necesarias GPUs de 24 GB o superiores (por ejemplo, A100, H100 o RTX 4090 en configuraciones con cuantizacion o descarga parcial).
+- Cabe en consumer GPU: previsiblemente en RTX 4090 (24 GB) solo con cuantizacion o tecnicas de offload; no confirmado en la informacion disponible.
+- Opciones de despliegue: el modelo se carga mediante la libreria `touchwam` con `load_from_checkpoint_dir(..., device="cuda")`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han proporcionado datos de modelos comparables de la misma categoria (world-action models con integracion tactil) en la informacion disponible.
+No se dispone de datos de modelos comparables en la informacion proporcionada. Los unicos modelos relacionados citados son el modelo base `PHANES-AI/TouchWAM-Pretrain` (del que este checkpoint es un fine-tuning) y los componentes upstream `Wan2.2-TI2V-5B` y `UMT5-XXL`, pero no se ofrecen metricas comparativas.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| TouchWAM-DexJoCo-VA | 12.461.175.348 | no disponible | no disponible | cc-by-nc-4.0 | Hugging Face |
+| TouchWAM-Pretrain | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Entrenado especificamente para el entorno de simulacion DexJoCo, con resolucion de camara 384x320 y contrato de accion de efector final relativo definido en `action_contract.json` y `normalization_stats.json`.
-- No apto para despliegue zero-shot en robot real sin adaptacion y validacion de seguridad.
-- Sesgos conocidos: no documentados, pero al entrenarse solo en 11 tareas simuladas, su generalizacion a otras tareas o entornos es limitada.
-- Riesgo de alucinacion: no aplica en el sentido de lenguaje, pero puede generar trayectorias no validas fuera de la distribucion de entrenamiento.
-- Limitaciones de contexto o idioma: no se documentan; el modelo no es un modelo de lenguaje.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el uso en robot real requiere validacion de seguridad independiente.
-- Caveat importante para produccion: el checkpoint es autocontenido para inferencia (no requiere descargar Wan2.2-TI2V-5B por separado), pero depende de la libreria `touchwam` y del contrato de accion exacto.
+- Entrenado especificamente para el entorno de simulacion DexJoCo, con resolucion de camara `384x320` y el contrato de accion de efector final relativo definido en `action_contract.json` y `normalization_stats.json`.
+- No esta pensado para despliegue zero-shot en robots reales sin adaptacion y validacion de seguridad.
+- Licencia CC BY-NC 4.0: el uso comercial requiere permiso separado de los titulares de derechos. Los componentes de terceros (Wan2.2-TI2V-5B y UMT5-XXL) conservan sus licencias originales.
+- Riesgo de alucinacion y sesgos: no se documentan en la informacion disponible; al ser un modelo de accion, el riesgo relevante es la generacion de trayectorias inseguras o fuera de distribucion en entornos no vistos.
+- Limitaciones de contexto e idioma: no disponibles.
+- El checkpoint depende de la libreria `touchwam` para la carga; no se documenta compatibilidad con otros runtimes.
+- Caveat de produccion: la normalizacion cuantil por paso y el contrato de accion deben respetarse exactamente para evitar degradacion del rendimiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/PHANES-AI/TouchWAM-DexJoCo-VA
-- Coleccion de modelos TouchWAM: https://huggingface.co/collections/PHANES-AI/touchwam-models-6b14d2541caa2fabe363554b
-- Coleccion de datasets TouchWAM: https://huggingface.co/collections/PHANES-AI/touchwam-datasets-6b14d259033bd05fdde3c6ca
+- Modelo en Hugging Face: https://huggingface.co/PHANES-AI/TouchWAM-DexJoCo-VA
+- Modelo base: https://huggingface.co/PHANES-AI/TouchWAM-Pretrain
+- Coleccion TouchWAM Models: https://huggingface.co/collections/PHANES-AI/touchwam-models-6b14d2541caa2fabe363554b
+- Coleccion TouchWAM Datasets: https://huggingface.co/collections/PHANES-AI/touchwam-datasets-6b14d259033bd05fdde3c6ca
 - Codigo: https://github.com/PhanesAI/TouchWAM
 - Pagina del proyecto: https://touchwam.phanes-ai.com/
 - Paper: https://arxiv.org/abs/2612.09653
+- Licencia: https://huggingface.co/PHANES-AI/TouchWAM-DexJoCo-VA/blob/main/LICENSE
+- Licencias de terceros: https://huggingface.co/PHANES-AI/TouchWAM-DexJoCo-VA/blob/main/THIRD_PARTY_LICENSE.txt
+- Componente upstream Wan2.2-TI2V-5B: https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B
+- Componente upstream UMT5-XXL: https://huggingface.co/google/umt5-xxl

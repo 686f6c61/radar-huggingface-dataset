@@ -2,85 +2,84 @@
 
 ## Resumen
 
-`Allen8191/Qwen3.5-selfinmpoved-26-12-15` es un modelo de lenguaje publicado en Hugging Face por el usuario Allen8191 el 16 de diciembre de 2026. El nombre sugiere una variante derivada de la familia Qwen 3.5, aparentemente con algún tipo de ajuste o modificación propia (el sufijo "selfinmpoved" parece un error tipográfico de "self-improved"), pero la model card no aporta información sobre el proceso de entrenamiento, los datos utilizados ni la naturaleza exacta de la modificación respecto al modelo base.
+Qwen3.5-selfinmpoved-26-12-15 es un ajuste fino (fine-tune) del modelo base Qwen/Qwen3.5-0.8B, publicado por el usuario Allen8191 en Hugging Face. Se trata de un modelo conversacional de aproximadamente 752 millones de parametros, orientado a uso offline y etiquetado por su autor como "self-improved". El modelo se distribuye bajo licencia Apache 2.0 y en formatos safetensors y GGUF.
 
-Los metadatos del Hub indican 752.393.024 parámetros en los pesos (aproximadamente 750 millones, lo que lo sitúa en la categoría de modelos pequeños tipo 0,5B-1B) y un tamaño de repositorio de 3,8 GB, coherente con pesos en precisión completa o media junto con cuantizaciones GGUF. El repositorio no registra descargas ni "likes", y la licencia figura como "unknown", lo que limita seriamente su uso en producción.
+El modelo parte de la familia Qwen3.5 de Alibaba, en su variante mas pequena (0.8B), lo que lo situa en la categoria de modelos ligeros aptos para ejecucion local en hardware de consumo. Su relevancia radica en ofrecer una alternativa conversacional de bajo coste computacional, con cuantizacion GGUF disponible para despliegue en entornos sin GPU dedicada.
 
-Su relevancia actual es muy limitada: se trata de un modelo sin documentación técnica, sin benchmarks publicados y sin licencia clara. Resulta útil únicamente como objeto de estudio o experimentación personal, no como componente fiable de un sistema en producción.
+La informacion publicada sobre este modelo es muy limitada: la model card apenas contiene metadatos y no detalla el proceso de ajuste, los datos de entrenamiento ni resultados de evaluacion. Cualquier valoracion de su rendimiento debe hacerse con cautela.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (el nombre sugiere familia Qwen 3.5, sin confirmar) |
-| Parametros totales | 752.393.024 (según metadatos del Hub) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF (según tags del repositorio); safetensors en precisión original no especificada |
-| Idiomas soportados | No disponibles |
-| Licencia | Unknown |
+| Arquitectura | no disponible (derivada de Qwen3.5-0.8B) |
+| Parametros totales | 752.393.024 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF (variantes no especificadas) |
+| Idiomas soportados | ingles (segun metadatos de la model card) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura en la model card ni en los metadatos del repositorio. El identificador del modelo incluye "Qwen3.5", lo que sugiere que podría tratarse de un fine-tuning o una modificación de un modelo de la familia Qwen 3.5, pero no hay confirmación oficial ni detalles sobre el modelo base exacto, el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo en la documentacion proporcionada. El modelo deriva de Qwen/Qwen3.5-0.8B, por lo que hereda la arquitectura de la familia Qwen3.5, pero la model card no especifica si se trata de un transformer denso, un modelo hibrido ni detalles sobre atencion o capas.
 
-Tampoco se documenta ninguna innovación técnica destacable (decodificación especulativa, atención lineal, mezcla de expertos, etc.). El sufijo "selfinmpoved" del nombre podría indicar un proceso de auto-mejora o auto-destilación, pero es una especulación basada únicamente en el nombre del repositorio y no en información verificable.
+Tampoco se documenta el proceso de ajuste: no se indica el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas como RLHF, DPO o SFT. La etiqueta "self-improved" sugiere un proceso de auto-mejora, pero no se aporta ninguna descripcion tecnica que lo respalde. El autor indica que el modelo esta orientado a conversacion y uso offline.
 
 ## Capacidades
 
-- Generación de texto conversacional: el tag "conversational" del Hub indica que está orientado a diálogo, aunque no se detallan capacidades concretas.
-- Compatibilidad con endpoints: el tag "endpoints_compatible" sugiere que puede servirse mediante la infraestructura de inferencia de Hugging Face.
-- Razonamiento, código, matemáticas, visión, audio: no disponible.
-- Soporte de tool calling / function calling: no disponible.
+- Generacion de texto conversacional en ingles, segun los metadatos del modelo.
+- Orientado a dialogos multi-turno (etiqueta "conversational").
+- Disenado para ejecucion offline, con pesos en formato GGUF para inferencia local.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles (no se listan idiomas).
-- Modo "thinking" u otras capacidades especiales: no disponible.
+- Capacidades multilingues: solo se declara ingles.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Experimentación con fine-tunings de la familia Qwen: el modelo puede emplearse como punto de partida para probar técnicas de ajuste sobre modelos pequeños de ~750M de parámetros, siempre que se asuma la ausencia de licencia clara.
-- Pruebas de cuantización GGUF en local: al incluir pesos GGUF, es posible evaluar el comportamiento de distintas cuantizaciones en hardware de consumo y medir la degradación de calidad, aunque sin benchmarks de referencia la comparación es limitada.
-- Evaluación de modelos derivados no oficiales: sirve como caso de estudio de cómo se distribuyen modelos sin documentación ni licencia en el Hub, y de los riesgos asociados.
-- Prototipado conversacional de bajo coste: por su tamaño (~750M parámetros), puede ejecutarse en CPU o GPU modesta para experimentos de chatbot, asumiendo que la calidad no está verificada.
-- Integración en pipelines de Hugging Face Endpoints: el tag "endpoints_compatible" permite desplegarlo como endpoint gestionado para pruebas internas de integración.
-- Investigación sobre reproducibilidad: útil para analizar la trazabilidad de modelos publicados sin model card ni datos de entrenamiento, como parte de estudios sobre gobernanza de modelos open source.
+- Asistente conversacional local: el modelo puede ejecutarse en un portatil o equipo sin GPU dedicada gracias a sus pesos GGUF y su tamano reducido (752M de parametros), gestionando conversaciones basicas en ingles sin conexion a internet.
+- Prototipado rapido de chatbots: al ser un modelo de 0.8B con licencia Apache 2.0, permite iterar sobre integraciones conversacionales en entornos de desarrollo con recursos limitados.
+- Educacion y experimentacion: util como base para estudiar tecnicas de fine-tuning y cuantizacion en modelos pequenos, dado que el autor lo publica como derivado "self-improved" de un modelo base abierto.
+- Despliegue en dispositivos perifericos: su tamano permite integrarlo en aplicaciones de escritorio o embebidas que requieran generacion de texto sin depender de APIs externas.
+- Generacion de respuestas en entornos air-gapped: al soportar modo offline, puede emplearse en sistemas aislados donde no se permite el acceso a servicios en la nube.
+- Evaluacion comparativa de fine-tunes: sirve como punto de referencia para comparar el efecto de ajustes sobre el modelo base Qwen3.5-0.8B en tareas conversacionales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con ~750M parámetros, en FP16 se requieren aproximadamente 1,5 GB de VRAM para los pesos, más overhead de contexto (KV cache) que depende de la longitud de contexto (no disponible). En cuantización GGUF de 4 bits, el peso ronda los 400-500 MB.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente para FP16; para cuantizaciones GGUF de 4 bits basta con 2 GB. Una RTX 3060, RTX 4060 o incluso una GTX 1650 de 4 GB serían adecuadas.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU moderna de consumo, y también en CPU con llama.cpp u Ollama.
-- Opciones de despliegue: llama.cpp, Ollama (a partir del GGUF), Hugging Face Endpoints (por el tag "endpoints_compatible"), y potencialmente vLLM o TGI si los safetensors son compatibles con arquitecturas estándar (no confirmado).
-- Latencia y throughput estimados: no disponibles. Para un modelo de ~750M parámetros en una GPU de consumo, cabría esperar decenas de tokens por segundo, pero no hay datos publicados que lo confirmen.
+- VRAM estimada para inferencia: aproximadamente 1,5-2 GB en precision fp16 (752M de parametros); alrededor de 0,5-1 GB con cuantizacion GGUF de 4 bits.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el modelo cabe en GPUs integradas y en CPU.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer (RTX 3060, RTX 4090, incluso GPUs integradas) y en CPU.
+- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF; el tag "endpoints_compatible" sugiere compatibilidad con endpoints de inferencia estandar. vLLM y TGI no estan confirmados en la informacion disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Benchmarks |
-|---|---|---|---|---|---|
-| Allen8191/Qwen3.5-selfinmpoved-26-12-15 | ~752M | No disponible | Unknown | Hugging Face (0 descargas) | No disponibles |
-| Qwen2.5-0.5B (referencia de familia similar) | ~494M | 32K (según documentación oficial de Qwen) | Apache 2.0 | Hugging Face, ampliamente usado | Publicados por el autor original |
-| Qwen2.5-1.5B | ~1,54B | 32K | Apache 2.0 | Hugging Face | Publicados |
-| SmolLM2-1.7B | ~1,7B | 8K | Apache 2.0 | Hugging Face | Publicados |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen3.5-selfinmpoved-26-12-15 | 752M | no disponible | Apache 2.0 | Hugging Face (171 descargas) |
+| Qwen/Qwen3.5-0.8B (modelo base) | ~0.8B | no disponible | Apache 2.0 | Hugging Face |
+| Llama 3.2 1B | ~1.2B | 128K (segun documentacion publica de Meta) | Llama 3.2 Community License | Hugging Face |
+| Gemma 2 2B | ~2.6B | 8K (segun documentacion publica de Google) | Gemma Terms of Use | Hugging Face |
 
-La comparación es aproximada: el modelo analizado no documenta su arquitectura ni su contexto, por lo que los datos de los modelos de referencia provienen de sus respectivas documentaciones oficiales y no de una evaluación directa contra este modelo.
+La comparativa se limita a datos publicos de los modelos alternativos; no hay resultados de benchmarks del modelo evaluado que permitan comparar rendimiento.
 
 ## Limitaciones y advertencias
 
-- Licencia "unknown": no hay autorización explícita para uso comercial ni para redistribución; en producción esto es un bloqueo legal.
-- Ausencia total de model card: no se documentan datos de entrenamiento, arquitectura, idiomas ni proceso de alineación, lo que impide evaluar riesgos de sesgo o toxicidad.
-- Riesgo de alucinación: sin benchmarks ni evaluación, no hay forma de medir la fiabilidad de las respuestas.
-- Procedencia incierta: el nombre sugiere una modificación de Qwen 3.5, pero no se confirma el modelo base ni el método de ajuste; podría tratarse de un experimento personal sin validación.
-- Sin idiomas declarados: no se puede asumir soporte multilingüe ni calidad en castellano.
-- Sin descargas ni "likes": no hay evidencia de uso comunitario ni de validación por terceros.
-- Posible error tipográfico en el nombre ("selfinmpoved"): indica falta de revisión del repositorio, lo que refuerza la cautela sobre su calidad.
-- No apto para producción sin una evaluación exhaustiva previa y sin aclaración de la licencia.
+- Informacion muy escasa: la model card no documenta datos de entrenamiento, evaluacion ni proceso de ajuste, lo que dificulta validar su calidad.
+- Riesgo de alucinacion: al ser un modelo de 0.8B sin evaluacion publicada, la probabilidad de generar contenido incorrecto es elevada.
+- Idioma: solo se declara soporte de ingles; no hay evidencia de capacidades en castellano.
+- Contexto: se desconoce la longitud de contexto soportada.
+- Licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-0.8B debe verificarse por si impone condiciones adicionales.
+- Etiqueta "self-improved": no hay documentacion tecnica que respalde el proceso de auto-mejora; debe tratarse como una afirmacion no verificada.
+- Uso en produccion: no se recomienda sin evaluacion previa en el caso de uso concreto, dado el escaso soporte documental y la ausencia de benchmarks.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Allen8191/Qwen3.5-selfinmpoved-26-12-15
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B

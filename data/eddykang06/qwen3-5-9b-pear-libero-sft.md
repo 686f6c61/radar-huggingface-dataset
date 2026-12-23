@@ -2,99 +2,104 @@
 
 ## Resumen
 
-Qwen3.5-9b-pear-libero-sft es un ajuste fino supervisado (SFT) del modelo Qwen/Qwen3.5-9B, desarrollado por el usuario eddykang06, orientado a robótica y, más concretamente, a la manipulación robótica en el benchmark LIBERO. El modelo parte del Qwen3.5-9B base y se entrena sobre episodios exitosos generados por un profesor de mayor tamaño, Qwen3.8-27B-PEAR-LIBERO_only, mediante destilación de trayectorias (rollouts) recogidas en el dataset eddykang06/qwen3.8-27b-pear-libero-rollouts. Su propósito es servir como punto de partida para destilación on-policy en el proyecto robot-distillation.
+`eddykang06/qwen3.5-9b-pear-libero-sft` es un ajuste fino supervisado (SFT) del modelo multimodal Qwen3.5-9B, desarrollado por Eddy Kang (y colaboradores en el proyecto *On-Policy Distillation for Robot-Use Agents*, Harvard University). El modelo está especializado en robótica: actúa como agente "robot-use" en el entorno de simulación LIBERO, ejecutando tareas de manipulación a partir de observaciones de imagen y texto.
 
-El modelo tiene 9.409.813.744 parámetros, se distribuye en safetensors con pesos en fp32 (37,6 GB) y una ventana de contexto no especificada en la información disponible. La relevancia actual reside en que traslada capacidades de razonamiento y planificación de acciones desde un profesor de 27B a un alumno de 9B en tareas de manipulación robótica, un patrón habitual para reducir coste de inferencia en entornos de control.
-
-La evaluación se realiza con el protocolo LIBERO de PEAR sobre 400 episodios (cada quinto estado inicial de las 40 tareas), obteniendo un 53,5% de éxito global, con variación notable entre suites (72,0% en libero_spatial frente a 25,0% en libero_10). La licencia y los idiomas soportados no están disponibles en la información proporcionada.
+El ajuste se realizó sobre 819 episodios exitosos generados por el agente profesor PEAR de 27B (`mit-han-lab/Qwen3.8-27B-PEAR-LIBERO_only`), con un presupuesto de razonamiento `xhigh`. La arquitectura subyacente es la de Qwen3.5-9B (transformer multimodal image-text-to-text) con 9.409.813.744 parámetros, y se distribuye en formato `safetensors` en fp32 (37,6 GB). Su relevancia radica en que sirve como punto de partida para la destilación on-policy (OPD) y demuestra que un modelo de 9B puede retener una fracción sustancial del rendimiento de un profesor de 27B en tareas robóticas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen3.5-9B); detalles internos no disponibles |
-| Parametros totales | 9.409.813.744 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (la evaluacion usa prompt de 4.096 tokens y respuesta de hasta 256k tokens) |
+| Arquitectura | Transformer multimodal (image-text-to-text), base Qwen3.5-9B |
+| Parametros totales | 9.409.813.744 (9,4B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (presupuesto de prompt de 4.096 tokens y respuesta de 256k tokens en evaluación) |
 | Tipos de cuantizacion | no disponible (pesos publicados en fp32) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (model.safetensors, fp32, 37,6 GB), mas config, tokenizer y chat template del profesor |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (fp32, 37,6 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino del transformer Qwen3.5-9B, sin cambios arquitectónicos documentados por el autor. El entrenamiento consiste en SFT sobre 819 episodios exitosos del profesor Qwen3.8-27B-PEAR-LIBERO_only, con hasta 25 episodios por tarea (semilla 0) y cobertura de 37 de las 40 tareas de LIBERO. El profesor no logró éxito en 50 intentos en libero_goal 0, libero_10 3 y libero_10 9, y seis tareas cuentan con menos de 25 episodios. La pérdida se calcula sobre todos los tokens generados (razonamiento y acciones), en el mismo contexto multirronda que se emplea en inferencia.
+El modelo parte de `Qwen/Qwen3.5-9B` (revisión `c202236`) y conserva su arquitectura transformer multimodal, con capacidad de procesar entradas de imagen y texto. El ajuste SFT se realizó sobre 819 episodios exitosos del profesor PEAR de 27B, extraídos del dataset `eddykang06/qwen3.8-27b-pear-libero-rollouts`, con hasta 25 episodios por tarea y cubriendo 37 de las 40 tareas de LIBERO que el profesor resolvió al menos una vez.
 
-El entrenamiento se ejecutó durante 3 épocas, con batch de 32, optimizador AdamW, learning rate 1e-5 y scheduler coseno con 5% de warmup. El modelo se presenta como el punto de partida de la destilación on-policy del repositorio robot-distillation, lo que sugiere que el flujo previsto combina esta fase SFT con una fase posterior de refinamiento sobre rollouts del propio alumno.
+La receta de entrenamiento aplica pérdida sobre cada token generado por el profesor (tanto razonamiento como acciones), en el mismo contexto multi-ronda que en inferencia, con AdamW, learning rate 1e-5, schedule coseno con 5% de warmup, batch de 32 y 3 épocas. El formato de prompt utiliza la plantilla de chat del profesor, que fija el esfuerzo de razonamiento en el system prompt (`reasoning_effort=xhigh`). La evaluación emplea una plantilla de chat con etiquetas think para el razonamiento.
 
 ## Capacidades
 
-- Generación de razonamiento y acciones para control robótico en tareas de manipulación del benchmark LIBERO.
-- Producción de trayectorias de acciones en un contexto multirronda, con razonamiento intermedio antes de cada acción.
-- Aprendizaje por imitación de un profesor de mayor tamaño (destilación de trayectorias exitosas).
-- Cobertura de tareas de las suites libero_spatial, libero_object, libero_goal y libero_10.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multietapa: parcial, limitado al bucle de razonamiento-acción del entorno LIBERO.
-- Capacidades multilingües: no disponibles.
-- Capacidades especiales (visión, audio, thinking mode): no disponibles; la información solo documenta el modo de esfuerzo xhigh del profesor.
+- Generación de texto y razonamiento multimodal (entrada de imagen y texto).
+- Actuación como agente robótico en el entorno LIBERO: genera acciones a partir de observaciones visuales y del estado de la tarea.
+- Razonamiento multi-paso con esfuerzo configurable (`reasoning_effort=xhigh` en entrenamiento y evaluación).
+- Soporte de conversación multi-ronda en el bucle de agente de PEAR.
+- Capacidad de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible.
+- Modo de razonamiento con etiquetas think (heredado del modelo base y del profesor).
 
 ## Casos de uso
 
-- Punto de partida para destilación on-policy: el checkpoint se usa como alumno inicial en robot-distillation, generando rollouts propios que luego se filtran por éxito y se reutilizan para refinar el modelo.
-- Manipulación robótica en simulación LIBERO: el modelo genera secuencias de acciones para tareas de las suites spatial, object, goal y 10, adecuado por su entrenamiento específico sobre 37 de las 40 tareas.
-- Investigación en imitación de profesores grandes: permite estudiar cuánto del rendimiento de un profesor de 27B se transfiere a un alumno de 9B con 819 episodios, útil para analizar curvas de escalado en robótica.
-- Evaluación comparativa de protocolos: sirve como referencia para medir el efecto de variantes de prompt, temperatura o presupuesto de tokens en el protocolo PEAR de LIBERO.
-- Generación de datos sintéticos de razonamiento-acción: los rollouts del modelo pueden emplearse como datos adicionales para entrenar políticas más pequeñas o para análisis de errores por suite.
-- Reproducción de experimentos de destilación: al publicarse pesos, tokenizer y plantilla de chat del profesor, facilita replicar el pipeline SFT y comparar con la fase on-policy.
+- Evaluación de agentes robóticos en simulación: el modelo se integra en el bucle de agente de PEAR para ejecutar tareas de manipulación en LIBERO, con una tasa de éxito global del 53,50% en 400 episodios, lo que lo hace adecuado para validar políticas robóticas antes de transferirlas a hardware real.
+- Destilación on-policy como punto de partida: este SFT es la inicialización del modelo `qwen3.5-9b-pear-libero-opd`, por lo que sirve como base para experimentos de destilación con corrección on-policy que elevan la tasa de éxito hasta el 58,75% (o 61,50% con tope de razonamiento).
+- Investigación en destilación de profesores grandes a estudiantes pequeños: permite estudiar la transferencia de capacidades de un profesor de 27B a un estudiante de 9B en tareas de razonamiento visual y control robótico.
+- Benchmarking de robustez en robótica: la evaluación en LIBERO-Pro (cuatro perturbaciones, 480 episodios) permite medir la degradación del modelo ante variaciones del entorno (44,79% de éxito).
+- Generación de datos de entrenamiento para políticas robóticas: el modelo puede generar rollouts etiquetados en LIBERO que alimenten datasets posteriores de SFT o RL.
+- Análisis de coste/rendimiento en despliegue robótico: con un tiempo medio de 10,9 minutos por episodio en una máquina H200, el modelo permite comparar el compromiso entre tamaño (9B frente a 27B) y tasa de éxito para decidir la arquitectura de un agente en producción.
 
 ## Benchmarks y rendimiento
 
-Evaluación con el protocolo LIBERO de PEAR: un rollout por episodio, temperatura 1.0, top-p 0.95, esfuerzo xhigh, prompt de 4.096 tokens y presupuesto de respuesta de 256k tokens, sobre cada quinto estado inicial (ensayos 0, 5, ..., 45) de las 40 tareas, totalizando 400 episodios.
+Tasa de éxito (%) en LIBERO por suite y global, en LIBERO-Pro global, y tiempo medio por episodio (medido sobre 80 episodios de LIBERO en una máquina H200).
 
-| Suite | Exitos | Tasa |
-|---|---|---|
-| libero_spatial | 72/100 | 72,0% |
-| libero_object | 76/100 | 76,0% |
-| libero_goal | 41/100 | 41,0% |
-| libero_10 | 25/100 | 25,0% |
-| Total | 214/400 | 53,5% (error estándar 2,5%) |
+| Modelo | Spatial | Object | Goal | LIBERO-10 | LIBERO | LIBERO-Pro | Tiempo (min) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Teacher 27B, xhigh effort | 86 | 96 | 59 | 51 | 73,00 | 61,67 | 10,6 |
+| **9B SFT** (este modelo) | **72** | **76** | **41** | **25** | **53,50** | **44,79** | **10,9** |
+| 9B compressed SFT | 70 | 82 | 44 | 33 | 57,25 | – | 12,2 |
+| 9B SFT + OPD | 79 | 87 | 46 | 23 | 58,75 | 48,54 | 12,6 |
+| 9B SFT + OPD, thinking cap | 81 | 89 | 50 | 26 | 61,50 | – | 9,9 |
 
-La media de las suites es también del 53,5%. No se han publicado resultados de benchmarks en la información disponible para comparaciones con otros modelos.
+Protocolo de evaluación: 400 episodios de LIBERO (cada quinto estado inicial de las 40 tareas) y 480 episodios de LIBERO-Pro (cuatro perturbaciones), una rollout por episodio con temperatura 1,0 y top-p 0,95, esfuerzo de razonamiento `xhigh`, presupuesto de prompt de 4.096 tokens y de respuesta de 256k tokens; el éxito lo determina el simulador.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 37,6 GB solo para pesos, más overhead de activaciones y caché KV; se recomienda al menos 48-80 GB.
-- GPU recomendadas: A100 80 GB, H100 80 GB o configuraciones multi-GPU para fp32. Una RTX 4090 (24 GB) no puede alojar los pesos en fp32 sin cuantización o descarga a CPU.
-- Cabe en GPU de consumo solo si se cuantiza a 8 o 4 bits (no se publican versiones GGUF ni cuantizadas en la información disponible); en ese caso, 9,4B parámetros en 4 bits ocuparían del orden de 5-6 GB, más caché KV.
-- Opciones de despliegue: no documentadas por el autor; al ser un transformer estándar en safetensors, es compatible con vLLM, TGI o llama.cpp previa conversión, aunque el bucle de control LIBERO requiere un entorno de simulación específico.
-- Latencia y throughput estimados: no disponibles; la evaluación usa un presupuesto de respuesta de 256k tokens y esfuerzo xhigh, lo que implica generaciones largas y costosas.
+- VRAM estimada para inferencia: los pesos en fp32 ocupan 37,6 GB, por lo que se requiere al menos ~40 GB de VRAM para cargar el modelo sin cuantizar. Con cuantización a fp16/bf16 (no publicada en el repo, pero factible a partir de los pesos) se reduciría a ~19 GB; con cuantizaciones de 8 bits o 4 bits, a ~10 GB o ~5 GB respectivamente (estimaciones, no verificadas en la información disponible).
+- GPU recomendadas: la evaluación oficial se realizó en una máquina H200; para fp32 se recomienda H100/H200/A100 de 80 GB. En consumer GPU, una RTX 4090 (24 GB) solo sería viable con cuantización a 8 bits o inferior.
+- Cabe en consumer GPU: sí, únicamente con cuantización (RTX 4090, RTX 3090 o similares de 24 GB con 8 bits; GPUs de 16 GB con 4 bits).
+- Opciones de despliegue: el modelo se ejecuta a través del bucle de agente de PEAR (`github.com/mit-han-lab/pear`) y del repositorio de evaluación (`github.com/ericjkge/robot-distillation`). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: tiempo medio de 10,9 minutos por episodio en LIBERO sobre una máquina H200 (80 episodios), con esfuerzo de razonamiento `xhigh` y presupuesto de respuesta de 256k tokens. No se proporcionan cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento LIBERO | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| qwen3.5-9b-pear-libero-sft | 9,41B | no disponible | 53,5% (400 episodios, protocolo PEAR) | no disponible | Hugging Face, safetensors fp32 |
-| Qwen3.8-27B-PEAR-LIBERO_only (profesor) | 27B (aproximado por el nombre) | no disponible | no disponible en la información | no disponible | Hugging Face (mit-han-lab) |
-| Qwen/Qwen3.5-9B (base) | 9,41B (según el checkpoint) | no disponible | no disponible | no disponible | Hugging Face |
+| Modelo | Parametros | Contexto | LIBERO (%) | LIBERO-Pro (%) | Licencia | Disponibilidad |
+|---|---|---:|---:|---:|---|---|
+| Teacher 27B (PEAR-LIBERO) | 27B | no disponible | 73,00 | 61,67 | no disponible | Hugging Face (`mit-han-lab/Qwen3.8-27B-PEAR-LIBERO_only`) |
+| **9B SFT** (este modelo) | 9,4B | no disponible | 53,50 | 44,79 | Apache 2.0 | Hugging Face |
+| 9B compressed SFT | 9,4B | no disponible | 57,25 | – | no disponible | Hugging Face (colección robot-distillation) |
+| 9B SFT + OPD | 9,4B | no disponible | 58,75 | 48,54 | no disponible | Hugging Face |
+| 9B SFT + OPD, thinking cap | 9,4B | no disponible | 61,50 | – | no disponible | Hugging Face |
 
-No se dispone de datos de rendimiento del profesor ni del base en el mismo protocolo, por lo que la comparación cuantitativa no es posible con la información proporcionada.
+La comparativa se limita a las variantes del mismo proyecto; no se dispone de datos de otros modelos robóticos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El profesor falló en las 50 pruebas de libero_goal 0, libero_10 3 y libero_10 9; esas tareas no aportan datos de entrenamiento y el alumno probablemente rinda peor en ellas.
-- Seis tareas tienen menos de 25 episodios, lo que puede provocar un ajuste desigual entre tareas.
-- El rendimiento es marcadamente inferior en libero_10 (25,0%) y libero_goal (41,0%) frente a spatial (72,0%) y object (76,0%); no es adecuado como política general sin evaluación adicional.
-- Sesgos conocidos: no disponibles; al derivar de Qwen3.5-9B, puede heredar sesgos del modelo base y del corpus de entrenamiento del profesor.
-- Riesgo de alucinación: no evaluado; en robótica se manifiesta como acciones plausibles pero incorrectas, y el protocolo solo mide éxito en simulador.
-- Limitaciones de contexto e idioma: no disponibles; el prompt de evaluación es de 4.096 tokens y la respuesta puede extenderse hasta 256k tokens, con un coste computacional elevado.
-- Restricciones de licencia para uso comercial: no disponibles; la licencia no figura en la información, por lo que debe verificarse antes de cualquier uso en producción.
-- Pesos en fp32 de 37,6 GB: el despliegue en producción exige cuantización o hardware de gama alta, y no se publican versiones cuantizadas.
-- El modelo está entrenado exclusivamente para el benchmark LIBERO; no debe asumirse transferencia directa a robots físicos ni a otras tareas de manipulación sin validación.
+- El modelo está especializado en el entorno LIBERO y su bucle de agente PEAR; fuera de ese dominio su comportamiento no está caracterizado.
+- Tasa de éxito notablemente inferior a la del profesor de 27B (53,50% frente a 73,00% en LIBERO; 44,79% frente a 61,67% en LIBERO-Pro), especialmente en LIBERO-10 (25% frente a 51%).
+- Riesgo de alucinación en el razonamiento generado: no se documentan mecanismos de verificación de las cadenas de razonamiento.
+- La evaluación se realizó con una única rollout por episodio y temperatura 1,0, lo que introduce variabilidad estocástica en las métricas.
+- Los pesos se publican en fp32 (37,6 GB), lo que dificulta el despliegue en hardware de consumo sin cuantización adicional no oficial.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-9B y el profesor PEAR pueden tener condiciones adicionales no detalladas en la información disponible.
+- El formato de prompt debe respetar la plantilla de chat del profesor con `reasoning_effort=xhigh`; usarlo con otra configuración puede degradar el rendimiento.
+- No se documentan idiomas soportados ni sesgos conocidos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/eddykang06/qwen3.5-9b-pear-libero-sft
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Profesor: https://huggingface.co/mit-han-lab/Qwen3.8-27B-PEAR-LIBERO_only
+- Profesor PEAR: https://huggingface.co/mit-han-lab/Qwen3.8-27B-PEAR-LIBERO_only
+- Variante OPD: https://huggingface.co/eddykang06/qwen3.5-9b-pear-libero-opd
 - Dataset de rollouts: https://huggingface.co/datasets/eddykang06/qwen3.8-27b-pear-libero-rollouts
-- Repositorio robot-distillation: https://github.com/ericjkge/robot-distillation
+- Colección del proyecto: https://huggingface.co/collections/eddykang06/robot-distillation-6b072adc11798b1c0c17c36c
+- Paper: https://eddykang.com/images/robot-distillation.pdf
+- Página del proyecto: https://eddykang.com/robot-distillation/
+- Código: https://github.com/ericjkge/robot-distillation
+- Repositorio PEAR: https://github.com/mit-han-lab/pear
+- Dataset de precisión: https://huggingface.co/datasets/eddykang06/robot-distillation-accuracy
+- Dataset de velocidad: https://huggingface.co/datasets/eddykang06/robot-distillation-speed

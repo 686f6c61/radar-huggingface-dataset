@@ -2,106 +2,119 @@
 
 ## Resumen
 
-Tamarillo/factcheck-gate-guard-base es un clasificador binario de texto basado en ModernBERT, desarrollado por Tamarillo, que decide si un prompt requiere verificacion factual ("FACT_CHECK_NEEDED") o si puede responderse sin recuperacion externa ("NO_FACT_CHECK_NEEDED"). Su proposito es actuar como puerta de enrutamiento (gate) en pipelines de LLM y agentes: evita lanzar costosos pasos de retrieval o verificacion en prompts de matematicas, codigo o creatividad, manteniendo una alta tasa de deteccion en consultas factuales.
+Tamarillo/factcheck-gate-guard-base es un clasificador binario de texto basado en ModernBERT (jhu-clsp/mmBERT-base, 307,5 M de parametros) que decide si una consulta dirigida a un LLM requiere verificacion factual o puede responderse sin recuperacion ni comprobacion externa. El autor, Tamarillo, lo presenta como una puerta de enrutamiento ("fact-check gate") de una sola linea, con etiquetas `NO_FACT_CHECK_NEEDED` y `FACT_CHECK_NEEDED`, pensada para sustituir directamente a `vllm-sr/mmbert32k-factcheck-classifier-merged` y `vllm-sr/halugate-sentinel` sin `trust_remote_code`.
 
-El modelo deriva de jhu-clsp/mmBERT-base, cuenta con 307,5 millones de parametros y una ventana de contexto de 2.048 tokens. Soporta 14 idiomas (ingles, espanol, frances, aleman, portugues, italiano, japones, chino, ruso, coreano, arabe, polaco, neerlandes y turco) y se distribuye bajo licencia Apache-2.0, con pesos en safetensors y ONNX (FP32 y FP16), sin requerir `trust_remote_code`.
-
-Su relevancia actual radica en que funciona como sustituto directo en una linea de clasificadores previos como `vllm-sr/mmbert32k-factcheck-classifier-merged` y `vllm-sr/halugate-sentinel`, reduciendo falsos disparos en prompts de codigo y matematicas y ofreciendo un rendimiento equilibrado en entornos multilingues.
+Su relevancia practica esta en el coste: filtrar en una etapa barata (decenas de milisegundos en CPU) las consultas de matematicas, codigo o creacion literaria evita lanzar pipelines de RAG o verificacion sobre prompts que no los necesitan. Segun la model card, reduce los falsos disparos en codigo y matematicas un 13x respecto a su version v1 (de 10,83 % a 0,83 %) manteniendo un recall de 99,42 % en consultas factuales dificiles, con 2.048 tokens de contexto y soporte para 14 idiomas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder transformer) para clasificacion de secuencias |
+| Arquitectura | ModernBERT (encoder transformer) para clasificacion de secuencias, `ModernBertForSequenceClassification` |
 | Parametros totales | 307.531.778 (~307,5 M) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 2.048 tokens |
-| Tipos de cuantizacion | FP32 y FP16 en ONNX; INT8 no incluido (descartado por deriva de paridad a 2.048 tokens) |
-| Idiomas soportados | 14: en, es, fr, de, pt, it, ja, zh, ru, ko, ar, pl, nl, tr |
+| Tipos de cuantizacion | ONNX FP32 y ONNX FP16; INT8 no incluido (descartado por deriva de paridad a 2.048 tokens) |
+| Idiomas soportados | en, es, fr, de, pt, it, ja, zh, ru, ko, ar, pl, nl, tr (14 idiomas) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (PyTorch) y ONNX (FP32 y FP16) |
+| Formato de pesos | safetensors, ONNX (`onnx/model.onnx`, `onnx/model_fp16.onnx`) |
+| Modelo base | jhu-clsp/mmBERT-base |
+| Pipeline | text-classification (binaria) |
+| Tamano del repositorio | 6,2 GB |
+| Descargas / likes | 113 / 0 |
+| Creado / actualizado | 2026-11-25 / 2026-12-18 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder ModernBERT de 307,5 millones de parametros, inicializado desde `jhu-clsp/mmBERT-base` y adaptado como clasificador binario mediante `ModernBertForSequenceClassification`. La etiqueta 0 corresponde a `NO_FACT_CHECK_NEEDED` y la 1 a `FACT_CHECK_NEEDED`. No emplea parametros LoRA ni requiere PEFT en inferencia; funciona con `transformers>=4.48.0` de forma estandar.
+El modelo es un encoder ModernBERT multilingue afinado para clasificacion binaria de secuencias, con dos etiquetas: `0 = NO_FACT_CHECK_NEEDED` y `1 = FACT_CHECK_NEEDED`. No usa `trust_remote_code` ni PEFT: se carga con `AutoModelForSequenceClassification` estandar de `transformers >= 4.48.0`. Se publica una calibracion de temperatura (`calibration.json`, T = 1,0206) y una ECE de validacion de 0,0122.
 
-El entrenamiento se realizo sobre una mezcla de datasets publicos y propios: `Tamarillo/factcheck-gate-boundary-2026` (30.006 ejemplos de entrenamiento y 4.868 de validacion), `vllm-sr/fact-check-classification-dataset`, `OpenAssistant/oasst1`, `nvidia/HelpSteer2`, `microsoft/orca-math-word-problems-200k` e `ise-uiuc/Magicoder-OSS-Instruct-75K`. La model card no detalla el numero total de tokens vistos ni si se aplico RLHF o DPO. Si se publica una calibracion de temperatura (`calibration.json`, T=1,0206) para ajustar las probabilidades de salida, y se reporta un ECE de validacion de 0,0122.
+El autor declara seis conjuntos de datos de entrenamiento: `Tamarillo/factcheck-gate-boundary-2026` (30.006 ejemplos de entrenamiento y 4.868 de validacion), `vllm-sr/fact-check-classification-dataset`, `OpenAssistant/oasst1`, `nvidia/HelpSteer2`, `microsoft/orca-math-word-problems-200k` e `ise-uiuc/Magicoder-OSS-Instruct-75K`. No se indica el numero total de tokens de entrenamiento ni si se emplearon tecnicas de RLHF o DPO; al tratarse de un clasificador, lo habitual seria un ajuste supervisado con entropia cruzada, pero el dato no aparece en la informacion disponible. Como innovacion destacable, el autor reporta evaluaciones sobre conjuntos disjuntos por construccion (OOD-2, `ood_real_mixed` y `ood_multilingual_routing`), un diagnostico de frontera hibrida (n = 60) y un diagnostico sintetico multi-turno de 2.000 tokens (n = 300), con paridad verificada entre PyTorch y ONNX FP32/FP16.
 
 ## Capacidades
 
-- Clasificacion binaria de prompts en dos etiquetas: `FACT_CHECK_NEEDED` y `NO_FACT_CHECK_NEEDED`.
-- Deteccion de consultas factuales que requieren verificacion o recuperacion externa, con un recall reportado del 99,42 % en consultas factuales dificiles.
-- Enrutamiento semantico para reducir falsos positivos en prompts de codigo, matematicas y generacion creativa (tasa de falsos disparos del 0,83 % en codigo y matematicas).
-- Soporte multilingue en 14 idiomas con un Macro-F1 de 0,9572 y AUC de 0,9955 en el conjunto multilingue de enrutamiento.
-- Funciona como guardrail de agentes y routers de LLM dentro de pipelines de orquestacion.
-- No genera texto, no razona ni ejecuta tool calling: es un clasificador puro de entrada.
-- Inferencia en CPU y GPU mediante PyTorch o ONNX Runtime, con paridad numerica verificada entre FP32 y FP16.
+- Clasificacion binaria de intencion factual: determina si un prompt requiere verificacion externa.
+- Deteccion de afirmaciones y consultas factuales ("claim detection") en 14 idiomas.
+- Enrutamiento semantico para pipelines de RAG y verificacion: permite saltar la recuperacion en prompts de codigo, matematicas o creacion.
+- Guardarrailes de agentes: actua como filtro previo en flujos multi-paso.
+- Clasificacion por lotes con truncado a 2.048 tokens.
+- Inferencia en CPU, edge y GPU mediante ONNX Runtime, y en `text-embeddings-inference` / endpoints compatibles.
+- No genera texto, no razona de forma generativa y no tiene modo de pensamiento ni capacidades de vision o audio.
 
 ## Casos de uso
 
-- Enrutamiento previo a RAG en asistentes conversacionales: el gate clasifica cada prompt y, si devuelve `NO_FACT_CHECK_NEEDED`, omite el paso de recuperacion vectorial y la verificacion, ahorrando latencia y coste de API en consultas de codigo o matematicas.
-- Guardrail en agentes autonomos: antes de ejecutar una herramienta de busqueda o verificacion, el agente consulta al gate para decidir si la accion es necesaria, reduciendo llamadas innecesarias en cadenas multi-paso.
-- Moderacion de pipelines de generacion de codigo: integrado en un CI/CD o asistente de programacion, evita que el sistema lance comprobaciones factuales sobre prompts como "escribe una funcion en Python", gracias a su baja tasa de falsos disparos en codigo.
-- Clasificacion de consultas en atencion al cliente: con 2.048 tokens de contexto y soporte para 14 idiomas, puede procesar conversaciones multi-turno y decidir si la consulta del usuario requiere acceso a una base de conocimiento factual.
-- Filtrado previo en sistemas de QA sobre documentacion tecnica: identifica preguntas sobre normativas o especificaciones (por ejemplo, RFC) que deben pasar por verificacion, y descarta consultas de resolucion de problemas matematicos o creativos.
-- Despliegue en el borde (edge) con ONNX: el modelo FP16 de 587,1 MB y el FP32 de 1.173,7 MB permiten ejecutar el gate en CPU (53,6 ms a 64 tokens en FP32) dentro de servicios ligeros o entornos sin GPU.
-- Investigacion sobre deteccion de alucinaciones: sirve como componente de referencia para construir sistemas que decidan cuando verificar afirmaciones generadas por un LLM, con metricas publicadas de recall y FPR.
+- Enrutamiento previo a RAG: ante cada consulta de usuario, el modelo decide en decenas de milisegundos si hay que invocar el recuperador; con un recall del 99,42 % en consultas factuales dificiles, el ahorro en coste de retrieval es directo sin riesgo apreciable de omitir verificaciones.
+- Asistentes de programacion: los prompts de codigo se clasifican como `NO_FACT_CHECK_NEEDED` con una tasa de falsos positivos del 0,83 %, de modo que el asistente no desperdicia llamadas a buscadores ni a un segundo LLM verificador.
+- Guardarrail de agentes con tool calling: antes de ejecutar una herramienta de busqueda web, el agente consulta la puerta y solo la invoca cuando el prompt contiene una afirmacion verificable.
+- Atencion al cliente automatizada: las preguntas sobre politicas, plazos o datos de producto se marcan como factuales y se derivan al sistema de verificacion, mientras que las peticiones de redaccion o calculo pasan directamente al LLM generador.
+- Moderacion de contenido factual en foros o comentarios: clasificacion por lotes de miles de mensajes en CPU para priorizar los que requieren comprobacion humana.
+- Pipelines multilingues: al cubrir 14 idiomas, un unico modelo sirve para filtrar consultas en espanol, frances, aleman, japones, arabe, etc., sin mantener clasificadores por idioma.
+- Evaluacion de alucinaciones en produccion: integrado en un sistema de observabilidad, marca las respuestas o consultas que deberian haberse contrastado contra una fuente.
 
 ## Benchmarks y rendimiento
 
+Datos publicados en la model card (conjuntos disjuntos por construccion):
+
 | Metrica | Valor |
 |---|---|
-| OOD-2 Mean Macro-F1 (media de ood_real_mixed y ood_multilingual_routing) | 0,9739 |
+| OOD-2 Mean Macro-F1 | 0,9739 |
 | OOD-2 Mean AUC | 0,9972 |
-| ood_real_mixed Macro-F1 | 0,9906 |
-| ood_real_mixed AUC | 0,9990 |
+| `ood_real_mixed` Macro-F1 | 0,9906 (AUC 0,9990) |
+| `ood_multilingual_routing` Macro-F1 | 0,9572 (AUC 0,9955) |
 | Recall en consultas factuales dificiles | 99,42 % |
-| FPR en matematicas y codigo | 0,83 % |
-| Macro-F1 multilingue (enrutamiento) | 0,9572 |
-| AUC multilingue | 0,9955 |
-| Macro-F1 en Hybrid Boundary (n=60) | 1,0000 |
-| Macro-F1 en 2K Multi-Turn sintetico (n=300) | 1,0000 |
+| Falsos positivos en matematicas/codigo | 0,83 % |
 | ECE de validacion | 0,0122 |
-| Latencia CPU a 64 tokens (FP32 ONNX) | 53,58 ms |
-| Deriva maxima FP16 vs FP32 | 0,00002 (corto) / 0,00006 (2.048 tokens) |
+| Frontera hibrida (n = 60) Macro-F1 | 1,0000 |
+| Multi-turno sintetico 2K (n = 300) Macro-F1 | 1,0000 |
+| Latencia CPU a 64 tokens (ONNX FP32) | 53,58 ms |
+| Paridad ONNX FP16 vs PyTorch | max Δp = 0,00002 (corto) / 0,00006 (2.048 tokens) |
 
-Comparado con `vllm-sr/mmbert32k-factcheck-classifier-merged` (OOD-2 Mean 0,8884; recall factual 93,17 %; F1 multilingue con +13,2 pp de diferencia a favor del modelo de Tamarillo), el modelo mejora en todas las metricas reportadas. Frente a la version v1 de la misma familia (OOD-2 Mean 0,9429), la v2 reduce los falsos disparos en codigo y matematicas 13 veces (de 10,83 % a 0,83 %).
+Comparacion con modelos de la misma familia y con el modelo al que sustituye:
+
+| Modelo | Parametros | Idiomas | OOD Real Mixed F1 | FPR math/code | OOD-2 Mean F1 / AUC | CPU @ 64 tok |
+|---|---|---|---|---|---|---|
+| factcheck-gate-guard-tiny-en | 32,0 M | ingles | 0,9906 | 0,42 % | 0,9246 / 0,9748 | 7,6 ms (INT8) |
+| factcheck-gate-guard-small | 140,6 M | 14+ | 0,9894 | 0,83 % | 0,9668 / 0,9979 | 21,0 ms (INT8) |
+| factcheck-gate-guard-base (este) | 307,5 M | 14+ | 0,9906 | 0,83 % | 0,9739 / 0,9972 | 53,6 ms (FP32) |
+| vllm-sr/mmbert32k-factcheck-classifier-merged | 307,5 M | no disponible | no disponible | no disponible | 0,8884 (Mean F1) | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada en FP32: aproximadamente 1,2 GB de pesos mas activaciones; en FP16, unos 0,6 GB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para FP32 (GTX 1650, RTX 3060 y superiores); en FP16 cabe en GPUs de gama baja como RTX 3050 o T4.
-- Cabe en GPU de consumo: si, en cualquier GPU moderna con 2 GB o mas de VRAM.
-- Opciones de despliegue: `transformers` (PyTorch), ONNX Runtime (CPU, edge o GPU), Text Embeddings Inference (compatible segun los tags del repo) y endpoints compatibles del Hub.
-- Latencia y throughput: 53,58 ms en CPU a 64 tokens con ONNX FP32; la version `small` de la misma familia reporta 21,0 ms con INT8, pero este repositorio no incluye INT8 por problemas de paridad a 2.048 tokens.
+- VRAM estimada: unos 1,3 GB en FP32 y unos 0,7 GB en FP16 para los pesos; con activaciones y lotes pequenos, menos de 2 GB en cualquier configuracion.
+- GPU recomendadas: no requiere GPU; funciona en CPU. Para alto throughput, cualquier GPU consumer (RTX 3060, RTX 4090) o de datacenter (A100, H100) sirve con margen amplio.
+- Cabe en GPU consumer y en equipos sin GPU: el autor reporta 53,58 ms por prompt de 64 tokens en CPU con ONNX FP32, y su variante `tiny-en` de 61,3 MB FP16 corre incluso en navegador via WASM.
+- Opciones de despliegue: `transformers` (pipeline o `AutoModelForSequenceClassification`), ONNX Runtime (CPU/edge/GPU), `text-embeddings-inference`, endpoints compatibles y el SDK Python `tamarillo-guardrails` con integraciones NeMo/MCP.
+- Throughput: no disponible de forma agregada; la latencia por peticion en CPU es de 53,6 ms a 64 tokens y el modelo FP16 pesa 587,1 MB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | OOD-2 Mean F1 | FPR codigo/mates | Licencia | ONNX |
-|---|---|---|---|---|---|---|---|
-| Tamarillo/factcheck-gate-guard-base (este) | 307,5 M | 2.048 | 14 | 0,9739 | 0,83 % | Apache-2.0 | FP32 + FP16 |
-| Tamarillo/factcheck-gate-guard-small | 140,6 M | no disponible | 14+ | 0,9668 | 0,83 % | Apache-2.0 | FP32 + FP16 + INT8 |
-| Tamarillo/factcheck-gate-guard-tiny-en | 32,0 M | no disponible | ingles | 0,9246 | 0,42 % | Apache-2.0 | FP32 + FP16 + INT8 |
-| vllm-sr/mmbert32k-factcheck-classifier-merged | 307,5 M | no disponible | no disponible | 0,8884 | no disponible | no disponible | no disponible |
-| vllm-sr/halugate-sentinel | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
+|---|---|---|---|---|---|
+| Tamarillo/factcheck-gate-guard-base | 307,5 M | 2.048 | Apache-2.0 | Clasificador binario de necesidad de fact-check, 14 idiomas | HF + ONNX + SDK |
+| vllm-sr/mmbert32k-factcheck-classifier-merged | 307,5 M | 32K (segun nombre) | no disponible | Clasificador de fact-check; requiere `trust_remote_code` | HF |
+| vllm-sr/halugate-sentinel | no disponible | no disponible | no disponible | Guardarrail de alucinacion | HF |
+| Tamarillo/factcheck-gate-guard-small | 140,6 M | 2.048 | Apache-2.0 | Misma tarea, menor coste, ligeramente inferior en OOD-2 | HF + ONNX |
+
+Frente a `vllm-sr/mmbert32k-factcheck-classifier-merged`, el modelo de Tamarillo mejora el Mean Macro-F1 OOD-2 de 0,8884 a 0,9739 y el recall factual de 93,17 % a 99,42 %, con el mismo numero de parametros y sin codigo remoto; la contrapartida es una ventana de contexto menor (2.048 frente a 32K, segun el nombre del modelo competidor).
 
 ## Limitaciones y advertencias
 
-- Es un clasificador binario: no genera respuestas ni verifica hechos por si mismo, solo decide si hace falta verificacion.
-- La ventana de contexto es de 2.048 tokens; prompts mas largos se truncan, lo que puede degradar la clasificacion en conversaciones extensas.
-- El recall del 99,42 % y el FPR del 0,83 % corresponden a los conjuntos de evaluacion publicados por el autor; el rendimiento en dominios muy distintos (por ejemplo, jerga medica o legal) no esta garantizado.
-- La cuantizacion INT8 se descarto por deriva de paridad a 2.048 tokens (0,093), por lo que no se recomienda forzar INT8 sin recalibracion.
-- El modelo no incluye mecanismos de explicabilidad ni etiquetas de razonamiento; la salida es unicamente una probabilidad por clase.
-- Aunque la licencia es Apache-2.0 y permite uso comercial, conviene revisar las licencias de los datasets de entrenamiento (por ejemplo, HelpSteer2 y oasst1) si se requiere trazabilidad completa de datos.
-- El numero de descargas y likes en el Hub es bajo (84 descargas, 0 likes en el momento de la consulta), lo que indica un modelo reciente con poca validacion independiente por la comunidad.
+- Es un clasificador, no un generador: no produce respuestas ni verifica hechos, solo decide si conviene verificarlos.
+- Ventana de 2.048 tokens: los prompts mas largos se truncan, por lo que una afirmacion factual situada al final de un documento extenso puede no detectarse.
+- La cuantizacion INT8 no se publica porque la paridad a 2.048 tokens se degrada (deriva de 0,093); quien necesite INT8 debe asumir ese riesgo o usar la variante `small`.
+- El rendimiento multilingue (0,9572 F1) es inferior al monolingue en ingles (0,9906), y los idiomas de la lista no tienen evaluacion individual publicada.
+- Riesgo de falsos negativos en consultas factuales formuladas de forma implicita o conversacional; el recall del 99,42 % corresponde a un conjunto concreto de consultas factuales dificiles.
+- La calibracion de temperatura (1,0206) debe aplicarse si se usan umbrales de probabilidad; sin ella, los umbrales no son comparables con los del modelo original.
+- No hay informacion sobre sesgos demograficos o culturales del modelo base `jhu-clsp/mmBERT-base`.
+- La licencia Apache-2.0 permite uso comercial, pero los conjuntos de datos de entrenamiento tienen licencias propias que conviene revisar si se redistribuye el modelo.
+- El numero de descargas (113) y likes (0) indica una adopcion muy temprana; no hay validacion independiente del rendimiento declarado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Tamarillo/factcheck-gate-guard-base
-- Demo interactiva en navegador: https://huggingface.co/spaces/Tamarillo/factcheck-gate-guard-demo
-- Suite de guardrails (10 modelos): https://huggingface.co/spaces/Tamarillo/agent-guardrails-suite
+- Modelo en Hugging Face: https://huggingface.co/Tamarillo/factcheck-gate-guard-base
+- Demo en navegador: https://huggingface.co/spaces/Tamarillo/factcheck-gate-guard-demo
+- Suite de guardarrailes (10 modelos): https://huggingface.co/spaces/Tamarillo/agent-guardrails-suite
 - SDK Python ONNX e integraciones NeMo/MCP: https://github.com/duoi-bt/tamarillo-guardrails
-- Dataset propio: https://huggingface.co/datasets/Tamarillo/factcheck-gate-boundary-2026
+- Corpus de acompanamiento: https://huggingface.co/datasets/Tamarillo/factcheck-gate-boundary-2026
+- Variante pequena: https://huggingface.co/Tamarillo/factcheck-gate-guard-small
+- Variante inglesa: https://huggingface.co/Tamarillo/factcheck-gate-guard-tiny-en
 - Modelo base: https://huggingface.co/jhu-clsp/mmBERT-base
-- Modelo hermano small: https://huggingface.co/Tamarillo/factcheck-gate-guard-small
-- Modelo hermano tiny-en: https://huggingface.co/Tamarillo/factcheck-gate-guard-tiny-en

@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "AMAImediacom/Nemotron3.5-ForcedAligner-Ultra2-fp16",
+  "slug": "amaimediacom-nemotron3-5-forcedaligner-ultra2-fp16",
+  "author": "AMAImediacom",
+  "url": "https://huggingface.co/AMAImediacom/Nemotron3.5-ForcedAligner-Ultra2-fp16",
+  "created_at": "2026-12-22T22:34:36.000Z",
+  "updated_at": "2026-12-22T22:41:02.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "mlx",
+  "languages": [],
+  "tags": [
+    "mlx",
+    "safetensors",
+    "nemo_speechlm",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 784514789,
+  "parameters_human": "784.5M",
+  "storage_bytes": 1576153874,
+  "storage_human": "1.6 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

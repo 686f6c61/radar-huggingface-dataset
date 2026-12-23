@@ -2,105 +2,114 @@
 
 ## Resumen
 
-szl-kernels es un repositorio publicado por SZLHOLDINGS en Hugging Face que, pese a estar etiquetado con la pipeline `text-generation`, no contiene un modelo de lenguaje: la propia model card lo describe como "kernel/code card", declara explicitamente "Weights: none" y lo clasifica con la etiqueta `not-a-transformers-config`. Se trata, por tanto, de un paquete de kernels y artefactos de gobernanza (provenance, receipts, verificacion de integridad) distribuido bajo licencia Apache 2.0, no de pesos entrenados.
+SZLHOLDINGS/szl-kernels es un repositorio alojado en Hugging Face por la organizacion SZLHOLDINGS que, segun su propia model card auditada el 21 de diciembre de 2026, no contiene pesos de modelo ni codigo fuente de kernels. El repositorio consta de 21 archivos y 2.367.748 bytes en total: exclusivamente model card, licencia, avisos, recursos graficos y recibos de auditoria. El nombre alude a un supuesto trabajo que podria residir en otro lugar, pero el artefacto ejecutable no esta presente en este repositorio.
 
-El contenido del repositorio gira en torno a un sistema de "evidence lattice" y una cadena de recibos criptograficos (UnifiedReceiptChain con SHA3-256) cuyo objetivo declarado es auditar la procedencia de artefactos de computo. La model card incluye un veredicto de gobernanza marcado como "ADVISORY" y reconoce que la Conjetura 1 sobre unicidad esta abierta y sin demostrar. El tamano del repositorio es de 0.0 GB, lo que confirma la ausencia de pesos.
+La model card se autodescribe como una tarjeta de tipo kernel/code card con gobernanza asociada (veredicto ADVISORY, cadena de procedencia UnifiedReceiptChain con SHA3-256 y estado de benchmarks estandar como NOT_RUN). No se declara arquitectura de red neuronal, numero de parametros, longitud de contexto ni datos de entrenamiento. La licencia declarada es Apache 2.0 y la libreria indicada es `kernels`, con la etiqueta explicita `not-a-transformers-config`.
 
-Por todo ello, esta ficha no puede tratar a szl-kernels como un modelo evaluable en terminos de parametros, contexto o rendimiento: no hay arquitectura de red neuronal, no hay datos de entrenamiento y no se ha ejecutado ningun benchmark estandar. La ficha documenta lo que el repositorio es realmente y advierte de que no debe confundirse con un modelo generativo utilizable.
+Por tanto, este repositorio no es un modelo de IA evaluable en el sentido habitual: no se puede cargar como modelo ni ejecutar como codigo. La ficha se redacta para dejar constancia de esa situacion y de los pocos datos verificables disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio no contiene un modelo neuronal; es un paquete de kernels y artefactos de gobernanza) |
-| Parametros totales | no disponible (pesos: none) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | no disponible (el repositorio no contiene pesos ni codigo de modelo) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (el repositorio no contiene pesos; incluye JSON de recibos y activos SVG/GIF) |
+| Formato de pesos | ninguno (sin pesos en el repositorio) |
+
+Datos adicionales del repositorio:
+
+| Campo | Valor |
+|---|---|
+| ID en Hugging Face | SZLHOLDINGS/szl-kernels |
+| Autor | SZLHOLDINGS |
+| Libreria | kernels |
+| Pipeline declarado | text-generation (sin artefacto cargable) |
+| Tamano del repositorio | 0,0 GB |
+| Numero de archivos | 21 |
+| Tamano total en bytes | 2.367.748 |
+| Descargas | 96 |
+| Likes | 0 |
+| Fecha de creacion | 2026-11-26 |
+| Ultima actualizacion | 2026-12-21 |
+| Revision de la tarjeta | d65310efa418342399afebfc003b8d7a4aaa47e3 |
+| DOI | 10.5281/zenodo.19944926 |
+| Etiquetas relevantes | kernel, governance, provenance, suite, embedding-table, not-a-transformers-config, szl-kind:card-only, szl-audit:2026-12-21 |
 
 ## Arquitectura y entrenamiento
 
-No existe arquitectura de modelo que describir. El repositorio se declara explicitamente como "kernel/code card" y su model card indica "Weights: none" y "Base model: n/a (kernel/code card)". La etiqueta `not-a-transformers-config` confirma que no hay configuracion de transformer alguna. El contenido tecnico se limita a utilidades de kernels y a un sistema de recibos de procedencia (UnifiedReceiptChain con SHA3-256, agnostico a la operacion y transversal a kernels), ademas de activos de presentacion.
+No hay informacion sobre arquitectura de red neuronal, datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de alineacion como RLHF o DPO. La model card indica explicitamente que el repositorio no contiene pesos ni codigo fuente de kernels, y que nada en el puede cargarse como modelo ni ejecutarse como codigo.
 
-En cuanto a entrenamiento, la evidencia disponible esta marcada como UNKNOWN: la propia model card declara TRAIN: UNKNOWN, EVAL: UNKNOWN y HELD-OUT: UNKNOWN. No hay numero de tokens, composicion de dataset ni fases de RLHF/DPO porque no hubo entrenamiento de un modelo. La unica innovacion tecnica declarada es el mecanismo de provenance y verificacion de integridad mediante recibos firmados, con la advertencia de que la firma figura como GAP y que la Conjetura 1 sobre unicidad esta abierta.
+La unica estructura tecnica documentada es de gobernanza y trazabilidad: una cadena de recibos denominada UnifiedReceiptChain con hash SHA3-256, agnostica a la operacion y entre kernels, junto con un esquema de evidencia (evidence lattice) que registra el estado de distintos tipos de evidencia. Segun ese esquema, LICENSE y BASE figuran como PRESENT, GITHUB como PRESENT, TRAIN y EVAL como UNKNOWN, SIGNED como GAP, HELD-OUT como UNKNOWN y STD BENCH como NOT_RUN. La tarjeta declara ademas un veredicto ADVISORY basado en una conjetura abierta sobre unicidad no demostrada, y una politica de honestidad segun la cual una comprobacion fallida permanece fallida y nunca se marca en verde de forma simulada.
 
 ## Capacidades
 
-- No es un modelo generativo: no genera texto, no razona, no escribe codigo ni resuelve matematicas.
-- No soporta tool calling ni function calling en el sentido de un LLM.
-- No soporta agentes ni razonamiento multi-paso como modelo de lenguaje.
-- No tiene capacidades multilingues declaradas (el campo de idiomas no esta disponible).
-- No dispone de modo thinking, vision ni audio.
-- Lo que si aporta el repositorio es infraestructura de gobernanza: cadena de recibos criptograficos (SHA3-256), verificacion de procedencia entre kernels y un esquema de evidencia ("evidence lattice") que distingue entre evidencia presente, verificada, fallida y desconocida.
-- Incluye un principio declarado de honestidad: "a failed check stays failed — never faked green" (una comprobacion fallida permanece fallida y no se simula como superada).
+- No se documenta ninguna capacidad de generacion de texto, razonamiento, codigo, matematicas o vision.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta capacidad multilingue.
+- No se documenta modo de pensamiento, vision, audio ni ninguna otra capacidad especial.
+- El repositorio contiene unicamente model card, licencia, avisos, recursos graficos y recibos; no hay artefacto ejecutable.
 
 ## Casos de uso
 
-- Auditoria de procedencia de artefactos: el repositorio puede emplearse como referencia para implementar cadenas de recibos que permitan trazar el origen de kernels y artefactos de computo, gracias a su esquema UnifiedReceiptChain con SHA3-256.
-- Verificacion de integridad en pipelines de CI: los ficheros de recibo (como RESURRECTION_RECEIPT.json) y los commit pins permiten comprobar que un artefacto desplegado coincide con la revision auditada.
-- Documentacion de gobernanza en proyectos de IA: sirve como plantilla de model card orientada a evidencia, con campos explicitos para TRAIN, EVAL, SIGNED y HELD-OUT, util para equipos que necesitan declarar que evidencia tienen y cual les falta.
-- Revision de cumplimiento interno: el esquema de "evidence lattice" ayuda a distinguir entre resultados medidos, parciales y no ejecutados, lo que facilita revisiones de riesgo antes de publicar un artefacto.
-- Formacion y concienciacion: el repositorio ejemplifica buenas practicas de transparencia al marcar como NOT RUN los benchmarks no ejecutados en lugar de omitirlos.
-- Referencia para diseno de kernels: al estar etiquetado como suite de kernels, puede consultarse como punto de partida para estructurar paquetes de kernels con metadatos de procedencia.
-- No es adecuado para ningun caso de uso de inferencia: no debe desplegarse como modelo de lenguaje, atencion al cliente, generacion de codigo ni ninguna tarea generativa.
+- Auditoria de procedencia de repositorios: el repositorio actua como registro documental de una supuesta suite de kernels, con recibos SHA-256 y estados de evidencia que pueden consultarse para verificar que artefactos existen y cuales faltan.
+- Trazabilidad de gobernanza en publicaciones tecnicas: la model card expone un esquema de evidencia (LICENSE, BASE, TRAIN, EVAL, SIGNED, HELD-OUT, STD BENCH, GITHUB) que puede citarse como ejemplo de declaracion honesta de ausencia de datos.
+- Verificacion de integridad en cadenas de suministro de software: los recibos con hash SHA3-256 y los commits fijados (PINNED_COMMIT) permiten comprobar que una revision concreta del repositorio no ha cambiado.
+- Referencia para politicas de evaluacion de modelos: el repositorio ilustra un caso de tarjeta sin pesos ni codigo, util para disenar filtros que detecten repositorios no cargables antes de intentar su despliegue.
+- Documentacion de auditoria organizativa: la propia tarjeta cita una auditoria de los 401 repositorios de SZLHOLDINGS publicada en SZLHOLDINGS/wave-logs, lo que permite usar este repositorio como punto de entrada a dicha auditoria.
+- Formacion sobre riesgos de confianza en el ecosistema Hugging Face: sirve como ejemplo de repositorio con etiquetas y metadatos atractivos (pipeline text-generation, DOI, licencia) pero sin artefacto funcional, util para concienciar sobre la verificacion previa a la descarga.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card declara explicitamente NOT RUN para MMLU-Pro, GPQA-Diamond, GSM8K, MATH-500, IFEval, BBH, ARC-C, TruthfulQA, SimpleQA y AbstentionBench, sin intervalos de confianza ni procedencia de recibo asociada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card lista explicitamente varios benchmarks como NOT RUN sin recibos de procedencia: MMLU-Pro, GPQA-Diamond, GSM8K, MATH-500, IFEval, BBH, ARC-C, TruthfulQA, SimpleQA y AbstentionBench.
 
-| Benchmark | Resultado | IC 95% (Wilson) | Procedencia |
+| Benchmark | Resultado | IC 95% (Wilson) | Procedencia del recibo |
 |---|---|---|---|
-| MMLU-Pro | NOT RUN | n/a | none |
-| GPQA-Diamond | NOT RUN | n/a | none |
-| GSM8K | NOT RUN | n/a | none |
-| MATH-500 | NOT RUN | n/a | none |
-| IFEval | NOT RUN | n/a | none |
-| BBH | NOT RUN | n/a | none |
-| ARC-C | NOT RUN | n/a | none |
-| TruthfulQA | NOT RUN | n/a | none |
-| SimpleQA | NOT RUN | n/a | none |
-| AbstentionBench | NOT RUN | n/a | none |
+| MMLU-Pro | NOT RUN | n/a | ninguno |
+| GPQA-Diamond | NOT RUN | n/a | ninguno |
+| GSM8K | NOT RUN | n/a | ninguno |
+| MATH-500 | NOT RUN | n/a | ninguno |
+| IFEval | NOT RUN | n/a | ninguno |
+| BBH | NOT RUN | n/a | ninguno |
+| ARC-C | NOT RUN | n/a | ninguno |
+| TruthfulQA | NOT RUN | n/a | ninguno |
+| SimpleQA | NOT RUN | n/a | ninguno |
+| AbstentionBench | NOT RUN | n/a | ninguno |
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no aplica; el repositorio no contiene pesos ni un modelo ejecutable.
-- GPU recomendadas: no aplica. No hay cargas de inferencia que planificar.
+- VRAM estimada para inferencia: no aplica; el repositorio no contiene pesos cargables.
+- GPU recomendadas: no aplica.
 - Compatibilidad con GPU de consumo: no aplica.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no aplica; ninguna de estas herramientas puede cargar este repositorio como modelo.
-- Latencia y throughput: no disponibles, al no existir inferencia.
-- Almacenamiento: el repositorio ocupa 0.0 GB, por lo que su descarga es trivial y no requiere planificacion de capacidad.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): ninguna; la model card indica que nada en el repositorio puede cargarse como modelo ni ejecutarse como codigo.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. szl-kernels no pertenece a la categoria de modelos de lenguaje, por lo que no existe una comparacion significativa con LLM en parametros, contexto o rendimiento. Frente a otros repositorios de kernels o de gobernanza, la informacion proporcionada no incluye alternativas comparables con datos verificables.
-
-| Criterio | szl-kernels | Alternativa LLM tipica |
-|---|---|---|
-| Parametros | no disponible (sin pesos) | variable |
-| Contexto | no disponible | variable |
-| Benchmarks | NOT RUN | habitualmente publicados |
-| Licencia | Apache 2.0 | variable |
-| Uso previsto | gobernanza y kernels | generacion de texto |
+No disponible. El repositorio no es un modelo de lenguaje y no se han identificado alternativas comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: usarlo como tal en produccion produciria fallos, ya que no hay pesos ni configuracion de transformer.
-- La evidencia de entrenamiento, evaluacion y conjunto held-out figura como UNKNOWN; no hay base para afirmar ninguna capacidad.
-- La firma criptografica figura como GAP: los recibos incluidos se declaran sin firmar, lo que limita su valor probatorio.
-- El veredicto de gobernanza es ADVISORY y la Conjetura 1 sobre unicidad esta abierta y sin demostrar; no debe interpretarse como garantia formal.
-- Los benchmarks estandar no se han ejecutado (NOT RUN); cualquier afirmacion de rendimiento seria infundada.
-- La licencia Apache 2.0 permite uso comercial del contenido del repositorio, pero al no haber modelo, ese permiso no habilita el despliegue de un LLM.
-- Riesgo de confusion: la pipeline declarada es `text-generation`, lo que puede llevar a herramientas y usuarios a tratarlo erroneamente como modelo generativo.
-- No se declaran idiomas soportados ni sesgos, porque no hay modelo subyacente que evaluar.
-- El estado del borrador es HUB_PR_UNMERGED, lo que indica que la card puede cambiar y no esta consolidada.
+- El repositorio no contiene pesos de modelo ni codigo fuente de kernels; no es utilizable para inferencia ni para ejecucion.
+- La etiqueta de pipeline `text-generation` y la libreria `kernels` pueden inducir a error sobre la naturaleza del contenido.
+- No existen datos de entrenamiento, evaluacion ni arquitectura; cualquier afirmacion sobre capacidades seria infundada.
+- Los benchmarks estandar figuran como NOT RUN, por lo que no hay evidencia de rendimiento.
+- El estado de firma de los recibos es GAP y el recibo disponible (RESURRECTION_RECEIPT.json) figura como no firmado.
+- El veredicto de gobernanza es ADVISORY y se apoya en una conjetura abierta cuya unicidad no esta demostrada.
+- El estado de la tarjeta se declara como HUB_PR_UNMERGED, es decir, propuesta de cambio no fusionada en el momento de la auditoria.
+- La licencia Apache 2.0 se aplica a los contenidos del repositorio (tarjeta, avisos, recibos), pero no habilita ningun uso de un modelo inexistente.
+- El nombre en quechua "Rumi kernels" es solo de visualizacion y procede de un registro de nombres propuesto, no de una designacion tecnica consolidada.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/SZLHOLDINGS/szl-kernels
-- Revision citada en la card: https://huggingface.co/SZLHOLDINGS/szl-kernels/tree/d65310efa418342399afebfc003b8d7a4aaa47e3
+- Revision de la tarjeta: https://huggingface.co/SZLHOLDINGS/szl-kernels/tree/d65310efa418342399afebfc003b8d7a4aaa47e3
 - Recibo de resurreccion: https://huggingface.co/SZLHOLDINGS/szl-kernels/blob/d65310efa418342399afebfc003b8d7a4aaa47e3/RESURRECTION_RECEIPT.json
-- DOI declarado: 10.5281/zenodo.19944926
-- Repositorio GitHub de origen declarado: szl-holdings/szl-govsign (commit fijado 7bff004d1234)
+- DOI en Zenodo: https://doi.org/10.5281/zenodo.19944926
+- Auditoria organizativa citada en la tarjeta: SZLHOLDINGS/wave-logs, ruta mesh/2026-12-21/org-model-audit/
+- Codigo fuente citado en la tarjeta: github.com/szl-holdings/szl-govsign (commit fijado 7bff004d1234)

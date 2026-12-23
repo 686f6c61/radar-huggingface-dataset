@@ -2,99 +2,101 @@
 
 ## Resumen
 
-FullData-OPD-IF-R1-Distill-1.5B es un modelo de lenguaje de 1.777 millones de parámetros desarrollado por Thinking-Space, obtenido mediante destilación on-policy (OPD) del profesor UltraData-IF-1.5B sobre el modelo base DeepSeek-R1-Distill-Qwen-1.5B. El objetivo es mejorar el seguimiento de instrucciones multi-turno en un modelo pequeño de la familia Qwen2, un punto debil habitual en los modelos destilados de razonamiento de 1.5B.
+FullData-OPD-IF-R1-Distill-1.5B es un modelo de lenguaje de 1.777 millones de parametros (aproximadamente 1,78 B) desarrollado por Thinking-Space, obtenido mediante destilacion on-policy (On-Policy Distillation, OPD) a partir del profesor UltraData-IF-1.5B sobre el modelo base DeepSeek-R1-Distill-Qwen-1.5B. El objetivo es mejorar el seguimiento de instrucciones multi-turno y multilinguee en un modelo pequeno de la familia Qwen2, manteniendo la capacidad de razonamiento heredada de la destilacion original de DeepSeek-R1.
 
-El modelo se entrena con el subconjunto completo de instrucciones multi-turno del dataset openbmb/UltraData-SFT-2605 (exportado en el paso 300), con 300 pasos de entrenamiento, 64 rollouts por paso y una tasa de aprendizaje de 1e-6. La destilación se realiza a nivel de token muestreado, lo que permite transferir el comportamiento del profesor sin necesidad de un dataset de destilación supervisado adicional.
+El modelo se entrena con el subconjunto completo de instrucciones multi-turno (multi-turn instruction-following) del dataset openbmb/UltraData-SFT-2605, exportado en el paso 300, y se asocia al articulo arXiv:2609.04172 ("Rethinking On-Policy Distillation of Large Language Models II: One Training Example"). Es relevante porque demuestra que la destilacion on-policy con datos de instrucciones puede superar al propio profesor en algunos benchmarks de seguimiento de instrucciones (Multi-IF) con un modelo de solo 1,5 B de parametros, lo que lo hace apto para despliegue en hardware de consumo.
 
-Es relevante porque demuestra que la destilación on-policy aplicada a un modelo de 1.5B puede superar al profesor en algunos benchmarks de seguimiento de instrucciones (Multi-IF final turn: 29.40 frente a 28.58), con una licencia MIT permisiva y un tamaño apto para GPUs de consumo. El contexto de entrenamiento alcanza 4.096 tokens de prompt y 7.680 de respuesta.
+La licencia es MIT, los idiomas declarados son ingles y chino, y el formato de pesos es safetensors dentro de la libreria transformers. El repositorio ocupa 3,6 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen2) |
-| Parametros totales | 1.777.088.000 (1.78B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (prompt maximo de entrenamiento: 4.096 tokens; respuesta maxima: 7.680 tokens) |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada (pesos en safetensors; cuantizacion a 4/8 bits factible con herramientas estandar) |
+| Arquitectura | Transformer decoder-only (familia Qwen2, segun tag `qwen2`) |
+| Parametros totales | 1.777.088.000 (aproximadamente 1,78 B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible explicitamente; el entrenamiento usa max prompt 4.096 y max response 7.680 tokens |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (pesos safetensors; compatible con cuantizacion estandar de transformers/llama.cpp no confirmada) |
 | Idiomas soportados | Ingles (en) y chino (zh) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (repo de 3.6 GB) |
+| Formato de pesos | safetensors |
+| Modelo base | deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B |
+| Profesor | Thinking-Space/UltraData-IF-1.5B |
+| Dataset de entrenamiento | openbmb/UltraData-SFT-2605 (subconjunto multi-turn IF, paso 300) |
+| Libreria | transformers |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura transformer decoder-only de la familia Qwen2, heredada del modelo base DeepSeek-R1-Distill-Qwen-1.5B. El entrenamiento consiste en una destilacion on-policy (OPD) a nivel de token muestreado: el estudiante genera rollouts y se alinea con la distribucion del profesor UltraData-IF-1.5B sobre esos tokens. Se usan 300 pasos, 64 rollouts por paso, optimizador AdamW con tasa de aprendizaje 1e-6, y el subconjunto completo de instrucciones multi-turno de openbmb/UltraData-SFT-2605 exportado en el paso 300.
+El modelo es un transformer decoder-only de la familia Qwen2 con 1.777.088.000 parametros, inicializado desde DeepSeek-R1-Distill-Qwen-1.5B. Sobre esa base se aplica destilacion on-policy (metodo sampled-token) usando como profesor UltraData-IF-1.5B. El entrenamiento emplea el subconjunto completo de instrucciones multi-turno de openbmb/UltraData-SFT-2605 (exportado en el paso 300), con 300 pasos, 64 rollouts por paso, AdamW con tasa de aprendizaje 1e-6, y limites de 4.096 tokens de prompt y 7.680 tokens de respuesta.
 
-La innovacion tecnica principal es el metodo "One-Shot OPD" descrito en el paper arXiv:2609.04172, que demuestra que un unico ejemplo de entrenamiento o un conjunto completo de datos multi-turno puede transferir capacidades de seguimiento de instrucciones de un profesor a un estudiante pequeno sin necesidad de RLHF ni DPO adicional. El modelo conserva las etiquetas think heredadas del modelo base DeepSeek-R1-Distill-Qwen-1.5B para el razonamiento explicito.
+La innovacion principal es el uso de destilacion on-policy con datos completos de instrucciones multi-turno sobre un modelo pequeno, lo que permite que el estudiante iguale o supere al profesor en algunos benchmarks de seguimiento de instrucciones (Multi-IF) pese a su tamano reducido. No se detalla en la informacion disponible si hubo RLHF, DPO u otras fases adicionales, ni la composicion exacta del dataset mas alla de su origen.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con seguimiento de instrucciones complejas.
-- Razonamiento explicito mediante etiquetas think heredadas del modelo base.
-- Seguimiento de instrucciones en 8 idiomas segun la evaluacion Multi-IF (aunque los idiomas declarados oficialmente son solo ingles y chino).
-- Capacidad de mantener coherencia en conversaciones de hasta 3 turnos (evaluado en Multi-IF 3-turn mean).
-- Generacion de codigo y matematicas (capacidad heredada del modelo base DeepSeek-R1-Distill-Qwen-1.5B, no evaluada especificamente en esta ficha).
-- No se documenta soporte explicito de tool calling ni function calling en la informacion proporcionada.
-- No se documenta soporte de agentes multi-paso ni vision/audio.
+- Generacion de texto conversacional y seguimiento de instrucciones, con enfasis en escenarios multi-turno.
+- Razonamiento: hereda la capacidad de razonamiento del modelo base DeepSeek-R1-Distill-Qwen-1.5B, que emplea etiquetas think.
+- Seguimiento de instrucciones complejas y restricciones explicitas (evaluado en IFBench y Multi-IF).
+- Capacidad multilingue limitada a ingles y chino (8 idiomas en la evaluacion Multi-IF, segun la tabla, pero los idiomas declarados son en y zh).
+- Soporte de chat mediante `apply_chat_template` de transformers.
+- No se documenta soporte de tool calling, function calling, agentes, vision ni audio en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistentes conversacionales multi-turno en produccion: el modelo puede gestionar conversaciones de hasta 3 turnos con instrucciones acumulativas, gracias a su entrenamiento especifico en el subconjunto multi-turno de UltraData-SFT-2605 y su ventana de prompt de 4.096 tokens.
-- Sistemas de atencion al cliente con instrucciones complejas: su mejora en Multi-IF (29.40 frente a 20.84 del base en el turno final) lo hace adecuado para escenarios donde el usuario impone restricciones progresivas en la conversacion.
-- Generacion de texto con formato estricto: el modelo muestra mejoras en IFBench (19.00 frente a 15.00 del base), lo que lo hace util para tareas que requieren cumplir restricciones de formato, longitud o estructura.
-- Despliegue en entornos con recursos limitados: con 1.78B de parametros y licencia MIT, puede ejecutarse en GPUs de consumo (por ejemplo, RTX 4090 o incluso GPUs de 8-12 GB con cuantizacion) para prototipado rapido.
-- Investigacion en destilacion on-policy: sirve como referencia reproducible del metodo One-Shot OPD descrito en arXiv:2609.04172, con codigo disponible en el repositorio GitHub de Thinking-Space.
-- Evaluacion comparativa de modelos pequenos: util como baseline para medir el impacto de la destilacion OPD frente a fine-tuning supervisado en modelos de 1.5B.
-- Aplicaciones educativas y de asistencia en ingles y chino: el modelo soporta ambos idiomas declarados y puede usarse en tutoria o generacion de contenido en esos idiomas.
+- Asistentes conversacionales multi-turno en ingles o chino: el modelo esta entrenado especificamente con datos multi-turno de instrucciones y obtiene 40,01 en Multi-IF (media de 3 turnos), lo que lo hace adecuado para dialogos con varias interacciones y restricciones acumuladas.
+- Generacion de respuestas con formato estricto: su mejora en IFBench (prompt-level strict de 10,33 a 13,67) permite usarlo en tareas donde se exige cumplir restricciones de formato o contenido, como generacion de plantillas o respuestas estructuradas.
+- Razonamiento ligero en entornos con recursos limitados: con 1,78 B de parametros y pesos safetensors de 3,6 GB, puede ejecutarse en GPU de consumo para tareas de razonamiento basico y explicaciones paso a paso.
+- Prototipado rapido de pipelines de instrucciones: al ser un modelo pequeno con licencia MIT, es util para validar prompts y flujos de instrucciones antes de escalar a modelos mayores.
+- Educacion y demostraciones de destilacion: sirve como ejemplo reproducible de destilacion on-policy con el articulo arXiv:2609.04172 y el repositorio One-Shot-OPD.
+- Evaluacion de tecnicas de alineacion: su comparativa frente al profesor y al estudiante base lo convierte en una referencia para estudiar el efecto de la OPD en modelos pequenos.
+- Despliegue en entornos con privacidad de datos: al poder ejecutarse localmente en hardware modesto, es apto para aplicaciones donde los datos no deben salir del entorno.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Student Base (DeepSeek-R1-Distill-Qwen-1.5B) | FullData-OPD-IF-R1-Distill-1.5B | Teacher (UltraData-IF-1.5B) |
+| Benchmark | Estudiante base | FullData-OPD-IF-R1-Distill-1.5B | Profesor (UltraData-IF-1.5B) |
 |---|---:|---:|---:|
-| Multi-IF (8-lang, final turn) | 20.84 | 29.40 | 28.58 |
-| Multi-IF (8-lang, 3-turn mean) | 28.56 | 40.01 | 40.39 |
-| IFBench (prompt-level loose) | 15.00 | 19.00 | 22.00 |
+| Multi-IF (8 idiomas, ultimo turno) | 20,84 | 29,40 | 28,58 |
+| Multi-IF (8 idiomas, media de 3 turnos) | 28,56 | 40,01 | 40,39 |
+| IFBench (prompt-level strict) | 10,33 | 13,67 | 17,00 |
+| IFBench (prompt-level loose) | 15,00 | 19,00 | 22,00 |
+| IFBench (instruction-level strict) | 12,79 | 15,99 | 18,90 |
+| IFBench (instruction-level loose) | 19,19 | 22,09 | 24,71 |
 
-El modelo supera al estudiante base en los tres benchmarks y supera al profesor en Multi-IF final turn (29.40 frente a 28.58), aunque queda por debajo del profesor en IFBench (19.00 frente a 22.00) y en Multi-IF 3-turn mean (40.01 frente a 40.39). No se han publicado resultados de otros benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generales en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision completa (fp16/bf16): aproximadamente 3.6 GB de pesos mas overhead de activaciones y KV cache, en torno a 4-5 GB.
-- VRAM estimada con cuantizacion a 8 bits: aproximadamente 2 GB de pesos.
-- VRAM estimada con cuantizacion a 4 bits: aproximadamente 1 GB de pesos.
-- GPU recomendadas: A100, H100, L40S para despliegue en produccion; RTX 4090, RTX 3090, RTX 4080 para inferencia local.
-- Cabe en GPUs de consumo: si, en RTX 4090, RTX 3090, RTX 4080 y GPUs con 8 GB o mas en cuantizacion 4/8 bits.
-- Opciones de despliegue: transformers (soporte nativo segun la model card), text-generation-inference (tag text-generation-inference), endpoints compatibles; llama.cpp, Ollama y vLLM no se mencionan explicitamente pero son compatibles con arquitectura Qwen2 y formato safetensors.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia en precision completa (fp32): aproximadamente 7,1 GB solo para pesos; en bf16/fp16: aproximadamente 3,6 GB; en cuantizacion de 8 bits: aproximadamente 1,8 GB; en 4 bits: aproximadamente 0,9 GB (estimaciones basadas en el numero de parametros, no confirmadas por el autor).
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM en bf16 (por ejemplo, RTX 3060, RTX 4060, RTX 4090) o GPU de datacenter como A100/H100 para mayor throughput.
+- Cabe en GPU de consumo: si, en tarjetas con 4 GB o mas en bf16 y en tarjetas con 2 GB o mas en cuantizacion de 4 bits.
+- Opciones de despliegue: transformers (soporte oficial), text-generation-inference (tag `text-generation-inference`), endpoints compatibles; no se confirma soporte de llama.cpp, Ollama ni vLLM en la informacion proporcionada.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (Multi-IF final turn) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento clave | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| FullData-OPD-IF-R1-Distill-1.5B | 1.78B | No disponible (entrenamiento: 4.096 prompt / 7.680 respuesta) | 29.40 | MIT | Hugging Face |
-| DeepSeek-R1-Distill-Qwen-1.5B (base) | 1.78B | No disponible | 20.84 | MIT (heredada) | Hugging Face |
-| UltraData-IF-1.5B (profesor) | No disponible | No disponible | 28.58 | No disponible | Hugging Face |
-
-El modelo supera al base en 8.56 puntos en Multi-IF final turn y en 11.45 puntos en Multi-IF 3-turn mean, y supera ligeramente al profesor en Multi-IF final turn. No se dispone de datos de otros modelos comparables de 1.5B en la informacion proporcionada.
+| FullData-OPD-IF-R1-Distill-1.5B | 1,78 B | No disponible (entrenamiento con prompt 4.096 / respuesta 7.680) | Multi-IF 3-turn mean 40,01; IFBench strict 13,67 | MIT | Hugging Face |
+| DeepSeek-R1-Distill-Qwen-1.5B (base) | 1,78 B | No disponible | Multi-IF 3-turn mean 28,56; IFBench strict 10,33 | MIT (segun el modelo base) | Hugging Face |
+| UltraData-IF-1.5B (profesor) | 1,5 B (segun nombre) | No disponible | Multi-IF 3-turn mean 40,39; IFBench strict 17,00 | No disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la informacion proporcionada; al heredar de Qwen2 y DeepSeek-R1-Distill, es probable que arrastre sesgos de sus datos de entrenamiento originales.
-- Riesgo de alucinacion: no evaluado en la informacion proporcionada; los modelos de 1.5B tienen mayor tendencia a alucinar que modelos de mayor tamano.
-- Limitaciones de contexto: la longitud de contexto efectiva no se especifica; el entrenamiento se limita a 4.096 tokens de prompt y 7.680 de respuesta, por lo que contextos mas largos pueden degradar el rendimiento.
-- Limitaciones de idioma: aunque la evaluacion Multi-IF cubre 8 idiomas, los idiomas declarados oficialmente son solo ingles y chino; el rendimiento en otros idiomas no esta garantizado.
-- Restricciones de licencia: licencia MIT, permisiva para uso comercial, con obligacion de incluir el aviso de copyright.
-- Caveats para produccion: el modelo tiene solo 5 descargas y 0 likes en el momento de la ficha, lo que indica una validacion comunitaria muy limitada; se recomienda evaluacion propia antes de uso en produccion. El modelo depende del tokenizer y la plantilla de chat de DeepSeek-R1-Distill-Qwen-1.5B, por lo que es necesario usar apply_chat_template correctamente. La temperatura recomendada en la model card es 0.6 con top_p 0.95.
+- Sesgos conocidos: no se documentan sesgos especificos; al entrenarse con datos en ingles y chino, puede presentar sesgos culturales y linguisticos de esos corpus.
+- Riesgo de alucinacion: como todo modelo de 1,78 B, la probabilidad de alucinacion es mayor que en modelos de mayor tamano; no se han publicado evaluaciones de factualidad.
+- Limitaciones de contexto o idioma: el contexto maximo no se declara explicitamente; el entrenamiento usa 4.096 tokens de prompt y 7.680 de respuesta. Los idiomas declarados son solo en y zh, aunque la evaluacion Multi-IF cubre 8 idiomas.
+- Restricciones de licencia: licencia MIT, permite uso comercial con atribucion; no obstante, el modelo base y el profesor pueden tener condiciones adicionales que deben verificarse.
+- Caveats para produccion: el modelo tiene solo 167 descargas y 0 likes en el momento de la informacion, por lo que su validacion en produccion es limitada; no se documenta soporte de tool calling ni de agentes; la cuantizacion y el despliegue en motores como vLLM o llama.cpp no estan confirmados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Thinking-Space/FullData-OPD-IF-R1-Distill-1.5B
+- Modelo en Hugging Face: https://huggingface.co/Thinking-Space/FullData-OPD-IF-R1-Distill-1.5B
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B
 - Profesor: https://huggingface.co/Thinking-Space/UltraData-IF-1.5B
 - Dataset: https://huggingface.co/datasets/openbmb/UltraData-SFT-2605
-- Paper: https://arxiv.org/abs/2609.04172
-- Paper (PDF): https://arxiv.org/pdf/2609.04172
-- HF Paper: https://huggingface.co/papers/2609.04172
+- Articulo: https://arxiv.org/abs/2609.04172
+- PDF del articulo: https://arxiv.org/pdf/2609.04172
 - Repositorio GitHub: https://github.com/Thinking-Space/One-Shot-OPD
+- HF Paper: https://huggingface.co/papers/2609.04172
 - Coleccion: https://huggingface.co/collections/Thinking-Space/one-shot-opd
-- Twitter/X: https://x.com/HBX_hbx/status/2095716853196747175
+- Publicacion en X: https://x.com/HBX_hbx/status/2095716853196747175

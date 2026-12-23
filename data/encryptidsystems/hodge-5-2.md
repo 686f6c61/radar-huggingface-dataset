@@ -2,80 +2,81 @@
 
 ## Resumen
 
-Hodge-5.2 es un modelo de lenguaje causal publicado por EncryptidSystems bajo el identificador `EncryptidSystems/hodge-5.2`. Se distribuye como un transformer denso con mezcla de expertos (MoE) de 42 capas, tamano oculto 2560, tamano intermedio 6912, 20 cabezas de atencion y 5 cabezas key-value (atencion con consultas agrupadas, GQA). Incorpora 128 expertos locales con 4 expertos activos por token, vocabulario de 563206 entradas y una ventana de contexto de 4096 tokens. La activacion declarada es relu2.
+Hodge-5.2 es un modelo de lenguaje causal de tipo MoE (mezcla de expertos) publicado por EncryptidSystems en Hugging Face bajo el identificador `EncryptidSystems/hodge-5.2`. Se distribuye con la librería propietaria `hodge` y el pipeline `text-generation`, orientado a generación de texto y conversación. El repositorio ocupa 9,6 GB y contiene los pesos en formato `hodge-5.2.bnz.ternary.safetensors`, junto con cuatro cabezales de capacidad (`cap.gob`, `reasoning.gob`, `math.gob` y `code.gob`) y sus embeddings asociados en BF16.
 
-El modelo se publica con pesos en formato `hodge-5.2.bnz.ternary.safetensors`, es decir, pesos ternarios empaquetados, junto con un fichero de configuracion `hodge-5.2.bnz.yaml` y cuatro cabezas de capacidad lineales (`cap.gob`, `reasoning.gob`, `math.gob`, `code.gob`) que clasifican entre etiquetas como fact, command, talk, cyber, causal, reasoning, math o code. La model card advierte de que el paquete completo (`hodge-5.2.bnz`), los directorios de shards de expertos, la mezcla `e4b` y la copia `.before-tail` no estan incluidos en el repositorio.
+La arquitectura declarada en la model card es un `HodgeForCausalLM` con embeddings atados (tied embeddings), 42 capas, dimensión oculta de 2560, dimensión intermedia de 6912, 20 cabezales de atención y 5 cabezales key-value (GQA), 128 expertos locales con 4 expertos activos por token, vocabulario de 563.206 tokens y una ventana de contexto de 4096 tokens. La función de activación es `relu2`.
 
-La relevancia de este lanzamiento es limitada y debe interpretarse con cautela: el repositorio tiene 0 descargas y 0 likes, no declara licencia ni idiomas, y la propia model card indica que faltan artefactos necesarios para la inferencia completa. Ademas, las cabezas `math.gob` y `code.gob` se ajustaron sobre una muestra corta de preguntas y registran rutas absolutas de embeddings de la maquina de entrenamiento que no se distribuyen. Todo ello sugiere un artefacto de investigacion incompleto mas que un modelo listo para produccion.
+Es relevante porque combina un MoE de grano fino (128 expertos, 4 activos) con pesos ternarios y un esquema de cabezales de capacidad separados por dominio (razonamiento, matemáticas, código y una capacidad general), lo que sugiere un diseño orientado a enrutado por tarea con huella de memoria reducida. La información pública disponible es muy escasa: no hay licencia, idiomas, benchmarks ni datos de entrenamiento declarados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal con mezcla de expertos (MoE), atencion con consultas agrupadas (GQA), embeddings atados (tied embeddings), activacion relu2 |
-| Parametros totales | no disponible (no se declara el recuento; 42 capas, hidden 2560, 128 expertos) |
-| Parametros activos | 4 expertos por token de 128 totales (no se declara el recuento de parametros activos) |
+| Arquitectura | HodgeForCausalLM (transformer causal con MoE, embeddings atados, activación relu2) |
+| Parametros totales | no disponible (no declarados; 42 capas, hidden 2560, intermediate 6912, vocab 563206) |
+| Parametros activos | no disponible (MoE con 128 expertos locales y 4 expertos por token) |
 | Longitud de contexto | 4096 tokens |
-| Tipos de cuantizacion | pesos ternarios empaquetados (`.bnz.ternary.safetensors`); no se documentan otras cuantizaciones |
+| Tipos de cuantizacion | pesos ternarios (`ternary.safetensors`); embeddings en BF16 |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors ternario empaquetado (`hodge-5.2.bnz.ternary.safetensors`); cabezas en formato `.gob`; configuracion en YAML |
+| Formato de pesos | safetensors (`hodge-5.2.bnz.ternary.safetensors`), más ficheros `.gob` para cabezales y embeddings `.safetensors` en BF16 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un `HodgeForCausalLM` con embeddings atados, 42 capas, dimension oculta 2560, dimension intermedia 6912, 20 cabezas de atencion y 5 cabezas key-value, lo que implica una relacion de 4:1 en GQA. La capa MoE contiene 128 expertos locales de los que se activan 4 por token. La funcion de activacion es relu2 (ReLU al cuadrado), una variante que incrementa la no linealidad y suele emplearse en modelos recientes de tipo MoE. El vocabulario es de 563206 entradas y el contexto maximo de 4096 tokens.
+El modelo es un transformer causal con atención de tipo GQA (20 cabezales de consulta y 5 cabezales key-value, ratio 4:1), 42 capas, dimensión oculta 2560 y dimensión intermedia 6912. Incorpora una capa MoE con 128 expertos locales y 4 expertos activos por token, lo que implica un factor de activación de 4/128 sobre el total de expertos. La activación es `relu2` (ReLU al cuadrado), una elección poco habitual frente a SiLU/SwiGLU. Los embeddings de entrada y salida están atados (tied embeddings) y el vocabulario es de 563.206 tokens.
 
-No se proporcionan datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni innovaciones de decodificacion. La model card unicamente describe la estructura de pesos y las cabezas de capacidad. Los pesos se almacenan en formato ternario empaquetado, lo que reduce el tamano del repositorio a 6,7 GB, pero no se documenta el proceso de cuantizacion ni la receta de entrenamiento. Las cabezas de capacidad son clasificadores lineales (`ocs-cap/1`) entrenados para etiquetar la intencion o dominio de una consulta; `math.gob` y `code.gob` se ajustaron sobre una muestra corta de preguntas, lo que limita su fiabilidad.
+El repositorio no incluye el paquete completo `hodge-5.2.bnz`, los directorios de shards de expertos, la mezcla `e4b` ni la copia `.before-tail`. Los pesos publicados son ternarios, lo que reduce el tamaño del checkpoint a 9,6 GB. Se incluyen cuatro cabezales lineales de capacidad (`ocs-cap/1`) con sus embeddings: `cap.gob` (clases fact, command, talk, cyber, causal), `reasoning.gob` (fact, command, talk, reasoning), `math.gob` (fact, command, talk, math) y `code.gob` (fact, command, talk, code). Cada embedding es `model.embed_tokens.weight` en BF16 con forma 563206×2560. La model card indica que `math.gob` y `code.gob` se ajustaron sobre una muestra corta de preguntas. No se documentan datos de entrenamiento, número de tokens, composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto causal y conversacional, segun las etiquetas del repositorio (`text-generation`, `conversational`).
-- Clasificacion de intencion o dominio mediante cuatro cabezas lineales: `cap.gob` (fact, command, talk, cyber, causal), `reasoning.gob` (fact, command, talk, reasoning), `math.gob` (fact, command, talk, math) y `code.gob` (fact, command, talk, code).
-- Razonamiento multi-paso y matematicas: no confirmado; las cabezas existen pero no se documenta el rendimiento del modelo base en estas tareas.
-- Generacion de codigo: no confirmado; la cabeza `code.gob` sugiere soporte, pero no hay evidencia de calidad.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes: no disponible.
-- Capacidades multilingues: no disponible (no se declaran idiomas).
-- Capacidades especiales (vision, audio, modo thinking): no disponible.
+- Generación de texto conversacional y causal en el pipeline `text-generation`.
+- Enrutado por capacidad mediante cabezales lineales separados para razonamiento, matemáticas y código, además de un cabezal general con clase `cyber` y `causal`.
+- Clasificación de intención en cinco o cuatro clases según el cabezal (`fact`, `command`, `talk`, más la clase específica del dominio).
+- Ventana de contexto de 4096 tokens, adecuada para conversaciones multi-turno de longitud moderada.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible; existe un cabezal `reasoning` pero no se documenta su uso en bucles de agente.
+- Capacidades multilingües: no disponibles; no se declaran idiomas.
+- Capacidades especiales (modo thinking, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Clasificacion de intencion en asistentes conversacionales: las cabezas `cap.gob` y `reasoning.gob` permiten etiquetar una consulta entrante como hecho, comando, conversacion, ciberseguridad, causal o razonamiento, lo que facilita el enrutado hacia distintos flujos de un chatbot.
-- Filtrado de consultas de dominio tecnico: la etiqueta `cyber` de `cap.gob` puede usarse para derivar consultas de seguridad a un modulo especializado o a un revisor humano.
-- Enrutado de peticiones de matematicas y codigo: `math.gob` y `code.gob` permiten separar consultas que requieren un solucionador simbolico o un modelo de codigo dedicado, aunque su ajuste sobre una muestra corta exige validacion previa.
-- Generacion de texto conversacional de contexto corto: con 4096 tokens de ventana, el modelo base puede emplearse en respuestas de chat de una sola sesion sin necesidad de memoria larga.
-- Prototipado e investigacion sobre MoE ternario: el formato de pesos ternarios empaquetados y la estructura de 128 expertos lo hacen util para estudiar tecnicas de cuantizacion extrema y enrutado de expertos en entornos academicos.
-- Experimentacion con embeddings atados: al compartir matriz de entrada y salida, sirve para analizar el efecto del atado en modelos con vocabulario grande (563206 entradas) en tareas de generacion y clasificacion.
+- Clasificación de intención en asistentes conversacionales: los cabezales `cap.gob` y `reasoning.gob` permiten etiquetar cada turno como `fact`, `command`, `talk` o la clase de dominio, lo que facilita enrutar la petición a un flujo u otro sin un modelo auxiliar.
+- Enrutado de consultas técnicas: el cabezal `code.gob` separa peticiones de código del resto, útil para dirigir consultas a un pipeline de generación de código especializado.
+- Resolución de problemas matemáticos acotados: el cabezal `math.gob` y la ventana de 4096 tokens permiten plantear ejercicios de pocos pasos y clasificar la consulta antes de responder.
+- Moderación y detección de contenido ciber: la clase `cyber` del cabezal general puede emplearse como primera capa de filtrado en plataformas que reciben consultas potencialmente sensibles.
+- Despliegue en entornos con memoria limitada: los pesos ternarios (9,6 GB de repositorio) reducen la huella frente a un checkpoint BF16 equivalente, lo que facilita la inferencia en GPU de gama media si el runtime `hodge` lo soporta.
+- Investigación sobre MoE de grano fino: con 128 expertos y 4 activos por token, el modelo sirve para estudiar enrutado disperso y el efecto de la activación `relu2` en modelos causales.
+- Prototipado de conversación multi-turno: con 4096 tokens de contexto se pueden mantener diálogos de varias interacciones en entornos de prueba.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision. El repositorio ocupa 6,7 GB en pesos ternarios empaquetados, pero la model card indica que el paquete `hodge-5.2.bnz`, los shards de expertos y la mezcla `e4b` no estan incluidos, por lo que no puede estimarse la VRAM real de un despliegue completo.
-- GPU recomendadas: no disponible. Con 128 expertos y 4 activos por token, un despliegue completo previsiblemente requeriria GPU de centro de datos (A100, H100) para alojar todos los expertos, pero no hay datos que lo confirmen.
-- Cabe en GPU consumer: no confirmado. El tamano del repositorio (6,7 GB) es compatible con GPUs de 8-12 GB si los pesos fueran completos, pero la ausencia de artefactos impide verificarlo.
-- Opciones de despliegue: la libreria declarada es `hodge`, no estandar. No se documenta soporte para vLLM, llama.cpp, Ollama, TGI ni transformers.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: el repositorio ocupa 9,6 GB con pesos ternarios; a falta de datos de parámetros totales, la VRAM real depende del runtime `hodge` y de si los expertos se cargan completos o por shards. No disponible un valor exacto.
+- GPU recomendadas: no disponible; no se documentan requisitos ni pruebas en A100, H100 o RTX 4090.
+- Cabe en consumer GPU: no confirmado; el tamaño del checkpoint (9,6 GB) es compatible con GPUs de 16 GB o más si el runtime lo permite, pero no hay verificación publicada.
+- Opciones de despliegue: la model card declara la librería `hodge`; no se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI. El formato ternario y los ficheros `.gob` sugieren dependencia del runtime propietario.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen modelos comparables con arquitectura `HodgeForCausalLM`, pesos ternarios empaquetados y cabezas de capacidad en formato `.gob`. Los MoE abiertos habituales (Mixtral, Qwen MoE, DeepSeek MoE) difieren en tamano, licencia y ecosistema de despliegue, y no se dispone de datos de rendimiento de Hodge-5.2 para establecer una comparacion rigurosa.
+No disponible. No se han proporcionado modelos comparables de la misma categoría (MoE ternario con cabezales de capacidad) ni datos de rendimiento que permitan una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- Repositorio incompleto: la model card confirma que el paquete `hodge-5.2.bnz`, los directorios de shards de expertos, la mezcla `e4b` y la copia `.before-tail` no estan en el repositorio, por lo que no puede ejecutarse la inferencia completa solo con lo publicado.
-- Cabezas de capacidad poco fiables: `math.gob` y `code.gob` se ajustaron sobre una muestra corta de preguntas y registran rutas absolutas de embeddings de la maquina de entrenamiento (`runs/full/embed/*.safetensors`) que no se distribuyen; el fichero de speaker no es ese embedding.
-- Licencia no declarada: no se especifica licencia, lo que impide determinar si el uso comercial esta permitido.
-- Idiomas no declarados: se desconoce la cobertura linguistica y el rendimiento fuera del ingles.
-- Riesgo de alucinacion: sin datos de evaluacion ni de alineacion (RLHF/DPO no documentados), el riesgo es desconocido y potencialmente alto.
-- Sesgos: no documentados.
-- Contexto limitado a 4096 tokens, insuficiente para tareas de contexto largo o agentes con memoria extensa.
-- Sin adopcion verificable: 0 descargas y 0 likes, sin comunidad ni issues que permitan validar el comportamiento.
-- Formato no estandar: la libreria `hodge` y los ficheros `.gob` no forman parte del ecosistema habitual (transformers, GGUF), lo que complica la integracion en produccion.
+- Licencia no declarada: no se especifican términos de uso comercial, por lo que el despliegue en producción requiere contactar con el autor.
+- Idiomas no declarados: se desconoce si el modelo soporta castellano u otros idiomas distintos del inglés.
+- Riesgo de alucinación: no evaluado; no hay benchmarks ni evaluaciones de fidelidad.
+- Contexto limitado a 4096 tokens, inferior a los 32k-128k habituales en modelos actuales de su categoría.
+- El repositorio está incompleto: faltan el paquete `hodge-5.2.bnz`, los shards de expertos, la mezcla `e4b` y la copia `.before-tail`, lo que puede impedir la carga directa de los pesos.
+- Los cabezales `math.gob` y `code.gob` se ajustaron sobre una muestra corta de preguntas, según la propia model card, lo que limita su fiabilidad fuera de ese dominio.
+- Dependencia de la librería `hodge`, sin documentación pública de compatibilidad con herramientas estándar (transformers, vLLM, llama.cpp).
+- Sin descargas ni likes significativos (66 descargas, 0 likes) y sin histórico de benchmarks: madurez y soporte comunitario no verificables.
+- Sesgos conocidos: no disponibles.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/EncryptidSystems/hodge-5.2
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.
+- Hugging Face: https://huggingface.co/EncryptidSystems/hodge-5.2
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.

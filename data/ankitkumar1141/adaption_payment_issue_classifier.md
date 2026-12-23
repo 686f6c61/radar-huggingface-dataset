@@ -2,91 +2,101 @@
 
 ## Resumen
 
-`adaption_payment_issue_classifier` es un adaptador LoRA publicado por el usuario Ankitkumar1141 sobre el modelo base `Qwen/Qwen3.5-2B`. Se trata de un ajuste fino supervisado (SFT) orientado a la clasificacion de incidencias de pago dentro de un dominio de finanzas personales, generado con la plataforma AutoScientist de Adaption Labs. El repositorio contiene unicamente los pesos del adaptador (0,1 GB), no el modelo completo.
+BhashaRoute AI v2 es un adaptador LoRA de rango 16 y alpha 32, entrenado sobre el modelo base Qwen/Qwen3.5-2B (2.000 millones de parametros), que clasifica quejas de pago ficticias en ingles, hindi y hinglish romanizado para asignarlas a una cola de soporte humano. El autor es Ankitkumar1141 y el artefacto se publica como repositorio PEFT con pesos safetensors en FP16 de aproximadamente 0,1 GB, separado del modelo base.
 
-El adaptador se entrena con rango LoRA 16 y alpha 32 sobre todas las proyecciones lineales del transformer (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`), lo que permite especializar un modelo de 2B parametros con un coste de entrenamiento muy bajo. Su relevancia practica es limitada: el conjunto de datos de entrenamiento es pequeno (894 filas), la evaluacion publicada es minima (una unica tasa de victoria del 50% frente al modelo base en el dominio personal-finance) y el repositorio no registra descargas ni valoraciones.
+El adaptador resuelve una tarea concreta de enrutamiento de tickets: dado un texto de reclamacion, devuelve una de seis etiquetas (access, duplicate, recipient_missing, refund, review, unauthorized) con una generacion corta y codiciosa de como maximo 12 tokens nuevos. Su relevancia actual radica en que demuestra un flujo de ajuste fino ligero (LoRA con pesos base congelados, entrenamiento en computo gratuito de Kaggle) aplicado a clasificacion multilingue de bajo coste, con un salto medido en deteccion de transacciones no autorizadas del 60 % al 97,5 % entre v1 y v2.
 
-Al estar construido sobre Qwen3.5-2B y usar PEFT, el adaptador es ligero, portable y desplegable en GPU de consumo, pero debe considerarse un experimento de ajuste fino mas que un modelo listo para produccion.
+Se trata de un modelo experimental y acotado: el propio autor advierte de que los datos son sinteticos, las etiquetas no se verificaron de forma independiente y cada sugerencia debe pasar por revision humana. No accede a cuentas bancarias, no verifica fraude ni inicia transacciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3.5-2B) con adaptador LoRA PEFT |
-| Parametros totales | No disponible (modelo base de 2B; el adaptador LoRA r=16 no reporta conteo) |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base Qwen3.5-2B) |
-| Tipos de cuantizacion | No disponible; el adaptador se guarda en FP32 sin cuantizar |
-| Idiomas soportados | Ingles (en), hindi (hi), frances (fr) |
-| Licencia | other (heredada del modelo base; consultar condiciones de Qwen3.5-2B) |
-| Formato de pesos | safetensors (adaptador LoRA PEFT); requiere el modelo base Qwen/Qwen3.5-2B |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer Qwen/Qwen3.5-2B; rango 16, alpha 32 |
+| Parametros totales | No disponible (pesos base de 2B separados del adaptador; el repo del adaptador ocupa 0,1 GB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | FP16 safetensors en el adaptador; no se documentan otras cuantizaciones |
+| Idiomas soportados | Ingles, hindi y hinglish romanizado (metadatos: en, hi, fr) |
+| Licencia | other (no especificada en detalle) |
+| Formato de pesos | safetensors (PEFT/LoRA), FP16; SHA-256 del adaptador: 7f18b6f5a0f6e6896cd69e2c1d40df6210d7d79170fda1d9d5a98b3f99bf3425 |
+| Modelo base | Qwen/Qwen3.5-2B, revision 15852e8c16360a2fea060d615a32b45270f8a8fc |
+| Libreria | peft |
+| Pipeline | text-classification |
+| Tamano del repositorio | 0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre `Qwen/Qwen3.5-2B`, un transformer decoder-only de 2B parametros. El ajuste se realiza mediante LoRA con rango 16, alpha 32, dropout 0 y modulos objetivo `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj`. El entrenamiento usa SFT en precision mixta BF16 con pesos maestros FP32, y el adaptador se exporta directamente en FP32 sin cuantizacion.
+El modelo es un adaptador LoRA de rango 16 y alpha 32 montado sobre Qwen3.5-2B, un transformer de 2.000 millones de parametros. Los pesos base permanecen congelados y solo se entrenan las matrices de bajo rango del adaptador. La inferencia se plantea con el tokenizador del modelo base, su plantilla de chat, el modo de razonamiento desactivado, un prompt de generacion y decodificacion codiciosa limitada a 12 tokens nuevos; el prompt de sistema se suministra en el fichero prompt.txt del repositorio.
 
-Los hiperparametros registrados incluyen 1 epoca, learning rate 5e-5, scheduler coseno con 0,5 ciclos, warmup ratio 0,03, weight decay 0, `max_grad_norm` 1 y `train_on_inputs` desactivado. El conjunto de datos tiene 894 filas en formato chat, con una distribucion de dominios muy sesgada: personal-finance 63%, technology 16%, transportation 7%, legal 5%, how-to 4%, product-advice 2%, corporate-business 1%, other 1%, governance 1% y trazas residuales de travel y fashion-beauty. No se documentan tecnicas adicionales como RLHF, DPO ni decodificacion especulativa.
+El entrenamiento parte de un checkpoint original entrenado con 1.116 ejemplos ficticios adaptados. La version 2 continua el ajuste sobre 144 ejemplos sinteticos dirigidos mas 72 ejemplos de replay procedentes de los datos semilla originales. Se realizo una sola pasada, con 36 lotes de seis ejemplos, optimizador AdamW con tasa de aprendizaje 0,00004 y recorte de gradiente a 1. Solo las posiciones de etiqueta del asistente y del token de fin contribuyen a la perdida. El entrenamiento y la evaluacion se ejecutaron en computo gratuito de Kaggle, y la publicacion inicial de v2 se hizo mediante ocho commits de fichero unico en la rama main.
 
 ## Capacidades
 
-- Generacion de texto y clasificacion de incidencias de pago en el dominio de finanzas personales.
-- Ajuste especializado sobre el modelo base mediante adaptador LoRA, con posibilidad de fusionar pesos (`merge_and_unload`) para inferencia mas rapida.
-- Soporte multilingue limitado a los idiomas declarados (en, hi, fr), heredado del modelo base.
-- Formato de datos de chat, compatible con el pipeline `text-generation` de Transformers.
-- No se documenta soporte explicito de tool calling, agentes, vision, audio ni modo de razonamiento.
-- Capacidades generales de Qwen3.5-2B (razonamiento, codigo, matematicas) no verificadas en esta ficha al no aportarse datos.
+- Clasificacion de quejas de pago en seis categorias: access (problemas de inicio de sesion), duplicate (cargo repetido por una compra pretendida), recipient_missing (debito sin abono al destinatario), refund (reembolso o reversa ausente), review (solicitud resuelta, ambigua o no relacionada) y unauthorized (el remitente disputa haber autorizado una transaccion).
+- Enrutamiento a cola de soporte humano a partir de texto libre de una sola reclamacion.
+- Multilingue limitado a ingles, hindi y hinglish romanizado.
+- Generacion corta y determinista (decodificacion codiciosa, maximo 12 tokens nuevos), pensada para salida de etiqueta controlada.
+- Modo de razonamiento del modelo base desactivado durante la inferencia.
+- No soporta tool calling, uso de agentes, vision, audio ni razonamiento multi-paso documentado.
+- No accede a cuentas bancarias, no verifica fraude ni inicia transacciones.
 
 ## Casos de uso
 
-- Clasificacion de tickets de soporte sobre pagos: el adaptador puede etiquetar incidencias (cobros duplicados, rechazos de tarjeta, reembolsos) en un flujo de atencion al cliente, aprovechando el ajuste sobre el dominio personal-finance.
-- Triaje automatico en mesas de ayuda financiera: enrutar conversaciones entrantes hacia el equipo adecuado segun el tipo de problema de pago detectado.
-- Enriquecimiento de registros de reclamaciones: generar una categoria y un resumen breve para cada reclamacion antes de almacenarla en un CRM.
-- Prototipado rapido de clasificadores de dominio: servir como base para experimentar con LoRA sobre Qwen3.5-2B en entornos con recursos limitados.
-- Analisis de conversaciones multilingues (en, hi, fr): clasificar incidencias en ingles, hindi o frances en un unico modelo.
-- Filtrado previo en pipelines de datos: descartar o marcar mensajes que no correspondan a incidencias de pago antes de un procesamiento posterior.
-- Evaluacion comparativa de adaptadores: usar el repositorio como referencia para medir el efecto de LoRA r=16 sobre un modelo de 2B en tareas de clasificacion.
+- Triaje de tickets de soporte: el adaptador recibe el texto de una reclamacion y devuelve una etiqueta que enruta el caso a la cola adecuada, reduciendo la clasificacion manual de primer nivel en volumenes altos de tickets.
+- Deteccion prioritaria de transacciones no autorizadas: con una recall medida del 97,5 % en el conjunto de evaluacion, el modelo puede marcar casos de disputa de autorizacion para revision humana inmediata en lugar de encolarlos en el flujo general.
+- Soporte multilingue para mercados de India: al cubrir ingles, hindi e hinglish romanizado, permite clasificar reclamaciones escritas en mezcla de idiomas sin traduccion previa.
+- Revision de reembolsos y reversas: la etiqueta refund aisla casos de reembolsos ausentes para asignarlos a un equipo especializado en disputas con comercios.
+- Filtrado previo en formularios de atencion al cliente: integrado como paso intermedio, descarta solicitudes ambiguas o no relacionadas con la etiqueta review antes de crear un ticket.
+- Prototipado de bajo coste: al ser un adaptador LoRA de 0,1 GB sobre un base de 2B, permite experimentar con clasificacion de dominio en una sola GPU de consumo y desplegar el adaptador junto al base con PEFT.
+- Auditoria de calidad de enrutamiento: con salidas de 12 tokens y decodificacion codiciosa, los resultados son reproducibles y faciles de registrar para comparar contra decisiones humanas.
 
 ## Benchmarks y rendimiento
 
-Unica metrica publicada en la model card:
+Los datos publicados comparan v1 y v2 sobre quejas sinteticas; las cifras reflejan conjuntamente cambios de modelo y de prompt.
 
-| Dominio | Win rate frente al modelo base |
-|---|---|
-| personal-finance | 50% |
+| Metrica | v1 | v2 |
+|---|---:|---:|
+| Precision en test fresco (54 casos) | 85,19 % (46/54) | 92,59 % (50/54) |
+| Precision global en 240 casos | 81,25 % (195/240) | 93,75 % (225/240) |
+| Recall en deteccion de transacciones no autorizadas | 60 % (24/40) | 97,5 % (39/40) |
+| Falsos positivos en las otras 200 quejas | 5 | 10 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La tasa de victoria del 50% en personal-finance indica que el adaptador no supera de forma consistente al modelo base en la evaluacion realizada.
+Los 54 casos frescos se reservaron para la comparacion final; los otros 186 se usaron para desarrollo y seleccion de modelo. Las etiquetas sinteticas no se verificaron de forma independiente. No se han publicado resultados de MMLU, HumanEval, GSM8K ni benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; al ser un adaptador sobre Qwen3.5-2B, la inferencia depende del modelo base (aproximadamente 4-5 GB en FP16/BF16 y menos con cuantizacion, aunque no se aportan cifras oficiales).
-- GPU recomendadas: no disponible; por tamano del modelo base, cabe en GPU de consumo como RTX 3060, RTX 4070 o RTX 4090.
-- Cabe en GPU de consumo: si, siempre que se cargue el modelo base Qwen3.5-2B junto con el adaptador.
-- Opciones de despliegue: Transformers + PEFT (documentado en la model card con `PeftModel.from_pretrained` y `merge_and_unload`); vLLM, llama.cpp, Ollama o TGI no estan documentados para este adaptador.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible de forma explicita; el adaptador ocupa 0,1 GB en FP16 y el modelo base Qwen3.5-2B requiere aproximadamente 4-5 GB en FP16, cifra estimada y no confirmada en la informacion proporcionada.
+- GPU recomendadas: no disponibles; por tamano del base (2B) es viable en GPU de consumo con suficiente VRAM.
+- Cabe en GPU de consumo: si, previsiblemente en tarjetas con 6-8 GB o mas en FP16, y con menos si se cuantiza el base (no documentado).
+- Opciones de despliegue: PEFT sobre transformers con el modelo base fijado en la revision indicada; no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
+No se dispone de comparativas publicadas con modelos equivalentes en la informacion proporcionada.
+
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| adaption_payment_issue_classifier | Base 2B + LoRA r=16 | No disponible | Win rate 50% vs base en personal-finance | other | Hugging Face (0 descargas) |
-| Qwen/Qwen3.5-2B (base) | 2B | No disponible | Referencia base | Qwen (segun modelo base) | Hugging Face |
-| Alternativas de clasificacion de dominio | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-No se dispone de informacion suficiente para comparar con modelos equivalentes de clasificacion de incidencias de pago.
+| BhashaRoute AI v2 (adaptador sobre Qwen3.5-2B) | Base 2B + LoRA r16 | No disponible | 93,75 % en 240 casos sinteticos; recall 97,5 % en no autorizadas | other | Hugging Face, 60 descargas, 1 like |
+| Alternativas de clasificacion multilingue | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Conjunto de entrenamiento muy pequeno (894 filas) y fuertemente sesgado hacia personal-finance (63%), lo que limita la generalizacion a otros dominios.
-- Evaluacion minima: solo se publica una tasa de victoria del 50% frente al modelo base, sin metricas de precision, recall, F1 ni evaluacion en conjuntos externos.
-- Riesgo de alucinacion y de clasificaciones erroneas en casos fuera de distribucion, especialmente en dominios con representacion residual (travel, fashion-beauty).
-- Licencia "other": es necesario revisar las condiciones del modelo base Qwen3.5-2B y del adaptador antes de cualquier uso comercial.
-- No se documentan sesgos conocidos ni restricciones de contexto especificas del adaptador.
-- El adaptador se guarda en FP32; para produccion conviene fusionarlo con el modelo base y evaluar cuantizacion.
-- Repositorio sin descargas ni valoraciones: no hay evidencia de uso en produccion ni de validacion por la comunidad.
-- El pipeline de Hugging Face no esta definido en los metadatos, por lo que la integracion debe hacerse manualmente con Transformers y PEFT.
+- Datos y etiquetas sinteticos: las etiquetas no se verificaron de forma independiente, por lo que las metricas pueden no trasladarse a reclamaciones reales.
+- Falsos positivos: v2 marca 10 de las 200 quejas no relacionadas con transacciones no autorizadas, frente a 5 en v1; cada alerta requiere revision humana.
+- Alcance muy restringido: solo clasifica quejas de pago ficticias en seis categorias; no es un asistente general ni un sistema antifraude.
+- Multilingue limitado: ingles, hindi y hinglish romanizado; los metadatos incluyen fr, pero la model card no documenta evaluacion en frances.
+- Licencia "other": las condiciones de uso comercial no estan detalladas en la informacion disponible y deben consultarse antes de produccion.
+- Dependencia del prompt: las cifras de v2 mezclan cambios de modelo y de prompt; usar prompt.txt como mensaje de sistema es parte del procedimiento documentado.
+- Requiere revision humana obligatoria segun el propio autor, para cada sugerencia.
+- No accede a cuentas, no verifica fraude ni inicia transacciones; cualquier uso que asuma esas funciones es incorrecto.
+- Riesgo de alucinacion en la etiqueta si la entrada se aleja del dominio de entrenamiento; el autor recomienda enviar respuestas inesperadas a revision humana.
+- Contexto maximo no documentado; no se recomienda para entradas largas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Ankitkumar1141/adaption_payment_issue_classifier
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
-- Plataforma Adaption: https://adaptionlabs.ai
+- Modelo base Qwen/Qwen3.5-2B: https://huggingface.co/Qwen/Qwen3.5-2B
+- Revision del base indicada: 15852e8c16360a2fea060d615a32b45270f8a8fc
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.

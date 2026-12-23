@@ -2,99 +2,90 @@
 
 ## Resumen
 
-`stdlogits/drowse-web-pythia-70m-base` es un checkpoint base de tipo raw-completion derivado de `EleutherAI/pythia-70m-deduped`, publicado por stdlogits para el proyecto drowse.ai. Se trata de un modelo de 70 millones de parametros (70.426.624 segun los metadatos del Hub) con arquitectura GPT-NeoX, pesos en float16 y una ventana de contexto de 2048 tokens, pensado para ejecutarse en el navegador mediante WebGPU a traves del motor propio `melatonin`.
+`stdlogits/drowse-web-pythia-70m-base` es un checkpoint base de tipo raw-completion derivado de `EleutherAI/pythia-70m-deduped`, publicado por stdlogits para alimentar drowse.ai, una aplicación que ejecuta el modelo en el dispositivo del usuario mediante WebGPU y lo inspecciona y dirige durante la generación. El repositorio contiene los pesos en float16, el tokenizador y un "core geometry pack" con estadísticas neutras y variedades de conceptos por contexto, pensado para leer el modelo en el residual stream.
 
-Su proposito no es el de un asistente conversacional, sino el de servir como modelo interpretable y manipulable en tiempo de generacion: drowse lee el residual stream del modelo y aplica direcciones de conceptos (manifolds) para observar y dirigir el comportamiento. El repositorio incluye los pesos, el tokenizador y un "core geometry pack" con estadisticas neutras y manifolds de conceptos por defecto para cada contexto; no incluye lens ni units packs.
+El modelo no es un asistente conversacional ni un modelo instruction-tuned: es un modelo base de 70,4 millones de parámetros con arquitectura GPT-NeoX, ventana de contexto de 2048 tokens y salida de texto por continuación directa. Su interés actual reside en el nicho de interpretabilidad ejecutable en navegador: permite estudiar y manipular representaciones internas de un transformer pequeño sin servidor, con verificación por SHA-256 de cada archivo descargado.
 
-La relevancia actual radica en su enfoque: interpretabilidad mecanicista y steering en el dispositivo, sin servidor, sobre un modelo pequeno y abierto. Es un artefacto de investigacion y demostracion mas que un modelo de produccion, con licencia mixta por componentes y muy poca traccion en el Hub (159 descargas, 0 likes).
+La licencia es mixta por componente (`mixed-artifact-licenses`), con un archivo `LICENSES.md` que detalla las condiciones aplicables a pesos, tokenizador y artefactos de geometría.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GPT-NeoX (transformer decoder-only), segun tag `gpt_neox` |
-| Parametros totales | 70.426.624 |
+| Arquitectura | GPT-NeoX (transformer decoder-only) |
+| Parametros totales | 70.426.624 (70,4 M) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 2048 tokens |
-| Tipos de cuantizacion | no disponible; el repo distribuye pesos float16 con computo en float32 |
+| Tipos de cuantizacion | no disponible (pesos publicados en float16, computo en float32) |
 | Idiomas soportados | no disponible |
-| Licencia | `mixed-artifact-licenses` (licencia por componente, ver LICENSES.md) |
-| Formato de pesos | safetensors (checkpoint Transformers en float16) |
-| Modelo base | EleutherAI/pythia-70m-deduped |
-| Tamano del repositorio | 0.5 GB |
-| Motor de ejecucion | melatonin (WebGPU, drowse.ai) |
-| Libreria | transformers |
-| Pipeline | text-generation |
+| Licencia | other / mixed-artifact-licenses (ver LICENSES.md) |
+| Formato de pesos | safetensors (checkpoint de Transformers en float16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de la familia GPT-NeoX con 70 millones de parametros, heredado directamente de `EleutherAI/pythia-70m-deduped`. La unica transformacion aplicada por stdlogits es la conversion del checkpoint original a pesos float16 con computo en float32, realizada mediante el script `browser-runtime/convert_f16_artifacts.py` del repositorio `stdlogits/drowse.ai`. No se ha realizado ningun ajuste adicional (fine-tuning) sobre el modelo base: la etiqueta `base-model` y la ausencia de datos de entrenamiento propios en la model card lo confirman.
+El modelo hereda la arquitectura GPT-NeoX de `EleutherAI/pythia-70m-deduped`, un transformer decoder-only con atención causal estándar. Los pesos se derivan del checkpoint fuente de EleutherAI en la revisión `e93a9faa9c77e5d09219f6c868bfc7a1bd65593c` y se convierten a float16 mediante el script `browser-runtime/convert_f16_artifacts.py` del repositorio `stdlogits/drowse.ai`. El cómputo se realiza en float32 durante la inferencia.
 
-Los datos de entrenamiento corresponden, por tanto, a los de Pythia 70M deduped: un corpus deduplicado de The Pile, con 300B tokens de entrenamiento en el caso de la familia Pythia completa. La model card de este repositorio no detalla la composicion del dataset ni si hubo fases de RLHF o DPO, y no se menciona ninguna innovacion arquitectonica propia. La innovacion del artefacto es externa al modelo: el "core geometry pack" con estadisticas neutras y manifolds de conceptos ajustados sobre melatonin mediante `webui/scripts/build-hosted-whitener.mjs`, que permite leer y dirigir el residual stream durante la generacion.
+No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO; al tratarse de un derivado de Pythia-70M deduped, esas características corresponden al modelo original de EleutherAI, no al checkpoint publicado aquí. La innovación técnica del repositorio no está en el entrenamiento sino en el empaquetado: incluye un "core geometry pack" con estadísticas neutras y variedades de conceptos por contexto, ajustadas con el motor `melatonin` mediante `webui/scripts/build-hosted-whitener.mjs`, y un manifiesto `hosted-pack-artifacts.json` con los digests de cada archivo. drowse lee este modelo en el residual stream; no incluye lens ni units packs.
 
 ## Capacidades
 
-- Generacion de texto por completado (raw completion), sin formato de chat ni plantilla de instrucciones.
-- Razonamiento y conocimiento factual muy limitados, propios de un modelo de 70M de parametros.
-- Generacion de codigo y matematicas: capacidad residual, no fiable para tareas reales.
+- Generación de texto por continuación directa (raw completion), sin formato de chat ni plantilla de instrucciones.
+- Razonamiento básico limitado por el tamaño del modelo (70 M de parámetros).
+- Generación de código y matemáticas muy limitada, propia de un modelo base de este tamaño.
 - Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no documentadas; el modelo base Pythia esta entrenado predominantemente en ingles.
-- Capacidad especial: lectura y steering del residual stream en tiempo de generacion mediante drowse, con manifolds de conceptos por defecto y estadisticas neutras.
-- Ejecucion en el dispositivo via WebGPU con el motor melatonin, sin backend remoto.
-- Modo thinking: no disponible.
+- Capacidades multilingües: no documentadas; los idiomas soportados figuran como no disponibles.
+- Capacidad especial: inspección y dirección del modelo en el residual stream mediante el ecosistema drowse, con ejecución en navegador vía WebGPU.
+- Ejecución en dispositivo con verificación de integridad: cada descarga se fija a una revisión inmutable y se comprueba el SHA-256 de cada archivo.
 
 ## Casos de uso
 
-- Interpretabilidad mecanicista en el navegador: cargar los pesos en drowse.ai y leer el residual stream para inspeccionar como se representan conceptos en un modelo de 70M, sin necesidad de infraestructura GPU dedicada. Es adecuado porque el repo incluye el core geometry pack con estadisticas neutras y manifolds ya ajustados.
-- Steering de generacion en demos educativas: aplicar direcciones de conceptos sobre el residual stream para mostrar como cambia la salida al empujar la representacion en una direccion concreta, con la ventaja de que la ventana de 2048 tokens permite prompts de demostracion largos.
-- Prototipado de interfaces de interpretabilidad: usar el checkpoint como banco de pruebas para desarrollar visores de activaciones y controles de steering antes de portarlos a modelos mayores, dado su bajo coste de ejecucion (0.5 GB de repo, inferencia en WebGPU).
-- Validacion de pipelines de artefactos reproducibles: el repositorio fija una revision inmutable del modelo base, publica digests SHA-256 por archivo y documenta los scripts de conversion y de ajuste de manifolds, lo que permite auditar la cadena de procedencia en entornos de investigacion.
-- Educacion sobre modelos de lenguaje: explicar tokenizacion, prediccion del siguiente token y geometria de representaciones con un modelo que cabe en cualquier portatil con WebGPU, evitando costes de API.
-- Pruebas de regresion de motores de inferencia: servir como checkpoint minimo para verificar que una implementacion WebGPU (melatonin u otra) reproduce las salidas esperadas en float16 con computo float32.
-- Generacion de texto de relleno o completado trivial en entornos sin red: util para tareas de autocompletado muy acotadas donde no se requiere calidad, aunque no se recomienda para produccion.
+- Interpretabilidad en navegador: cargar el checkpoint en drowse.ai y leer el residual stream durante la generación para estudiar cómo se forman representaciones internas en un transformer de 70 M, sin necesidad de infraestructura de servidor.
+- Educación y demostraciones: mostrar en una web el funcionamiento interno de un modelo de lenguaje en tiempo real, con pesos de 0,5 GB que caben en la caché del navegador y se ejecutan por WebGPU.
+- Investigación reproducible sobre direcciones de conceptos: usar el core geometry pack (estadísticas neutras y variedades por contexto) como punto de partida para experimentos de steering y comparar resultados entre revisiones fijadas por digest.
+- Prototipado de interfaces de completion: integrar el modelo como motor de autocompletado de texto en aplicaciones cliente donde no se quiere enviar datos a un servidor, aceptando la calidad propia de un modelo de 70 M.
+- Test de pipelines de inferencia WebGPU: emplear el checkpoint y el motor melatonin como banco de pruebas para medir latencia y throughput de kernels WebGPU en distintos navegadores y GPUs.
+- Generación de texto corto y de baja exigencia: completar plantillas, frases o listas en herramientas locales donde el requisito principal es el despliegue sin backend y no la calidad del texto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni metricas equivalentes para este checkpoint ni para su modelo base.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0.15 GB en float16 para los pesos (70M parametros), mas overhead de activaciones y KV cache; el computo en float32 anade margen adicional. En la practica, cabe en cualquier GPU integrada moderna.
-- GPU recomendadas: no requiere GPU dedicada; funciona en WebGPU sobre iGPU y GPU de consumo. Para servidor, cualquier A100, H100, L4 o RTX 4090 es sobredimensionada.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU con soporte WebGPU (incluidas integradas), y tambien en CPU.
-- Opciones de despliegue: motor melatonin (WebGPU, drowse.ai); al ser un checkpoint Transformers estandar en safetensors, es compatible con transformers, text-generation-inference y, tras conversion, con llama.cpp u Ollama.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo se espera una latencia muy baja en WebGPU, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: aproximadamente 0,14 GB en float16 para los pesos (70,4 M de parámetros), más overhead de activaciones y KV cache para 2048 tokens; el cómputo se realiza en float32.
+- GPU recomendadas: no se especifican; el destino principal es WebGPU en el navegador, por lo que cualquier GPU con soporte WebGPU es candidata.
+- Cabe en GPU de consumo: sí, con amplio margen; también en GPUs integradas y en CPU.
+- Opciones de despliegue: motor melatonin (WebGPU) a través de drowse.ai; al ser un checkpoint de Transformers en safetensors, es compatible con la librería `transformers` y con text-generation-inference según los tags del Hub; no se documentan recetas para llama.cpp, Ollama o vLLM.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| stdlogits/drowse-web-pythia-70m-base | 70M | 2048 | Base para interpretabilidad y steering en WebGPU | mixed-artifact-licenses | Hugging Face, catalogo de drowse.ai |
-| EleutherAI/pythia-70m-deduped | 70M | 2048 | Modelo base de investigacion (The Pile deduped) | Apache 2.0 (modelo base) | Hugging Face |
-| EleutherAI/pythia-160m-deduped | 160M | 2048 | Modelo base de investigacion, mayor capacidad | Apache 2.0 | Hugging Face |
-| GPT-2 small (OpenAI) | 124M | 1024 | Modelo base de generacion de texto | MIT (pesos) | Hugging Face |
+| stdlogits/drowse-web-pythia-70m-base | 70,4 M | 2048 | no disponible | mixed-artifact-licenses | Hugging Face, drowse.ai |
+| EleutherAI/pythia-70m-deduped | 70 M | 2048 | benchmarks publicados por EleutherAI (no incluidos aquí) | Apache 2.0 (modelo base) | Hugging Face |
+| Modelos base de ~70-160 M (p. ej. GPT-2 small, 124 M) | 124 M | 1024 | no disponible en esta ficha | MIT (GPT-2) | Hugging Face |
 
-El checkpoint de stdlogits no mejora el rendimiento de su base: su diferencial es el empaquetado float16, el core geometry pack y la integracion con el motor WebGPU melatonin. Frente a Pythia 70M original, la licencia deja de ser Apache 2.0 unica y pasa a ser mixta por componente, lo que exige revisar LICENSES.md antes de reutilizarlo.
+La diferencia principal frente a `EleutherAI/pythia-70m-deduped` no es de capacidad sino de empaquetado: este repositorio añade pesos float16, tokenizador y core geometry pack para ejecución WebGPU con drowse. Frente a GPT-2 small, el contexto es el doble (2048 frente a 1024 tokens) y el número de parámetros es menor.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: hereda los sesgos de The Pile y del modelo base Pythia 70M; no se documenta ninguna mitigacion.
-- Riesgo de alucinacion: alto en terminos relativos, dado que un modelo de 70M tiene capacidad factual muy limitada; no debe usarse para respuestas factuales.
-- Limitaciones de contexto o idioma: ventana de 2048 tokens; el modelo base esta entrenado principalmente en ingles y no hay idiomas declarados en el Hub.
-- Restricciones de licencia: la licencia es `mixed-artifact-licenses` y se aplica por componente; es obligatorio consultar LICENSES.md antes de cualquier uso comercial o redistribucion.
-- Es un modelo base de completado: no sigue instrucciones ni tiene plantilla de chat, por lo que no es adecuado como asistente sin un ajuste previo.
-- Dependencia del ecosistema drowse: el valor anadido (geometry pack, steering) solo es aprovechable con el motor melatonin y el catalogo de drowse.ai, que fija revisiones y verifica SHA-256; fuera de ese entorno se reduce a un Pythia 70M en float16.
-- Madurez del proyecto: 159 descargas y 0 likes en el Hub; el proyecto drowse se describe como escrito por a9lim con Claude, lo que conviene tener en cuenta para evaluar su soporte a largo plazo.
-- Caveat de produccion: no hay benchmarks publicados ni datos de latencia, y el computo en float32 sobre pesos float16 puede introducir diferencias numericas respecto al checkpoint original.
+- Es un modelo base sin ajuste por instrucciones: no sigue órdenes ni mantiene formato de chat; produce continuaciones del prompt.
+- Con 70 M de parámetros, la calidad del texto, el razonamiento y el conocimiento factual son muy limitados; el riesgo de alucinación es alto en cualquier tarea que requiera hechos.
+- Idiomas soportados no documentados; no hay garantía de comportamiento multilingüe.
+- La licencia es mixta por componente (`mixed-artifact-licenses`); es obligatorio revisar `LICENSES.md` antes de cualquier uso comercial o redistribución, ya que las condiciones pueden diferir entre pesos, tokenizador y artefactos de geometría.
+- No incluye lens ni units packs; las capacidades de inspección dependen del core geometry pack y del motor melatonin.
+- No se documentan sesgos conocidos ni evaluaciones de seguridad en la información disponible.
+- El contexto máximo es de 2048 tokens; prompts más largos requieren truncado o ventanas deslizantes.
+- La ejecución en navegador depende de soporte WebGPU y de la verificación SHA-256 de los archivos descargados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/stdlogits/drowse-web-pythia-70m-base
-- Licencias por componente: https://huggingface.co/stdlogits/drowse-web-pythia-70m-base/blob/main/LICENSES.md
-- Modelo base: https://huggingface.co/EleutherAI/pythia-70m-deduped
-- Revision fijada del modelo base: https://huggingface.co/EleutherAI/pythia-70m-deduped/tree/e93a9faa9c77e5d09219f6c868bfc7a1bd65593c
-- Motor WebGPU melatonin: https://github.com/stdlogits/melatonin
-- drowse (repositorio): https://github.com/stdlogits/drowse
-- drowse.ai (edicion web): https://drowse.ai
-- Repositorio de la edicion web: https://github.com/stdlogits/drowse.ai
+- Hugging Face: https://huggingface.co/stdlogits/drowse-web-pythia-70m-base
+- Licencias: https://huggingface.co/stdlogits/drowse-web-pythia-70m-base/blob/main/LICENSES.md
+- Modelo base: https://huggingface.co/EleutherAI/pythia-70m-deduped/tree/e93a9faa9c77e5d09219f6c868bfc7a1bd65593c
+- Aplicación drowse.ai: https://drowse.ai
+- Repositorio drowse: https://github.com/stdlogits/drowse
+- Repositorio drowse.ai: https://github.com/stdlogits/drowse.ai
+- Motor melatonin: https://github.com/stdlogits/melatonin

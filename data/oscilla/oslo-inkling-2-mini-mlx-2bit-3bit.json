@@ -48,26 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Oscilla | Audiometers for Hearing Screening & Diagnostics",
-      "url": "https://oscilla.dk/en/",
-      "snippet": "The new generation of Oscilla USB audiometers provides an ultra-mobile hearing test solution. With a total weight of less than 900 g …"
-    },
-    {
-      "title": "Oscilla | Bureau d'études acoustique - Perpignan (66)",
-      "url": "https://oscilla.fr/",
-      "snippet": "Bureau d’études acoustiques fondé par Baptiste Brayon, acousticien depuis 2011 et expert judiciaire inscrit près la cour d’appel de …"
-    },
-    {
-      "title": "Oscilla — Applied AI lab for local intelligence",
-      "url": "https://www.oscilla.ai/",
-      "snippet": "Oscilla is an independent applied AI lab pushing the limits of local intelligence on the devices people already own. Free apps for …"
-    },
-    {
-      "title": "A30 Audiometer - Oscilla",
-      "url": "https://oscilla.dk/en/products/a30",
-      "snippet": "The H210A Audiometric Headset from Oscilla is developed for precise audiometric measurements and offers industry-leading noise …"
-    }
-  ]
+  "sources": []
 }

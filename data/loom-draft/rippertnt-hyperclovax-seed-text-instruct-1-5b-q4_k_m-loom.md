@@ -2,123 +2,117 @@
 
 ## Resumen
 
-`loom-draft/rippertnt-HyperCLOVAX-SEED-Text-Instruct-1.5B-Q4_K_M-loom` es un paquete de despliegue en formato Loom (programas `.loom` y una tarjeta `model.json`) generado con `loom-port` a partir del checkpoint GGUF sin modificar `rippertnt/HyperCLOVAX-SEED-Text-Instruct-1.5B-Q4_K_M-GGUF`. No es un modelo entrenado por el autor de esta ficha: es un artefacto de portabilidad que empaqueta los pesos cuantizados en Q4_K_M de un modelo HyperCLOVAX-SEED-Text-Instruct de 1.5B (de la familia de Naver, segun la nomenclatura del checkpoint base) para su ejecucion en GPUs AMD mediante el runtime `hrx-loom` / `loom-serve`.
+`loom-draft/rippertnt-HyperCLOVAX-SEED-Text-Instruct-1.5B-Q4_K_M-loom` es un paquete de despliegue en formato Loom (programas `.loom` y una tarjeta `model.json`) generado automáticamente con la herramienta `loom-port` a partir del checkpoint GGUF cuantizado `rippertnt/HyperCLOVAX-SEED-Text-Instruct-1.5B-Q4_K_M-GGUF`, que a su vez deriva del modelo HyperCLOVAX-SEED-Text-Instruct-1.5B de Naver. El paquete no modifica los pesos: reproduce el mismo GGUF con kernels compilados para el runtime Loom sobre ROCm/hrx-system, orientado a GPUs AMD (en concreto Strix Halo).
 
-El paquete esta marcado explicitamente como "draft runtime": los programas provienen de un commit concreto de `loom-port` (`c78994a957`) construido contra `ROCm/hrx-system` (`4804a0259e`) con backports de runtime, y ni la version publicada `hrx-loom 0.3.0` ni Lemonade pueden servirlos todavia; hasta que exista una release que incluya esa revision, es necesario compilar `loom-serve` desde el mismo commit de `loom-port`.
+El interés de esta ficha no radica en un modelo nuevo, sino en el empaquetado para un runtime alternativo a llama.cpp en hardware AMD. La model card reporta cifras de rendimiento frente a llama.cpp ROCm (por ejemplo, 125,9 tok/s de decodificación con contexto de 2k y 6.549,2 tok/s de prefill con documento de 2k, con un margen de +23 % en este último caso), lo que lo convierte en una referencia útil para evaluar el estado de madurez del ecosistema Loom.
 
-Su relevancia es acotada pero concreta: sirve como banco de pruebas de rendimiento de Loom frente a llama.cpp ROCm sobre hardware AMD Strix Halo a 85 W, con mediciones publicadas de decode y prefill hasta 32k de contexto. No incluye datos de entrenamiento, benchmarks de calidad ni capacidades adicionales mas alla de la generacion de texto por API compatible con OpenAI.
+Se trata de un modelo de texto de 1.500 millones de parámetros en cuantización Q4_K_M, con una ventana de contexto declarada de 40.960 tokens por petición, licencia MIT y una única capacidad concurrente. El paquete se publica como borrador ("draft runtime") y requiere compilar `loom-serve` desde un commit concreto de `loom-port`, ya que las versiones publicadas de `hrx-loom` 0.3.0 y Lemonade todavía no pueden servirlo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (checkpoint base HyperCLOVAX-SEED-Text-Instruct-1.5B; detalles de arquitectura no incluidos en la informacion proporcionada) |
-| Parametros totales | 1.5B (segun nombre del checkpoint) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | 40.960 tokens por peticion (preset del paquete Loom) |
-| Tipos de cuantizacion | Q4_K_M (GGUF) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer decoder-only (modelo base HyperCLOVAX-SEED-Text-Instruct-1.5B; detalles internos no disponibles en la informacion proporcionada) |
+| Parametros totales | 1,5B (segun el nombre del checkpoint) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 40.960 tokens por peticion |
+| Tipos de cuantizacion | Q4_K_M (GGUF); el paquete Loom sirve el preset incluido |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (empaquetado como programas `.loom` + `model.json`) |
-
-Otros datos tecnicos del paquete:
-
-| Parametro | Valor |
-|---|---|
-| Concurrencia | 1 peticion concurrente |
+| Formato de pesos | GGUF (checkpoint base) empaquetado como programas `.loom` + `model.json` |
+| Tamano del repo | 0,0 GB (segun metadatos de Hugging Face) |
 | Maximo de tokens de salida | 4.096 (preset `max_tokens`) |
-| API | `/v1/chat/completions` estilo OpenAI |
-| Runtime requerido | `hrx-loom` build desde `loom-port` `c78994a957` (hrx-system `4804a02`) |
-| Dispositivo objetivo | AMD GPU (`amdgpu://`), probado en Strix Halo |
-| Tamano del repo | 0.0 GB (segun metadatos de Hugging Face) |
-| Descargas / likes | 57 / 0 |
+| Concurrencia | 1 peticion concurrente |
+| API | Estilo OpenAI `/v1/chat/completions` |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base en la documentacion proporcionada: la model card de este repositorio solo describe el proceso de empaquetado (generacion con `loom-port` sin LLM en el bucle, a partir de un GGUF sin modificar) y las instrucciones de ejecucion. No se indican numero de tokens de entrenamiento, composicion del dataset, ni si hubo RLHF, DPO o cualquier otra etapa de alineamiento.
+El modelo subyacente es HyperCLOVAX-SEED-Text-Instruct-1.5B, un transformer decoder-only de 1,5B parámetros afinado para instrucciones. La información disponible no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO; estos datos deben consultarse en la model card del modelo original de Naver.
 
-La innovacion tecnica del artefacto no esta en el modelo sino en el runtime: los programas `.loom` se compilan contra el sistema `hrx-system` y se sirven con `loom-serve`, con dos opciones relevantes documentadas: `completion_spin_ns=4294967295` (espera activa de finalizaciones de GPU, consume CPU mientras hay trabajo en vuelo; es el ajuste usado en las mediciones de rendimiento) y `--pool_backing=fixed` (reserva el pool de memoria del preset por adelantado en lugar de crecimiento elastico). No hay decodificacion especulativa: la model card indica que el GGUF no tiene cabeza MTP y no existe drafter publicado para este modelo exacto.
+El paquete Loom en sí no reentrena ni modifica el modelo: es una traducción del grafo de inferencia del GGUF a programas `.loom` generados por `loom-port` (commit `85a695125d`) contra ROCm/hrx-system (commit `cffb8e5e85`), con backports de runtime. Las innovaciones relevantes son de infraestructura: kernels generados específicos para AMD, modo de espera activa de finalizaciones de GPU (`completion_spin_ns=4294967295`) y pool de memoria de respaldo fijo (`--pool_backing=fixed`). No hay cabecera MTP en el GGUF ni drafter publicado para este modelo, por lo que la decodificación especulativa no está disponible.
 
 ## Capacidades
 
-- Generacion de texto conversacional mediante API `/v1/chat/completions` compatible con OpenAI.
-- Contexto de hasta 40.960 tokens por peticion, con rendimiento medido en prefill y decode hasta 32k.
-- Soporte de tool calling: no aplicable segun la tabla de features del paquete.
-- Modo de razonamiento / thinking: no aplicable.
-- Esfuerzo de razonamiento configurable: no aplicable.
-- Decodificacion especulativa: no aplicable.
+- Generación de texto conversacional en modo instruct (chat multi-turno) a través de una API compatible con OpenAI.
+- Ventana de contexto de 40.960 tokens por petición, adecuada para documentos largos y conversaciones extensas.
+- Salida limitada a 4.096 tokens por respuesta según el preset.
+- Tool calling / function calling: no aplicable según la model card del paquete.
+- Modo razonamiento o thinking: no aplicable.
+- Decodificación especulativa: no aplicable (sin cabecera MTP ni drafter).
 - Entrada de imagen: no aplicable.
 - Entrada o salida de audio: no aplicable.
-- Muestreo (sampling): estado "no determinado" en la model card.
-- Capacidades multilingues: no disponibles como dato verificado; el nombre del checkpoint base sugiere origen en la familia HyperCLOVAX de Naver, pero no se documenta el conjunto de idiomas soportados.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Concurrencia: 1 petición simultánea.
 
 ## Casos de uso
 
-- Evaluacion de rendimiento de runtimes AMD: el paquete existe para comparar Loom frente a llama.cpp ROCm con el mismo GGUF, el mismo runner y los mismos prompts; es adecuado para reproducir las cifras publicadas (decode 113,0 tok/s en prompt corto, prefill 6.326,6 tok/s en documento de 1k) en un Strix Halo a 85 W.
-- Servicio local de chat de baja latencia en hardware AMD: con 1.5B en Q4_K_M y un contexto de 40.960 tokens, el modelo cabe en GPUs integradas o de gama media y puede exponerse como endpoint compatible con OpenAI en una estacion de trabajo.
-- Procesamiento de documentos largos en local: el prefill medido a 16k (4.520,9 tok/s) y a 32k (1.862,3 tok/s) permite resumir o extraer informacion de documentos extensos sin salir del equipo, siempre que la calidad del modelo base sea suficiente para la tarea.
-- Integracion en pipelines de desarrollo con Lemonade: el paquete se instala con `lemonade pull` y se consume por HTTP, lo que facilita incorporarlo a scripts de automatizacion o prototipos de asistentes internos.
-- Banco de pruebas para portabilidad de modelos: util para desarrolladores que quieran validar el flujo `loom-fetch` + `loom-serve` con un modelo pequeno antes de portar checkpoints mayores.
-- Prototipado de asistentes conversacionales de un solo flujo: con concurrencia de 1 peticion y maximo de 4.096 tokens de salida, encaja en demos y pruebas de concepto de un usuario, no en servicios con trafico concurrente.
+- Asistente conversacional local en equipos con GPU AMD Strix Halo: el paquete se sirve con `loom-serve` o Lemonade y expone un endpoint `/v1/chat/completions`, por lo que puede integrarse en aplicaciones de chat de escritorio sin depender de CUDA.
+- Procesamiento de documentos largos en local: con 40.960 tokens de contexto y un prefill medido de 6.549,2 tok/s en documentos de 2k y 1.829,3 tok/s en documentos de 32k, es viable resumir o extraer información de contratos, informes o transcripciones en un solo paso.
+- Evaluación comparativa de runtimes en AMD: sirve como banco de pruebas reproducible para medir Loom frente a llama.cpp ROCm con el mismo GGUF, mismo runner y mismos prompts.
+- Prototipado de pipelines de inferencia en ROCm: al usar el mismo checkpoint GGUF que llama.cpp, permite validar la paridad de salidas (gates `golden` y `compare`) antes de migrar cargas de trabajo.
+- Generación de respuestas en herramientas internas con licencia permisiva: la licencia MIT del paquete facilita su incorporación a productos propietarios sin obligaciones de atribución complejas.
+- Docencia e investigación sobre cuantización Q4_K_M: un modelo de 1,5B en Q4_K_M cabe en memoria de GPU integrada y permite experimentar con cuantización, latencia y longitud de contexto sin infraestructura de datacenter.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido en AMD DevLab Dispatch Strix Halo a 85 W, Loom frente a llama.cpp ROCm (`llamacpp-rocm/b1411`), mismo GGUF y mismos prompts, mediana de 6 sesiones:
+Rendimiento medido en AMD DevLab Dispatch Strix Halo (runner X2-LA03-S03-D05, límite de 85 W), Loom frente a llama.cpp ROCm `llamacpp-rocm/b1413`:
 
 | Metrica | Loom | Margen vs mejor llama.cpp |
 |---|---|---|
-| Decode tok/s, prompt corto | 113,0 | -31 % |
-| Decode tok/s, contexto 2k | 127,3 | -8 % |
-| Decode tok/s, contexto 32k | 49,6 | -1 % |
-| Prefill tok/s, documento 1k | 6.326,6 | +10 % |
-| Prefill tok/s, documento 2k | 7.053,5 | +34 % |
-| Prefill tok/s, documento 8k | 4.115,5 | -1 % |
-| Prefill tok/s, documento 16k | 4.520,9 | +35 % |
-| Prefill tok/s, documento 32k | 1.862,3 | -23 % |
-| 4 streams, decode agregado tok/s | no medido | no medido |
-| Decodificacion especulativa, tokens aceptados | no aplica | no aplica |
+| Decode tok/s, prompt corto | 111,7 | -33 % |
+| Decode tok/s, contexto 2k | 125,9 | -10 % |
+| Decode tok/s, contexto 32k | 50,0 | -1 % |
+| Prefill tok/s, documento 1k | 5.749,4 | -1 % |
+| Prefill tok/s, documento 2k | 6.549,2 | +23 % |
+| Prefill tok/s, documento 8k | 3.903,4 | -7 % |
+| Prefill tok/s, documento 16k | 4.259,6 | +26 % |
+| Prefill tok/s, documento 32k | 1.829,3 | -25 % |
+| 4 streams, decode agregado | No medido | No medido |
+| Decodificacion especulativa | No aplica | No aplica |
 
-Notas de metodologia: margen calculado como `(Loom / max(ROCm, Vulkan) - 1) x 100 %`; un margen dentro de +-3 % se considera empate; llama.cpp ejecutado con `-ngl 99 -cram 0 -c 65536 -np 1`; sin barrido de ajuste en ninguno de los dos motores; medicion del 2026-12-18 en el runner X2-LA03-S04-D07; techo roofline no calculado. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K ni similares) en la informacion disponible.
+Metodología: mediana de 6 sesiones (3 muestras para prefill_8k, 4 para decode_2k, 1 para el resto), mismas prompts y mismo runner; Loom con espera activa y preset del paquete, llama.cpp con `-ngl 99 -cram 0 -c 65536 -np 1`. Un margen dentro de ±3 % se considera empate. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible como cifra publicada; un checkpoint de 1.5B en Q4_K_M ocupa del orden de 1 GB de pesos, pero la model card no da el consumo total del runtime ni del pool de memoria.
-- GPU recomendadas: el unico dispositivo documentado y medido es AMD Strix Halo (GPU integrada de AMD) en runners DevLab Dispatch a 85 W; no se documentan pruebas en A100, H100 ni RTX 4090.
-- GPU de consumo: el paquete esta orientado a `amdgpu://` via ROCm/hrx-system; no se indica compatibilidad con GPUs NVIDIA ni con CUDA.
-- Opciones de despliegue: `loom-serve` compilado desde `loom-port` `c78994a957` (`bazel build -c opt --features=-thin_lto @hrx_system//loom/src/loom/tools/loom-serve`), o Lemonade una vez que una release de `hrx-loom` incluya esa revision. No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI para este paquete.
-- Latencia y throughput: ver tabla de benchmarks; decode de 49,6 a 127,3 tok/s segun longitud de contexto y prefill de 1.862,3 a 7.053,5 tok/s segun tamano del documento, en el hardware y ajustes indicados.
+- VRAM estimada: no disponible de forma explícita; un GGUF Q4_K_M de 1,5B ocupa aproximadamente 1 GB de pesos, más la caché KV para hasta 40.960 tokens.
+- GPU objetivo: AMD Strix Halo (APU con memoria unificada), medida en runners DevLab Dispatch a 85 W.
+- Compatibilidad con GPU de consumo: el paquete está orientado a AMD vía ROCm/hrx-system; no se declara soporte para NVIDIA ni para GPUs de consumo concretas.
+- Despliegue: `loom-serve` (hrx-loom 0.3.0 o compilado desde el commit `85a695125d` de `loom-port`) y Lemonade (`lemonade pull`). No se menciona soporte en vLLM, llama.cpp, Ollama ni TGI para este paquete.
+- Latencia y throughput: ver tabla de benchmarks; 125,9 tok/s de decodificación con contexto de 2k y 50,0 tok/s con contexto de 32k en Strix Halo.
+- Concurrencia: 1 petición simultánea.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este paquete (HyperCLOVAX-SEED-Text-Instruct-1.5B Q4_K_M, Loom) | 1.5B | 40.960 tokens (preset) | Decode 113,0 tok/s (prompt corto) en Strix Halo; sin benchmarks de calidad publicados | MIT | Hugging Face (57 descargas), runtime draft |
-| `rippertnt/HyperCLOVAX-SEED-Text-Instruct-1.5B-Q4_K_M-GGUF` (checkpoint base) | 1.5B | no disponible | Mismo GGUF; ejecutable con llama.cpp ROCm, referencia de la comparativa | no disponible | Hugging Face |
-| llama.cpp ROCm `b1411` sirviendo el mismo GGUF | 1.5B | 65.536 (`-c 65536`) | Hasta +31 % en decode con prompt corto frente a Loom; -35 % en prefill de 16k | no aplica (motor) | Publico |
+| Este paquete (Loom, Q4_K_M) | 1,5B | 40.960 | 125,9 tok/s decode 2k; 6.549,2 tok/s prefill 2k (Strix Halo) | MIT | Hugging Face, runtime borrador |
+| Mismo GGUF en llama.cpp ROCm | 1,5B | 65.536 configurado (`-c 65536`) | Referencia de comparación; Loom queda entre -33 % y +26 % según métrica | MIT (paquete) | llama.cpp `b1413` |
+| HyperCLOVAX-SEED-Text-Instruct-1.5B original | 1,5B | No disponible | No disponible | No disponible | Naver / Hugging Face |
+| Modelos de ~1,5B comparables (p. ej. Qwen2.5-1.5B-Instruct) | 1,5B | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos para comparar con otros modelos de 1.5B de la misma categoria (por ejemplo, variantes de instruct de 1-2B) porque la informacion proporcionada no incluye sus especificaciones ni resultados.
+La comparativa de calidad frente a otros modelos de 1,5B no está disponible en la información proporcionada; la única comparación documentada es de rendimiento de inferencia frente a llama.cpp con el mismo checkpoint.
 
 ## Limitaciones y advertencias
 
-- Runtime en estado draft: los programas no pueden servirse con `hrx-loom 0.3.0` publicado ni con Lemonade; requieren compilar `loom-serve` desde el commit `c78994a957` de `loom-port`. No es apto para produccion sin ese paso.
-- Correctness sin evidencia: las puertas `kernel_tests` (tests unitarios de kernels frente a referencias) y `golden` (tokens greedy y top-5 log-probs de referencia de llama.cpp sobre el mismo GGUF) figuran como "no evidence"; la puerta `compare` aparece truncada en la documentacion disponible. No hay garantia publicada de equivalencia numerica con llama.cpp.
-- Sin benchmarks de calidad: no hay resultados de MMLU, HumanEval, GSM8K ni evaluaciones similares, por lo que no se puede valorar la calidad del modelo base a partir de esta ficha.
-- Concurrencia limitada a 1 peticion y maximo de 4.096 tokens de salida por preset: inadecuado para cargas concurrentes sin reconfigurar.
-- Sin tool calling, sin modo thinking, sin vision ni audio: no sirve para flujos de agentes con herramientas ni para tareas multimodales.
-- Idiomas no documentados: no se especifica que idiomas soporta el modelo; no asumir multilingue sin verificar en el checkpoint base.
-- Licencia MIT declarada en los metadatos del paquete, pero la licencia del checkpoint base y del modelo original no se detalla en la informacion proporcionada; conviene verificar antes de uso comercial.
-- Riesgo de alucinacion: inherente a un modelo de 1.5B cuantizado a 4 bits; no hay evaluaciones de fidelidad publicadas.
-- Sesgos conocidos: no disponibles.
-- El rendimiento publicado corresponde a un hardware concreto (Strix Halo a 85 W) y a un ajuste concreto (espera activa de GPU); no extrapolar a otras GPUs o configuraciones.
+- Runtime en estado borrador: las versiones publicadas de hrx-loom 0.3.0 y Lemonade no pueden servir estos programas; es necesario compilar `loom-serve` desde el commit `85a695125d` de `loom-port`.
+- Correctitud no verificada: los gates `kernel_tests`, `golden` y `compare` figuran como "no evidence" o incompletos en la model card; no hay confirmación de paridad de salida frente a llama.cpp.
+- Sin decodificación especulativa: no hay cabecera MTP en el GGUF ni drafter publicado, lo que limita el throughput en generación larga.
+- Concurrencia de 1 petición: no apto para servir múltiples usuarios simultáneos sin replicar instancias.
+- Límite de 4.096 tokens de salida por respuesta según el preset.
+- Tool calling, razonamiento y multimodalidad no soportados.
+- Idiomas soportados no declarados; el comportamiento multilingüe no está verificado.
+- Riesgo de alucinación y sesgos: no hay evaluación publicada de calidad para este checkpoint; al ser un modelo de 1,5B, la fiabilidad en tareas de razonamiento complejo es limitada.
+- Licencia MIT del paquete, pero la licencia y condiciones del modelo base HyperCLOVAX deben verificarse en su ficha original antes de uso comercial.
+- Hardware restringido: las mediciones son específicas de AMD Strix Halo; el rendimiento en otras GPU AMD o NVIDIA no está documentado.
+- El tamaño del repo figura como 0,0 GB en los metadatos, lo que puede indicar que los artefactos no están completamente indexados o se sirven por otro medio.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/loom-draft/rippertnt-HyperCLOVAX-SEED-Text-Instruct-1.5B-Q4_K_M-loom
-- Checkpoint base GGUF: https://huggingface.co/rippertnt/HyperCLOVAX-SEED-Text-Instruct-1.5B-Q4_K_M-GGUF
-- Repositorio de `loom-port`: https://github.com/loom-fun/loom-port
-- Commit usado para el build: https://github.com/loom-fun/loom-port/tree/c78994a9570a94d0da032681a66503a79bf138f7
-- Runtime `ROCm/hrx-system`: https://github.com/ROCm/hrx-system
+- Paquete en Hugging Face: https://huggingface.co/loom-draft/rippertnt-HyperCLOVAX-SEED-Text-Instruct-1.5B-Q4_K_M-loom
+- Checkpoint GGUF base: https://huggingface.co/rippertnt/HyperCLOVAX-SEED-Text-Instruct-1.5B-Q4_K_M-GGUF
+- Runtime Loom (ROCm/hrx-system): https://github.com/ROCm/hrx-system
+- Generador loom-port: https://github.com/loom-fun/loom-port
+- Commit de loom-port usado: https://github.com/loom-fun/loom-port/tree/85a695125d5336f3c8181ad08d9732ee4263f94f
 - Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/
 - Lemonade: https://lemonade-server.ai/docs/guide/install/
-- Ejecucion de referencia (DevLab Dispatch): https://github.com/loom-fun/loom-port/actions/runs/50254638120
-- `info.json` con throughput bruto y fuentes de medicion: referenciado en la model card (archivo del repositorio)
+- Ejecución de referencia DevLab Dispatch: https://github.com/loom-fun/loom-port/actions/runs/50637179608

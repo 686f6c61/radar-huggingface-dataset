@@ -59,7 +59,7 @@
       "task": "Person Search",
       "dataset": "MovieNet-PS (gallery size 2000)",
       "metric": "top-1",
-      "value": 90.9
+      "value": 90.6
     }
   ],
   "sources": []

@@ -2,109 +2,129 @@
 
 ## Resumen
 
-GALA-8-GGUF es una edicion de contexto largo del modelo multimodal Inkling 2 Mini, desarrollada por INTERPRETIC AI sobre el modelo base de Thinking Machines. Se trata de un transformer con mezcla de expertos (MoE) de 26.428.473.856 parametros totales, cuantizado en formato GGUF para su despliegue en GPUs de consumo de 12 GB y 16 GB. Su principal innovacion es un mecanismo de KV cache modificado en las capas de atencion completa que reduce el consumo de memoria de 18 KiB por token a 2,25 KiB por token, un factor de 8x.
+GALA-8 es una edición de contexto largo del modelo multimodal Inkling 2 Mini, desarrollada y publicada por INTERPRETIC AI. Se distribuye en formato GGUF cuantizado para su uso con llama.cpp y combina una arquitectura MoE (mixture of experts) con compresión de la caché KV, lo que permite manejar ventanas de contexto de hasta 1.048.576 tokens con un consumo de memoria muy reducido: 2,25 KiB por token en lugar de los 18 KiB de una caché KV en FP8.
 
-Esta reduccion permite mantener una ventana de contexto de 1.048.576 tokens con solo 2,25 GiB de KV cache de atencion completa, sin eviction, pruning ni ventanas deslizantes: todos los tokens permanecen en cache. Segun la model card, el modelo mantiene el rendimiento del original (GSM8K 96,7% frente a 96,4%, MMLU 79,0% frente a 78,4%) y logra unos 6.000 tokens/s de prefill hasta 1M de contexto en una RTX 3090 con los parches de vLLM.
+El modelo base, Inkling 2 Mini de Thinking Machines, tiene 26.428.473.856 parámetros totales según los metadatos del Hub. GALA-8 añade una capa de optimización de contexto largo y cuantización con imatrix, con variantes que van desde 10,86 GB (IQ2_S-MX4) hasta 28,22 GB (Q8_0), más un proyector de visión F16 de 0,64 GB para entrada de imágenes.
 
-El modelo es relevante porque demuestra que es posible escalar el contexto a un millon de tokens en hardware de consumo mediante compresion del KV cache, aunque requiere parches especificos de llama.cpp y no funciona con instalaciones estandar de LM Studio u Ollama.
+Su relevancia actual radica en que demuestra que es posible procesar contextos de un millón de tokens en GPUs de consumo (RTX 3090 de 24 GB y RTX 5090 de 32 GB) con tasas de prefill de 4.353 a 15.173 tokens por segundo, manteniendo una precisión cercana al modelo original en tareas de razonamiento y recuperación de información en contexto largo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con capas de atencion completa y mecanismo KV modificado (GALA-8), mas proyector de vision |
+| Arquitectura | MoE (mixture of experts) sobre transformer, con compresión de caché KV |
 | Parametros totales | 26.428.473.856 |
 | Parametros activos | no disponible |
-| Longitud de contexto | 1.048.576 tokens (1M) |
-| Tipos de cuantizacion | Q2_K-IQ4NL (11,86 GB), IQ2_S-MX4 (10,86 GB), proyector de vision F16 (0,64 GB) |
+| Longitud de contexto | Hasta 1.048.576 tokens (1M) |
+| Tipos de cuantizacion | Q8_0, Q4_K_M (imatrix), Q2_K-IQ4NL, IQ2_S-MX4; proyector de visión F16 |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (con politica de uso aceptable de Thinking Machines Lab) |
-| Formato de pesos | GGUF (imatrix), con parche de llama.cpp para el layout KV |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-GALA-8-GGUF es una cuantizacion del modelo base thinkingmachines/Inkling-2-Mini, un transformer con mezcla de expertos y capacidades multimodales (image-text-to-text). La modificacion principal respecto al original se aplica en las capas de atencion completa: el mecanismo KV cache de GALA-8 almacena 2,25 KiB por token en lugar de los 18 KiB del Inkling 2 Mini con KV en FP8, lo que equivale a 8x menos memoria. Para contextos extremos existe una opcion de compresion adicional mediante la variable de entorno `LLAMA_INKLING2_NATIVE_MLA_KV=1`, que almacena solo el latente comprimido.
+GALA-8 se construye sobre Inkling 2 Mini, un modelo de arquitectura MoE con capacidad multimodal (image-text-to-text). La innovación principal de esta edición es la compresión de la caché KV: el modelo utiliza 2,25 KiB por token en la caché de atención completa, frente a los 18 KiB que ocuparía una caché KV en FP8. En una ventana de 1.048.576 tokens, esto supone 2,25 GiB en lugar de 18 GiB, excluyendo el resto de memoria GPU.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. El modelo es de tipo "thinking": genera razonamiento antes de la respuesta, por lo que requiere un cliente o servidor que aplique correctamente la plantilla de chat. La cuantizacion se realizo con imatrix y se ofrecen dos builds: Q2_K-IQ4NL (recomendada para GPUs de 12 GB y 16 GB) e IQ2_S-MX4 (la mas pequena, para GPUs de 12 GB). Segun la model card, la perplexidad de Q2_K-IQ4NL es de 3,027 frente a 3,009 del Q8_0 de referencia (+0,6%), e IQ2_S-MX4 de 3,087 (+2,6%).
+El entrenamiento del modelo base no está detallado en la información disponible. La cuantización se realizó con imatrix para las variantes Q4_K_M y Q2_K-IQ4NL, y el modelo incluye un modo de prefill disperso (sparse prefill) activado por defecto para entradas largas. Este modo permite que los tokens posteriores de un chunk afecten a posiciones anteriores, por lo que las cachés de prefijo pueden diferir entre peticiones; para tareas sensibles al prefijo o evaluación de perplejidad, el autor recomienda desactivarlo.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en modo thinking (escribe su razonamiento antes de la respuesta).
-- Procesamiento multimodal image-text-to-text mediante el proyector de vision `mmproj-GALA-8-F16.gguf`.
-- Contexto largo de hasta 1.048.576 tokens con recuperacion tipo needle entre 250K y 1M tokens (12 de 12 aciertos segun la model card).
-- Razonamiento matematico (GSM8K 96,7%) y conocimiento general (MMLU 79,0%).
-- Capacidad conversacional (tag `conversational`).
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento multimodal (image-text-to-text).
+- Procesamiento de contexto largo de hasta 1.048.576 tokens con memoria reducida.
+- Entrada de imágenes mediante el proyector de visión F16 (`mmproj-GALA-8-F16.gguf`).
+- Recuperación de información en contexto largo: el modelo recuperó 12 de 12 needles entre 250K y 1M tokens.
+- Razonamiento matemático (GSM8K) y conocimiento general (MMLU, CTI-MCQ).
+- Conversación multi-turno (etiqueta `conversational` en el Hub).
+- Compatible con endpoints (etiqueta `endpoints_compatible`).
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Analisis de documentos extensos: el modelo puede procesar libros completos, expedientes legales o bases de codigo de hasta 1M de tokens sin perder informacion, gracias a que todos los tokens permanecen en el KV cache sin eviction ni ventanas deslizantes.
-- Recuperacion de informacion en contexto masivo (needle in a haystack): adecuado para tareas de QA sobre corpora muy grandes donde la respuesta esta en una posicion arbitraria del contexto, con 12 de 12 aciertos entre 250K y 1M tokens.
-- Asistente conversacional con memoria larga: conversaciones multi-turno con historial de cientos de miles de tokens manteniendo coherencia, aprovechando el bajo coste de memoria del KV cache (2,25 KiB por token).
-- Procesamiento de imagenes con contexto textual largo: combinando el proyector de vision con la ventana de 1M tokens, util para analisis de documentos escaneados, capturas o diagramas acompanados de texto extenso.
-- Razonamiento matematico y resolucion de problemas: con GSM8K del 96,7%, es util para tutoria automatica, generacion de ejercicios resueltos y verificacion de calculos.
-- Despliegue en hardware de consumo: al caber en GPUs de 12 GB y 16 GB con las cuantizaciones Q2_K-IQ4NL e IQ2_S-MX4, permite ejecutar un modelo MoE multimodal de 26B en equipos de gama alta para desarrollo local.
-- Evaluacion e investigacion de tecnicas de compresion de KV cache: el modelo y sus parches sirven como referencia reproducible para estudiar el impacto de la compresion de KV en calidad y velocidad.
+- Análisis de documentos extensos: el modelo puede procesar hasta 1M de tokens en una sola secuencia, lo que permite analizar libros completos, expedientes legales o bases de código sin fragmentación. Con 2,25 GiB de caché KV a 1M de tokens, cabe en GPUs de 24 GB con cuantización Q2_K-IQ4NL.
+- Recuperación de información en contexto largo (needle in a haystack): el modelo recuperó 12 de 12 needles entre 250K y 1M tokens, lo que lo hace adecuado para sistemas de preguntas y respuestas sobre corpus masivos.
+- Asistente multimodal local: con el proyector de visión F16 (0,64 GB), puede procesar imágenes junto con texto en un servidor llama.cpp local, útil para transcripción de documentos escaneados o análisis de capturas.
+- Razonamiento matemático en producción: con un 96,7% en GSM8K (variante NVFP4), es adecuado para resolución de problemas aritméticos en pipelines automatizados.
+- Evaluación de conocimiento general: con un 79,0% en MMLU, puede emplearse en sistemas de clasificación y respuesta a preguntas de dominio general.
+- Despliegue en GPU de consumo: las variantes Q2_K-IQ4NL (11,86 GB) e IQ2_S-MX4 (10,86 GB) caben en GPUs de 12 GB, lo que permite ejecutar un modelo de 26.400 millones de parámetros en hardware asequible.
+- Procesamiento de código en contexto largo: la ventana de 1M tokens permite analizar repositorios completos en una sola pasada, aunque no se dispone de benchmarks específicos de código en la información proporcionada.
 
 ## Benchmarks y rendimiento
 
-Resultados de calidad comparados con el modelo original (segun la model card; medidos sobre GALA-8-NVFP4 en los conjuntos de test oficiales):
+Resultados de la variante GALA-8-NVFP4 comparados con el modelo original Inkling 2 Mini:
 
-| Benchmark | GALA-8 | Inkling 2 Mini | Diferencia |
-|---|---:|---:|---:|
-| GSM8K | 96,7% | 96,4% | +0,3 pp |
-| MMLU | 79,0% | 78,4% | +0,6 pp |
-| CTI-MCQ | 73,6% | 72,0% | +1,6 pp |
-| Needle retrieval (250K-1M) | 12/12 | no disponible | no disponible |
+| Benchmark | GALA-8-NVFP4 | Modelo original |
+|---|---:|---:|
+| GSM8K | 96,7% | 96,4% |
+| MMLU | 79,0% | 78,4% |
+| CTI-MCQ | 73,6% | 72,0% |
+| Needle retrieval (250K-1M) | 12/12 | no disponible |
 
-Rendimiento de las cuantizaciones GGUF (llama-bench, una GPU de 16 GB, offload completo, flash attention):
+Rendimiento de prefill en llama.cpp con `GALA-8-Q2_K-IQ4NL.gguf` y el parche correspondiente (tok/s):
 
-| Build | Tamano | Perplexidad | vs. Q8_0 | Prompt (4.096 tokens) | Generacion |
-|---|---:|---:|---:|---:|---:|
-| Q8_0 (referencia, no incluida) | 26,28 GiB | 3,009 ± 0,105 | – | – | – |
-| Q2_K-IQ4NL | 11,03 GiB | 3,027 ± 0,104 | +0,6% | 1.280 tok/s | 75,6 tok/s |
-| IQ2_S-MX4 | 10,10 GiB | 3,087 ± 0,108 | +2,6% | 1.272 tok/s | 71,8 tok/s |
+| Tokens de entrada | RTX 5090 · 32 GB | RTX 3090 · 24 GB (350 W) |
+|---:|---:|---:|
+| 4.096 | 20.525 | 5.816 |
+| 16.384 | 19.010 | 5.345 |
+| 32.768 | 17.775 | 5.010 |
+| 65.536 | 17.117 | 4.901 |
+| 131.072 | 16.712 | 4.801 |
+| 262.144 | 16.360 | 4.528 |
+| 524.288 | 15.920 | 4.404 |
+| 1M | 15.173 | 4.353,5 |
 
-Rendimiento de contexto largo con los parches de vLLM en una RTX 3090: unos 6.000 tokens/s de prefill desde 128K hasta 983K tokens sin degradacion, frente a una caida del 28% entre 128K y 256K del modelo original, que no puede sostener 512K en esa GPU.
+Con la RTX 3090 a 425 W, la tasa de prefill reportada es de aproximadamente 6.000 tok/s (longitud de entrada no especificada). Con el límite de 350 W y la opción `GGML_CUDA_INT4_TC_MODE=1`, se alcanzaron 7.010 tok/s a 4.096 tokens de entrada.
+
+En vLLM, GALA-8 alcanzó 14.824 tok/s de prefill a 1M de tokens en una RTX 5090. La RTX 3090 sostuvo aproximadamente 6.000 tok/s hasta 983K tokens en la ejecución de referencia.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 11,86 GB (Q2_K-IQ4NL) o 10,86 GB (IQ2_S-MX4), mas 0,64 GB del proyector de vision si se usa entrada de imagen.
-- GPU recomendadas: RTX 3090 (usada para las mediciones de vLLM), GPUs de 12 GB y 16 GB para las cuantizaciones GGUF. No se indican requisitos para A100 u H100.
-- Cabe en GPU de consumo: si, en GPUs de 12 GB y 16 GB con las cuantizaciones incluidas.
-- Opciones de despliegue: llama.cpp con el parche `gala8-llama.cpp.patch` (base `ggml-org/llama.cpp@53e4a1a`) y vLLM con los parches GALA-8. LM Studio y Ollama estandar no pueden cargar el layout KV de GALA-8.
-- Latencia y throughput estimados: generacion de 75,6 tok/s (Q2_K-IQ4NL) y 71,8 tok/s (IQ2_S-MX4) en una GPU de 16 GB; prompt de 4.096 tokens a 1.280 tok/s; prefill de unos 6.000 tokens/s hasta 1M de contexto en RTX 3090 con vLLM.
+- VRAM estimada para inferencia según cuantización:
+  - Q8_0 (28,22 GB): GPUs de 32 GB o memoria unificada.
+  - Q4_K_M (17,71 GB): GPUs de 24 GB o más.
+  - Q2_K-IQ4NL (11,86 GB): GPUs de 12 GB o 16 GB (recomendada).
+  - IQ2_S-MX4 (10,86 GB): GPUs de 12 GB (la más pequeña).
+  - Proyector de visión F16: 0,64 GB adicionales.
+- GPUs recomendadas: RTX 5090 (32 GB) y RTX 3090 (24 GB), con parches específicos incluidos en el repositorio. Para Q8_0 se requieren GPUs de 32 GB o más.
+- Cabe en GPU de consumo: sí, en RTX 3090 y RTX 5090 con las variantes cuantizadas; las variantes Q2 caben en GPUs de 12 GB.
+- Opciones de despliegue: llama.cpp (con parche obligatorio, commit `53e4a1a`), vLLM (los resultados de prefill a 1M se obtuvieron con vLLM), llama-server.
+- Latencia y throughput: prefill de 15.173 tok/s (RTX 5090) y 4.353,5 tok/s (RTX 3090 a 350 W) a 1M de tokens. La velocidad de decodificación no está disponible en la información proporcionada.
+- Requisitos de compilación: Linux, Bash, Git, CLI `hf`, compilador C++, CMake, Ninja y CUDA Toolkit (probado con CUDA 13.2). Para RTX 5090 se necesita CMake y toolkit compatibles con `120a`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| GALA-8-GGUF | 26.428.473.856 | 1.048.576 | GSM8K 96,7%, MMLU 79,0% | Apache 2.0 | GGUF en Hugging Face, requiere parche de llama.cpp |
-| Inkling 2 Mini (original) | no disponible | no disponible (soporta 512K con dificultades en RTX 3090) | GSM8K 96,4%, MMLU 78,4% | Apache 2.0 | Hugging Face thinkingmachines/Inkling-2-Mini |
-| GALA-8-NVFP4 | no disponible | 1.048.576 | mismos resultados que GALA-8 | Apache 2.0 | Hugging Face InterpreticAI/GALA-8-NVFP4 |
+| GALA-8 (este) | 26,4B | 1M tokens | Apache 2.0 | GGUF | Compresión KV 2,25 KiB/token; multimodal |
+| Inkling 2 Mini (base) | 26,4B | no disponible | no disponible | no disponible | Modelo original de Thinking Machines; GALA-8 es su edición de contexto largo |
+| GALA-8-NVFP4 | 26,4B | 1M tokens | Apache 2.0 | NVFP4 | Variante del mismo modelo en otro formato; GSM8K 96,7%, MMLU 79,0% |
 
-No se dispone de datos de otros modelos comparables en la informacion proporcionada.
+No se dispone de información sobre otros modelos comparables de la misma categoría en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Requiere obligatoriamente el parche `gala8-llama.cpp.patch` (o los parches de vLLM); las instalaciones estandar de llama.cpp, LM Studio y Ollama no pueden cargar el layout KV de GALA-8.
-- Es un modelo de tipo thinking: genera razonamiento antes de la respuesta, lo que incrementa los tokens de salida y exige un cliente que aplique la plantilla de chat.
-- Las cuantizaciones de 2 bits introducen perdida de calidad medible: +0,6% de perplexidad en Q2_K-IQ4NL y +2,6% en IQ2_S-MX4 respecto a Q8_0.
-- Los idiomas soportados no estan documentados en la informacion disponible.
-- Riesgo de alucinacion no cuantificado en la informacion proporcionada; como cualquier modelo generativo, puede producir contenido incorrecto.
-- La licencia Apache 2.0 esta sujeta a la politica de uso aceptable de Thinking Machines Lab, que debe consultarse para uso comercial.
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion comunitaria publica.
-- Para contextos maximos hay que activar `LLAMA_INKLING2_NATIVE_MLA_KV=1`, que almacena solo el latente comprimido; no se documentan los efectos de calidad de esa opcion.
+- El prefill disperso está activado por defecto para entradas largas: los tokens posteriores de un chunk pueden afectar a posiciones anteriores, por lo que las cachés de prefijo pueden diferir entre peticiones. Para tareas sensibles al prefijo o evaluación de perplejidad, debe desactivarse (`GALA_SPARSE_PREFILL=0`).
+- llama.cpp estándar no puede cargar el layout KV de GALA-8: es obligatorio aplicar uno de los parches incluidos (RTX 3090 o RTX 5090) sobre un checkout limpio del commit `53e4a1a`. No aplicar el parche original primero.
+- Los resultados de vLLM (14.824 tok/s a 1M en RTX 5090) no son las velocidades de los archivos GGUF; son mediciones separadas.
+- Las cifras de memoria de la caché KV (2,25 GiB a 1M) excluyen el resto de uso de memoria GPU.
+- El límite de contexto (`-c`) incluye tanto entrada como salida; si falla la asignación de memoria, debe reducirse.
+- Los idiomas soportados no están disponibles en la información proporcionada.
+- Los sesgos conocidos no están documentados en la información disponible.
+- El riesgo de alucinación no está cuantificado en la información disponible.
+- La licencia Apache 2.0 permite uso comercial, pero debe verificarse el cumplimiento de las obligaciones de atribución.
+- El modelo requiere un cliente que aplique la plantilla de chat correcta.
+- Para la RTX 5090 se necesita una versión de CMake y un toolkit CUDA compatibles con `120a`.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/InterpreticAI/GALA-8-GGUF
+- Modelo en Hugging Face: https://huggingface.co/InterpreticAI/GALA-8-GGUF
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Version NVFP4: https://huggingface.co/InterpreticAI/GALA-8-NVFP4
-- Repositorio del parche de llama.cpp: https://github.com/INTERPRETIC/gala-8-llama.cpp
-- Commit base de llama.cpp: https://github.com/ggml-org/llama.cpp/commit/53e4a1aa6f88a40e9046d23f43b28e9d6c32b8ee
-- Web del autor: https://interpretic.ai
-- Politica de uso aceptable: https://thinkingmachines.ai/model-acceptable-use-policy/
+- Variante NVFP4: https://huggingface.co/InterpreticAI/GALA-8-NVFP4
+- Repositorio GitHub con parches e instrucciones: https://github.com/INTERPRETIC/gala-8-llama.cpp
+- Guía de configuración original: https://github.com/INTERPRETIC/gala-8-llama.cpp/blob/90022b42aef58c435ec7b4b00512b67d5f161dd4/README.md
+- Commit de llama.cpp requerido: https://github.com/ggml-org/llama.cpp/commit/53e4a1aa6f88a40e9046d23f43b28e9d6c32b8ee
+- Parche RTX 3090: https://huggingface.co/InterpreticAI/GALA-8-GGUF/resolve/main/patches/rtx3090.patch
+- Parche RTX 5090: https://huggingface.co/InterpreticAI/GALA-8-GGUF/resolve/main/patches/rtx5090.patch
+- Parche original de llama.cpp: https://huggingface.co/InterpreticAI/GALA-8-GGUF/resolve/main/gala8-llama.cpp.patch
+- Sumas de verificación SHA256: https://huggingface.co/InterpreticAI/GALA-8-GGUF/resolve/main/SHA256SUMS.txt

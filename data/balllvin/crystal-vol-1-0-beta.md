@@ -2,111 +2,120 @@
 
 ## Resumen
 
-Crystal Vol Beta es un modelo de prediccion de volatilidad financiera desarrollado por el usuario independiente balllvin. No es un modelo de lenguaje: es un modelo de series temporales especializado en finanzas cuantitativas que, a partir de precios de cierre recientes, predice la volatilidad anualizada esperada de una accion o ETF en un horizonte de 1 a 20 barras, junto con bandas de volatilidad realistas y una indicacion de si la volatilidad se expande o se enfría.
+Crystal Vol Beta es un modelo de series temporales orientado a la prediccion de volatilidad realizada en activos financieros (acciones y ETF), desarrollado por el usuario balllvin. Se construye sobre el modelo base mistralai/Timestral-209M (209 millones de parametros) y se distribuye en formato ONNX para ejecucion en CPU, sin necesidad de GPU. Predice la volatilidad anualizada esperada en un horizonte de 1 a 20 barras, junto con bandas de volatilidad realistas y una indicacion de si la volatilidad se expande o se contrae respecto al regimen reciente.
 
-El modelo se construye sobre mistralai/Timestral-209M, un modelo base de Mistral AI orientado a series temporales, y se distribuye principalmente en formato ONNX para ejecucion en CPU. Cuenta con 209.312.256 parametros y esta entrenado sobre datos de 1.071 acciones estadounidenses, listados internacionales y ETFs principales con historico desde 1990, lo que le permite generalizar a tickers no vistos sin reentrenamiento por activo.
+El modelo se entrena sobre datos de precio de 1.071 tickers estadounidenses, listados internacionales y ETF principales con historial desde 1990, lo que permite su uso zero-shot sobre activos no vistos sin reentrenamiento por ticker. Soporta multiples intervalos temporales (5m, 15m, 1h, diario, semanal y mensual) y esta pensado para gestores cuantitativos y desarrolladores que necesitan senales de volatilidad de baja latencia en infraestructura estandar de CPU.
 
-Su relevancia actual radica en que ofrece predicciones de volatilidad calibradas (cobertura del 90,4% en bandas del 90%) con latencia inferior a 40 ms por ticker en CPU estandar, superando a lineas base clasicas como HAR-RV, EWMA, persistencia y LightGBM en todos los marcos temporales evaluados. Es una version beta, con modelos completos 1.0 en desarrollo.
+Esta es una version beta (beta preview) evaluada sobre benchmarks propios; el autor indica que los modelos Crystal Vol 1.0 completos, entrenados con datos multi-regimen curados y benchmarks multi-periodo y multi-mercado, estan en progreso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Basada en mistralai/Timestral-209M (modelo de series temporales); detalles internos no disponibles |
+| Arquitectura | Basada en mistralai/Timestral-209M (transformer de series temporales); detalles internos no disponibles |
 | Parametros totales | 209.312.256 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (horizonte de prediccion de 1 a 20 barras) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (horizonte de prediccion de 1 a 20 barras) |
 | Tipos de cuantizacion | FP32 (tamano de paquete 800,0 MB); otras cuantizaciones no disponibles |
-| Idiomas soportados | no disponible (no aplica, modelo numerico de series temporales) |
-| Licencia | mistral-modified-mit |
-| Formato de pesos | safetensors y ONNX (libreria onnxruntime) |
+| Idiomas soportados | No disponible (modelo numerico de series temporales, no linguistico) |
+| Licencia | mistral-modified-mit (licencia "other" en el Hub) |
+| Formato de pesos | ONNX (libreria onnxruntime), safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de mistralai/Timestral-209M, un modelo base de Mistral AI disenado para series temporales, y se adapta como predictor de volatilidad realizada. La arquitectura concreta (transformer, hibrida u otra) no se detalla en la informacion disponible; los tags indican soporte multi-timeframe y ejecucion en CPU mediante ONNX Runtime.
+El modelo parte de mistralai/Timestral-209M, un modelo base de 209 millones de parametros orientado a series temporales, y se distribuye como grafo ONNX para inferencia en CPU mediante onnxruntime. La model card no detalla la arquitectura interna concreta (numero de capas, atencion, mecanismo de tokenizacion de series) ni el esquema de entrenamiento (funcion de perdida, RLHF/DPO, decodificacion especulativa u otras innovaciones). No hay informacion disponible sobre estos aspectos.
 
-El entrenamiento se realizo sobre un archivo historico previo al 2024-06-30 que cubre 991 tickers (de 1.071 totales, excluyendo 80 reservados para evaluacion zero-shot), con datos de precios desde 1990. Crystal Vol Beta se entreno sobre 7,33 millones de ventanas, frente a las 250.000 usadas por las lineas base LightGBM. No se especifica en la informacion disponible si hubo RLHF, DPO ni la composicion exacta del dataset mas alla de la cobertura de activos y marcos temporales (5m, 15m, 1h, diario, semanal y mensual).
+Los datos de entrenamiento cubren 1.071 tickers (991 usados en entrenamiento y 80 excluidos como conjunto no visto) con historial desde 1990 y ventanas de entrenamiento hasta el 30 de junio de 2024. El conjunto de entrenamiento de Crystal Vol Beta comprende 7,33 millones de ventanas, frente a un submuestreo de 250.000 ventanas usado para los baselines (LightGBM, HAR RV, EWMA, Persistence). La evaluacion out-of-sample se realiza sobre 79.163 ventanas de prediccion entre el 1 de agosto de 2025 y el 7-9 de diciembre de 2026, abarcando 1.067 acciones y ETF en intervalos de 5m, 15m, 1h, 1d y 1W.
 
 ## Capacidades
 
-- Prediccion de volatilidad anualizada esperada para horizontes de 1 a 20 barras.
-- Generacion de bandas de volatilidad baja-alta calibradas (cobertura del 90,4% en banda del 90%).
-- Deteccion de expansion o enfriamiento de volatilidad respecto al trading reciente.
-- Funcionamiento multi-timeframe: intervalos de 5m, 15m, 1h, diario, semanal y mensual.
-- Generalizacion zero-shot a tickers no vistos (acciones, ETFs, bonos, nombres internacionales pequenos).
-- Ejecucion en CPU estandar sin GPU, con latencia de 37,1 ms por accion (4 hilos en CPU Xeon).
-- No soporta tool calling, agentes, vision, audio ni capacidades multilingues: es un modelo numerico de series temporales.
+- Prediccion de volatilidad anualizada esperada en horizontes de 1 a 20 barras.
+- Generacion de bandas de volatilidad baja-alta calibradas (cobertura del 90% aproximadamente).
+- Deteccion de expansion o contraccion de volatilidad respecto al regimen reciente.
+- Soporte multi-timeframe: intervalos de 5m, 15m, 1h, diario, semanal y mensual.
+- Funcionamiento zero-shot sobre tickers no vistos en entrenamiento (acciones, ETF, listados internacionales).
+- Inferencia en CPU en menos de 40 ms por ticker (37,1 ms medido en Xeon con 4 hilos).
+- No dispone de capacidades linguisticas, vision, audio, tool calling ni agentes; es un modelo numerico de forecasting.
 
 ## Casos de uso
 
-- Dimensionamiento de cartera por volatilidad objetivo: el modelo estima la volatilidad a 20 dias para ajustar el tamano de posicion y mantener la volatilidad anualizada cerca del 15%, con un 72,9% de posiciones dentro de la banda del 10% al 20% en las pruebas.
-- Alertas de picos de volatilidad: detecta incrementos del 25% o mas en la volatilidad a 20 dias con una tasa de acierto del 69,6% en el decil superior de alertas, util para coberturas o reduccion de riesgo.
-- Fijacion de stops y strikes de opciones: la prediccion de volatilidad a 20 dias en barras diarias (error medio de 9,26 puntos) sirve para calibrar niveles de stop y primas de opciones.
-- Trading intradia: con barras de 5m y 1h (error medio de 7,54 puntos) permite ajustar riesgo en estrategias de alta frecuencia o day trading.
-- Analisis de activos desconocidos: al generalizar zero-shot (error medio de 8,05 puntos en 80 tickers no vistos), permite evaluar volatilidad de acciones internacionales o ETFs sin historico previo de entrenamiento.
-- Construccion de carteras y asignacion de capital: las bandas de volatilidad calibradas permiten estimar escenarios de riesgo y ajustar exposiciones en ETFs de bonos, growth de alta beta o nombres internacionales.
-- Integracion en pipelines de riesgo en produccion: su ejecucion en CPU con ONNX Runtime y latencia inferior a 40 ms facilita el despliegue en sistemas de gestion de riesgo sin infraestructura GPU.
+- Dimensionamiento de posiciones por objetivo de volatilidad: el modelo estima la volatilidad futura a 20 dias para ajustar el tamano de posicion y mantener la volatilidad de cartera cerca de un objetivo (por ejemplo, 15% anualizado). En el benchmark Risk Sizing alcanza un 72,9% de acierto en la banda objetivo.
+- Alertas de picos de volatilidad: detecta incrementos del 25% o mas en la volatilidad futura a 20 dias respecto a la volatilidad reciente, util para sistemas de gestion de riesgo y coberturas. En el benchmark Vol Spike el decil superior de alertas acierta un 69,6%.
+- Fijacion de stops y strikes de opciones: las bandas de volatilidad calibradas permiten fijar niveles de stop-loss y precios de ejercicio mas realistas en estrategias de opciones y gestion de riesgo diaria.
+- Trading intradia: con intervalos de 5m y 1h, el modelo ofrece estimaciones de volatilidad a 20 barras para estrategias de trading de alta frecuencia y control de exposicion intradia (error medio de 7,54 puntos en el benchmark Intraday Vol).
+- Analisis de activos nuevos o internacionales: al funcionar zero-shot sobre tickers no vistos, permite evaluar volatilidad de acciones poco cubiertas, ETF sectoriales o listados internacionales sin reentrenar (error medio de 8,05 puntos en el benchmark Unseen Stocks).
+- Monitorizacion de regimen de mercado: la indicacion de expansion o contraccion de volatilidad sirve para construir indicadores de regimen que ajusten la exposicion global de una cartera.
+- Integracion en pipelines cuantitativos en CPU: al ejecutarse en onnxruntime con menos de 40 ms por ticker y un paquete de 800 MB en FP32, puede desplegarse en servidores sin GPU para scoring batch o en tiempo casi real.
 
 ## Benchmarks y rendimiento
 
-Resultados out-of-sample del 2025-08-01 al 2026-12-09 sobre 79.163 ventanas de prediccion, 1.067 acciones y ETFs (incluidos 80 tickers no vistos), en barras de 5m, 15m, 1h, diario y semanal.
+Resultados out-of-sample del 1 de agosto de 2025 al 9 de diciembre de 2026 sobre 79.163 ventanas de prediccion (1.067 acciones y ETF, incluidos 80 tickers no vistos). Menor error (CRPS) es mejor; una banda del 90% bien calibrada deberia cubrir aproximadamente el 90% de los resultados realizados.
 
-| Modelo | Error global (CRPS) | Error tickers vistos | Error 80 tickers no vistos | Cobertura banda 90% | Tiempo de inferencia (CPU Xeon) | Tamano del paquete |
+| Modelo | Error global (CRPS) | Error en tickers vistos | Error en 80 tickers no vistos | Cobertura banda 90% | Tiempo de inferencia (CPU Xeon) | Tamano del paquete |
 |---|---:|---:|---:|---:|---:|---:|
-| Persistencia (RV20) | 0,29349 | 0,28630 | 0,33497 | 87,9% | linea base | linea base |
-| EWMA (lambda = 0,94) | 0,28281 | 0,27502 | 0,32772 | 87,2% | linea base | linea base |
-| HAR RV Leverage Ridge | 0,27588 | 0,26860 | 0,31786 | 86,7% | linea base | linea base |
-| LightGBM Quantile (250k filas) | 0,26467 | 0,25932 | 0,29553 | 87,9% | CPU | linea base |
+| Persistence (RV20) | 0,29349 | 0,28630 | 0,33497 | 87,9% | baseline | baseline |
+| EWMA (lambda = 0,94) | 0,28281 | 0,27502 | 0,32772 | 87,2% | baseline | baseline |
+| HAR RV Leverage Ridge | 0,27588 | 0,26860 | 0,31786 | 86,7% | baseline | baseline |
+| LightGBM Quantile (250k filas) | 0,26467 | 0,25932 | 0,29553 | 87,9% | CPU | baseline |
 | Crystal Vol Beta | 0,23830 | 0,23641 | 0,24920 | 90,4% | 37,1 ms (1 accion, 4 hilos) | 800,0 MB (FP32) |
 
-Resultados por benchmark especifico:
+Resultados por benchmark especifico (beta):
 
-| Benchmark | Metrica | Crystal Vol Beta | LightGBM | HAR RV | EWMA | Persistencia |
-|---|---|---:|---:|---:|---:|---:|
-| Risk Sizing | On Target (mayor mejor) | 72,9% | 70,2% | 68,9% | 66,9% | 63,7% |
-| Vol Spike | Top Alerts Hit (mayor mejor) | 69,6% | 59,1% | 54,7% | 55,4% | 27,7% |
-| Monthly Vol | Avg Error (menor mejor) | 9,26 pts | 9,89 pts | 10,15 pts | 10,78 pts | 11,76 pts |
-| Intraday Vol | Avg Error (menor mejor) | 7,54 pts | 9,29 pts | 10,32 pts | 12,39 pts | 11,97 pts |
-| Unseen Stocks | Avg Error (menor mejor) | 8,05 pts | 9,38 pts | 10,23 pts | 11,40 pts | 11,72 pts |
-| Overall Index | Composite (mayor mejor) | 114,0 | 105,3 | 100,8 | 94,1 | 85,7 |
+| Benchmark | Metrica | Mejor si | Crystal Vol Beta | LightGBM | HAR RV | EWMA | Persistence |
+|---|---|---|---:|---:|---:|---:|---:|
+| Risk Sizing | On Target | Alto | 72,9% | 70,2% | 68,9% | 66,9% | 63,7% |
+| Vol Spike | Top Alerts Hit | Alto | 69,6% | 59,1% | 54,7% | 55,4% | 27,7% |
+| Monthly Vol | Error medio | Bajo | 9,26 pts | 9,89 pts | 10,15 pts | 10,78 pts | 11,76 pts |
+| Intraday Vol | Error medio | Bajo | 7,54 pts | 9,29 pts | 10,32 pts | 12,39 pts | 11,97 pts |
+| Unseen Stocks | Error medio | Bajo | 8,05 pts | 9,38 pts | 10,23 pts | 11,40 pts | 11,72 pts |
+| Indice global | Compuesto | Alto | 114,0 | 105,3 | 100,8 | 94,1 | 85,7 |
+
+Detalles adicionales por benchmark:
+- Risk Sizing (23.191 ventanas diarias): mantuvo el 72,9% de posiciones en la banda 10%-20% (4,19 pts de error medio); redujo sobrepasos de volatilidad superiores al 25% al 7,8% (frente a 9,4% de LightGBM y 10,8% de Persistence); la volatilidad realizada media fue 16,8% frente al objetivo del 15,0%.
+- Vol Spike (23.191 ventanas, tasa base 29,0%): el decil superior de alertas acerto un 69,6% de picos reales; el decil inferior solo tuvo picos el 2,8% de las veces; el 30,4% de alertas del decil superior no se materializaron.
+- Monthly Vol (23.191 ventanas): error medio de 9,26 pts (48,2% dentro de 5 pts); mayor ventaja en cambios de regimen de 10+ pts (17,59 frente a 24,78 de Persistence); Persistence (4,02) supero ligeramente a Crystal Vol Beta (4,31) en regimenes planos.
+- Intraday Vol (20.474 ventanas, 203 tickers): error medio de 7,54 pts (6,33 en 5m, 8,20 en 1h); 57,2% dentro de 5 pts y 90,6% dentro de la banda del 90% (80,1% LightGBM); mayor error en 1h por huecos nocturnos.
+- Unseen Stocks (11.700 ventanas, 80 tickers excluidos, 5m a 1W): error medio de 8,05 pts (54,3% dentro de 5 pts); 90,5% dentro de la banda del 90% y errores superiores a 20 pts reducidos al 8,8% (16,0% Persistence).
 
 ## Requisitos de hardware
 
-- Inferencia en CPU estandar: latencia de 37,1 ms por accion con 4 hilos en CPU Xeon; no requiere GPU.
-- VRAM estimada: no aplica para el despliegue ONNX en CPU; el paquete FP32 ocupa 800,0 MB.
-- GPU recomendadas: no disponibles ni necesarias; el modelo esta optimizado para CPU.
-- Cabe en cualquier consumer GPU y en CPU convencional; el despliegue principal es onnxruntime.
-- Opciones de despliegue: ONNX Runtime (libreria declarada); otras opciones como vLLM, llama.cpp, Ollama o TGI no estan indicadas y probablemente no apliquen a este tipo de modelo.
-- Throughput: no disponible mas alla de la latencia por ticker indicada.
+- VRAM estimada para inferencia: no aplica en el modo principal; el modelo se ejecuta en CPU con onnxruntime. El paquete FP32 ocupa 800,0 MB.
+- GPU recomendadas: no se especifican; el diseno es CPU-first. No hay datos de despliegue en GPU.
+- Compatibilidad con GPU de consumo: no disponible; el modelo no requiere GPU.
+- Opciones de despliegue: onnxruntime (libreria declarada en el Hub) en CPU; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 37,1 ms por accion en CPU Xeon con 4 hilos; la model card indica menos de 40 ms por ticker sin GPU. El throughput para lotes grandes no esta disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / horizonte | Error global (CRPS) | Licencia | Disponibilidad |
-|---|---|---:|---:|---|---|
-| Crystal Vol Beta | 209,3 M | 1-20 barras | 0,23830 | mistral-modified-mit | Hugging Face (beta) |
-| LightGBM Quantile | no disponible | 1-20 barras | 0,26467 | no disponible | linea base interna |
-| HAR RV Leverage Ridge | no disponible | 1-20 barras | 0,27588 | no disponible | linea base clasica |
-| EWMA (lambda = 0,94) | no aplica | 1-20 barras | 0,28281 | no aplica | metodo estadistico |
-| Persistencia (RV20) | no aplica | 1-20 barras | 0,29349 | no aplica | metodo estadistico |
+No se dispone de modelos comparables de la misma categoria (forecasting de volatilidad basado en transformers de series temporales) con datos verificables en la informacion proporcionada. La comparativa disponible en la model card es frente a baselines estadisticos y de machine learning clasico (Persistence RV20, EWMA, HAR RV Leverage Ridge y LightGBM Quantile), cuyos resultados se recogen en la seccion de benchmarks.
+
+| Modelo | Parametros | Contexto | Rendimiento (CRPS global) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Crystal Vol Beta | 209,3 M | No disponible | 0,23830 | mistral-modified-mit | Hugging Face (ONNX, safetensors) |
+| LightGBM Quantile | No disponible | No aplica | 0,26467 | No disponible | Baseline del benchmark |
+| HAR RV Leverage Ridge | No disponible | No aplica | 0,27588 | No disponible | Baseline del benchmark |
+| EWMA (lambda = 0,94) | No disponible | No aplica | 0,28281 | No disponible | Baseline del benchmark |
+| Persistence (RV20) | No disponible | No aplica | 0,29349 | No disponible | Baseline del benchmark |
 
 ## Limitaciones y advertencias
 
-- Version beta: evaluada en Beta Benchmarks; los modelos completos Crystal Vol 1.0 con datos multi-regimen y benchmarks multi-periodo y multi-mercado estan en progreso.
-- El 30,4% de las alertas del decil superior de picos de volatilidad no se materializaron; las noticias no programadas carecen de senal en los precios.
-- En regimenes planos, la persistencia (4,02) supero ligeramente a Crystal Vol Beta (4,31) en error.
-- El error en barras de 1h es mayor (8,20) debido a los gaps nocturnos.
-- Los eventos corporativos sorpresivos siguen causando valores atipicos en las predicciones.
-- No es un modelo de lenguaje: no soporta generacion de texto, codigo, vision, tool calling ni capacidades multilingues.
-- La licencia mistral-modified-mit puede imponer restricciones para uso comercial; debe revisarse el archivo LICENSE antes de desplegar en produccion.
-- No se dispone de informacion sobre sesgos, idiomas ni cuantizaciones alternativas a FP32.
-- Solo cubre acciones y ETFs estadounidenses e internacionales principales; la cobertura fuera de ese universo no esta garantizada.
+- Version beta: los resultados corresponden a benchmarks beta del autor; los modelos Crystal Vol 1.0 completos estan en progreso y pueden cambiar el rendimiento.
+- Riesgo de alucinacion en sentido estadistico: el 30,4% de las alertas del decil superior de Vol Spike no se materializaron como picos reales; eventos corporativos imprevistos o noticias no programadas no tienen senal en los precios y causan valores atipicos.
+- En regimenes de volatilidad plana, Persistence (4,02) supero ligeramente al modelo (4,31) en el benchmark Monthly Vol.
+- El error en intervalos de 1h es mayor (8,20 pts) que en 5m (6,33 pts) debido a los huecos nocturnos.
+- En Risk Sizing, la volatilidad realizada media fue 16,8% frente al objetivo del 15,0%, es decir, el modelo tiende a sobreestimar ligeramente la volatilidad realizada en ese escenario.
+- Licencia mistral-modified-mit: es necesario revisar el archivo LICENSE del repositorio antes de uso comercial; las condiciones concretas no estan detalladas en la informacion disponible.
+- No hay informacion sobre sesgos, cobertura de mercados fuera de EE. UU. y listados internacionales mas alla de lo indicado, ni sobre el comportamiento en activos distintos de acciones y ETF.
+- El modelo no es linguistico: no soporta generacion de texto, codigo, vision ni tool calling.
+- El tamano del paquete FP32 (800 MB) puede ser relevante en despliegues con restricciones de memoria o de ancho de banda.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/balllvin/crystal-vol-1.0-beta
 - Modelo base: https://huggingface.co/mistralai/Timestral-209M
-- Dataset Risk Sizing: https://huggingface.co/datasets/balllvin/crystal-vol-bench-risk-sizing-beta
-- Dataset Vol Spike: https://huggingface.co/datasets/balllvin/crystal-vol-bench-storm-alert-beta
-- Dataset Monthly Vol: https://huggingface.co/datasets/balllvin/crystal-vol-bench-month-swings-beta
-- Dataset Intraday Vol: https://huggingface.co/datasets/balllvin/crystal-vol-bench-intraday-chop-beta
-- Dataset Unseen Stocks: https://huggingface.co/datasets/balllvin/crystal-vol-bench-unseen-stocks-beta
+- Dataset benchmark Risk Sizing: https://huggingface.co/datasets/balllvin/crystal-vol-bench-risk-sizing-beta
+- Dataset benchmark Vol Spike: https://huggingface.co/datasets/balllvin/crystal-vol-bench-storm-alert-beta
+- Dataset benchmark Monthly Vol: https://huggingface.co/datasets/balllvin/crystal-vol-bench-month-swings-beta
+- Dataset benchmark Intraday Vol: https://huggingface.co/datasets/balllvin/crystal-vol-bench-intraday-chop-beta
+- Dataset benchmark Unseen Stocks: https://huggingface.co/datasets/balllvin/crystal-vol-bench-unseen-stocks-beta
+- Imagen de benchmarks: https://huggingface.co/balllvin/crystal-vol-1.0-beta/blob/main/assets/benchmarks_vol.png

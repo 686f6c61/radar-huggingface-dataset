@@ -2,86 +2,84 @@
 
 ## Resumen
 
-MOSS Girl es un LoRA de personaje para la familia de modelos de generación de imágenes MOSS-Image, desarrollado por el usuario lantianws666 y publicado en Hugging Face bajo licencia Apache 2.0. El adaptador incorpora un personaje original, MOSS 娘 (MOSS Girl), definido por un conjunto muy específico de rasgos visuales: corte de pelo tipo medusa en azul cobalto con capa inferior verde lima, heterocromía (ojo derecho azul océano, ojo izquierdo escarlata con anillos concéntricos), auricular espiral cian, blusa blanca con insignia orbital en forma de M y falda plisada azul marino con cinta `550W` en la cadera.
+MOSS Girl es un LoRA de personaje para la familia de modelos de generacion de imagen MOSS-Image, publicado por el usuario lantianws666 sobre el modelo base OpenMOSS-Team/MOSS-Image-Base. Su funcion es fijar la identidad visual de un personaje original, MOSS Girl (MOSS 娘), un diseno anime de estetica tecnologica con pelo azul cobalto, heterocromia y detalles de marca como el emblema orbital M y la cinta 550W. El LoRA se activa mediante la palabra clave `moss_mossgirl` y se combina con una bloque de etiquetas de identidad para reproducir el personaje de forma consistente.
 
-El modelo resuelve el problema de consistencia de personaje en pipelines de text-to-image basados en MOSS-Image: en lugar de describir el personaje en cada prompt (lo que produce deriva visual), el LoRA fija su identidad mediante un trigger word (`moss_mossgirl`) y una batería de tags de identidad. Es relevante para ilustradores, equipos de narrativa visual y desarrolladores que construyan herramientas de generación de personajes recurrentes sobre MOSS-Image.
-
-Técnicamente es un adaptador de rango 32 y alpha 32, entrenado sobre 30 imágenes durante 1500 pasos (50 épocas) a resolución 1024, con un único checkpoint de 141,8 MiB en formato safetensors. No es un modelo autónomo: requiere el modelo base MOSS-Image, el text encoder Qwen3.5-9B y el VAE flux2-vae para funcionar.
+El adaptador se entrena sobre 30 imagenes etiquetadas con wd-eva02-large-tagger-v3 mas anclas manuales de identidad, durante 1500 pasos a resolucion 1024 con rango 32 y alpha 32. El repositorio ocupa 0.2 GB y contiene un unico checkpoint safetensors de 141.8 MiB. Es relevante para desarrolladores y artistas que necesitan generar ilustraciones consistentes de un personaje concreto en pipelines de difusion basados en MOSS-Image, incluyendo variantes de vestuario integradas en el entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre un modelo de difusión text-to-image MOSS-Image |
-| Parametros totales | No disponible (el checkpoint pesa 141,8 MiB; rango 32, alpha 32) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusion MOSS-Image |
+| Parametros totales | No disponible (adaptador rank 32, alpha 32; 141.8 MiB en safetensors) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (no aplica a un LoRA de imagen) |
-| Tipos de cuantizacion | No disponible (el autor recomienda BF16 para el text encoder y fp32 para el VAE; no documenta cuantizaciones del LoRA) |
-| Idiomas soportados | No disponible (los prompts de ejemplo están en inglés) |
+| Longitud de contexto | No aplica (modelo text-to-image) |
+| Tipos de cuantizacion | No disponible; el autor recomienda BF16 para el modelo base y el text encoder, y fp32 para el decodificado del VAE |
+| Idiomas soportados | No disponible (prompts en ingles; la model card incluye documentacion en chino) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`moss_mossgirl_v1_1500.safetensors`, 141,8 MiB) |
+| Formato de pesos | safetensors (`moss_mossgirl_v1_1500.safetensors`, 141.8 MiB) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 32 y alpha 32 aplicado sobre el modelo base OpenMOSS-Team/MOSS-Image-Base, un modelo de difusión text-to-image de la familia MOSS-Image. El pipeline completo combina el modelo de difusión con un text encoder Qwen3.5-9B en BF16 y un VAE flux2-vae (con decodificación recomendada en fp32). El LoRA no es compatible con SDXL, SD1.5 ni FLUX, según advierte el autor.
+Se trata de un LoRA de rango 32 y alpha 32 entrenado sobre OpenMOSS-Team/MOSS-Image-Base, un modelo de difusion text-to-image de la familia MOSS-Image. El pipeline recomendado usa el text encoder Qwen3.5-9B en BF16 completo (el autor desaconseja int8) y el VAE flux2-vae con decodificado en fp32. El muestreo recomendado es flowmatch con shift 5.0 o Euler Simple, 30 a 50 pasos, CFG 3.0 y uncond_skip_layers (SLG) en [22].
 
-El entrenamiento se realizó sobre un dataset de 30 imágenes: 21 del atuendo tecnológico principal, 3 con sudadera con capucha, 3 con cazadora bomber y 3 con jersey de punto. Se ejecutaron 1500 pasos (50 épocas) a resolución 1024, con LR coseno de 1e-4 a 1e-6 y FlowMatch como scheduler. El captioning se generó con `wd-eva02-large-tagger-v3` más tags manuales de identidad (anclas de personaje), una técnica habitual para reforzar la consistencia de rasgos distintivos como la insignia orbital M y la cinta `550W`. El autor recomienda el checkpoint final de 1500 pasos y no documenta etapas de RLHF ni ajuste por preferencias, algo esperable en un LoRA de personaje.
+El dataset de entrenamiento consta de 30 imagenes: 21 con el vestuario tecnico de firma, 3 con sudadera, 3 con cazadora bomber y 3 con jersey de punto. El entrenamiento se realizo durante 1500 pasos (50 epocas) a resolucion 1024, con base y text encoder en BF16, programacion coseno de learning rate de 1e-4 a 1e-6 y objetivo FlowMatch. El etiquetado combino el tagger automatico wd-eva02-large-tagger-v3 con etiquetas manuales de anclaje de identidad. El autor recomienda usar MOSS-Image-SFT como base para mejor estabilidad anatomica, aunque el adaptador tambien es compatible con MOSS-Image-Base.
 
 ## Capacidades
 
-- Generación de imágenes text-to-image de un personaje concreto (MOSS Girl) con identidad visual consistente mediante el trigger word `moss_mossgirl`.
-- Control fino de rasgos: heterocromía, peinado, auricular, insignia y cinta `550W` se reproducen con fiabilidad si se incluyen los tags de identidad completos.
-- Cambio de vestuario integrado: el LoRA incluye variantes entrenadas de sudadera con capucha, cazadora bomber y jersey de punto, que se activan sustituyendo el bloque de ropa del prompt y manteniendo el bloque de identidad.
-- Composición de escenas: admite prompts con iluminación, encuadre (cuerpo completo, plano medio), fondo y expresión, con resultados estables según los ejemplos del autor.
-- Compatibilidad con otros LoRA de estilo: el autor documenta el apilado con un LoRA de estilo (Chenbin V6) ajustando el peso del personaje a 0.80 y el de estilo a 0.75.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües documentadas; es exclusivamente un adaptador de generación de imágenes.
+- Generacion text-to-image de un personaje anime concreto (MOSS Girl) mediante la palabra clave `moss_mossgirl`.
+- Reproduccion consistente de rasgos de identidad: pelo jellyfish azul cobalto con capa interior lima, heterocromia (ojo derecho azul oceano, ojo izquierdo escarlata con anillos opticos concentricos), auricular espiral cian y emblema orbital M en el pecho.
+- Variantes de vestuario integradas en el entrenamiento: sudadera carbon con forro lima, cazadora bomber lavanda y jersey de punto marfil.
+- Composicion de escena y estilo mediante prompts descriptivos (iluminacion, fondo, plano, expresion).
+- Apilado con LoRA de estilo: el autor documenta el uso junto a V6-1500 con peso 0.75 y el LoRA de personaje a 0.80.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues propias: es un adaptador de imagen, no un modelo de lenguaje.
+- No es compatible con SDXL, SD1.5 ni FLUX; solo funciona con MOSS-Image.
 
 ## Casos de uso
 
-- Ilustración de personaje recurrente para narrativa serializada: el LoRA mantiene la identidad de MOSS Girl entre viñetas o capítulos, lo que evita la deriva visual típica de describir el personaje en cada prompt. Adecuado para cómics, webtoons o novelas ligeras.
-- Diseño de personaje para videojuegos o VTubers: permite generar hojas de personaje (vistas frontal, lateral, expresiones) manteniendo coherencia de rasgos como la heterocromía y el auricular, a partir de un bloque de identidad fijo.
-- Producción de fan-art y contenido para comunidades: el trigger word y los tags de identidad permiten a terceros generar imágenes del personaje con resultados predecibles, útil en encargos o galerías comunitarias.
-- Pruebas de vestuario y variantes de diseño: las variantes entrenadas (sudadera, bomber, jersey) permiten explorar estilos de ropa alternativos sin perder la identidad del personaje, útil en fases de concept art.
-- Integración en pipelines de generación por lotes: al ser un safetensors de 141,8 MiB, se puede cargar junto al modelo base en servicios de inferencia (por ejemplo, con diffusers) para producir catálogos de imágenes de un personaje concreto.
-- Composición con LoRA de estilo: equipos que ya usan un LoRA de estilo pueden apilar MOSS Girl a peso 0.80 para obtener el personaje con la estética de su pipeline, lo que facilita incorporarlo a flujos de trabajo existentes.
-- Demostraciones y material promocional de MOSS-Image: sirve como ejemplo de adaptación de personaje sobre la familia MOSS-Image y como referencia para quienes quieran entrenar sus propios LoRA de personaje sobre este base.
+- Ilustracion de personaje consistente para proyectos de ficcion o videojuego: usar el bloque completo de etiquetas de identidad junto a `moss_mossgirl` permite generar al personaje en multiples escenas manteniendo rasgos estables como el emblema orbital M y la cinta 550W.
+- Generacion de variantes de vestuario: el adaptador incluye tres conjuntos de ropa entrenados (sudadera, bomber, jersey), de modo que basta sustituir el segmento de vestuario del prompt manteniendo el bloque de identidad.
+- Creacion de material promocional o fan art de alta resolucion: con resoluciones de 1216x1712 o 1024x1536 y 30-50 pasos se obtienen ilustraciones aptas para impresion o portada.
+- Composicion con estilos externos: apilando el LoRA con un adaptador de estilo (por ejemplo V6-1500 a 0.75) se pueden obtener variantes estilisticas del personaje sin perder la identidad.
+- Prototipado rapido de diseno de personaje: el repositorio ligero (0.2 GB) permite iterar prompts y pesos en una GPU consumer antes de fijar un diseno final.
+- Integracion en pipelines de generacion por lotes con diffusers: al ser un LoRA safetensors estandar, se puede cargar en scripts de diffusers para producir conjuntos de imagenes coherentes de un mismo personaje.
+- Pruebas de consistencia de identidad en investigacion de adaptadores: util como caso de estudio de LoRA de personaje con dataset pequeno (30 imagenes) y rango 32.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor no incluye métricas cuantitativas (FID, CLIP score, similitud de personaje) ni comparaciones numéricas con otros LoRA.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. El LoRA en sí ocupa 141,8 MiB, pero requiere cargar el modelo base MOSS-Image, el text encoder Qwen3.5-9B en BF16 (aproximadamente 18 GB solo el encoder) y el VAE flux2-vae en fp32, por lo que el requisito agregado es elevado.
-- GPU recomendadas: no disponibles en la información proporcionada. Por el tamaño del text encoder (Qwen3.5-9B en BF16), se necesitan GPUs de gama alta con memoria amplia; no se documentan modelos concretos.
-- ¿Cabe en GPU de consumo? No disponible. El tamaño del text encoder en BF16 hace improbable que quepa en GPUs de consumo con 8-12 GB sin cuantización, y el autor desaconseja explícitamente int8 para el text encoder.
-- Opciones de despliegue: la librería indicada es diffusers; no se documentan otros backends (vLLM, llama.cpp, Ollama, TGI no aplican a un modelo de difusión). El autor menciona sampler flowmatch (shift 5.0) y Euler Simple, y SLG con `uncond_skip_layers [22]`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; el adaptador pesa 141.8 MiB, pero requiere cargar el modelo base MOSS-Image, el text encoder Qwen3.5-9B en BF16 y el VAE flux2-vae en fp32, lo que domina el consumo de memoria.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Compatibilidad con GPU consumer: no disponible; el autor no indica requisitos minimos de VRAM.
+- Opciones de despliegue: libreria diffusers (el repositorio declara `library_name: diffusers`); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un adaptador de difusion.
+- Latencia y throughput estimados: no disponible.
+- Ajustes recomendados por el autor: 30-50 pasos, CFG 3.0, sampler flowmatch (shift 5.0) o Euler Simple, SLG en [22], peso del LoRA 0.85-0.90 en solitario o 0.80 apilado con estilo a 0.75.
 
 ## Comparativa con modelos similares
 
+No se han identificado modelos comparables en la informacion proporcionada. El adaptador es especifico de la familia MOSS-Image y el autor indica explicitamente que no es compatible con SDXL, SD1.5 ni FLUX, por lo que no existe una comparativa directa con LoRA de otras familias en los datos disponibles.
+
 | Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| lantianws666/moss-moss-girl | LoRA de personaje sobre MOSS-Image | 141,8 MiB (rango 32) | No aplica | Apache 2.0 | Hugging Face, 34 descargas |
-| OpenMOSS-Team/MOSS-Image-Base | Modelo base text-to-image | No disponible | No aplica | No disponible en la información | Hugging Face (referenciado como base) |
-| LoRA de personaje sobre SDXL / FLUX | Adaptadores de personaje en otros ecosistemas | Variable | No aplica | Variable | Amplia disponibilidad |
-
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada. La comparación se limita a tipo, tamaño del artefacto, licencia y disponibilidad.
+| MOSS Girl (este LoRA) | LoRA de personaje sobre MOSS-Image | rank 32, 141.8 MiB | No aplica | Apache 2.0 | Hugging Face |
+| Alternativas | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Solo funciona con MOSS-Image; el autor indica explícitamente que no es compatible con SDXL, SD1.5 ni FLUX.
-- Requiere el text encoder Qwen3.5-9B en BF16 completo; el autor desaconseja int8, lo que limita el despliegue en hardware modesto.
-- Dataset de entrenamiento muy pequeño (30 imágenes), lo que puede provocar sobreajuste a las poses, encuadres e iluminación de las imágenes de entrenamiento.
-- La fidelidad de detalles finos (insignia orbital M, cinta `550W`) depende de escribir el bloque completo de tags de identidad; prompts abreviados pueden degradar esos elementos.
-- Riesgo de deriva de identidad al apilar con otros LoRA: el autor recomienda bajar el peso a 0.80, pero no documenta el comportamiento fuera de ese rango.
-- No hay información sobre sesgos demográficos, culturales o de estilo del personaje; al ser un personaje de anime, puede reproducir estereotipos propios del género.
-- No se documentan limitaciones idiomáticas; los prompts de ejemplo son en inglés y no se indica soporte de otros idiomas.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base y el text encoder tienen sus propias licencias, que no se detallan en la información disponible y deben verificarse antes de un uso en producción.
-- El repositorio tiene 34 descargas y 0 likes, por lo que no hay evidencia de validación comunitaria ni de casos de uso en producción.
+- Solo es compatible con MOSS-Image; no funciona con SDXL, SD1.5 ni FLUX.
+- El dataset de entrenamiento es muy pequeno (30 imagenes), lo que puede limitar la generalizacion a poses, angulos o escenas no vistas.
+- Requiere el bloque completo de etiquetas de identidad para detalles finos como el emblema orbital M y la cinta 550W; con solo la palabra clave los detalles pueden degradarse.
+- El autor desaconseja cuantizar el text encoder a int8 y recomienda decodificado del VAE en fp32, lo que incrementa los requisitos de memoria.
+- Riesgo de sesgos y alucinaciones visuales no documentado en la informacion disponible.
+- La licencia Apache 2.0 permite uso comercial del adaptador, pero el uso del modelo base MOSS-Image queda sujeto a su propia licencia, no detallada aqui.
+- No se especifican limitaciones de idioma en los prompts; la documentacion esta en ingles y chino.
+- El repositorio tiene 77 descargas y 0 likes en el momento de la consulta, por lo que la validacion comunitaria es limitada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/lantianws666/moss-moss-girl
-- Modelo base referenciado: https://huggingface.co/OpenMOSS-Team/MOSS-Image-Base
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.
+- Hugging Face: https://huggingface.co/lantianws666/moss-moss-girl
+- Modelo base: https://huggingface.co/OpenMOSS-Team/MOSS-Image-Base
+- LoRA de estilo V6-1500 mencionado: https://huggingface.co/lantianws666/V6-1500

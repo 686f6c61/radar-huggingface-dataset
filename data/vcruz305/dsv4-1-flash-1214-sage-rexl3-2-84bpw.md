@@ -2,105 +2,115 @@
 
 ## Resumen
 
-DSV4.1-Flash-1214-SAGE-REXL3-2.84bpw es un pack cuantizado en formato EXL3/REXL3 del modelo DeepSeek-V4.1-Flash-1214, publicado por el usuario vcruz305. La cuantizacion se ha realizado con SAGE, un metodo de precision mixta propio del autor para EXL3 en el que cada tensor trellis declara su propio valor de K, que los kernels leen al cargar. El resultado es un peso medio de 2,8402 bits por peso (bpw) sobre una arquitectura MoE de 302.149.810.642 parametros totales.
+DSV4.1-Flash-1214-SAGE-REXL3-2.84bpw es un pack cuantizado en formato EXL3/REXL3 (trellis) del modelo DeepSeek-V4.1-Flash-1214, publicado por el usuario vcruz305. Se trata de una cuantización de precisión mixta denominada SAGE, desarrollada por el propio autor, que asigna distintos valores de K de EXL3 a cada tensor y que las kernels de ExLlamaV3 leen en tiempo de carga. El pack está pensado para ejecutarse en dos dispositivos de memoria unificada de clase 128 GB (2× DGX Spark, 243,36 GiB combinados, TP=2).
 
-El pack esta dimensionado para dos dispositivos con memoria unificada de 128 GB (2x DGX Spark, 243,36 GiB combinados, TP=2): 194,21 GiB de pesos residentes en dispositivo, repartidos a 97,11 GiB por dispositivo, mas un sidecar Engram de n-gramas en BF16 de 188,83 GiB que se lee de almacenamiento bajo demanda sin ocupar VRAM. Segun las mediciones del autor, mantiene un 96,62 % de acuerdo Top-1 y un KLD medio de 0,0131 frente a la release oficial mixta FP8/FP4 de DeepSeek.
+El modelo base es un transformer MoE multimodal (pipeline image-text-to-text) de DeepSeek con 302.149.810.642 parámetros totales según los metadatos del Hub. La cuantización reduce el peso residente en dispositivo a 194,21 GiB (208.528.942.188 bytes), con un sidecar n-gram "Engram" en BF16 de 188,83 GiB que se transmite desde almacenamiento sin ocupar VRAM. El pack declara 2,8402 bits por peso medidos y conserva una concordancia Top-1 del 96,56% y un KLD medio de 0,0134 frente a la versión oficial mixta FP8/FP4 de DeepSeek.
 
-Es relevante porque demuestra que un modelo MoE de mas de 300.000 millones de parametros con contexto de 1.048.576 tokens puede ejecutarse en hardware de memoria unificada de gama alta para desarrolladores, a costa de un sidecar en disco y de una perdida de calidad medible pero acotada.
+Su relevancia radica en hacer viable un modelo MoE de más de 300.000 millones de parámetros en hardware de memoria unificada relativamente asequible, con contexto de hasta 1.048.576 tokens usando caché KV en q4, algo que la versión oficial en FP8/FP4 no permite en ese tipo de equipos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DeepSeek-V4.1 MoE: 40 capas, 384 expertos enrutados + 1 compartido, top-6 |
-| Parametros totales | 302.149.810.642 |
+| Arquitectura | Transformer MoE multimodal (deepseek_v41), con 40 capas de tronco y 3 capas draft; atención MLA con latente de 512 |
+| Parametros totales | 302.149.810.642 (metadatos del Hub) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 1.048.576 tokens (maximo entrenado) |
-| Tipos de cuantizacion | EXL3/REXL3 trellis con precision mixta SAGE (2,8402 bpw medidos); KV cache en q4, q8 o bf16 |
+| Longitud de contexto | Hasta 1.048.576 tokens (posición máxima entrenada); 262.144 en q4 con 2× DGX Spark y margen amplio |
+| Tipos de cuantizacion | EXL3/REXL3 trellis con precisión mixta SAGE (distintos K por tensor); 2,8402 bpw medidos |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (EXL3/REXL3), 27 shards + index.json |
-| Tamano del repo | 411,3 GB |
-| Pesos residentes en dispositivo | 208.528.942.188 B (194,21 GiB) |
-| Sidecar Engram (host-streamed) | 202.758.032.400 B (188,83 GiB), 0 B de VRAM |
-| Libreria | exllamav3 |
-| Pipeline | image-text-to-text |
+| Formato de pesos | EXL3/REXL3 (safetensors), librería exllamav3 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es DeepSeek-V4.1-Flash-1214, un transformer MoE de 40 capas con 384 expertos enrutados mas un experto compartido y enrutamiento top-6. Incluye tablas Engram de n-gramas en las capas 1 y 14, que en este pack se distribuyen sin cuantizar en FP8 nativo en los dos ultimos shards y se leen de almacenamiento bajo demanda. La cache KV usa atencion MLA con latente de 512, entradas comprimidas agrupadas (ratio 2) e indexer keys; el coste es de 22.688 B por token en q4, 44.624 B en q8 y 74.752 B en bf16, incluyendo 3 capas draft. La presencia de capas draft indica decodificacion especulativa en el motor.
+El modelo base DeepSeek-V4.1-Flash-1214 es un transformer de mezcla de expertos (MoE) con capacidades de visión (pipeline image-text-to-text). El pack documenta 40 capas de tronco más 3 capas draft, lo que indica soporte de decodificación especulativa nativa. La atención utiliza MLA (Multi-head Latent Attention) con un latente de 512 dimensiones, que se empaqueta en 272 bytes por capa y token en caché q4, además de entradas comprimidas "pooled" a ratio 2 (184 bytes por token) y claves de indexador de 80 bytes. El modelo incorpora un componente "Engram" de tablas n-gram en BF16 que en este pack se transmite desde disco bajo demanda.
 
-El pack aplica cuantizacion SAGE, un metodo de precision mixta no publicado del autor que asigna distintos valores de K por tensor trellis. La evaluacion de calidad se hizo con KL por token en float64 sobre vocabulario completo, con secuencias retenidas de una suite de 11 dominios y tokens de turno de asistente, frente a la release oficial mixta FP8/FP4. No se dispone de informacion sobre el numero de tokens de entrenamiento del modelo base, la composicion del dataset ni si hubo RLHF o DPO; esos datos corresponden a DeepSeek y no aparecen en la informacion proporcionada.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo base. La innovación destacable de este pack es el método SAGE de cuantización de precisión mixta: cada tensor trellis puede usar un valor de K distinto, y las kernels de ExLlamaV3 leen ese K al cargar, lo que permite asignar más bits a los tensores sensibles y menos a los redundantes sin recompilar kernels. El autor reporta que la cuantización a 2,84 bpw preserva alta concordancia con la versión oficial FP8/FP4 en una suite de 11 dominios.
 
 ## Capacidades
 
-- Generacion de texto, razonamiento y conversacion multi-turno.
-- Capacidad multimodal de imagen a texto: el pipeline declarado es image-text-to-text.
-- Contexto de hasta 1.048.576 tokens, adecuado para documentos muy largos y repositorios completos.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible.
-- Decodificacion especulativa mediante 3 capas draft incluidas en el calculo de KV cache.
-- Memoria Engram de n-gramas para recuperacion de patrones locales en las capas 1 y 14.
+- Generación de texto y razonamiento multi-paso, con modo de pensamiento (etiquetas think) documentado en el modelo base.
+- Capacidades multimodales de imagen a texto (pipeline image-text-to-text).
+- Generación de código y parches de software (categoría SWE Patch evaluada en el pack).
+- Matemáticas y razonamiento STEM (categorías Math y GPQA/STEM evaluadas).
+- Cumplimiento de instrucciones (categoría IFEval evaluada).
+- Capacidades multilingües (categoría Multilingual evaluada, con la menor concordancia del pack: 94,16% Top-1).
+- Decodificación especulativa mediante 3 capas draft incluidas en el pack.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes: no disponible explícitamente, aunque las categorías SWE Patch y Reasoning sugieren aptitud para tareas agénticas.
 
 ## Casos de uso
 
-- Analisis de repositorios completos: con 1.048.576 tokens de contexto, el modelo puede ingerir un monorepo entero o una base de codigo extensa en una sola pasada, sin trocear el contexto ni perder referencias cruzadas entre archivos.
-- Revision de documentacion tecnica y normativa: permite cargar manuales, contratos o expedientes de cientos de miles de tokens y hacer preguntas con trazabilidad sobre el texto fuente, aprovechando el contexto largo y la capacidad multimodal para figuras y tablas escaneadas.
-- Asistente de investigacion sobre literatura cientifica: el modelo puede procesar lotes de articulos completos y responder preguntas comparativas entre ellos, con el coste de KV cache controlado seleccionando q4 para contextos de 1M.
-- Procesamiento de imagenes con texto asociado: al ser image-text-to-text, sirve para extraer informacion de capturas, diagramas o paginas escaneadas junto con su contexto textual en un mismo prompt.
-- Despliegue en infraestructura de memoria unificada: en un par de DGX Spark con TP=2 y ExLlamaV3, el pack permite servir el modelo en local sin depender de GPUs con HBM de 80 GB, con el sidecar Engram en almacenamiento local rapido.
-- Evaluacion comparativa de cuantizaciones: el pack documenta KLD y acuerdo Top-1 frente a la release oficial FP8/FP4, por lo que sirve como referencia reproducible para estudiar el impacto de la cuantizacion a 2,84 bpw en modelos MoE grandes.
-- Generacion aumentada por recuperacion con contexto masivo: al soportar ventanas de 1M con 22,16 GiB de KV en q4, se pueden inyectar muchos documentos recuperados en un solo prompt sin reordenar ni resumir.
+- Asistencia de programación en producción: el pack conserva un 98,06% de concordancia Top-1 en la categoría Code y un 97,44% en SWE Patch, por lo que puede integrarse en pipelines de revisión y generación de parches con pérdida de calidad mínima frente al modelo oficial.
+- Razonamiento matemático y STEM: la categoría GPQA/STEM alcanza 98,97% de concordancia Top-1 y Math un 97,35%, adecuado para tutores automáticos o verificación de soluciones en entornos educativos.
+- Procesamiento de documentos largos con visión: el pipeline image-text-to-text y el contexto de hasta 1.048.576 tokens en q4 permiten analizar contratos, informes o expedientes completos con imágenes incrustadas en una sola pasada.
+- Atención al cliente multilingüe: la categoría Multilingual mantiene un 94,16% de concordancia Top-1, suficiente para conversaciones multi-turno en varios idiomas con contexto extenso.
+- Generación de prosa y contenido editorial: la categoría Prose/Narrative obtiene 93,66% de concordancia, útil para redacción asistida donde la fidelidad exacta al modelo oficial es menos crítica.
+- Análisis de seguridad y ciberseguridad: la categoría Cyber alcanza 92,86% de concordancia, aplicable a triaje de alertas y resúmenes de informes técnicos.
+- Despliegue en infraestructura de memoria unificada: al caber en 2× DGX Spark con 97,11 GiB de pesos por dispositivo, permite servir un MoE de 302.000 millones de parámetros en hardware de borde o laboratorio sin clústeres de GPUs de datacenter.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos de calidad publicados en la informacion disponible son los del autor frente a la release oficial mixta FP8/FP4 de DeepSeek:
+Los datos disponibles son métricas de fidelidad de cuantización (KLD y concordancia Top-1) frente a la versión oficial mixta FP8/FP4 de DeepSeek, no benchmarks de tareas estándar como MMLU o HumanEval.
 
-| Pack | Huella residente | KL medio vs release oficial FP8/FP4 | Acuerdo Top-1 |
-|---|---|---|---|
-| Este pack, 2,84 bpw (1214) | 194,21 GiB dispositivo / 188,83 GiB host-streamed | 0,0131 | 96,62 % |
-| Release oficial mixta FP8/FP4 | nativa | 0 | 100 % |
+| Categoría | KL medio | KL p50 | Top-1 | Answer-Only Top-1 | Top-5 Overlap | Tokens (asistente/respuesta) |
+|---|---|---|---|---|---|---|
+| GPQA / STEM | 0,0041 | 0,000009 | 98,97% | 98,97% | 88,97% | 194 / 194 |
+| MMLU-Pro | 0,0111 | 0,000069 | 98,28% | 98,28% | 89,79% | 233 / 233 |
+| Code | 0,0065 | 0,000304 | 98,06% | 98,06% | 92,98% | 3.460 / 3.460 |
+| Reasoning | 0,0037 | 0,001024 | 97,62% | 97,90% | 95,28% | 11.745 / 2.285 |
+| SWE Patch | 0,0186 | 0,000043 | 97,44% | 97,44% | 87,95% | 7.532 / 7.532 |
+| Math | 0,0079 | 0,000236 | 97,35% | 97,35% | 91,63% | 1.436 / 1.436 |
+| General | 0,0129 | 0,001738 | 96,15% | 95,95% | 92,20% | 4.707 / 4.366 |
+| IFEval | 0,0170 | 0,001171 | 96,10% | 96,10% | 92,00% | 7.356 / 7.356 |
+| Multilingual | 0,0289 | 0,005005 | 94,16% | 94,16% | 88,79% | 3.494 / 3.494 |
+| Prose / Narrative | 0,0212 | 0,012570 | 93,66% | 93,66% | 91,79% | 3.247 / 3.247 |
+| Cyber | 0,0192 | 0,009147 | 92,86% | 92,86% | 92,86% | 826 / 826 |
+| Global (media) | 0,0134 | 0,00105 | 96,56% | 96,27% | 91,99% | 44.230 / 34.429 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El autor remite al card upstream de DeepSeek para las filas de benchmarks del modelo base.
+La evaluación es teacher-forced, con KL en float64 sobre vocabulario completo, en secuencias reservadas de una suite de 11 dominios. Las máscaras se aplican en la posición que predice, no en el token predicho, y las posiciones de padding se excluyen de todos los cortes.
 
 ## Requisitos de hardware
 
-- VRAM o memoria unificada: 194,21 GiB de pesos residentes en dispositivo, mas 5 GiB de reserva de activaciones y la cache KV. El sidecar Engram de 188,83 GiB se lee de almacenamiento y no ocupa VRAM.
-- Configuracion minima: 2x DGX Spark (243,36 GiB de RAM unificada combinada, TP=2), con 97,11 GiB de pesos por dispositivo. Un solo DGX Spark (121,68 GiB) no permite cargar los pesos.
-- Configuracion recomendada para contexto maximo en bf16: 4x DGX Spark (486,72 GiB, TP=4), con 48,55 GiB de pesos por dispositivo.
-- Cache KV por token: 22.688 B en q4, 44.624 B en q8, 74.752 B en bf16 (incluye tronco y 3 capas draft).
-- Limites de contexto alcanzables con 2x DGX Spark: 1.048.576 tokens en q4 (22,16 GiB de KV, 21,99 GiB de margen); 1.048.576 en q8 es marginal (dentro de 0,57 GiB de la reserva de activaciones), por lo que el techo realista en q8 es 524.288 tokens; en bf16 el maximo es 524.288.
-- Con 4x DGX Spark se alcanzan 1.048.576 tokens en q4, q8 y bf16.
-- GPU consumer: no disponible; el pack no esta dimensionado para GPUs consumer con VRAM dedicada.
-- Opciones de despliegue: ExLlamaV3 (libreria declarada), con carga mediante Config.from_directory y Model.from_config; no se documentan otras opciones como vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible.
+- VRAM/peso residente: 194,21 GiB (208.528.942.188 bytes) repartidos entre dispositivos; 97,11 GiB por dispositivo en configuración TP=2.
+- Sidecar Engram: 188,83 GiB (202.758.032.400 bytes) en BF16, transmitido desde almacenamiento bajo demanda, 0 bytes de GPU.
+- Reserva de activaciones: 5 GiB adicionales sobre pesos y caché.
+- Configuración mínima: 2× DGX Spark (243,36 GiB combinados, TP=2). Una sola DGX Spark (121,68 GiB) no puede alojar los pesos.
+- Configuración recomendada para contexto máximo con q8 o bf16: 4× DGX Spark (486,72 GiB, TP=4).
+- Caché KV por token: 22.688 B en q4, 44.624 B en q8, 74.752 B en bf16 (incluye tronco y 3 capas draft).
+- Consumo de caché KV en q4: 2,77 GiB a 131.072 tokens, 5,54 GiB a 262.144, 11,08 GiB a 524.288 y 22,16 GiB a 1.048.576.
+- Consumo de caché KV en bf16: 9,12 GiB a 131.072 tokens, 18,25 GiB a 262.144, 36,50 GiB a 524.288 y 73,00 GiB a 1.048.576.
+- Contexto máximo por tier: con 2× DGX Spark y q4 se alcanzan 1.048.576 tokens con 21,99 GiB de margen; con q8 el techo realista es 524.288 tokens; con bf16 se llega a 524.288.
+- GPU consumer: no cabe en GPUs consumer (RTX 4090, etc.) por el tamaño de pesos; requiere hardware de memoria unificada o múltiples aceleradores de datacenter.
+- Motor de inferencia: ExLlamaV3 (librería exllamav3), con soporte de TP=2 y TP=4. Otras opciones como vLLM, llama.cpp o TGI no están documentadas para este formato EXL3.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato y cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Formato / precisión | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este pack (DSV4.1-Flash-1214-SAGE-REXL3-2.84bpw) | 302.149.810.642 totales, MoE top-6 | 1.048.576 | EXL3/REXL3, 2,8402 bpw | MIT | Hugging Face, ExLlamaV3 |
-| DeepSeek-V4.1-Flash-1214 (oficial) | 302.149.810.642 totales, MoE top-6 | 1.048.576 | Mixto FP8/FP4 nativo | MIT | Hugging Face |
-| Modelos comparables de otro proveedor | no disponible | no disponible | no disponible | no disponible | no disponible |
+| DSV4.1-Flash-1214-SAGE-REXL3-2.84bpw (este pack) | 302.149.810.642 | Hasta 1.048.576 (q4, 2× DGX Spark) | EXL3/REXL3 2,84 bpw, 194,21 GiB residentes | MIT | Hugging Face (77 descargas) |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 (oficial) | 302.149.810.642 | No disponible | Mixto FP8/FP4 nativo | No disponible | Hugging Face |
+| Otras cuantizaciones del mismo modelo base | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La unica comparativa con datos es frente a la release oficial del mismo modelo base: el pack reduce la huella residente a 194,21 GiB con un 96,62 % de acuerdo Top-1 y 0,0131 de KLD medio. No se dispone de datos de otros modelos de la misma categoria en la informacion proporcionada.
+La única comparación documentada es frente a la versión oficial mixta FP8/FP4 del mismo modelo base, con la que el pack mantiene 96,56% de concordancia Top-1 y KLD medio de 0,0134. No se dispone de datos de modelos alternativos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El metodo de cuantizacion SAGE no esta publicado, por lo que la reproducibilidad de la cuantizacion no es posible con la informacion disponible.
-- Perdida de calidad medible frente a la release oficial: 0,0131 de KLD medio y 96,62 % de acuerdo Top-1; un 3,38 % de desacuerdo Top-1 puede ser relevante en tareas sensibles a tokens exactos.
-- El sidecar Engram de 188,83 GiB debe estar en almacenamiento accesible y con ancho de banda suficiente; su lectura bajo demanda puede afectar la latencia.
-- No cabe en una sola DGX Spark ni en GPUs consumer; requiere al menos dos dispositivos de 128 GB con TP=2.
-- En q8, el contexto maximo realista con 2x DGX Spark es 524.288 tokens, no 1.048.576.
-- No hay informacion sobre sesgos, idiomas soportados ni riesgo de alucinacion especifica del modelo base en la informacion proporcionada.
-- Licencia MIT, igual que el modelo base; se debe citar a DeepSeek para el modelo base y tener en cuenta que este repositorio es solo el pack EXL3.
-- El pipeline declarado es image-text-to-text, pero no se detallan las capacidades multimodales concretas ni su calidad tras la cuantizacion.
-- El modelo tiene 9 descargas y 0 likes en el momento de la consulta; es un pack reciente y poco validado por la comunidad.
+- Sesgos conocidos: no disponibles en la información proporcionada; el modelo base es de DeepSeek y no se documentan sesgos específicos.
+- Riesgo de alucinación: inherente a los modelos de lenguaje; la cuantización introduce una divergencia adicional medible (KLD medio 0,0134, con picos de 0,0289 en Multilingual y 0,0212 en Prose/Narrative).
+- La categoría Cyber es la de menor concordancia Top-1 (92,86%) y la de menor volumen de evaluación (826 tokens), por lo que la fiabilidad en ese dominio es menos contrastada.
+- La categoría Multilingual presenta el KLD medio más alto (0,0289) y el p50 más alto (0,005005), lo que indica mayor deriva en idiomas distintos del inglés.
+- Restricciones de licencia: MIT, permite uso comercial sin restricciones documentadas; sin embargo, la licencia del modelo base DeepSeek-V4.1-Flash-1214 no se detalla en la información disponible y conviene verificarla antes de producción.
+- El pack requiere hardware específico (2× DGX Spark mínimo) y el motor ExLlamaV3; no es portable a otros motores sin reconversión.
+- El sidecar Engram de 188,83 GiB debe estar accesible en almacenamiento con ancho de banda suficiente; el rendimiento depende del almacenamiento.
+- Con caché q8 y contexto de 1.048.576 tokens se queda a 0,57 GiB de la reserva de activaciones, por lo que el techo práctico es 524.288 tokens.
+- El pack tiene 77 descargas y 0 likes, lo que indica una validación comunitaria muy limitada.
+- La fecha de creación (2026-12-17) y actualización (2026-12-19) son recientes; no hay historial de estabilidad prolongada.
 
 ## Enlaces
 
 - Pack en Hugging Face: https://huggingface.co/vcruz305/DSV4.1-Flash-1214-SAGE-REXL3-2.84bpw
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Autor: https://huggingface.co/vcruz305
-- ExLlamaV3: https://github.com/turboderp-org/exllamav3
+- Perfil del autor: https://huggingface.co/vcruz305
+- Repositorio ExLlamaV3: https://github.com/turboderp-org/exllamav3

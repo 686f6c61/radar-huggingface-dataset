@@ -40,11 +40,10 @@
     "base_model:finetune:ByteDance-Seed/Seed-OSS-36B-Base",
     "license:apache-2.0",
     "endpoints_compatible",
-    "deploy:azure",
     "region:us"
   ],
   "likes": 339,
-  "downloads_30d": 3955,
+  "downloads_30d": 3966,
   "trending_score": 9,
   "parameters": 36151104512,
   "parameters_human": "36.15B",

@@ -2,96 +2,96 @@
 
 ## Resumen
 
-`batuhan96/crm-destek-qwen25-3b-lora` es un adaptador LoRA (entrenado con QLoRA en 4 bits) sobre el modelo base `Qwen/Qwen2.5-3B-Instruct`, desarrollado por Batuhan Ozdemir (Dokuz Eylul University) como proyecto academico de master en Sistemas de Informacion de Gestion. Su proposito es el triaje de tickets de soporte al cliente en entornos CRM: dada una consulta entrante, el modelo genera una cabecera estructurada de enrutamiento con el formato `[CATEGORY: <CATEGORIA> | INTENT: <INTENT>]` seguida de una respuesta de atencion al cliente en ingles.
+`batuhan96/crm-destek-qwen25-3b-lora` es un adaptador LoRA (PEFT) entrenado con QLoRA de 4 bits sobre el modelo base `Qwen/Qwen2.5-3B-Instruct`, orientado a triaje y generacion de respuestas de atencion al cliente en entornos CRM. Dado un mensaje entrante de un cliente, el adaptador predice una cabecera estructurada de enrutamiento con el formato `[CATEGORY: <CATEGORIA> | INTENT: <INTENT>]` seguida de una respuesta de soporte en ingles, sin necesidad de system prompt.
 
-El adaptador cubre 11 categorias de soporte (`ACCOUNT`, `CANCEL`, `CONTACT`, `DELIVERY`, `FEEDBACK`, `INVOICE`, `ORDER`, `PAYMENT`, `REFUND`, `SHIPPING`, `SUBSCRIPTION`) y 27 intenciones, y se entreno sobre un subconjunto de 350 muestras del dataset Bitext de soporte al cliente (26.872 registros totales). Es relevante como demostracion reproducible de fine-tuning QLoRA de bajo coste en GPU de consumo o de nivel gratuito en la nube, y como ejemplo de adaptador pequeno (0,1 GB de repositorio) que anade una tarea estructurada concreta sobre un modelo generalista de 3.000 millones de parametros.
+El adaptador cubre 11 categorias (`ACCOUNT`, `CANCEL`, `CONTACT`, `DELIVERY`, `FEEDBACK`, `INVOICE`, `ORDER`, `PAYMENT`, `REFUND`, `SHIPPING`, `SUBSCRIPTION`) y 27 intenciones, y se entreno sobre un subconjunto de 350 ejemplos del dataset Bitext de soporte al cliente. Su relevancia es principalmente metodologica: demuestra un flujo completo de ajuste fino QLoRA de 4 bits en GPU de gama consumer o de nivel gratuito en la nube, con un adaptador de apenas 0,1 GB en el repositorio.
 
-Su ambito es estrictamente academico y de prototipado: el propio autor desaconseja el despliegue directo sin supervision humana, sin resolucion programatica de marcadores de plantilla y sin cumplimiento de la licencia Qwen Research del modelo base.
+Se trata de un artefacto de prototipo academico, no de un modelo listo para produccion: el conjunto de evaluacion es muy reducido (30 ejemplos) y la licencia heredada del modelo base es la Qwen Research License, con restricciones para uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Causal Language Model (transformer decoder-only) con adaptador LoRA sobre Qwen2.5-3B-Instruct; entrenamiento QLoRA en 4 bits |
-| Parametros totales | No disponible para el adaptador; el modelo base Qwen2.5-3B-Instruct tiene 3.000 millones de parametros |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base) |
-| Tipos de cuantizacion | QLoRA 4 bits con `nf4`, doble cuantizacion y `compute_dtype` float16 en el ejemplo de carga |
+| Arquitectura | Transformer causal con adaptador LoRA (PEFT) sobre Qwen2.5-3B-Instruct |
+| Parametros totales | 3B en el modelo base (adaptador LoRA de tamano no disponible; repo de 0,1 GB) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Qwen2.5-3B-Instruct) |
+| Tipos de cuantizacion | QLoRA de 4 bits con `nf4` y doble cuantizacion (`bnb_4bit_use_double_quant=True`), `compute_dtype=float16` |
 | Idiomas soportados | Ingles (`en`) |
-| Licencia | `qwen-research` (hereda la Qwen Research License Agreement del modelo base); datos derivados de Bitext bajo `CDLA-Sharing-1.0` |
-| Formato de pesos | Safetensors (adaptador PEFT); el modelo base se carga aparte |
-| Libreria | `peft` |
-| Tamano del repositorio | 0,1 GB |
-| Modelo base | `Qwen/Qwen2.5-3B-Instruct` |
-| Pipeline | `text-generation` |
-| Dataset de entrenamiento | `bitext/Bitext-customer-support-llm-chatbot-training-dataset` |
+| Licencia | `other` / `qwen-research` (Qwen Research License Agreement, heredada del modelo base) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA de bajo rango acoplado a `Qwen2.5-3B-Instruct`, un transformer causal decoder-only de 3.000 millones de parametros. El adaptador se entreno con QLoRA en 4 bits (`nf4` con doble cuantizacion), lo que permite realizar el ajuste fino sobre GPU de consumo o instancias gratuitas de nube. El repositorio solo almacena los pesos del adaptador (0,1 GB), no el modelo base completo.
+El modelo es un adaptador LoRA de bajo rango montado sobre `Qwen/Qwen2.5-3B-Instruct`, un transformer causal de 3.000 millones de parametros. El adaptador se entreno mediante QLoRA de 4 bits (cuantizacion NF4 con doble cuantizacion y calculo en float16), una tecnica que reduce la huella de memoria del modelo base durante el ajuste fino y permite entrenar en GPU de gama consumer o en instancias gratuitas de la nube.
 
-Los datos de entrenamiento proceden del dataset Bitext de soporte al cliente (26.872 registros), del que se muestreo un subconjunto de 350 muestras, con 40 para validacion y 30 para test (mezcla con `seed=4`). Cada ejemplo de entrenamiento asocia un mensaje de cliente con una cabecera estructurada de categoria e intencion seguida de una respuesta de soporte. No se documentan en la informacion disponible detalles sobre numero de tokens de entrenamiento, hiperparametros de LoRA (rango, alpha), epocas, tasa de aprendizaje ni si hubo etapas de RLHF o DPO; el adaptador hereda el alineamiento del modelo base. La innovacion tecnica destacable es el propio formato de salida: el modelo emite la etiqueta de enrutamiento y la respuesta en una sola generacion, sin necesidad de system prompt, lo que simplifica el parseo con expresiones regulares en un flujo CRM.
+Los datos de entrenamiento proceden de `bitext/Bitext-customer-support-llm-chatbot-training-dataset` (26.872 registros totales), del que se muestreo un subconjunto pequeno con `seed=42` y sin solapamiento: 350 ejemplos de entrenamiento que cubren las 11 categorias y 27 intenciones, 40 de validacion y 30 de test reservado. Cada registro se formateo con el chat template del modelo base. No se informa del numero de tokens de entrenamiento, de la composicion detallada del dataset ni de si se aplicaron tecnicas de RLHF o DPO. Tampoco se detallan hiperparametros como rango LoRA, alpha, tasa de aprendizaje o numero de epocas en la informacion disponible.
 
 ## Capacidades
 
-- Generacion de texto en ingles orientada a conversaciones de soporte al cliente.
-- Clasificacion estructurada de tickets: prediccion de categoria (11 clases) e intencion (27 clases) mediante una cabecera con formato fijo `[CATEGORY: ... | INTENT: ...]`.
-- Generacion de respuestas de primer borrador de atencion al cliente sin system prompt.
-- Enrutamiento de colas CRM: la cabecera generada es parseable con regex para dirigir el ticket a la cola adecuada.
-- Reproduccion de marcadores de plantilla del dataset Bitext (por ejemplo `{{Order Number}}`, `{{Account Type}}`) que deben resolverse aguas abajo.
-- Capacidades heredadas del modelo base Qwen2.5-3B-Instruct (generacion general, instrucciones), aunque el adaptador esta especializado en la tarea de soporte.
-- No se documentan en la informacion disponible capacidades de tool calling, agentes multi-paso, vision, audio ni modo de razonamiento extendido.
+- Generacion de texto en ingles con salida estructurada: cabecera de enrutamiento `[CATEGORY: ... | INTENT: ...]` seguida de respuesta de soporte.
+- Clasificacion de intenciones en 27 categorias de atencion al cliente y enrutamiento en 11 categorias de cola.
+- Generacion de borradores de respuesta de soporte sin system prompt.
+- Reproduccion de plantillas con marcadores de posicion (por ejemplo `{{Order Number}}`, `{{Account Type}}`) que deben resolverse aguas abajo.
+- Conversacion de un solo turno en el formato de chat del modelo base; no se documenta soporte de tool calling, function calling ni razonamiento multi-paso.
+- Capacidades multilingues: solo ingles (el adaptador se ajusto estrictamente con datos en ingles).
+- No se documentan capacidades de vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Triaje automatico de tickets en un CRM: el modelo recibe el mensaje del cliente y devuelve la cabecera `[CATEGORY: ... | INTENT: ...]`; un regex extrae ambos campos y el sistema enruta el ticket a la cola y al agente correspondiente. Es adecuado porque el formato de salida es fijo y facil de parsear.
-- Generacion de borradores de respuesta para agentes humanos: el modelo produce una primera respuesta en ingles que el agente revisa antes de enviar, reduciendo el tiempo de redaccion en consultas frecuentes de pedidos, envios o facturacion.
-- Clasificacion de intenciones en pipelines de analitica: las etiquetas de intencion generadas pueden agregarse para medir volumen de consultas por tipo (por ejemplo, `payment_issue` o `refund`) y priorizar mejoras de producto o documentacion.
-- Prototipado academico y pruebas de concepto de QLoRA: sirve como ejemplo reproducible de ajuste fino en 4 bits sobre GPU de consumo, util para cursos y proyectos de investigacion aplicada en sistemas de informacion.
-- Asistente de soporte con RAG: combinado con recuperacion sobre politicas y base de conocimiento de la empresa, el modelo puede generar respuestas mas fundamentadas; el autor recomienda explicitamente este patron para produccion.
-- Validacion de marcadores de plantilla: en un flujo donde la respuesta contiene `{{Order Number}}` o `{{Account Type}}`, un paso posterior del pipeline sustituye esos campos desde la base de datos empresarial antes de enviar el mensaje.
-- Filtrado previo de consultas no inglesas o fuera de alcance: al estar entrenado solo en ingles, puede usarse como primer filtro en un sistema multilingue que derive las consultas no inglesas a otro componente.
+- Triaje automatico de tickets CRM: el modelo genera la cabecera `[CATEGORY | INTENT]` a partir del mensaje del cliente y un parser por regex extrae ambos campos para enrutar el ticket a la cola correspondiente entre las 11 categorias definidas.
+- Borrador de primera respuesta para agentes humanos: el modelo produce una respuesta en ingles que el agente revisa y envia, reduciendo el tiempo de redaccion en consultas frecuentes de `ORDER`, `SHIPPING` o `PAYMENT`.
+- Clasificacion de intenciones en pipelines de analitica: las 27 intenciones predichas pueden agregarse para medir volumen de consultas por tipo y priorizar mejoras de producto o base de conocimiento.
+- Prueba de concepto de ajuste fino QLoRA: sirve como referencia reproducible para equipos que quieran validar un flujo de entrenamiento de 4 bits en GPU consumer antes de invertir en un modelo mayor.
+- Enrutamiento asistido con resolucion de plantillas: los marcadores `{{Order Number}}` o `{{Account Type}}` se rellenan programaticamente desde la base de datos empresarial antes de mostrar la respuesta al cliente.
+- Evaluacion comparativa de adaptadores: al ser un adaptador pequeno (0,1 GB) sobre un modelo base publico, es util como linea base para comparar estrategias de ajuste fino en tareas de soporte al cliente.
+- Docencia y demostracion: ejemplo didactico de formateo de dataset, entrenamiento QLoRA y evaluacion de cumplimiento de formato en un caso de negocio concreto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La model card informa de una evaluacion sobre 30 ejemplos reservados con un 100 % de precision en formato de etiquetas, categoria e intencion. No se publican resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
-La unica metrica documentada es la evaluacion sobre un conjunto de test de 30 muestras, donde se alcanzo un 100 % de precision en formato de etiquetas, categoria e intencion. El propio autor advierte que ese tamano de evaluacion es insuficiente para establecer intervalos de confianza estrechos en las 27 intenciones. La calidad del texto libre, el tono y la fundamentacion factual se inspeccionaron cualitativamente, sin metricas NLG automatizadas.
+| Metrica | Resultado | Conjunto |
+|---|---|---|
+| Cumplimiento de formato de etiquetas | 100 % | 30 ejemplos de test reservado |
+| Precision de categoria | 100 % | 30 ejemplos de test reservado |
+| Precision de intencion | 100 % | 30 ejemplos de test reservado |
+| Calidad de texto libre (tono, fundamentacion) | Inspeccion cualitativa, sin puntuacion automatica | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador pesa 0,1 GB; el modelo base Qwen2.5-3B-Instruct en 4 bits (nf4) ocupa del orden de 2 a 2,5 GB de VRAM, mas el overhead de activaciones y contexto. En float16 el modelo base requiere aproximadamente 6 GB de VRAM.
-- GPU recomendadas: cualquier GPU con 8 GB o mas de VRAM puede ejecutar el modelo base en 4 bits con holgura; en float16 se recomienda 12 GB o mas. El entrenamiento QLoRA del adaptador se realizo, segun la model card, en GPU de consumo o de nivel gratuito en la nube, si bien no se especifica el modelo exacto.
-- Cabe en GPU de consumo: si, en tarjetas como RTX 3060 12 GB, RTX 4070, RTX 4090 o superiores, cargando el modelo base en 4 bits.
-- Opciones de despliegue: el ejemplo oficial usa `transformers` con `BitsAndBytesConfig` (4 bits nf4) y `peft.PeftModel`. No se documentan configuraciones para vLLM, llama.cpp, Ollama o TGI en la informacion disponible; al ser un adaptador LoRA sobre un modelo base estandar, seria necesario fusionar el adaptador o usar soporte de adaptadores LoRA del servidor de inferencia.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 2-3 GB con el modelo base cargado en 4 bits (NF4) y el adaptador LoRA; el repositorio del adaptador ocupa 0,1 GB.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para la configuracion de 4 bits documentada; en precision completa (fp16) el modelo base de 3B requiere del orden de 6-7 GB.
+- Cabe en GPU consumer: si, en tarjetas como RTX 3060, RTX 4060, RTX 4090 o similares con 8 GB o mas; tambien en instancias gratuitas de la nube segun la propia model card.
+- Opciones de despliegue: `transformers` + `peft` + `bitsandbytes` segun el codigo de ejemplo de la model card; no se documentan instrucciones para vLLM, llama.cpp, Ollama ni TGI, y al ser un adaptador PEFT no hay pesos GGUF publicados.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado datos de rendimiento de modelos comparables en la informacion disponible, por lo que la comparativa se limita a caracteristicas estructurales.
-
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `batuhan96/crm-destek-qwen25-3b-lora` | Adaptador sobre base de 3.000 M | No disponible | Triaje CRM e intenciones en ingles | `qwen-research` | Hugging Face (23 descargas, 1 like) |
-| `Qwen/Qwen2.5-3B-Instruct` (modelo base) | 3.000 M | No disponible en esta ficha | Instrucciones generales, multilingue | `qwen-research` | Hugging Face |
-| Adaptadores LoRA similares sobre Qwen2.5-3B para soporte al cliente | No disponible | No disponible | Soportes de dominio | Variable | No disponible |
+| `batuhan96/crm-destek-qwen25-3b-lora` | 3B (base) + adaptador LoRA | no disponible | Adaptador QLoRA para triaje CRM en ingles | qwen-research | Hugging Face (57 descargas, 1 like) |
+| `Qwen/Qwen2.5-3B-Instruct` | 3B | no disponible en la informacion proporcionada | Modelo base instructivo generalista | qwen-research | Hugging Face, ampliamente usado |
+| Alternativas de clasificacion de intenciones en soporte al cliente | no disponible | no disponible | Modelos especializados o clasificadores | no disponible | no disponible |
 
-La ventaja diferencial del adaptador frente al modelo base es la salida estructurada con cabecera de categoria e intencion y su especializacion en el dominio de soporte; su desventaja es la perdida de cobertura multilingue y la dependencia de la licencia del modelo base.
+No se dispone de datos de benchmarks comparativos con otros adaptadores o modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Conjunto de entrenamiento y evaluacion muy pequeno: 350 muestras de entrenamiento, 40 de validacion y 30 de test; el 100 % de precision reportado no permite conclusiones robustas sobre las 27 intenciones.
-- Sesgos y cobertura: entrenado exclusivamente con datos en ingles del dataset Bitext, por lo que no cubre consultas en otros idiomas ni dominios fuera de las 11 categorias definidas.
-- Marcadores de plantilla: las respuestas reproducen placeholders como `{{Order Number}}` y `{{Account Type}}` que deben resolverse programaticamente; enviarlos sin resolver a un cliente seria un fallo de produccion.
-- Riesgo de alucinacion y deriva de politicas: el modelo no tiene acceso a bases de datos de pedidos, facturacion ni politicas de empresa, y puede generar procedimientos operativos genericos o incorrectos si se usa sin RAG ni supervision humana.
-- Evaluacion cualitativa del texto libre: no hay metricas automatizadas de calidad, tono ni fundamentacion factual de las respuestas.
-- Restricciones de licencia: hereda la Qwen Research License del modelo base; el uso comercial requiere revisar y cumplir sus terminos. Los datos de Bitext estan bajo `CDLA-Sharing-1.0`.
-- Uso fuera de alcance segun el autor: despliegue directo a clientes sin revision humana, dominios de alto riesgo (legal, medico, financiero) y ejecucion autonoma de pagos o reembolsos.
-- Madurez del repositorio: 23 descargas y 1 like, creado en diciembre de 2026, sin senales de mantenimiento continuado.
+- Conjunto de evaluacion muy reducido: 30 ejemplos de test; el 100 % de precision no permite establecer intervalos de confianza estrechos en las 27 intenciones.
+- Entrenamiento con solo 350 ejemplos, lo que limita la cobertura de variaciones linguisticas y casos limite.
+- El modelo reproduce marcadores de plantilla como `{{Order Number}}` y `{{Account Type}}`, que deben resolverse obligatoriamente aguas abajo antes de enviar cualquier respuesta.
+- Riesgo de alucinacion y deriva de politica: no tiene acceso a bases de datos de pedidos, facturacion ni politicas de empresa, por lo que puede generar procedimientos operativos genericos o incorrectos sin RAG ni supervision humana.
+- Solo ingles: no debe usarse con consultas en otros idiomas.
+- La evaluacion cuantitativa cubre el formato de etiquetas y la precision de categoria e intencion; la calidad, el tono y la fundamentacion del texto libre solo se inspeccionaron cualitativamente.
+- Licencia Qwen Research License heredada del modelo base: es necesario revisar y cumplir sus terminos antes de cualquier despliegue comercial.
+- No apto para dominios de alto riesgo (legal, medico, cumplimiento financiero) ni para ejecutar pagos o reembolsos de forma autonoma.
+- Uso fuera de alcance: despliegue directo a clientes reales sin revision humana ni resolucion de marcadores.
+- Recomendacion del autor: tratar el adaptador como asistente academico o prototipo y combinarlo con RAG sobre politicas verificadas, validacion de marcadores y human-in-the-loop para acciones sensibles.
 
 ## Enlaces
 
-- Repositorio del adaptador en Hugging Face: https://huggingface.co/batuhan96/crm-destek-qwen25-3b-lora
-- Modelo base Qwen2.5-3B-Instruct: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
-- Licencia del modelo base (Qwen Research License): https://huggingface.co/Qwen/Qwen2.5-3B-Instruct/blob/main/LICENSE
-- Dataset Bitext de soporte al cliente: https://huggingface.co/datasets/bitext/Bitext-customer-support-llm-chatbot-training-dataset
+- Repositorio Hugging Face: https://huggingface.co/batuhan96/crm-destek-qwen25-3b-lora
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
+- Licencia del modelo base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct/blob/main/LICENSE
+- Dataset de entrenamiento: https://huggingface.co/datasets/bitext/Bitext-customer-support-llm-chatbot-training-dataset

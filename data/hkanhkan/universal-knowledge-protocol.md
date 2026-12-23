@@ -2,81 +2,90 @@
 
 ## Resumen
 
-`Hkanhkan/universal-knowledge-protocol` no es un modelo de lenguaje en el sentido habitual, sino un repositorio de Hugging Face que contiene el código fuente de un protocolo abierto denominado "Universal Knowledge & Shared Utility Protocol" (Evrensel Bilgi ve Ortak Fayda Protokolü), publicado por el usuario Hkanhkan bajo licencia MIT. El proyecto se presenta como un núcleo "headless" y "quantum-resistant" (con SHA3-512) orientado a registrar conocimiento del mundo real sin categorías rígidas, valorarlo mediante endosos comunitarios ponderados por reputación y distribuir utilidad de forma atómica (90 % a creadores y constructores de herramientas, 10 % a un fondo de renta básica universal).
+`Hkanhkan/universal-knowledge-protocol` no es un modelo de lenguaje, sino un protocolo open source escrito en Python que se publica en Hugging Face como repositorio de codigo. Su objetivo es registrar conocimiento del mundo real sin categorias rigidas, valorarlo mediante endosos comunitarios ponderados por reputacion y distribuir la utilidad generada de forma atomica: un 90 % para creadores y constructores de herramientas y un 10 % para un fondo de renta basica universal (UBI).
 
-Aunque la model card incluye etiquetas propias de fichas de modelos (idiomas, licencia, tags como `autonomous-agents` o `self-sovereign-identity`), el contenido describe una API de Python con funciones para crear identidades auto-soberanas (`did:universal:...`), publicar registros con prueba de mundo real, emitir endosos con bloqueos anti-Sybil, ejecutar intercambios atómicos y sincronizar estado P2P/DTN entre nodos terrestres y espaciales. No se proporciona información sobre arquitectura de red neuronal, pesos, parámetros, contexto ni entrenamiento.
+El nucleo (`core.py`) implementa identidades auto-soberanas con el esquema `did:universal:...`, sellado de registros con prueba de mundo real y proteccion antiplagio, validacion comunitaria con bloqueos anti-Sybil y anti-autovoto, intercambios atomicos de utilidad y sincronizacion de estado P2P o DTN entre nodos. La seguridad criptografica se apoya en SHA3-512, que el autor presenta como resistente a computacion cuantica.
 
-Su relevancia actual es discutible y debe evaluarse con cautela: el repositorio tiene 0 descargas y 0 likes, fue creado y actualizado en diciembre de 2026 (fechas futuras respecto a la redacción de esta ficha) y no incluye artefactos de modelo ni resultados empíricos. Debe tratarse como una propuesta de protocolo/software, no como un modelo desplegable.
+Es relevante ahora por su propuesta de integrar agentes autonomos de IA en el propio protocolo: un agente puede crear su identidad `did:universal:ai:...`, vincularse a un propietario humano (`owner_did`), sellar conocimiento verificado y recibir una parte proporcional del fondo UBI. La documentacion esta disponible en diez idiomas (turco, ingles, chino, espanol, arabe, hindi, frances, aleman, ruso y japones) y el repositorio acumula 134 descargas y 1 like.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (el repositorio describe un protocolo/software en Python, no una arquitectura de red neuronal) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | tr, en, zh, es, ar, hi, fr, de, ru, ja (según metadatos; corresponden al manifiesto traducido, no a capacidades lingüísticas de un modelo) |
+| Arquitectura | Protocolo en Python con identidades DID, sellado de registros, endosos ponderados por reputacion y swaps atomicos; no es una red neuronal |
+| Parametros totales | no disponible (no aplica: no es un modelo de lenguaje) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (no aplica) |
+| Idiomas soportados | tr, en, zh, es, ar, hi, fr, de, ru, ja |
 | Licencia | MIT |
-| Formato de pesos | No disponible (no se publican pesos; el contenido es código Python y documentación Markdown) |
+| Formato de pesos | no disponible (repositorio de codigo Python, sin pesos) |
 
 ## Arquitectura y entrenamiento
 
-No hay arquitectura de modelo que describir. El repositorio contiene un módulo `core.py` con una API de funciones: `create_identity(name, secret_seed)` para emitir pares de claves `did:universal:...`; `publish_record(did, priv, method_tag, payload, real_world_proof)` para sellar estructuras de datos con protección antiplagio; `endorse_record(voter_did, priv, record_id, weight)` para validación comunitaria ponderada por reputación con bloqueos de autovoto y Sybil; `atomic_swap(consumer_did, priv, record_id, amount)` para intercambio atómico de utilidad con reparto 90/10; y `export_p2p_bundle(node_name)` / `import_p2p_bundle(bundle)` para sincronización de estado P2P y DTN con modelo de confianza cero y detección de manipulación.
+El proyecto no emplea una arquitectura de red neuronal ni un proceso de entrenamiento con dataset. Su arquitectura es un nucleo de protocolo "headless" y minimalista, implementado en `core.py`, con estas primitivas: `create_identity(name, secret_seed)` para emitir pares de claves auto-soberanos `did:universal:...`; `publish_record(did, priv, method_tag, payload, real_world_proof)` para sellar estructuras de datos del mundo real con proteccion antiplagio; `endorse_record(voter_did, priv, record_id, weight)` para validacion comunitaria ponderada por reputacion con bloqueos de autovoto y Sybil; `atomic_swap(consumer_did, priv, record_id, amount)` para ejecutar intercambios atomicos de utilidad con reparto 90/10; y `export_p2p_bundle(node_name)` / `import_p2p_bundle(bundle)` para sincronizacion de estado P2P y DTN de confianza cero entre nodos terrestres y espaciales.
 
-El único detalle criptográfico explícito es el uso de SHA3-512, presentado como "quantum-resistant". No se documentan datos de entrenamiento, tokens, composición del dataset, RLHF, DPO ni innovaciones de inferencia (decodificación especulativa, atención lineal, etc.). Tampoco se incluye paper, informe técnico ni evaluación reproducible.
+La innovacion tecnica destacada por el autor es el uso de SHA3-512 como base criptografica resistente a ataques de computacion cuantica, junto con un mecanismo de reparto atomico de utilidad que canaliza el 10 % de cada intercambio a un fondo UBI proporcional. La integracion con agentes de IA se realiza mediante identidades de tipo `ai_agent` vinculadas a un `owner_did` humano, lo que permite a agentes externos sellar conocimiento y participar en el reparto. No se documentan datos de entrenamiento, RLHF ni DPO porque el artefacto no es un modelo entrenado.
 
 ## Capacidades
 
-- Registro de conocimiento del mundo real mediante payloads arbitrarios con `method_tag` y `real_world_proof` (según la descripción de la API).
-- Emisión de identidades auto-soberanas descentralizadas con formato `did:universal:...`.
-- Endosos comunitarios ponderados por reputación con mecanismos anti-Sybil y bloqueo de autovoto.
-- Intercambio atómico de utilidad con reparto 90 % creadores / 10 % fondo UBI proporcional.
-- Sincronización de estado P2P y DTN entre nodos, con exportación e importación de bundles tamper-evident.
-- Etiquetado como orientado a agentes autónomos, ciencia descentralizada y utilidad compartida (tags del repositorio).
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling, modo thinking, audio ni multilingüismo efectivo más allá de las traducciones del manifiesto.
+- Registro de conocimiento del mundo real sin categorias rigidas, mediante sellado de payloads arbitrarios con prueba de mundo real.
+- Identidad auto-soberana descentralizada (`did:universal:...`) con pares de claves generados a partir de una semilla secreta.
+- Endoso comunitario ponderado por reputacion, con bloqueos anti-Sybil y anti-autovoto.
+- Intercambio atomico de utilidad con reparto automatico 90 % creadores / 10 % fondo UBI.
+- Sincronizacion de estado P2P y DTN de confianza cero, con bundles exportables e importables y deteccion de manipulacion.
+- Integracion de agentes autonomos de IA en tres lineas de codigo, con identidad `did:universal:ai:...` y vinculacion a propietario humano.
+- Criptografia SHA3-512 presentada como resistente a computacion cuantica.
+- Documentacion y manifiesto disponibles en diez idiomas.
+- Nodo interactivo en navegador desplegado como Space de Hugging Face.
 
 ## Casos de uso
 
-- Registro trazable de conocimiento científico abierto: usar `publish_record` para sellar datasets, resultados o metodologías con `real_world_proof`, de modo que quede una huella verificable y resistente a la apropiación.
-- Validación comunitaria de contribuciones: aplicar `endorse_record` con pesos de reputación para priorizar registros respaldados por pares, con bloqueos anti-Sybil que reducen la manipulación por cuentas múltiples.
-- Reparto de ingresos a creadores y fondo UBI: emplear `atomic_swap` para liquidar pagos de forma atómica con la división 90/10 documentada, útil en mercados de datos o herramientas.
-- Sincronización en entornos desconectados o de conectividad intermitente: usar `export_p2p_bundle` / `import_p2p_bundle` para replicar estado entre nodos DTN, por ejemplo en estaciones remotas o escenarios de campo.
-- Identidad auto-soberana para agentes y usuarios: emitir DIDs con `create_identity` para que agentes autónomos firmen publicaciones y endosos sin depender de un proveedor central.
-- Prototipado de plugins y nodos satélite: el repositorio invita explícitamente a construir interfaces, agentes de IA, plugins y nodos satelitales sobre el núcleo, con un `example_plugin.py` como punto de partida.
+- Registro de descubrimientos cientificos abiertos: un investigador publica un resultado con `publish_record` aportando prueba de mundo real y proteccion antiplagio; la comunidad valida con `endorse_record` ponderado por reputacion y el autor recibe el 90 % de cada intercambio de utilidad.
+- Reparto de renta basica universal en comunidades digitales: cada `atomic_swap` desvia automaticamente un 10 % al fondo UBI proporcional, lo que permite experimentar con mecanismos de financiacion ciudadana sin intermediarios.
+- Integracion de agentes de IA en mercados de datos: un agente autonomo crea su identidad `did:universal:ai:...`, se vincula a un `owner_did` humano, sella datos verificados y acumula ingresos proporcionales al fondo UBI.
+- Sincronizacion de conocimiento en entornos desconectados o espaciales: los bundles P2P/DTN permiten replicar el estado entre nodos terrestres y satelites sin conexion continua, con deteccion de manipulacion.
+- Sistemas de identidad auto-soberana para aplicaciones descentralizadas: el esquema DID y las firmas con semilla secreta sirven como capa de identidad en plugins, interfaces y nodos satelite construidos sobre el nucleo.
+- Validacion anti-Sybil en comunidades abiertas: los bloqueos de autovoto y Sybil en `endorse_record` permiten construir sistemas de reputacion resistentes a manipulacion por cuentas falsas.
+- Prototipos de economia de utilidad compartida: el reparto atomico 90/10 sirve como referencia para disenar incentivos en plataformas de contenido o herramientas open source.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye metricas de rendimiento, latencia ni evaluaciones comparativas, dado que no es un modelo de lenguaje sino un protocolo de codigo.
 
 ## Requisitos de hardware
 
-- No aplica en el sentido de inferencia de un modelo: no hay pesos ni arquitectura de red neuronal que cargar en GPU.
-- El código es Python (`python3 example_plugin.py`) y, por la descripción, no requiere VRAM ni GPU dedicada; los requisitos reales dependen del tamaño de los payloads y del almacenamiento de registros, no documentados.
-- No hay datos de latencia ni throughput.
-- Opciones de despliegue: ejecución local con Python 3 según el "Quick Start"; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este repositorio.
-- No se especifican versiones de Python, dependencias ni requisitos de red.
+- VRAM estimada para inferencia: no aplica; el protocolo es codigo Python sin pesos ni inferencia neuronal.
+- GPU recomendadas: no aplica; no requiere GPU.
+- Ejecucion en hardware consumer: si, en cualquier maquina capaz de ejecutar Python 3; el ejemplo se lanza con `python3 example_plugin.py`.
+- Opciones de despliegue: ejecucion local del nucleo Python, plugins sobre `core.py`, nodo interactivo en navegador mediante el Space de Hugging Face y nodos satelite o P2P mediante bundles exportables.
+- Latencia y throughput estimados: no disponibles; dependen del hardware y de la carga del nodo, y no se publican cifras.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no es un modelo de lenguaje y no se han identificado alternativas comparables en la información proporcionada. Como referencia conceptual, los protocolos de identidad descentralizada (DID) y los sistemas de registro distribuido comparten objetivos parciales, pero no se aportan datos que permitan una comparación cuantitativa.
+| Proyecto | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Hkanhkan/universal-knowledge-protocol | Protocolo Python (DID, UBI, P2P) | no aplica | no aplica | MIT | Hugging Face, 134 descargas |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de informacion sobre proyectos equivalentes en la documentacion proporcionada, por lo que la comparativa con alternativas de la misma categoria queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no hay pesos, arquitectura, contexto ni capacidad de generación; no debe evaluarse como LLM.
-- Metadatos engañosos o incompletos: las etiquetas de idioma y los tags de modelo pueden llevar a confusión sobre la naturaleza del repositorio.
-- Fechas anómalas: creación y actualización en diciembre de 2026, posteriores a la fecha habitual de consulta, lo que sugiere metadatos no verificados.
-- Señales de madurez nulas: 0 descargas y 0 likes; sin paper, sin tests publicados, sin auditoría de seguridad.
-- Afirmaciones no verificadas: "quantum-resistant" se basa únicamente en SHA3-512, sin análisis criptográfico ni revisión por pares; los mecanismos anti-Sybil y de reputación no están evaluados empíricamente.
-- Riesgo de seguridad y legal: un sistema de pagos atómicos y reparto 90/10 implica implicaciones regulatorias, fiscales y de cumplimiento que no se abordan; el código no ha sido auditado.
-- Licencia MIT: permisiva para uso comercial, pero sin garantías; el autor no ofrece soporte ni mantenimiento documentado.
-- Ausencia de especificación formal: no se detallan formatos de payload, esquemas de prueba de mundo real, ni el funcionamiento exacto de la ponderación por reputación.
+- No es un modelo de lenguaje: no genera texto, codigo ni razonamiento; cualquier expectativa de inferencia es incorrecta.
+- El proyecto se encuentra en estado temprano (1 like, 134 descargas) y no hay evidencia publicada de auditoria de seguridad del codigo criptografico.
+- La afirmacion de resistencia cuantica se basa en el uso de SHA3-512, pero no se documenta un analisis formal de seguridad ni auditorias externas.
+- El mecanismo anti-Sybil y la ponderacion por reputacion dependen de parametros no detallados en la model card; su robustez frente a ataques coordinados no esta demostrada.
+- El reparto 90/10 y el fondo UBI son reglas del protocolo, no un sistema legal o financiero regulado; su uso en produccion con dinero real requiere evaluacion legal y de cumplimiento.
+- La licencia MIT permite uso comercial sin restricciones, pero no ofrece garantias ni soporte.
+- No se documentan limites de contexto, sesgos ni evaluaciones de calidad porque el artefacto no es un modelo entrenado.
+- La documentacion esta distribuida en diez idiomas, pero la model card principal esta en ingles; pueden existir discrepancias entre traducciones.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Hkanhkan/universal-knowledge-protocol
-- Manifiesto (referenciado en la model card): ./MANIFESTO.md
-- Licencia (referenciada en la model card): ./LICENSE
-- Ejemplo de plugin (referenciado en la model card): example_plugin.py
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.
+- Space interactivo: https://huggingface.co/spaces/Hkanhkan/universal-knowledge-live
+- Manifiesto en diez idiomas: ./MANIFESTO.md (referenciado en la model card)
+- Licencia MIT: ./LICENSE (referenciado en la model card)
+- Ejemplo de plugin: `example_plugin.py` (referenciado en la model card)
+- Nucleo del protocolo: `core.py` (referenciado en la model card)

@@ -2,101 +2,100 @@
 
 ## Resumen
 
-KERN-35B VELM Adapter (Next.js 16 + JS/TS, v0.2.0) es un adaptador LoRA de conocimiento de 86,3 MB publicado por MoxxyLabsAI para el modelo base Qwen/Qwen4-35B-A3B, un transformer MoE de 35B parametros totales. El adaptador especializa al modelo base en Next.js 16 App Router, TypeScript y JavaScript, y se distribuye en formato GGUF F16 para su uso con llama.cpp o con la herramienta TurnQ del propio autor.
+KERN-35B-mod-nextjs16-jsts es un adaptador LoRA de conocimiento (denominado VELM, Verified Expert Language Model) de 86,3 MB para el modelo base Qwen/Qwen4-35B-A3B, publicado por MoxxyLabsAI. Su funcion es especializar el modelo base en Next.js 16 (App Router), TypeScript y JavaScript sin necesidad de reentrenar ni distribuir un checkpoint completo de mas de 20 GB.
 
-La propuesta tecnica es un "hot-swappable adapter": en lugar de mantener checkpoints monoliticos de mas de 20 GB por framework, el adaptador modifica 190 capas lineales del backbone compartido (rango 64, `shared_unmerged`) y deja intactos los 256 expertos enrutados del MoE y los embeddings Engram. Segun el autor, se activa y desactiva en 0,71 ms sin recargar pesos base y con `scale=0` restaura exactamente el modelo original.
+El adaptador modifica 190 capas lineales del backbone compartido (rank 64, modo shared_unmerged) y deja intactos los 256 expertos MoE enrutados y los embeddings Engram del modelo base. Se distribuye en formato GGUF F16 para llama.cpp, con un tiempo de intercambio en caliente declarado de 0,71 ms y descarga limpia mediante scale=0 sin deriva permanente del modelo base.
 
-Es relevante porque demuestra un patron de despliegue local en Apple Silicon de 32 GB: el modelo base cuantizado a UD-IQ4_XS con el adaptador ocupa 19,66 GiB de GPU y 2,01 GiB de RSS en CPU, con unos 36 tok/s a 128K de contexto. El repositorio solo contiene el adaptador, no los pesos base.
+Es relevante porque propone un patron de especializacion modular: un unico modelo base MoE de 35B y adaptadores pequenos intercambiables por framework, con enrutado automatico por ficheros (por ejemplo, activacion al detectar next.config.*). El autor reporta 14/15 en las evaluaciones oficiales de Next.js 16 y 59/60 en un holdout general de TypeScript.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre transformer MoE (modelo base Qwen/Qwen4-35B-A3B); 190 capas lineales del backbone compartido, rango 64 |
-| Parametros totales | 35B en el modelo base (no verificado); adaptador de 86,3 MB |
-| Parametros activos | No disponible (modelo base MoE con 256 expertos enrutados; numero de activos no indicado) |
-| Longitud de contexto | Hasta 128K segun las mediciones del autor (ejemplo de servidor con `-c 32768`) |
-| Tipos de cuantizacion | Adaptador en F16 GGUF; base recomendada UD-IQ4_XS (2 shards) + IQ4_NL para Engram en CPU |
+| Arquitectura | LoRA sobre transformer MoE (modelo base Qwen/Qwen4-35B-A3B); 190 capas lineales del backbone compartido, rank 64, shared_unmerged |
+| Parametros totales | No disponibles para el adaptador; el modelo base se denomina 35B-A3B (35B totales, 3B activos segun nomenclatura, dato no verificado en la informacion proporcionada) |
+| Parametros activos | No disponible (aplicable al modelo base, no al adaptador) |
+| Longitud de contexto | No disponible en el adaptador; los ejemplos de uso del autor emplean -c 32768 y mencionan ~36 tok/s a 128K con el base |
+| Tipos de cuantizacion | Adaptador en GGUF F16 (86,28 MB); el base recomendado se usa en UD-IQ4_XS con Engram en IQ4_NL |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (LoRA F16), `adapter_manifest.json` |
+| Formato de pesos | GGUF (LoRA F16); manifiesto adapter_manifest.json |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 64 aplicado sobre 190 capas lineales del backbone compartido del modelo base Qwen4-35B-A3B, sin tocar los 256 expertos enrutados del MoE ni los embeddings Engram. Se distribuye como GGUF F16 de 90.467.584 bytes (86,28 MB) con SHA-256 `ede98d66775c20e96dea1f94ec659beb16688051cb8b0aec941eba87a355a288`, y se carga con la opcion `--lora` de llama.cpp o mediante la gestion de adaptadores de TurnQ.
+El adaptador es un LoRA de rango 64 aplicado sobre 190 capas lineales del backbone compartido del modelo base Qwen/Qwen4-35B-A3B, en configuracion shared_unmerged. No modifica los 256 expertos MoE enrutados ni los embeddings Engram, lo que permite cargarlo y descargarlo en caliente en llama.cpp sin recargar los pesos base. El fichero principal es Qwen4-35B-A3B-mod-nextjs16-jsts-v2-r64-F16.gguf (90.467.584 bytes, SHA-256 ede98d66775c20e96dea1f94ec659beb16688051cb8b0aec941eba87a355a288).
 
-No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. El autor si documenta una ablacion controlada (`P1.M22-E2`) en la que compara el adaptador LoRA con RAG offline BM25 sobre doc-packs: +2,5 pp para LoRA frente a +17,5 pp para los doc-packs en APIs de librerias que cambian rapido, por lo que recomienda combinar ambos. La innovacion principal declarada es el intercambio en caliente del adaptador (0,71 ms) con desactivacion limpia mediante `scale=0`, sin deriva permanente del modelo base.
+La informacion proporcionada no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. El autor si documenta ablaciones controladas (P1.M22-E2) que comparan el LoRA con RAG offline BM25: los doc-packs offline aportaron +17,5 puntos porcentuales en APIs de librerias que cambian rapido, frente a +2,5 pp del LoRA solo con documentacion, por lo que recomienda combinar ambos.
 
 ## Capacidades
 
-- Generacion de codigo especializada en Next.js 16 App Router, TypeScript y JavaScript.
-- Razonamiento activable mediante etiquetas think y `--reasoning-budget` (ejemplo con 1024 tokens en la configuracion del autor).
-- Uso como adaptador LoRA cargable y descargable en llama.cpp sin reiniciar el servidor.
-- Enrutado automatico por archivos en TurnQ: se activa cuando detecta `next.config.*` con latencia inferior a 1 ms.
-- Capacidades heredadas del modelo base Qwen4-35B-A3B (no detalladas en la model card del adaptador).
-- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
-- Capacidades multilingues: solo ingles declarado.
+- Generacion de codigo especializada en Next.js 16 App Router, TypeScript y JavaScript, activada sobre el modelo base Qwen4-35B-A3B.
+- Intercambio en caliente (hot-swap) en llama.cpp y TurnQ con latencia declarada de 0,71 ms y descarga limpia con scale=0.
+- Enrutado por ficheros: TurnQ puede activar el adaptador automaticamente al detectar next.config.*.
+- Razonamiento del modelo base mediante el flag --reasoning on y --reasoning-budget 1024 en llama-server (capacidad heredada del base, no del adaptador).
+- Navegacion de codigo inteligente y doc-packs offline integrados en TurnQ (34 Foundry Doc-Packs).
+- Soporte de tool calling, agentes o vision: no disponible en la informacion proporcionada para este adaptador.
+- Capacidades multilingues: solo ingles declarado; el resto de idiomas depende del modelo base y no esta documentado aqui.
 
 ## Casos de uso
 
-- Asistente de desarrollo local para proyectos Next.js 16: el adaptador se activa automaticamente al detectar `next.config.*` en TurnQ y aplica conocimiento de App Router sin cambiar de modelo ni llamar a APIs en la nube.
-- Migracion de aplicaciones a Next.js 16: con 14/15 en las evaluaciones oficiales del framework y 15/15 de build pass, el modelo puede generar y corregir codigo de rutas, layouts y server components en un flujo de edicion iterativa.
-- Generacion de codigo TypeScript/JavaScript en produccion: con 59/60 en el holdout general de TypeScript, mantiene calidad en codigo no especifico de Next.js sin regresion perceptible.
-- Entornos sin conectividad: todo el pipeline (llama-server, adaptador y doc-packs offline de TurnQ) funciona sin APIs externas, adecuado para equipos con requisitos de confidencialidad.
-- Equipos con portatiles Apple Silicon de 32 GB: el conjunto base cuantizado mas adaptador cabe en 19,66 GiB de GPU y 2,01 GiB de RSS en CPU, con unos 36 tok/s a 128K, lo que permite un asistente de codigo local en el propio portatil.
-- Servidores multi-framework: el cambio de adaptador en 0,71 ms permite mantener un unico modelo base cargado y alternar especializaciones por proyecto o por archivo detectado.
-- Pipelines de revision de codigo: el modo de razonamiento con presupuesto de 1024 tokens permite analizar diffs y explicar errores de build en un contexto de 32K-128K.
+- Desarrollo de aplicaciones Next.js 16 App Router en local: el adaptador especializa al modelo base en las APIs y convenciones de Next.js 16, con 14/15 en las evaluaciones oficiales del framework, por lo que es adecuado para generar rutas, layouts, server components y configuracion.
+- Asistencia de codigo TypeScript/JavaScript en IDE o CLI: con 59/60 en el holdout general de TypeScript, puede usarse para refactorizaciones y generacion de tipos sin regresion apreciable en codigo general.
+- Entornos con portatiles de 32 GB: el autor reporta 19,66 GiB de GPU y 2,01 GiB de RSS de CPU en un MacBook Pro de 32 GB con el base en UD-IQ4_XS, lo que permite ejecutar el stack completo en Apple Silicon sin nube.
+- Pipelines de migracion de proyectos a Next.js 16: combinando el adaptador con los doc-packs offline de TurnQ se cubren tanto convenciones del framework como APIs que cambian con frecuencia (el autor mide +17,5 pp con RAG BM25).
+- Agentes de codigo con enrutado por contexto: TurnQ activa el adaptador al detectar next.config.* y lo desactiva con scale=0, permitiendo alternar entre especializaciones sin recargar el modelo base.
+- Evaluacion y auditoria reproducible: el repositorio incluye manifiesto, checksum y un scoreboard publico en lab.moxxylabs.com, util para validar integridad en entornos de CI.
+- Formacion o prototipado de adaptadores modulares: el patron shared_unmerged con rank 64 sobre 190 capas sirve como referencia para crear adaptadores por framework sobre el mismo base MoE.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor, evaluados sobre `unsloth/Qwen4-35B-A3B-GGUF` (UD-IQ4_XS, Engram fijado en CPU) sin APIs en la nube:
-
 | Evaluacion | Resultado | Notas |
 |---|---|---|
-| Next.js 16 Official Evals (n=15, sin `AGENTS.md`) | 14/15 (93,3%) | k=1: 13/15; k=4: 14/15; build pass: 15/15 |
-| General TypeScript Holdout (n=60) | 59/60 (98,3%) | Sin regresion general de codigo |
-| Latencia de hot-swap del adaptador | 0,71 ms | Sin recarga de pesos base; `scale=0` restaura el base exacto |
-| Huella de memoria (MacBook Pro 32 GB) | 19,66 GiB GPU + 2,01 GiB CPU RSS | ~36 tok/s a 128K |
+| Next.js 16 Official Evals (n=15, sin AGENTS.md) | 14/15 (93,3% auditado) | k=1: 13/15; k=4: 14/15; build pass: 15/15 |
+| General TypeScript Holdout (n=60) | 59/60 (98,3%) | Sin regresion en codigo general |
+| Latencia de hot-swap del adaptador | 0,71 ms | Sin recarga de pesos base; scale=0 restaura el base exacto |
+| Huella de memoria (MacBook Pro 32 GB) | 19,66 GiB GPU + 2,01 GiB CPU RSS | ~36 tok/s a 128K en Apple Silicon |
+| Ablacion LoRA vs RAG offline (P1.M22-E2) | +2,5 pp LoRA vs +17,5 pp BM25 | Sobre APIs de librerias que cambian rapido |
 
-No hay comparativas publicadas frente a otros modelos o adaptadores en la informacion disponible.
+Los resultados se obtuvieron sobre unsloth/Qwen4-35B-A3B-GGUF en UD-IQ4_XS con Engram fijado en CPU (-ot per_layer_token_embd=CPU) y sin APIs en la nube. No se han publicado en la informacion disponible resultados de benchmarks estandar como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 19,66 GiB en GPU para el conjunto base UD-IQ4_XS mas adaptador, segun la medicion del autor en Apple Silicon.
-- Memoria adicional: 2,01 GiB de RSS en CPU y una tabla Engram de 10,7 GiB fijada en CPU con `-ot per_layer_token_embd=CPU`.
-- GPU recomendadas: Apple Silicon de 32 GB (MacBook Pro) es el objetivo declarado; GPU dedicadas no se mencionan.
-- Cabe en consumer GPU: si, en equipos Apple Silicon de 32 GB; en GPUs NVIDIA consumer no hay datos publicados.
-- Opciones de despliegue: llama-server de llama.cpp con `--lora`, y TurnQ CLI (MIT) que gestiona llama-server, flags de Engram, doc-packs offline y enrutado de LoRA.
-- Aviso para Macs de 32 GB: no usar `--mlock` (forzaria la tabla Engram de 10,7 GiB a RAM cableada y provocaria swap); mantener `--cache-ram 2048`.
-- Rendimiento estimado: ~36 tok/s a 128K de contexto en el MacBook Pro de 32 GB.
+- VRAM estimada: el adaptador ocupa 86,28 MB; el consumo total depende del modelo base. El autor reporta 19,66 GiB de GPU y 2,01 GiB de RSS de CPU en un MacBook Pro de 32 GB con el base en UD-IQ4_XS.
+- GPU recomendadas: Apple Silicon de 32 GB o mas (configuracion validada por el autor). Para GPU dedicadas no hay datos publicados en la informacion proporcionada.
+- Cabe en GPU consumer: si, en Apple Silicon de 32 GB segun la medicion del autor; no hay datos para RTX 4090 u otras consumer.
+- Opciones de despliegue: llama.cpp (llama-server con --lora, --ple, -ot per_layer_token_embd=CPU, --flash-attn on, -ctk q8_0, -ctv q8_0, --cache-ram 2048) y TurnQ CLI (MIT), que gestiona llama-server, flags de Engram y enrutado de LoRA.
+- Latencia y throughput: ~36 tok/s a 128K en el MacBook Pro de 32 GB citado; hot-swap de 0,71 ms.
+- Advertencia de despliegue: en Macs de 32 GB no pasar --mlock, porque forzaria la tabla Engram de 10,7 GiB a RAM cableada y provocaria swap.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|---|
-| KERN-35B VELM Adapter (Next.js 16 + JS/TS) | LoRA GGUF sobre Qwen4-35B-A3B | 86,3 MB de adaptador; base 35B | hasta 128K | Apache 2.0 | Especializado en Next.js 16, TS y JS; hot-swap en 0,71 ms |
-| Qwen/Qwen4-35B-A3B (base) | MoE | 35B | no disponible en esta ficha | Apache 2.0 | Modelo base sin especializacion de framework |
-| Checkpoint monolitico fine-tuned por framework | Transformer/MoE completo | 20+ GB por checkpoint | no disponible | no disponible | Enfoque alternativo que el autor evita; requiere recargar pesos |
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| KERN-35B-mod-nextjs16-jsts | LoRA GGUF sobre Qwen4-35B-A3B | Adaptador 86,3 MB; base 35B-A3B | No disponible en el adaptador (ejemplos a 32K; base citado a 128K) | 14/15 Next.js 16; 59/60 TS holdout | Apache 2.0 | Hugging Face, llama.cpp, TurnQ |
+| Qwen/Qwen4-35B-A3B | Modelo base MoE | 35B totales, 3B activos (segun nomenclatura) | No disponible | No disponible | Apache 2.0 | Hugging Face |
+| Fine-tune monolitico por framework (patron alternativo citado por el autor) | Checkpoint completo | Mas de 20 GB por framework | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de benchmarks comparativos frente a otras alternativas en la informacion proporcionada.
+No se dispone de datos de benchmarks de los modelos alternativos en la informacion proporcionada; la comparativa se limita a tipo de artefacto, tamano y licencia.
 
 ## Limitaciones y advertencias
 
-- El repositorio contiene solo el adaptador: es obligatorio descargar el modelo base Qwen/Qwen4-35B-A3B y una cuantizacion compatible (recomendada UD-IQ4_XS).
-- Solo ingles declarado; no hay soporte multilingue documentado.
-- Los benchmarks son del autor (n=15 y n=60) y no han sido replicados de forma independiente.
-- La ablacion del propio autor muestra que el LoRA aporta poco en documentacion de APIs cambiantes (+2,5 pp) frente a RAG offline (+17,5 pp); conviene combinarlo con doc-packs.
-- El adaptador esta acoplado a la arquitectura y cuantizacion del base (Engram en CPU, `shared_unmerged`); no es portable a otros modelos.
-- En Macs de 32 GB, usar `--mlock` provoca swap por la tabla Engram de 10,7 GiB.
-- Riesgo de alucinacion en APIs muy recientes: el conocimiento del adaptador esta fijado en el momento del entrenamiento.
-- Licencia Apache 2.0, compatible con uso comercial, siempre que se respete la atribucion y los terminos del modelo base.
+- El adaptador solo cubre Next.js 16 App Router, TypeScript y JavaScript; fuera de ese dominio el comportamiento depende del modelo base.
+- Idioma declarado: solo ingles. El rendimiento en castellano u otros idiomas no esta documentado.
+- El LoRA aporta poco en APIs que cambian con rapidez (+2,5 pp frente a +17,5 pp de RAG BM25 segun el autor); se recomienda combinarlo con doc-packs offline.
+- Los benchmarks publicados son del autor (n=15 y n=60) y no incluyen suites estandar como MMLU o HumanEval; el recuento de parametros del modelo base no esta verificado.
+- Riesgo de alucinacion en APIs recientes de Next.js 16 no cubiertas por el entrenamiento; no hay datos sobre tasas de alucinacion.
+- Requiere emparejarlo con el base GGUF compatible (UD-IQ4_XS de unsloth) y respetar el checksum SHA-256; no se redistribuyen pesos base.
+- En Macs de 32 GB, usar --mlock provoca swap por la tabla Engram de 10,7 GiB.
+- Licencia Apache 2.0: permite uso comercial, pero el usuario debe cumplir tambien la licencia del modelo base.
+- El repositorio tiene 125 descargas y 2 likes en el momento de la consulta; el ecosistema TurnQ es joven y con soporte limitado fuera de macOS, Linux y Windows.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/MoxxyLabsAI/KERN-35B-mod-nextjs16-jsts
+- Hugging Face: https://huggingface.co/MoxxyLabsAI/KERN-35B-mod-nextjs16-jsts
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Cuantizacion GGUF recomendada: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- TurnQ CLI: https://github.com/MoxxyLabs/TurnQ
+- GGUF recomendado del base: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Repositorio TurnQ: https://github.com/MoxxyLabs/TurnQ
 - Scoreboard y laboratorio: https://lab.moxxylabs.com/
 - Mapa de modulos: https://lab.moxxylabs.com/models
 - Doc-packs offline: https://huggingface.co/datasets/MoxxyLabsAI/turnq-foundry-doc-packs

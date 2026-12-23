@@ -5,7 +5,7 @@
   "author": "MrKingLollipop",
   "url": "https://huggingface.co/MrKingLollipop/NemoChonk-Flash-422B-A24B-MLX-MXFP4",
   "created_at": "2026-12-17T22:38:22.000Z",
-  "updated_at": "2026-12-20T00:46:09.000Z",
+  "updated_at": "2026-12-23T01:43:53.000Z",
   "license": "mistral-5-ecosystem-open-weight-license",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 1726,
+  "downloads_30d": 1800,
   "trending_score": 0,
   "parameters": 433775133995,
   "parameters_human": "433.78B",

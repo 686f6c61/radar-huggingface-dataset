@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "jtrecenti/txtcaptcha-crnn-tjma",
+  "slug": "jtrecenti-txtcaptcha-crnn-tjma",
+  "author": "jtrecenti",
+  "url": "https://huggingface.co/jtrecenti/txtcaptcha-crnn-tjma",
+  "created_at": "2026-12-22T22:08:51.000Z",
+  "updated_at": "2026-12-22T22:08:57.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-to-text",
+  "library": "pytorch",
+  "languages": [
+    "pt"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "captcha",
+    "crnn",
+    "ctc",
+    "ocr",
+    "brazilian-courts",
+    "image-to-text",
+    "pt",
+    "base_model:jtrecenti/txtcaptcha-crnn",
+    "base_model:finetune:jtrecenti/txtcaptcha-crnn",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 5071359,
+  "parameters_human": "5.1M",
+  "storage_bytes": 20292876,
+  "storage_human": "20 MB",
+  "context_length": null,
+  "base_model": "jtrecenti/txtcaptcha-crnn",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

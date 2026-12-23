@@ -2,88 +2,93 @@
 
 ## Resumen
 
-Speed-2 Decider Ensemble es un modelo de decisión basado en log-probabilidades de opciones, construido por el usuario Shrijanagain a partir de la arquitectura propia Speed-2, un transformer MoE de aproximadamente 740 millones de parámetros con 12 capas, 32 expertos con enrutamiento top-2, atención GQA con ratio 4/1 y embeddings atados. No es un modelo generativo de instrucciones: su función es puntuar opciones discretas (decisiones tipadas) calculando la suma de log-probabilidades de cada opción y aplicando un softmax sobre las alternativas.
+Speed 2 Max es el checkpoint final de la serie Speed 2, un modelo de lenguaje de tipo Mixture-of-Experts (MoE) entrenado desde cero por sKT Ai Labs (Shrijanagain) para la toma de decisiones tipadas. Su tarea principal no es la generacion de texto abierta, sino seleccionar la opcion optima de un conjunto de alternativas etiquetadas (`Options:`) a partir de un estado o contexto dado, devolviendo ademas probabilidades calibradas sobre cada opcion.
 
-El repositorio empaqueta un ensemble de cuatro modelos (m1, m2, m3 y m4) del que se excluye m2, combinando los pesos de m1, m3 y m4 con coeficientes 0.2, 0.6 y 0.2 respectivamente, seguido de una calibración de temperatura por pares (workflow, pregunta) ajustada con Adam sobre logT. Según la model card, el ensemble final alcanza una precisión de 0.6315, KL de 0.2489 y Brier de 0.1371 sobre un conjunto de prueba oficial de 2000 decisiones, superando a cualquiera de los modelos individuales.
+El modelo cuenta con 880 millones de parametros totales en pesos safetensors y un tamano de repositorio de 5,3 GB, con licencia Apache 2.0 y arquitectura personalizada que requiere `trust_remote_code=True` para cargarse con `transformers`. Aunque la model card lo describe como un modelo conversacional, su uso previsto es el de un "decider" especializado en decisiones estructuradas (rutado, clasificacion con etiquetas tipadas, seleccion entre opciones), no un asistente generalista.
 
-Su relevancia es acotada pero específica: demuestra un patrón de ensemble y calibración para tareas de decisión estructurada con un backbone de menos de 1000 millones de parámetros, publicado bajo licencia Apache 2.0. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y no se ha encontrado documentación externa, paper ni demo asociados.
+La relevancia de este modelo radica en su enfoque: en lugar de forzar a un LLM generalista a devolver una salida JSON o una etiqueta, Speed 2 Max esta entrenado especificamente para puntuar opciones y normalizarlas en probabilidades. El propio autor indica que la serie Speed 2 termina aqui y que el desarrollo continua en Speed X 2.7.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Speed-2 custom), 12 capas, 32 expertos top-2, GQA 4/1, embeddings atados |
-| Parametros totales | ~740M por backbone; 880.507.392 en metadatos del Hub (repo con 3 ficheros de pesos) |
-| Parametros activos | No disponible (top-2 sobre 32 expertos; no se detalla el reparto exacto) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en safetensors, dtype bfloat16 en el ejemplo de uso) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Mixture-of-Experts (MoE) de arquitectura personalizada, entrenada desde cero |
+| Parametros totales | 880.507.392 (segun metadatos del Hub) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (los pesos se publican en safetensors; la carga de referencia usa `bfloat16`) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (3 ficheros: `model.safetensors`, `decider-v3full.safetensors`, `decider-lemon-3ep.safetensors`) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El backbone es un transformer MoE de 12 capas con 32 expertos y enrutamiento top-2, atención con grouped-query attention de ratio 4/1 y embeddings atados, con aproximadamente 740 millones de parámetros. El repositorio contiene tres ficheros de pesos que corresponden a tres instancias del backbone (m1, m3 y m4); m2 se excluye del ensemble. El tamaño total del repo es de 5.3 GB.
+La model card describe Speed 2 Max como un modelo Mixture-of-Experts (MoE) "ligero" entrenado desde cero especificamente para decisiones tipadas. La arquitectura es personalizada (`custom-architecture`), por lo que la carga requiere `trust_remote_code=True` y el codigo del modelo se distribuye junto a los pesos en el repositorio. No se especifican en la informacion disponible el numero de expertos, el ratio de activacion, la dimension del modelo ni la longitud de contexto.
 
-El entrenamiento de cada miembro sigue recetas distintas según la model card. m1 se obtiene mediante decision-SFT sobre el split de entrenamiento de typed-decisions, con una pérdida de KL dist-match más 0.3 de entropía cruzada, partiendo de un warm-start de Speed-2 en una ejecución completa. m3 se entrena primero con LM-CE sobre una mezcla amplia de aproximadamente 730 000 elementos y después con 3 épocas de dist-match a 1e-5 (semilla 400). m4 sigue el mismo esquema de dos fases sobre LemonDecider-Decision-Mix (805 000 elementos, 50 200 pasos) y 3 épocas de dist-match a 1e-5 (semilla 500). Los pesos del ensemble se eligen mediante una búsqueda en rejilla simplex con paso 0.1 que minimiza la KL de entrenamiento, con desempate por máxima precisión de entrenamiento; las temperaturas se ajustan por par (workflow, pregunta) con Adam sobre logT.
-
-La inferencia no usa generación libre: para cada opción se suma el log-prob de sus tokens, se aplica softmax sobre las opciones, se combinan las probabilidades de m1, m3 y m4 con pesos 0.2, 0.6 y 0.2, se normaliza y se aplica la escala de temperatura guardada en `calibration_params.json`, preservando el argmax.
+Tampoco hay datos publicados sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. El unico detalle funcional relevante es que el modelo esta disenado para emitir una opcion tipada (por ejemplo `true`/`false`, o etiquetas como `billing`, `shipping`, `technical`) y que la probabilidad calibrada se obtiene agregando los log-probabilidades de los tokens de cada opcion candidata mediante una funcion auxiliar incluida en la model card, no mediante una capa de clasificacion explicita.
 
 ## Capacidades
 
-- Puntuación de decisiones tipadas: calcula probabilidades sobre un conjunto cerrado de opciones mediante suma de log-probabilidades de tokens.
-- Ensemble de tres modelos con pesos fijos (0.2 / 0.6 / 0.2) y calibración de temperatura por (workflow, pregunta).
-- Calibración de confianza: el ensemble final reporta ECE de 0.0971 y Brier de 0.1371 sobre el conjunto de prueba oficial.
-- No es un modelo de instrucciones: no genera respuestas abiertas ni mantiene conversaciones.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido.
-- Capacidades multilingües: no disponibles.
+- Seleccion de opciones tipadas: dado un estado y una lista de `Options:`, elige la opcion optima y devuelve probabilidades normalizadas sobre todas las alternativas.
+- Decisiones binarias y multiclase: la model card muestra ejemplos con opciones booleanas (`true`/`false`) y con etiquetas categoricas (`billing`, `shipping`, `technical`).
+- Probabilidades calibradas: la funcion `decide()` de la model card calcula log-probabilidades por opcion y las normaliza con softmax, permitiendo umbrales de confianza.
+- Generacion de texto conversacional: el pipeline declarado es `text-generation` y la etiqueta incluye `conversational`, con un formato de prompt tipo `### User:` / `### Assistant:`.
+- Idiomas: no disponible.
+- Tool calling / function calling: no disponible.
+- Razonamiento multi-paso y agentes: no disponible.
+- Modo thinking, vision o audio: no disponible.
 
 ## Casos de uso
 
-- Clasificación de decisiones en flujos estructurados: dado un workflow con opciones predefinidas, el modelo puntúa cada opción con log-probabilidades y devuelve la más probable; encaja en pipelines donde la salida debe ser una etiqueta cerrada y calibrada.
-- Enrutamiento de tickets o solicitudes: usar la probabilidad calibrada por opción para asignar categorías o colas, aprovechando el ECE de 0.0971 para umbralizar decisiones de baja confianza hacia revisión humana.
-- Puntuación de respuestas en evaluación automática: comparar opciones candidatas generadas por otro sistema y seleccionar la de mayor log-probabilidad agregada bajo el ensemble.
-- Sistemas de recomendación con catálogo cerrado: puntuar ítems o acciones discretas cuando el conjunto de alternativas es finito y conocido de antemano.
-- Detección de incertidumbre en producción: la calibración por (workflow, pregunta) permite derivar probabilidades mejor ajustadas que las de un modelo individual, útil para decidir cuándo escalar a un humano.
-- Investigación en ensembles y calibración: el repositorio documenta la receta completa (pesos simplex, ajuste de temperaturas con Adam sobre logT) y puede replicarse sobre otros backbones MoE pequeños.
+- Enrutado de tickets de soporte: el modelo recibe el mensaje del cliente como estado y una lista de equipos como opciones (`billing`, `shipping`, `technical`), y devuelve la etiqueta con mayor probabilidad junto con la distribucion completa; el ejemplo de la model card reproduce exactamente este escenario.
+- Clasificacion con umbral de confianza: al devolver probabilidades normalizadas, se puede derivar a revision humana cualquier caso cuya opcion top tenga una probabilidad por debajo de un umbral configurable, algo util en flujos de moderacion o triaje.
+- Decisiones booleanas en pipelines: con opciones `true`/`false`, el modelo puede actuar como un clasificador de politicas (por ejemplo, "should we refund?") integrado en un sistema de reglas o en un workflow de atencion al cliente.
+- Seleccion de herramientas o acciones en agentes: dado el estado de una conversacion y un conjunto finito de acciones disponibles, el modelo puntua cada accion y permite elegir la siguiente llamada de un agente sin necesidad de un LLM generalista.
+- Filtrado previo en pipelines de generacion: como modelo de 880 millones de parametros, puede usarse como primera etapa para decidir si una consulta requiere un modelo mayor o puede resolverse con una respuesta simple, reduciendo coste computacional.
+- Investigacion sobre decisiones calibradas: el modelo es un punto de partida para estudiar la calibracion de probabilidades en modelos MoE entrenados especificamente para seleccion entre opciones, con una funcion de evaluacion ya provista.
 
 ## Benchmarks y rendimiento
 
-Resultados oficiales de typed-decisions sobre 2000 decisiones, según la model card:
-
-| Configuracion | Acc | KL | Brier | ECE |
-|---|---|---|---|---|
-| m3 single (bigmix_final + 3ep dist-match @1e-5) | 0.618 | 0.269 | 0.147 | 0.041 |
-| m4 single (lemon_final + 3ep dist-match @1e-5) | 0.5705 | 0.3264 | 0.1742 | 0.0299 |
-| Ensemble de 4 modelos (raw) | 0.6315 | 0.2602 | 0.1412 | 0.0787 |
-| Ensemble de 4 modelos + calibracion de temperatura por pregunta (final) | 0.6315 | 0.2489 | 0.1371 | 0.0971 |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que la funcion `decide()` "matches the benchmark setup", pero no incluye tablas de resultados ni metricas numericas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con ~740M parámetros por backbone en bfloat16, cada instancia ocupa aproximadamente 1.5 GB de pesos, y el ensemble de tres instancias cargadas simultáneamente ronda los 4.5 GB, más el tokenizador y buffers.
-- GPU recomendadas: no se especifican; por tamaño, cualquier GPU con al menos 6-8 GB de VRAM debería poder cargar las tres instancias en bfloat16.
-- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060 12 GB, RTX 4070, RTX 4090 y similares; no se han publicado mediciones.
-- Opciones de despliegue: el ejemplo de la model card usa `transformers` con `trust_remote_code=True` y `safetensors.torch.load_file`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: con 880 millones de parametros en `bfloat16`, el peso del modelo ocupa aproximadamente 1,8 GB; sumando el codigo personalizado y las activaciones, se estima un consumo de entre 2 y 4 GB de VRAM. No hay datos oficiales de VRAM publicados.
+- GPU recomendadas: no disponible. Por tamano, cualquier GPU con al menos 4 GB de VRAM deberia poder cargar el modelo en `bfloat16`.
+- GPU de consumo: cabe en GPUs de consumo como RTX 3060, RTX 4060, RTX 4070 o superiores; tambien en GPUs de portatil con VRAM suficiente.
+- Opciones de despliegue: la carga de referencia es con `transformers` (`AutoModelForCausalLM` y `AutoTokenizer`) usando `trust_remote_code=True` y `device_map="cuda"`. No se mencionan soporte para vLLM, llama.cpp, Ollama ni TGI; al tratarse de una arquitectura personalizada, el soporte en esos motores no esta garantizado.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se han identificado modelos comparables en la información proporcionada. El modelo es un caso muy específico (ensemble de decisión sobre un backbone MoE propio de ~740M), por lo que no hay alternativas documentadas con las que contrastar parámetros, contexto, rendimiento o licencia.
+No se dispone de datos de benchmarks ni de especificaciones de contexto que permitan una comparativa cuantitativa fiable con modelos de la misma categoria. La tabla siguiente recoge unicamente los datos verificables de este modelo frente a alternativas genericas de tamano comparable, marcando como "no disponible" los campos sin informacion.
+
+| Modelo | Parametros | Contexto | Tarea principal | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Speed 2 Max | 880 M (MoE) | no disponible | Decisiones tipadas con probabilidades | Apache 2.0 | Hugging Face (`Shrijanagain/Speed-2-Decider-Ensemble`) |
+| Alternativa generalista de ~1 B | no disponible | no disponible | Generacion de texto | no disponible | no disponible |
+| Alternativa especializada en clasificacion | no disponible | no disponible | Clasificacion de texto | no disponible | no disponible |
+
+No se han identificado en la informacion proporcionada modelos comparables directos con la misma tarea de decision tipada y probabilidades calibradas.
 
 ## Limitaciones y advertencias
 
-- Backbone único de ~740M parámetros; la capacidad de representación está acotada por ese tamaño.
-- La calibración se ajustó sobre el split de entrenamiento de typed-decisions, por lo que puede no generalizar a distribuciones de preguntas o workflows distintos.
-- No es un modelo de seguimiento de instrucciones: la puntuación se basa exclusivamente en log-probabilidades de opciones, sin generación libre.
-- No se documentan idiomas soportados ni sesgos conocidos.
-- Riesgo de alucinación: no aplica en el sentido habitual (no genera texto libre), pero la puntuación puede ser errónea si las opciones no están bien formateadas o si el dominio se aleja del entrenamiento.
-- Licencia Apache 2.0: permite uso comercial con atribución y sin garantías; el código personalizado (`custom_code`) debe revisarse antes de desplegar en producción.
-- El repositorio tiene 0 descargas y 0 likes, sin documentación externa ni paper asociado; conviene validar el comportamiento en el dominio propio antes de adoptarlo.
-- El ejemplo de la model card usa `AutoModelForCausalLM.from_pretrained` tres veces sobre el mismo ID y luego sobrescribe pesos con `load_state_dict`; hay que verificar que la carga de los tres ficheros produce las instancias correctas.
+- Arquitectura personalizada: requiere `trust_remote_code=True`, lo que implica ejecutar codigo del repositorio del autor; conviene auditar dicho codigo antes de usarlo en produccion.
+- Alcance restringido: el modelo esta entrenado para seleccionar entre opciones dadas, no para generacion abierta de texto; usarlo como asistente conversacional generalista probablemente produzca resultados pobres.
+- Idiomas: no se especifica que idiomas soporta; no hay garantia de comportamiento correcto en castellano.
+- Contexto: no se publica la longitud maxima de contexto, por lo que no se puede garantizar el manejo de estados o conversaciones largas.
+- Calibracion: las probabilidades se obtienen agregando log-probabilidades de tokens de las opciones; su fiabilidad depende de la tokenizacion de cada etiqueta y no hay metricas publicadas de calibracion (ECE, Brier) que lo respalden.
+- Sesgos y alucinacion: no hay informacion sobre sesgos conocidos ni sobre tasas de error; al ser un modelo de seleccion, el riesgo principal es elegir una opcion incorrecta con alta confianza.
+- Licencia: Apache 2.0 permite uso comercial, pero no se detallan restricciones adicionales ni terminos de uso aceptable.
+- Estado del proyecto: el autor indica que la serie Speed 2 finaliza en este checkpoint y que el desarrollo continua en Speed X 2.7, por lo que no cabe esperar mantenimiento de esta version.
+- Repositorio: el ID de la ficha (`Shrijanagain/Speed-2-Decider-Ensemble`) no coincide con el repositorio citado en la model card (`sKT-Ai-Labs/Speed-2-Decider`); conviene verificar cual es el repositorio canonico antes de integrarlo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Shrijanagain/Speed-2-Decider-Ensemble
-- No se han encontrado otros enlaces relevantes (paper, blog, repositorio o demo) en la búsqueda web proporcionada.
+- Repositorio citado en la model card: https://huggingface.co/sKT-Ai-Labs/Speed-2-Decider
+- Coleccion Speed 2 Decider: https://hf.co/collections/sKT-Ai-Labs/speed-2-decider
+- Web del autor: https://sktailabs.in
+- Demo de chat: https://chat.sktailabs.in
+- Documentacion: https://docs.sktailabs.in/docs?doc=Speed+Decider
+- Licencia: https://huggingface.co/sKT-Ai-Labs/Speed-2-Decider-Ensemble/blob/main/LICENSE

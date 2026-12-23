@@ -5,7 +5,7 @@
   "author": "ArifiLabs",
   "url": "https://huggingface.co/ArifiLabs/Srota-Turn-GGUF",
   "created_at": "2026-12-12T00:13:29.000Z",
-  "updated_at": "2026-12-20T15:36:38.000Z",
+  "updated_at": "2026-12-22T03:57:18.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "audio-classification",
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 1907,
+  "downloads_30d": 1928,
   "trending_score": 0,
   "parameters": 199815938,
   "parameters_human": "199.8M",

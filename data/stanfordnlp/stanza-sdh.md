@@ -2,52 +2,48 @@
 
 ## Resumen
 
-Stanza es la coleccion de herramientas de analisis linguistico del grupo StanfordNLP, y este repositorio concreto contiene el paquete de modelos entrenados para el kurdo meridional (codigo ISO `sdh`). No se trata de un modelo generativo ni de un LLM: es un conjunto de modelos de etiquetado de secuencias (token classification) que cubren tareas de la cadena de procesamiento linguístico clasico, desde la tokenizacion y el etiquetado morfosintactico hasta el analisis de dependencias y el reconocimiento de entidades nombradas.
+Stanza es un conjunto de herramientas de código abierto desarrollado por el grupo Stanford NLP para el análisis lingüístico de múltiples idiomas. Este repositorio en concreto contiene el paquete de modelos de Stanza para el kurdo meridional (Southern Kurdish, código ISO 639-3 `sdh`), una variedad lingüística de la familia irania hablada principalmente en el oeste de Irán e Irak.
 
-La relevancia de este artefacto es doble. Por un lado, da soporte de procesamiento linguístico de calidad a una lengua de bajos recursos, hablada principalmente en el oeste de Iran e Irak, para la que existen muy pocos recursos NLP publicados. Por otro, se integra directamente en la libreria Stanza, de modo que cualquier pipeline que ya use esta herramienta puede anadir el kurdo meridional como idioma sin cambiar de infraestructura.
+El paquete se distribuye bajo la etiqueta `token-classification` y la librería `stanza`, e incluye los componentes de anotación lingüística disponibles para este idioma (segmentación de tokens, análisis morfológico y reconocimiento de entidades, según la cobertura que el proyecto haya podido entrenar para `sdh`). El repositorio ocupa aproximadamente 0,4 GB y corresponde a la versión 1.16.0 de Stanza, publicada de forma automática mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`.
 
-El paquete corresponde a la version 1.16.0 de Stanza, se distribuye bajo licencia Apache 2.0 y ocupa aproximadamente 0,2 GB en el repositorio. La model card no aporta detalles sobre arquitectura interna, numero de parametros ni volumen de datos de entrenamiento, por lo que esos datos figuran como no disponibles en esta ficha.
+Su relevancia radica en que el kurdo meridional está escasamente cubierto por herramientas NLP modernas; disponer de un paquete oficial de Stanza con licencia Apache 2.0 permite incorporar análisis lingüístico para este idioma en pipelines de investigación y aplicaciones de procesamiento de texto con muy pocos recursos disponibles en la actualidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelos de etiquetado de secuencias de la libreria Stanza) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | kurdo meridional (`sdh`) |
+| Arquitectura | No disponible (paquete de modelos Stanza: tokenización, etiquetado y reconocimiento de entidades; detalles de red no publicados en la model card) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Kurdo meridional (`sdh`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (pesos consumidos por la libreria Stanza; repositorio de 0,2 GB) |
+| Formato de pesos | No disponible (paquete Stanza; el repositorio ocupa 0,4 GB) |
 
 ## Arquitectura y entrenamiento
 
-La informacion publicada no detalla la arquitectura interna de los componentes incluidos en este paquete. Stanza combina historicamente modelos neuronales de etiquetado de secuencias para tokenizacion, lematizacion, POS, morfologia y dependencias, junto con reconocedores de entidades, pero la model card de este repositorio concreto no especifica que variante arquitectonica ni que dimensiones se han empleado para el kurdo meridional.
+La model card no detalla la arquitectura interna de los modelos incluidos en el paquete. Stanza, como framework, combina modelos neuronales (habitualmente redes recurrentes o transformadores según el componente y la versión) para tareas de tokenización, etiquetado morfosintáctico, análisis de dependencias y reconocimiento de entidades nombradas. Para `sdh`, el repositorio expone la tarea `token-classification`, lo que indica que al menos los componentes de segmentación y etiquetado por token están disponibles.
 
-Tampoco se documentan en la informacion disponible el volumen de tokens de entrenamiento, la composicion del corpus, el uso de anotaciones manuales frente a transferencia desde otras lenguas ni si se aplicaron tecnicas de ajuste adicional. Lo unico verificable es la version del paquete (1.16.0), la fecha de actualizacion (diciembre de 2026) y que los artefactos se generaron de forma automatica mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`.
+No se proporciona información sobre el volumen de datos de entrenamiento, la composición del corpus, el uso de técnicas de ajuste fino supervisado o preferencias, ni innovaciones técnicas específicas. La model card indica únicamente que el paquete corresponde a la versión 1.16.0 de Stanza y que fue generado automáticamente por el script `hugging_stanza.py`.
 
 ## Capacidades
 
-- Tokenizacion y segmentacion de oraciones en kurdo meridional.
-- Etiquetado de partes de la oracion (POS) y rasgos morfologicos.
-- Lematizacion.
-- Analisis de dependencias sintacticas.
-- Reconocimiento de entidades nombradas (el repositorio esta etiquetado como `token-classification`).
-- Integracion nativa con la libreria Stanza y su API de pipelines.
-- No es un modelo generativo: no produce texto libre, no razona y no soporta tool calling ni agentes.
-- Sin capacidades multimodales (vision, audio) ni modo de razonamiento extendido.
-- Multilinguismo limitado al kurdo meridional; no se documenta transferencia a otras variedades kurdas.
+- Tokenización y segmentación de texto en kurdo meridional (`sdh`).
+- Etiquetado a nivel de token (token classification), que en Stanza cubre habitualmente POS tagging y reconocimiento de entidades nombradas cuando existen modelos entrenados para el idioma.
+- Análisis lingüístico integrado en el pipeline de Stanza, con API en Python.
+- Procesamiento por lotes de documentos de texto.
+- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, audio, tool calling ni agentes; el paquete es exclusivamente de análisis lingüístico.
+- Capacidad multilingüe limitada al idioma `sdh` en este repositorio (Stanza como proyecto soporta muchos otros idiomas en repositorios separados).
 
 ## Casos de uso
 
-- Analisis linguístico de corpus en kurdo meridional: procesar textos para obtener POS, lemas y arboles de dependencias, util en investigacion linguistica y en la construccion de treebanks.
-- Extraccion de entidades en documentos: identificar nombres de personas, lugares y organizaciones en textos en `sdh` para tareas de indexacion o busqueda.
-- Construccion de pipelines de NLP multilingues: incorporar el kurdo meridional a un sistema Stanza ya existente sin reescribir la infraestructura, aprovechando que la API es la misma que para el resto de idiomas.
-- Preprocesamiento para traduccion automatica o recuperacion de informacion: la tokenizacion y el etiquetado morfosintactico sirven como etapa previa en sistemas que necesiten representaciones linguisticas del kurdo meridional.
-- Normalizacion y lematizacion de textos para motores de busqueda: reducir variantes morfologicas a lemas mejora la cobertura de consultas en una lengua con morfologia rica.
-- Analisis de sentimiento o clasificacion de documentos asistido: usar las etiquetas POS y las entidades como rasgos de entrada en clasificadores supervisados entrenados aguas abajo.
-- Docencia y preservacion linguistica: generar analisis gramaticales anotados de textos en kurdo meridional para materiales educativos.
+- Análisis de corpus en kurdo meridional para investigación lingüística: usar el pipeline de Stanza para tokenizar y etiquetar textos recopilados en estudios de lingüística irania, obteniendo anotaciones morfosintácticas de forma reproducible.
+- Construcción de corpus anotados para entrenamiento futuro: emplear las salidas de token classification como etiquetas preliminares que luego se revisan manualmente, acelerando la creación de datasets para `sdh`.
+- Indexación y búsqueda de texto en kurdo meridional: aplicar tokenización y etiquetado para normalizar y enriquecer documentos antes de indexarlos en motores de búsqueda o sistemas de recuperación de información.
+- Extracción de entidades nombradas en documentos administrativos o periodísticos en `sdh`: identificar nombres de personas, lugares y organizaciones para tareas de archivado y catalogación.
+- Preprocesamiento en pipelines de PLN para aplicaciones de bajo recurso: integrar Stanza como primer paso de análisis antes de tareas posteriores (clasificación de documentos, análisis de sentimiento) en un idioma con pocas herramientas disponibles.
+- Docencia y demostraciones de PLN multilingüe: utilizar el paquete en cursos o talleres para ilustrar el análisis lingüístico automático en una lengua minoritaria con soporte oficial en Stanza.
 
 ## Benchmarks y rendimiento
 
@@ -55,37 +51,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el repositorio ocupa 0,2 GB, lo que sugiere que la inferencia cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos unos pocos GB de memoria; tambien es viable en CPU para volumenes moderados.
-- Cabe en GPU consumer (RTX 3060, RTX 4090, etc.) con margen amplio.
-- Opciones de despliegue: la libreria Stanza (Python) es la via oficial; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo.
-- Latencia y throughput: no disponibles.
+- El repositorio ocupa 0,4 GB, por lo que el almacenamiento en disco necesario es reducido.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; por el tamaño del paquete, es previsible que pueda ejecutarse en CPU para cargas moderadas, aunque no se confirma en la model card.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no confirmada; el tamaño del paquete sugiere que no debería requerir hardware de gama alta, pero no hay datos oficiales.
+- Opciones de despliegue: librería `stanza` (Python); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de paquete.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma | Tareas | Licencia | Disponibilidad |
+| Modelo | Idioma | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Stanza `sdh` (este) | kurdo meridional | tokenizacion, POS, lemas, dependencias, NER | Apache 2.0 | Hugging Face, via Stanza |
-| Stanza `ckb` (kurdo central) | kurdo central | cadena linguística equivalente | Apache 2.0 | Hugging Face, via Stanza |
-| spaCy models | varios (no consta `sdh`) | tokenizacion, POS, NER, dependencias | MIT (modelos) | GitHub / pip |
-| UDPipe | varios (segun treebank) | tokenizacion, POS, lemas, dependencias | varía | GitHub |
+| Stanza `sdh` (este repositorio) | Kurdo meridional | Token classification | Apache 2.0 | Hugging Face, librería Stanza |
+| Stanza `ckb` (kurdo central) | Kurdo central | Pipeline lingüístico Stanza | Apache 2.0 | Hugging Face, repositorio `stanfordnlp` |
+| Stanza `kmr` (kurdo septentrional) | Kurdo septentrional | Pipeline lingüístico Stanza | Apache 2.0 | Hugging Face, repositorio `stanfordnlp` |
 
-La comparacion se limita a herramientas de la misma categoria (analisis linguístico clasico), ya que no existen alternativas publicas equivalentes para `sdh` documentadas en la informacion disponible. Para el resto de filas, los datos de rendimiento no estan disponibles en esta ficha.
+No se dispone de datos de rendimiento comparativo entre estos paquetes en la información proporcionada. Las alternativas de la misma categoría (paquetes Stanza para otras variedades del kurdo) comparten framework, licencia y método de distribución, por lo que la comparación relevante es la cobertura de componentes disponible para cada variedad, dato que no se detalla en esta model card.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no debe usarse para chat, generacion de texto ni razonamiento.
-- Cobertura limitada a un unico idioma (`sdh`); no se documenta su comportamiento en otras variedades kurdas ni en textos code-switching.
-- Rendimiento desconocido: no hay metricas publicadas de precision, recall o F1 en la informacion disponible, por lo que no se puede garantizar calidad en dominios especializados.
-- Sensible a la calidad de la anotacion del corpus de entrenamiento; los sesgos del corpus (genero, registro, procedencia geografica) pueden propagarse a las etiquetas.
-- Riesgo de errores en texto ruidoso, informal o con ortografia no estandar, habitual en lenguas de bajos recursos.
-- Licencia Apache 2.0: permite uso comercial y modificacion, pero conviene revisar las condiciones de los datos de entrenamiento subyacentes, no detalladas.
-- Dependencia de la version 1.16.0 de Stanza; cambios de version pueden alterar el comportamiento del pipeline.
-- No apto para produccion critica sin una evaluacion previa sobre el dominio objetivo.
+- El alcance del paquete se limita al kurdo meridional (`sdh`); no debe esperarse buen rendimiento en otras variedades del kurdo ni en idiomas relacionados sin usar el paquete correspondiente.
+- La model card no documenta la cobertura exacta de componentes (POS, dependencias, NER) para este idioma, por lo que conviene verificar qué tareas están realmente entrenadas antes de usarlo en producción.
+- Al tratarse de un idioma de bajos recursos, es probable que existan sesgos derivados de la composición del corpus de entrenamiento, aunque no se detallan en la información disponible.
+- Riesgo de errores de etiquetado en textos con ortografía no estándar, variantes dialectales o mezcla de escrituras, dado el limitado soporte lingüístico del idioma; no hay evaluación publicada que lo cuantifique.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar las condiciones del proyecto Stanza y citar adecuadamente el software en publicaciones.
+- El repositorio se actualiza automáticamente con cada versión de Stanza; fijar la versión (v1.16.0) es recomendable para reproducibilidad en producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/stanfordnlp/stanza-sdh
-- Web de Stanza: https://stanfordnlp.github.io/stanza
+- Repositorio en Hugging Face: https://huggingface.co/stanfordnlp/stanza-sdh
+- Sitio web de Stanza: https://stanfordnlp.github.io/stanza
 - Repositorio GitHub de Stanza: https://github.com/stanfordnlp/stanza
-- Repositorio de generacion de modelos: https://github.com/stanfordnlp/huggingface-models
+- Repositorio de modelos para Hugging Face: https://github.com/stanfordnlp/huggingface-models

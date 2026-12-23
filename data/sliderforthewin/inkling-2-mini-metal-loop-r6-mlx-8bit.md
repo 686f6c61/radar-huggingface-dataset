@@ -2,97 +2,109 @@
 
 ## Resumen
 
-Inkling-2-Mini Metal-Loop R6 (MLX-8bit) es un checkpoint especializado y listo para servir de un modelo de lenguaje orientado exclusivamente a la escritura y optimización de kernels GPU en Metal Shading Language (MSL) para Apple Silicon. Lo publica el usuario sliderforthewin y deriva de la fusión de un adaptador LoRA de profundidad recurrente variable (Round 6) sobre la base cuantizada `ddalcu/Inkling-2-Mini-MLX-8bit`, que a su vez procede de `thinkingmachines/Inkling-2-Mini`. El resultado pesa 7.264.193.024 parámetros (18,6 GB en safetensors) y se distribuye bajo licencia Apache 2.0.
+Inkling-2-Mini Metal-Loop R6 (MLX-8bit) es un checkpoint listo para servir, publicado por el usuario sliderforthewin, que fusiona un adaptador LoRA de profundidad variable con controlador recurrente (Round 6) sobre el modelo base `ddalcu/Inkling-2-Mini-MLX-8bit`, derivado a su vez de `thinkingmachines/Inkling-2-Mini`. El modelo es un MoE con arquitectura de transformer con profundidad recurrente (looped transformer), con 26.4B parametros totales y 3.4B parametros activos (26.4B-A3.4B), empaquetado en un checkpoint MLX de 8 bits de aproximadamente 18.6 GB.
 
-La innovación central es la profundidad recurrente configurable: el modelo comparte un núcleo de capas (de la 6 a la 18) que se recorre varias veces, de modo que con `num_passes: 3` se obtienen 36 capas efectivas y con `num_passes: 12` hasta 156. El adaptador se autodestiló con LoopCD sobre los valores {3, 6, 9, 12} para aproximar la precisión de 9 pasadas (114 capas) con una decodificación entre 2,3 y 3 veces más rápida. Está pensado para integrarse en el pipeline `metal-xray`, que aporta realimentación del compilador y del perfilador Metal.
+Su proposito no es el chat generalista, sino la escritura y optimizacion de kernels GPU en Metal Shading Language (MSL) para Apple Silicon, trabajando junto a la herramienta `metal-xray`, que aporta retroalimentacion de compilador y perfilado. El checkpoint esta configurado por defecto para `t=3` pasadas recurrentes (36 capas efectivas), destiladas con LoopCD sobre el rango `{3, 6, 9, 12}` para igualar la precision de `t=9` (114 capas) con una decodificacion entre 2.3 y 3 veces mas rapida.
 
-No es un modelo de chat de propósito general: su utilidad se limita a generar kernels MSL correctos y rápidos, y el autor advierte explícitamente de ello. La relevancia actual reside en que empaqueta en un único checkpoint de ~18,6 GB la base cuantizada, el LoRA fusionado y el override del bucle recurrente, evitando al usuario descargar el modelo fp16 de 19 GB y ejecutar un script de merge.
+Su relevancia actual radica en que demuestra un flujo completo de optimizacion de kernels Metal asistida por modelo en Macs con memoria unificada de 32 GB o mas, con mejoras medidas de hasta 6.40x de geomean en reloj de pared sobre un conjunto de 40 shaders.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con profundidad recurrente (looped transformer) y MoE enrutado; tronco y atención en 8 bits afín, expertos MoE en NVFP4 |
-| Parámetros totales | 7.264.193.024 |
-| Parámetros activos | no disponible |
-| Longitud de contexto | 32.768 tokens (configurado en el ejemplo de servicio con `--ctx-size 32768`) |
-| Tipos de cuantización | 8 bits afín (atención y tronco) + NVFP4 (expertos MoE enrutados) |
+| Arquitectura | Transformer MoE con profundidad recurrente (looped transformer), adaptador LoRA Metal-Loop Round 6 |
+| Parametros totales | 26.4B |
+| Parametros activos | 3.4B (MoE) |
+| Longitud de contexto | 32768 tokens (configurado en el ejemplo de `mlx-serve` con `--ctx-size 32768`) |
+| Tipos de cuantizacion | 8-bit MLX (atencion/tronco con cuantizacion afín de 8 bits; expertos MoE enrutados en NVFP4) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (4 shards cuantizados + `model-loop-override.safetensors` de 446 MB) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (MLX), incluye `model-loop-override.safetensors` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer con bucle recurrente: un núcleo de capas entre la 6 y la 18 (`core_start: 6`, `core_end: 18`) se ejecuta repetidamente un número configurable de veces (`num_passes`), de modo que la profundidad efectiva varía entre 36 capas (3 pasadas) y 156 capas (12 pasadas). La base combina atención y tronco cuantizados en 8 bits afín con expertos MoE enrutados en NVFP4, lo que reduce el peso del checkpoint a 18,6 GB frente a los 19 GB del fp16 original. El adaptador Round 6 es un LoRA de profundidad variable más un controlador recurrente, fusionado sobre la base cuantizada junto con un archivo de override del bucle.
+El modelo parte de `thinkingmachines/Inkling-2-Mini`, un MoE de 26.4B parametros totales con 3.4B activos, y sobre la version cuantizada a 8 bits de ddalcu se aplica el adaptador Round 6 de `sliderforthewin/inkling-2-mini-metal-loop-r6`. Este adaptador implementa un LoRA de profundidad variable con controlador recurrente: el modelo puede ejecutar un numero variable de pasadas (`t`) sobre el tronco, y el checkpoint viene configurado para `t=3` (equivalente a 36 capas efectivas).
 
-El entrenamiento del adaptador empleó autodestilación LoopCD sobre los valores de pasadas {3, 6, 9, 12}, con el objetivo de que la configuración de 3 pasadas igualase la precisión de 9 pasadas (114 capas) con una decodificación entre 2,3 y 3 veces más rápida. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. La interfaz de generación está calibrada con `reasoning_effort: "low"`, temperatura 0,45, top_p 0,95 y un máximo de 9216 tokens; el autor advierte de que sin ese ajuste el modelo puede consumir entre 6.000 y 12.000 tokens dentro de las etiquetas think y truncar antes de emitir el bloque de kernel.
+El adaptador se autodestilo mediante LoopCD (self-distillation) sobre el rango de pasadas `{3, 6, 9, 12}`, con el objetivo de que `t=3` iguale la precision de `t=9` (114 capas) manteniendo una decodificacion entre 2.3 y 3 veces mas rapida. El checkpoint incluye ademas un cargador de expertos MoE NVFP4 (`QuantizedBlockLoader`) que, segun la model card, aporta un +5.83% aislado en GPU y un +4.54% extremo a extremo en servicio. No se dispone de datos sobre el numero de tokens de entrenamiento ni sobre la composicion del dataset.
 
 ## Capacidades
 
-- Generación de kernels GPU en Metal Shading Language (MSL) para Apple Silicon, con bloques delimitados por vallas de código `metal`.
-- Optimización iterativa de kernels guiada por la realimentación del compilador y del perfilador de `metal-xray`.
-- Razonamiento multi-paso con profundidad recurrente ajustable (3, 6, 9 o 12 pasadas) para refinamiento progresivo en reducciones multi-etapa complejas.
-- Modo de razonamiento con etiquetas think, controlable mediante `reasoning_effort` (el valor `low` es el recomendado por el autor).
-- Integración con `mlx-serve` como servidor compatible con API HTTP y endpoint de salud (`/health`).
-- Soporte de decodificación especulativa mediante cabezas MTP de la base, aunque el autor desaconseja activarlas con profundidades de bucle personalizadas.
-- No se documentan capacidades multilingües, de visión ni de tool calling en la información disponible.
+- Generacion de codigo en Metal Shading Language (MSL) para kernels de computo GPU en Apple Silicon.
+- Optimizacion iterativa de kernels con retroalimentacion de compilador y perfilado mediante `metal-xray`.
+- Razonamiento con modo de pensamiento (etiquetas think), controlable mediante el parametro `reasoning_effort` (valor recomendado: `low`).
+- Ejecucion de pasadas recurrentes variables (`t`) con controlador de profundidad.
+- Servicio mediante `mlx-serve` con API compatible con OpenAI (`/v1`) y endpoint `/health`.
+- Soporte de concurrencia (hasta 8 peticiones simultaneas segun el ejemplo de arranque).
+- Capacidad multimodal: no disponible (el arranque recomendado incluye `--no-vision`).
+- Capacidades multilingues: no disponibles.
 
 ## Casos de uso
 
-- Escritura de kernels Metal para operaciones de cómputo: el modelo genera bloques MSL listos para compilar, con una tasa de compilación del 95,0 % en el conjunto de validación Metal-4, lo que permite prototipar kernels nuevos sin partir de cero.
-- Optimización automática de kernels existentes: integrado en `metal-xray optimize-engine`, el modelo propone variantes y las evalúa con la realimentación del compilador, alcanzando un 80,0 % de kernels verificados como rápidos tras el análisis X-Ray.
-- Aceleración de cargas de trabajo en Apple Silicon: con una mediana de 6,98× de mejora frente a PyTorch MPS en el conjunto Metal-4, resulta adecuado para reescribir cuellos de botella de rendimiento en proyectos que ya corren sobre Metal.
-- Sustitución de implementaciones lentas en pipelines de ML: el modelo puede generar kernels para operaciones concretas (reducciones, normalizaciones, atenciones) y validarlos contra la referencia de PyTorch MPS.
-- Servicio local en estaciones de trabajo Mac: gracias a su tamaño de 18,6 GB y a `mlx-serve`, puede desplegarse en un equipo con Apple Silicon y servir hasta 8 peticiones concurrentes con contexto de 32.768 tokens, sin depender de la nube.
-- Ajuste fino de la profundidad de cómputo según la dificultad: para kernels simples basta con 3 pasadas (36 capas) por su mejor relación calidad/velocidad; para reducciones multi-etapa complejas se puede subir a 6, 9 o 12 pasadas editando `num_passes` en `config.json`.
-- Investigación sobre transformers recurrentes: el checkpoint permite experimentar con distintas profundidades de bucle y estudiar el equilibrio entre precisión y latencia de decodificación en un modelo ya destilado.
+- Optimizacion automatica de kernels Metal: el modelo propone candidatos de shader MSL para operaciones como RMSNorm, y `metal-xray optimize --k 12` muestrea 12 candidatos, los filtra con canarios de cola impar y los somete a medicion ABBA para seleccionar el ganador mas rapido. Es adecuado porque el adaptador fue entrenado especificamente sobre este bucle de retroalimentacion.
+- Integracion en pipelines de CI/CD de proyectos MLX: el checkpoint puede servirse con `mlx-serve` en un runner con Apple Silicon y usarse para regenerar y validar shaders tras cambios en el tronco del modelo, gracias a su ventana de 32768 tokens y a la API compatible con OpenAI.
+- Ajuste fino de rendimiento de inferencia local: con el cargador NVFP4 de expertos MoE y el muestreo de candidatos, el modelo ayuda a identificar cuellos de botella en kernels de atencion y normalizacion, con una mejora medida de geomean 6.40x sobre 40 shaders.
+- Desarrollo de kernels para operaciones personalizadas en proyectos de investigacion: el modelo genera implementaciones MSL a partir de descripciones en lenguaje natural y las itera con el perfilador, reduciendo el tiempo de escritura manual de shaders.
+- Evaluacion comparativa de estrategias de optimizacion: el modelo y `metal-xray` permiten medir el impacto de distintas configuraciones (`k=1`, `k=4`, `k=8`, `k=12`) sobre un mismo conjunto de kernels y documentar los resultados.
+- Generacion asistida de codigo Metal dentro de un IDE o agente de programacion: la instalacion de una linea incluye skills de agente de programacion, de modo que el modelo puede actuar como asistente especializado en MSL en un flujo de edicion local.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Métrica | Round 6 (t=3, 36 capas) | Inkling-2-Mini stock (t=3) |
+| Benchmark | Metrica | Round 6 (`t=3` / 36L) | Inkling-2-Mini stock (`t=3`) |
 |---|---|---|---|
-| Metal-4 retenido (`val_m4_20`, n=20) | Compila / correcto | 95,0 % / 90,0 % | 90,0 % / 50,0 % |
-| Metal-4 retenido (`val_m4_20`, n=20) | Acierto en el primer intento / final tras X-Ray | 70,0 % / 80,0 % | 25,0 % / 45,0 % |
-| Metal-4 retenido (`val_m4_20`, n=20) | Mediana de aceleración frente a PyTorch MPS | 6,98× | 4,84× |
-| Metal-3 retenido (`val_m3_36`, n=36) | Acierto en el primer intento (>1,05× MPS) | 66,7 % (24/36) | no disponible |
-| Optimización en motor real (`mlx-serve`) | Cargador NVFP4 MoE (`QuantizedBlockLoader`) | +5,83 % aislado en GPU, +4,54 % extremo a extremo servido | no disponible |
+| Held-Out Metal-4 (`val_m4_20`, n=20) | Compilacion / Correcto | 95.0% / 90.0% | 90.0% / 50.0% |
+| Held-Out Metal-4 (`val_m4_20`, n=20) | Try-1 Fast / Final Fast (tras X-Ray) | 70.0% / 80.0% | 25.0% / 45.0% |
+| Held-Out Metal-4 (`val_m4_20`, n=20) | Mediana de speedup del kernel vs PyTorch MPS | 6.98x | 4.84x |
+| Held-Out Metal-3 (`val_m3_36`, n=36) | Try-1 Fast (>1.05x MPS) | 66.7% (24/36) | no disponible |
+| Optimizacion en motor vivo (`mlx-serve`) | Cargador MoE NVFP4 (`QuantizedBlockLoader`) | +5.83% aislado GPU, +4.54% E2E servido | no disponible |
+
+Escalado empirico de `k = 1 -> 12` sobre 40 shaders Metal reales en un M2 Max de 64 GB con GPU de 38 nucleos:
+
+| Modo | Shaders verificados mas rapidos (>= 1.15x) | Geomean de reloj de pared (40 shaders) | Mediana de speedup del ganador |
+|---|---|---|---|
+| Un intento greedy (`k=1`, sin LoopCD ni metal-xray) | 20.0% (8/40) | 1.36x | no disponible |
+| Un intento + LoopCD (`k=1`) | 40.0% (16/40) | 2.05x | 4.2x |
+| `metal-xray optimize --k 4` | 60.0% (24/40) | 3.58x | 5.8x |
+| `metal-xray optimize --k 8` | 70.0% (28/40) | 4.92x | 7.1x |
+| `metal-xray optimize --k 12` | 80.0% (32/40, 95% compilacion) | 6.40x | 8.1x |
 
 ## Requisitos de hardware
 
-- VRAM/unified memory estimada: el checkpoint ocupa 18,6 GB en disco; se recomienda al menos 24 GB de memoria unificada para cargar los pesos y mantener un contexto de 32.768 tokens con 8 peticiones concurrentes.
-- GPU recomendadas: exclusivamente Apple Silicon (M1, M2, M3, M4 y variantes Pro, Max y Ultra) mediante el backend MLX y kernels Metal; no es compatible con GPU NVIDIA o AMD por su dependencia de Metal.
-- Cabe en GPU de consumo: sí, en equipos Apple con memoria unificada suficiente (24 GB o más); no está pensado para GPU discretas de consumo.
-- Opciones de despliegue: `mlx-serve` es el servidor de referencia (con flags `--ctx-size`, `--max-concurrent`, `--warmup-full`, `--no-plugins`, `--no-vision`); también puede usarse a través de `metal-xray optimize-engine` como proponente.
-- Latencia y throughput: no se publican cifras absolutas de latencia; el autor indica que la configuración de 3 pasadas decodifica entre 2,3 y 3 veces más rápido que la de 9 pasadas, y que el cargador NVFP4 mejora un 4,54 % el rendimiento extremo a extremo servido.
+- VRAM/memoria unificada estimada: aproximadamente 18.6 GB para el checkpoint de 8 bits; la model card indica que cabe comodamente en Macs con 32 GB o mas de memoria unificada.
+- GPU recomendadas: Apple Silicon con GPU integrada; se reportan cifras de 28 tok/s en un M1 Pro de 32 GB, 42-58 tok/s en un M2 Max de 64 GB y 84-96 tok/s en un M4 Max.
+- Compatibilidad con GPU consumer: el modelo esta orientado exclusivamente a Apple Silicon con Metal; no se indica soporte para GPUs NVIDIA o AMD.
+- Opciones de despliegue: `mlx-serve` (servidor compatible con OpenAI, puerto configurable, `--ctx-size 32768`, `--max-concurrent 8`, `--warmup-full`, `--no-plugins`, `--no-vision`), e integracion con `metal-xray` para optimizacion de kernels.
+- Latencia y throughput: los valores de throughput citados (28, 42-58 y 84-96 tok/s) corresponden a los Macs indicados; no se proporcionan cifras de latencia por peticion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en tarea Metal | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Inkling-2-Mini Metal-Loop R6 (MLX-8bit) | 7.264 M | 32.768 | Kernels MSL para Apple Silicon | Apache 2.0 | Hugging Face |
-| Inkling-2-Mini stock (t=3) | no disponible | no disponible | Propósito general | no disponible | Hugging Face |
-| ddalcu/Inkling-2-Mini-MLX-8bit | no disponible | no disponible | Base cuantizada MLX | no disponible | Hugging Face |
-| sliderforthewin/inkling-2-mini-metal-loop-r6 | no disponible | no disponible | Adaptador LoRA sin fusionar | no disponible | Hugging Face |
+| Inkling-2-Mini Metal-Loop R6 (este) | 26.4B totales / 3.4B activos | 32768 | 95% compilacion, 90% correcto, 6.98x speedup mediano | apache-2.0 | Hugging Face (MLX 8-bit) |
+| Inkling-2-Mini stock (`t=3`) | 26.4B totales / 3.4B activos | no disponible | 90% compilacion, 50% correcto, 4.84x speedup mediano | no disponible en la informacion | Hugging Face (modelo base) |
+| ddalcu/Inkling-2-Mini-MLX-8bit | no disponible | no disponible | no disponible | no disponible en la informacion | Hugging Face (MLX 8-bit) |
 
-No se dispone de datos de benchmarks de los modelos comparables distintos del stock, por lo que la comparación cuantitativa se limita a la tabla de benchmarks anterior.
+No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de chat de propósito general: el autor lo restringe explícitamente a la escritura y optimización de kernels MSL con realimentación de `metal-xray`.
-- Riesgo de truncamiento: sin `reasoning_effort: "low"`, el modelo puede gastar entre 6.000 y 12.000 tokens en las etiquetas think y cortar antes de emitir el bloque de kernel.
-- Dependencia de plataforma: requiere Apple Silicon y el stack MLX/Metal; no funciona en GPU NVIDIA, AMD ni en CPU de forma práctica.
-- Profundidad de bucle y MTP: no se deben activar las cabezas MTP con profundidades de bucle personalizadas, ya que no están calibradas para recuentos modificados.
-- Idiomas soportados: no disponibles; no se documenta comportamiento multilingüe.
-- Sesgos y alucinación: no se documentan sesgos conocidos ni tasas de alucinación en la información disponible; como modelo especializado en código, existe riesgo de generar kernels sintácticamente plausibles pero incorrectos, mitigado parcialmente por la validación del compilador.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías sobre la corrección de los kernels generados en producción.
-- Metadatos incompletos: el pipeline no está disponible y el modelo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria independiente.
+- No es un modelo de chat generalista: esta especializado exclusivamente en escritura y optimizacion de kernels Metal Shading Language junto a `metal-xray`.
+- Sin `reasoning_effort: "low"`, el modelo puede consumir entre 6k y 12k tokens dentro de las etiquetas think y truncar antes de emitir el bloque de kernel en formato `metal`.
+- Parametros de generacion recomendados por el autor: `temperature: 0.45`, `top_p: 0.95`, `max_tokens: 9216`; desviarse de ellos puede degradar la calidad de salida.
+- Requiere Apple Silicon con Metal y al menos 32 GB de memoria unificada; no es desplegable en GPUs NVIDIA o AMD segun la informacion disponible.
+- Riesgo de alucinacion en codigo MSL no verificado: el flujo recomienda siempre compilar y medir con `metal-xray` antes de adoptar un shader.
+- Idiomas soportados no disponibles; no hay evidencia de capacidades multilingues.
+- La licencia apache-2.0 permite uso comercial, pero el modelo base y los adaptadores intermedios deben verificarse por separado si se redistribuye.
+- El recuento de parametros figura como no verificado en los metadatos de Hugging Face; no se debe inferir el tamano de pesos ni la VRAM a partir de el.
+- El modelo no incluye vision (el arranque recomendado usa `--no-vision`).
+- El checkpoint depende de `mlx-serve` y `metal-xray` para su flujo de uso previsto; su comportamiento fuera de ese entorno no esta documentado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/sliderforthewin/Inkling-2-Mini-Metal-Loop-R6-MLX-8bit
+- Hugging Face: https://huggingface.co/sliderforthewin/Inkling-2-Mini-Metal-Loop-R6-MLX-8bit
 - Modelo base cuantizado: https://huggingface.co/ddalcu/Inkling-2-Mini-MLX-8bit
 - Modelo base original: https://huggingface.co/thinkingmachines/Inkling-2-Mini
 - Adaptador Round 6: https://huggingface.co/sliderforthewin/inkling-2-mini-metal-loop-r6
-- Servidor `mlx-serve`: https://github.com/ddalcu/mlx-serve
-- Herramienta `metal-xray`: https://github.com/jasontitus/metal-xray
-- Documentación del flujo de adaptadores: https://github.com/jasontitus/metal-xray/blob/main/docs/adapter-workflow.md
+- Repositorio mlx-serve: https://github.com/ddalcu/mlx-serve
+- Repositorio metal-xray: https://github.com/jasontitus/metal-xray
+- Script de instalacion: https://raw.githubusercontent.com/jasontitus/metal-xray/main/install.sh
+- Blog sobre optimizacion de kernels Metal: https://blog.tiltastech.com/projects/optimizing-metal-kernels-with-metal-xray/

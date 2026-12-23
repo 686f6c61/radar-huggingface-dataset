@@ -21,7 +21,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 37,
+  "downloads_30d": 36,
   "trending_score": 0,
   "parameters": 1179453440,
   "parameters_human": "1.18B",
@@ -38,8 +38,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "sauravroy34/Olmo-1b_token_extension_modern_molbert",
+  "renamed_at": "2026-12-23T02:59:19.925Z",
   "benchmarks": [],
   "sources": [
     {

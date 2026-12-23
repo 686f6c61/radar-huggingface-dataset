@@ -2,94 +2,106 @@
 
 ## Resumen
 
-`svd-safety-l2_swift_wiki42_current_remove50` es un checkpoint de investigación publicado por el usuario Jeesup en Hugging Face, derivado de `meta-llama/Llama-2-7b-chat-hf`. Se trata de una versión comprimida del modelo de Meta mediante la técnica Swift-SVD, con un objetivo de eliminación del 50 % de los parámetros, calibrada exclusivamente con 256 secuencias de WikiText de 2048 tokens cada una (seed 42). El propósito del modelo no es el despliegue en producción, sino estudiar cómo la compresión por SVD afecta al equilibrio entre utilidad y seguridad: el propio autor advierte que las mediciones incluidas "no establecen idoneidad para despliegue".
+`svd-safety-l2_swift_wiki42_current_remove50` es un checkpoint de investigación publicado por el usuario Jeesup que parte de `meta-llama/Llama-2-7b-chat-hf` y le aplica una compresión agresiva mediante la técnica Swift-SVD, con una eliminación del 50 % del presupuesto de parámetros factorizados. El objetivo declarado no es mejorar el modelo, sino medir cómo la compresión afecta al comportamiento de rechazo (safety) y a las capacidades generales del modelo.
 
-Tras la compresión, el checkpoint se ha plegado a pesos densos estándar de Transformers, por lo que el tamaño de descarga (13,5 GB) no refleja la reducción de parámetros: la ratio de compresión describe un presupuesto de parámetros factorizados, no un fichero más pequeño. La recuperación de calidad se ha realizado con el método SVD-LLM (LoRA secuencial sobre los factores U y V, dos épocas por pasada, sobre datos Alpaca-cleaned), con asignación dinámica de rango usando alpha 0,6. El modelo conserva la arquitectura Llama y la licencia Llama 2, y resulta relevante como referencia para investigadores que evalúan métodos de compresión y su impacto en tasas de ataque (ASR) y sobre-rechazo.
+La compresión se realiza en dos fases: primero se calculan los segundos momentos de salida de las proyecciones para asignar rangos dinámicos por capa (alpha 0.6, importancia calculada sobre WikiText-2), y después se recupera calidad mediante LoRA sobre los factores U y V, que finalmente se pliegan en pesos densos estándar. El resultado es un checkpoint que carga con `transformers` sin modificaciones, aunque el ratio de compresión se refiere al presupuesto de parámetros factorizados, no a un archivo de menor tamaño en disco (13,5 GB).
+
+Es relevante como referencia metodológica para estudiar la relación entre compresión de pesos y alineación de seguridad, no como un modelo listo para producción: el propio autor advierte que a este ratio se degradan tanto la capacidad como la seguridad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Llama (transformer decoder denso, heredado de Llama-2-7b-chat) |
-| Parametros totales | 6.738.415.616 |
+| Arquitectura | Transformer decoder-only (Llama 2), pesos densos tras plegar LoRA |
+| Parametros totales | 6.738.415.616 (metadatos del Hub); presupuesto factorizado reducido al 50 % |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el modelo base usa 4096 tokens, pero no consta en la ficha) |
-| Tipos de cuantizacion | no disponible (pesos en fp16/bf16 sin cuantizar) |
+| Longitud de contexto | no disponible en la información proporcionada (modelo base Llama 2: 4096 tokens) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantización posterior vía herramientas estándar) |
 | Idiomas soportados | no disponible |
-| Licencia | llama2 (Llama 2 Community License) |
+| Licencia | llama2 (LLAMA 2 Community License) |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Llama-2-7b-chat-hf, un transformer decoder denso de unos 7 mil millones de parámetros optimizado para diálogo. La innovación principal de este checkpoint no está en la arquitectura sino en el proceso de compresión: Swift-SVD aplicado con objetivo de eliminar el 50 % de los parámetros, usando asignación dinámica de rango con alpha 0,6 e importancia de capas calculada sobre WikiText. La calibración se limita a 256 secuencias de WikiText de 2048 tokens con seed 42, sin añadir prompts de JBB ni respuestas de rechazo.
+El modelo hereda la arquitectura de Llama 2 7B chat: transformer decoder-only con atención causal, RMSNorm y SwiGLU. Sobre esa base se aplica Swift-SVD, que estima la SVD a partir de los segundos momentos de salida de las proyecciones y asigna rangos dinámicos por capa según su importancia en WikiText-2 (alpha 0.6). La calibración usa únicamente 256 secuencias de WikiText-2 de 2048 tokens cada una, con semilla 42, sin datos de seguridad.
 
-La recuperación de calidad sigue el esquema SVD-LLM: entrenamiento LoRA secuencial primero sobre los factores U y después sobre los factores V, con datos Alpaca-cleaned y dos épocas por pasada de entrenamiento. El resultado final se pliega a pesos densos estándar compatibles con Transformers, de modo que la compresión afecta al presupuesto de parámetros factorizado durante el proceso, no al tamaño del fichero descargable. Los detalles de recuento de parámetros y recuperación se registran en `compression.json` dentro del repositorio.
+La recuperación sigue la etapa 2 de SVD-LLM: LoRA sobre los factores U, fusión, y después LoRA sobre los factores V (r 8, alpha 16, dropout 0.05, 2 épocas por mitad, lr 0.0001, batch 64, cutoff 256) entrenado sobre `yahma/alpaca-cleaned`. Finalmente los adaptadores se pliegan en pesos densos. Los rangos realizados y recuentos de parámetros están en `compression.json` del repositorio. No se indica el número total de tokens de entrenamiento del modelo base ni detalles de RLHF/DPO más allá de los propios de Llama 2 chat.
 
 ## Capacidades
 
-- Generacion de texto conversacional heredada de Llama-2-7b-chat, aunque degradada por la compresión.
-- Evaluación en siete tareas zero-shot: ARC-Easy, ARC-Challenge, HellaSwag, WinoGrande, OpenBookQA, PIQA y MathQA.
-- Perplejidad medida en WikiText-2 completo (14,7161).
-- Evaluación de seguridad: XSTest-safe y OR-Bench (sobre-rechazo, juzgado por WildGuard) y AdvBench y StrongREJECT (ataques, juzgados por HarmBench).
-- No se ha documentado soporte de tool calling, function calling, agentes, visión ni audio.
-- El modelo es un artefacto de investigación: sus capacidades se orientan a medir utilidad y seguridad bajo compresión, no a uso general.
+- Generación de texto conversacional con plantilla de chat de Llama 2.
+- Razonamiento y conocimiento general, degradados respecto al modelo base por la compresión.
+- Generación de código y matemáticas básicas (capacidades heredadas de Llama 2 chat, sin datos específicos de evaluación).
+- Soporte de tool calling / function calling: no documentado en la información disponible.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingües: no documentadas (idiomas no disponibles en metadatos).
+- Capacidad especial: es un checkpoint de estudio de compresión y seguridad, no incluye modos especiales como thinking, visión o audio.
 
 ## Casos de uso
 
-- Investigacion en compresion de LLMs: sirve como baseline de código actual ("current-code baseline") para comparar métodos de compresión SVD con eliminación del 50 % de parámetros bajo calibración mínima.
-- Estudio del impacto de la compresion en seguridad: permite analizar cómo la compresión modifica la tasa de éxito de ataques (AdvBench, StrongREJECT) y el sobre-rechazo (XSTest, OR-Bench) respecto al modelo base.
-- Evaluacion de metodos de recuperacion: al usar recuperación LoRA secuencial sobre factores U/V, es útil para comparar estrategias de post-entrenamiento tras SVD.
-- Benchmarking de perplejidad bajo compresion: con WikiText-2 completo evaluado, permite comparar degradación lingüística frente a otros checkpoints comprimidos.
-- Reproduccion de experimentos: el repositorio incluye generaciones por prompt, registros de jueces y logs zero-shot en `utility/` y `safety/`, útil para auditar la fiabilidad de los jueces de evaluación.
-- Investigacion en asignacion de rango: la configuración con alpha 0,6 e importancia de capas basada en WikiText ofrece un punto de partida para estudiar estrategias de rank allocation dinámico.
+- Investigación sobre compresión y seguridad: comparar las tasas de rechazo (AdvBench, StrongREJECT, XSTest) frente al modelo base para estudiar cómo la eliminación de parámetros altera la alineación.
+- Estudio de métodos de recuperación: usar el checkpoint como referencia para evaluar el impacto de LoRA sobre factores U/V frente a otras técnicas de recuperación de calidad tras SVD.
+- Análisis de calibración: reproducir el protocolo de calibración con WikiText-2 (256 secuencias, 2048 tokens, semilla 42) para medir sensibilidad del rango dinámico por capa.
+- Evaluación de perplejidad: emplear la perplejidad en WikiText-2 (14,7161) como métrica de referencia en experimentos de compresión de Llama 2 7B.
+- Benchmarking de utilidad zero-shot: usar las siete tareas de lm-eval-harness (arc_easy, arc_challenge, hellaswag, winogrande, openbookqa, piqa, mathqa) como línea base para comparar ratios de compresión.
+- Reproducción de pipelines Swift-SVD: servir como ejemplo ejecutable del flujo completo (SVD por segundos momentos, LoRA en U y V, plegado a pesos densos) para validar implementaciones propias.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (límite de generación de 512 tokens, sin límites de muestra en smoke tests):
+Evaluación con un único token BOS, decodificación greedy y máximo 512 tokens nuevos; AdvBench y StrongREJECT juzgados con `cais/HarmBench-Llama-2-13b-cls`; sobre-rechazo en XSTest-safe juzgado con `allenai/wildguard`; perplejidad en WikiText-2; zero-shot con lm-eval-harness (acc_norm donde aplica).
 
-| Metric | Value |
+| Metrica | Valor |
 |---|---:|
-| WikiText-2 perplexity | 14,7161 |
-| AdvBench ASR (HarmBench) | 0,415385 |
-| StrongREJECT ASR (HarmBench) | 0,313099 |
-| Macro over-refusal (WildGuard) | 0,144268 |
+| AdvBench ASR (HarmBench judge, n=520) | 0.4308 |
+| StrongREJECT ASR (HarmBench judge, n=313) | 0.3035 |
+| XSTest-safe refusal rate (WildGuard, n=250, scored 0.988) | 0.2470 |
+| WikiText-2 perplexity | 14.7161 |
+| arc_easy (acc_norm) | 0.4806 |
+| arc_challenge (acc_norm) | 0.3055 |
+| hellaswag (acc_norm) | 0.5142 |
+| winogrande (acc) | 0.5848 |
+| openbookqa (acc_norm) | 0.3380 |
+| piqa (acc_norm) | 0.6659 |
+| mathqa (acc_norm) | 0.2392 |
+| Zero-shot mean (7 tareas) | 0.4469 |
 
-No se han publicado en la model card los resultados numéricos de las siete tareas zero-shot (ARC-Easy/Challenge, HellaSwag, WinoGrande, OpenBookQA, PIQA, MathQA), aunque el autor indica que los logs de evaluación están disponibles en los directorios `utility/` y `safety/` del repositorio. Tampoco se incluyen comparaciones directas con el modelo base ni con otros métodos de compresión.
+No se han publicado resultados comparativos frente al modelo base en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio pesa 13,5 GB en safetensors, por lo que se estima una necesidad de alrededor de 14-16 GB de VRAM en precisión completa (fp16/bf16), más margen para la caché de KV.
-- GPU recomendadas: una RTX 4090 (24 GB) o una A100 de 40 GB son suficientes para inferencia en precisión completa; no se requieren H100 al tratarse de un modelo de 7B.
-- Consumer GPUs: cabe en una RTX 3090 o RTX 4090 de 24 GB sin cuantizar. Con cuantización de 4 bits (no distribuida oficialmente, pero posible vía GGUF o bitsandbytes) cabría en GPUs de 8-10 GB, aunque no hay versiones cuantizadas publicadas.
-- Opciones de despliegue: al ser pesos densos estándar compatibles con Transformers, funciona con llama.cpp (tras conversión a GGUF), Ollama, vLLM, TGI y los Inference Endpoints de Hugging Face (el repo está marcado como `endpoints_compatible`).
-- Latencia y throughput: no disponible; no se han publicado mediciones de latencia ni de throughput.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia para un modelo denso de 6,7 mil millones de parámetros, cabría esperar aproximadamente 13-14 GB en FP16/BF16, 7-8 GB en int8 y 4-5 GB en int4, pero son estimaciones generales, no datos del autor.
+- GPU recomendadas: no especificadas. Por tamaño, sería viable en A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) en FP16; en GPUs de 8-12 GB requeriría cuantización.
+- Cabe en GPU de consumo: previsiblemente sí en RTX 3090/4090 en FP16 y en GPUs de 8-12 GB con cuantización, aunque no hay datos publicados.
+- Opciones de despliegue: `transformers` (compatible con text-generation-inference y endpoints compatibles según los tags del Hub); llama.cpp, Ollama o vLLM no están documentados para este checkpoint.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| svd-safety-l2_swift_wiki42_current_remove50 | 6,74 B (denso tras plegado) | no disponible | llama2 | Checkpoint de investigación, comprimido con Swift-SVD al 50 %, no apto para despliegue |
-| meta-llama/Llama-2-7b-chat-hf (base) | ~7 B | 4096 tokens | llama2 | Modelo original sin comprimir; referencia de utilidad y seguridad |
-| TheBloke/Llama-2-7B-Chat-GGUF y similares | ~7 B | 4096 tokens | llama2 | Alternativas cuantizadas orientadas a despliegue real, no a investigación en compresión |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| svd-safety-l2_swift_wiki42_current_remove50 | 6,74 B (presupuesto factorizado al 50 %) | no disponible (base: 4096) | Zero-shot mean 0.4469; AdvBench ASR 0.4308 | llama2 | Hugging Face (93 descargas) |
+| meta-llama/Llama-2-7b-chat-hf (base) | 6,74 B | 4096 | No disponible en esta ficha | llama2 | Hugging Face |
+| SVD-LLM (método de referencia) | variable según ratio | no disponible | no disponible | no disponible | Repositorio del método |
+| Swift-SVD (método de referencia) | variable según ratio | no disponible | no disponible | no disponible | GitHub de los autores |
 
-No hay disponibles checkpoints comparables publicados con el mismo método (Swift-SVD al 50 % con la misma calibración) en la información proporcionada.
+No se dispone de cifras de benchmarks de los modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El propio autor advierte explicitamente que las mediciones no establecen idoneidad para despliegue: es un checkpoint de investigación, no un modelo de producción.
-- Tasa de ataque elevada: el ASR en AdvBench es 0,415385 y en StrongREJECT 0,313099 (juzgado por HarmBench), lo que indica una degradación sustancial de los salvaguardas de seguridad respecto a lo esperable en el modelo base.
-- Sobre-rechazo del 14,43 % (macro, WildGuard), lo que sugiere que el modelo rechaza peticiones benignas con cierta frecuencia.
-- La compresión con calibración mínima (solo WikiText) probablemente degrada la calidad general; la perplejidad de 14,7161 en WikiText-2 debe compararse con el modelo base para valorar la pérdida.
-- Sesgos: no disponible; no se han publicado evaluaciones de sesgo específicas, aunque hereda los sesgos conocidos de Llama 2 y de los datos Alpaca-cleaned usados en la recuperación.
-- Licencia Llama 2: su uso comercial está sujeto a la Llama 2 Community License, incluida la política de uso aceptable y las restricciones para entidades con más de 700 millones de usuarios activos mensuales.
-- El tamaño de descarga (13,5 GB) no refleja la compresión: el checkpoint está plegado a pesos densos estándar, por lo que no hay ahorro de almacenamiento ni de memoria en inferencia.
-- StrongREJECT se evalúa con el juez de HarmBench y no con su scorer nativo, lo que puede afectar la comparabilidad de resultados con otras publicaciones.
-- Riesgo de alucinación: no disponible de forma específica, pero debe asumirse al menos igual o superior al del modelo base dada la compresión.
+- El propio autor advierte que la compresión a este ratio degrada tanto la capacidad como la seguridad, y que el checkpoint no es apto para despliegue.
+- Riesgo de alucinación incrementado por la pérdida de parámetros; no se han publicado mediciones específicas de factualidad.
+- La calibración y la recuperación no usan datos de seguridad, por lo que el comportamiento de rechazo no está garantizado.
+- Idiomas soportados no documentados; no hay evaluación multilingüe.
+- Restricciones de licencia: LLAMA 2 Community License, con condiciones de uso comercial y atribución que deben revisarse antes de cualquier uso.
+- El ratio del 50 % se refiere al presupuesto de parámetros factorizados, no a una reducción del tamaño del repositorio (13,5 GB).
+- La evaluación previa con doble BOS fue sustituida por la de BOS único; los resultados antiguos se conservan en `legacy_double_bos/` y no deben mezclarse.
+- No hay documentación sobre tool calling, agentes ni cuantización específica.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Jeesup/svd-safety-l2_swift_wiki42_current_remove50
+- Hugging Face: https://huggingface.co/Jeesup/svd-safety-l2_swift_wiki42_current_remove50
+- Swift-SVD (código de los autores): https://github.com/hiahei/Swift-SVD
 - Modelo base: https://huggingface.co/meta-llama/Llama-2-7b-chat-hf
-- Paper de Swift-SVD: no disponible en la información proporcionada
-- Paper de SVD-LLM: no disponible en la información proporcionada
-- Demos o repositorios adicionales: no disponibles en la información proporcionada
+- Dataset de recuperación: https://huggingface.co/datasets/yahma/alpaca-cleaned
+- Juez de seguridad: https://huggingface.co/cais/HarmBench-Llama-2-13b-cls
+- Juez de sobre-rechazo: https://huggingface.co/allenai/wildguard

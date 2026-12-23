@@ -2,150 +2,107 @@
 
 ## Resumen
 
-HARE (Stateful Embeddings via State Gated Parallel Recurrence) es una familia de modelos de embeddings de texto y multimodales desarrollada por SixOpen, construida sobre el backbone Alibaba-NLP/gte-modernbert-base. Su propuesta central es convertir un modelo de embeddings estatico en uno con estado: mantiene la atencion local por ventana deslizante del backbone e incorpora, en paralelo a cada capa local, una rama recurrente basada en la regla delta con compuertas Householder (SGPR).
+HARE (Hybrid Attention Recurrence Embeddings) es una familia de modelos de embeddings de texto y multimodalidad con estado, desarrollada por SixOpen. Se construye sobre el backbone `Alibaba-NLP/gte-modernbert-base` y anade, en paralelo a cada una de las 22 capas de atencion (14 de ventana deslizante y 8 globales), una rama recurrente de regla delta con compuerta generalizada de Householder. El objetivo es resolver un problema estructural de los modelos de embeddings convencionales: al ser sin estado, anadir contenido nuevo a un flujo activo obliga a recodificar todo el contexto previo.
 
-El problema que resuelve es la necesidad de reencodificar desde cero todo el contenido cuando se anade informacion nueva a un documento. Con HARE, el chunk 0 se procesa de forma identica al modelo base (la compuerta residual se anula y los embeddings no cambian), pero se escribe una matriz de estado de tamano fijo (2,8 MB por flujo de texto, 2,6 MB por flujo multimodal). Los chunks de continuacion transportan el contexto del prefijo con memoria O(1) por flujo y computo total O(N), lo que permite streaming sin limite de longitud y busqueda progresiva sobre ficheros de video parcialmente descargados.
+La innovacion clave es que cada flujo activo mantiene un estado recurrente de tamano fijo (1,48 MB en BF16 serializado y 2,92 MB en FP32 en tiempo de ejecucion para Text HARE; 1,60 MB y 3,17 MB respectivamente para HARE-Omni), lo que permite codificacion incremental en pasadas secuenciales de chunk en orden O(N). Ese estado se puede guardar, transferir, bifurcar entre continuaciones candidatas o fusionar entre historias en un fichero `.hare` portable.
 
-El modelo de texto HARE v2 tiene 191 millones de parametros y 768 dimensiones de embedding. La variante HARE-Omni anade 20 adaptadores SGPR (26,44 millones de parametros, 50,5 MiB) sobre las 20 capas de atencion por ventana deslizante de google/embeddinggemma-2 (740M) congelado. La licencia es Apache 2.0 y el repo ocupa 1,1 GB.
+El modelo tiene 192,7 millones de parametros en su variante de texto, con proyeccion Matryoshka de 128 dimensiones y un `SaliencePooler` opcional para puntuacion de un solo vector a nivel de chunk. Es relevante ahora porque habilita busqueda semantica incremental sobre texto en streaming, sesiones de programacion, video y audio antes de que terminen las descargas, y memoria persistente para agentes de uso de ordenador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | HARE v2: ModernBERT (atencion local por ventana deslizante) + rama recurrente paralela con regla delta con compuertas Householder (SGPR). HARE-Omni: EmbeddingGemma 2 congelado + 20 adaptadores SGPR |
-| Parametros totales | HARE v2: 191M (0,19B). HARE-Omni: 740M base congelado + 26,44M de adaptadores SGPR (50,5 MiB) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | Ventana local del backbone; streaming sin limite mediante estado recurrente (evaluado con flujos de 32K tokens) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Hybrid Attention Recurrence: backbone ModernBERT (14 capas de atencion de ventana deslizante + 8 globales) con rama paralela de regla delta con compuerta generalizada de Householder en las 22 capas |
+| Parametros totales | 192,7 millones (Text HARE) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible de forma explicita; evaluado en bloques de streaming de 256 tokens con separaciones de entidad de hasta 4096 tokens y late chunking sobre documento completo |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (carga via transformers con trust_remote_code=True) |
+| Formato de pesos | No disponible de forma explicita; repo de transformers de 1,6 GB con `custom_code` |
 
 ## Arquitectura y entrenamiento
 
-HARE v2 conserva intacta la atencion local por ventana deslizante preentrenada de GTE-ModernBERT-base y monta, junto a cada capa local, una rama recurrente paralela de regla delta con compuertas Householder (SGPR). La rama se activa mediante una compuerta residual condicionada a la presencia de una matriz de estado entrante: en entradas independientes (chunk 0) la compuerta evalua a cero y los embeddings del backbone quedan inalterados, mientras se escribe el estado inicial; en chunks de continuacion, la matriz de estado de tamano fijo transporta el contexto del prefijo. El coste es O(1) de memoria por flujo y O(N) de computo total en streaming.
+HARE conserva todas las capas de atencion local de ventana deslizante y global del backbone `Alibaba-NLP/gte-modernbert-base` y anade junto a cada una una rama paralela de recurrencia de regla delta con compuerta generalizada de Householder. La rama tiene 8 cabezas de 64 dimensiones con inicializacion de cabeza de decaimiento lento. Dentro de cada chunk, el estado saliente se actualiza con los valores de los tokens actuales, mientras que el residual que se suma al transformer lee unicamente del estado entrante de los chunks previos (fijando los valores actuales a `v = 0` durante la lectura). Cuando `past_state=None`, esa lectura es cero pero el estado saliente se sigue cacheando, lo que preserva el comportamiento del backbone preentrenado en entradas aisladas y condiciona los chunks de continuacion a lo largo de flujos largos.
 
-El entrenamiento se realizo en dos fases y sin datos sinteticos de tipo needle ni passkey. La fase 1 alinea los embeddings de contenido con mean pooling frente a GTE-ModernBERT-base y Qwen3-Embedding-0.6B; la fase 2 congela el backbone y entrena unicamente los adaptadores causales de streaming. HARE-Omni aplica el mismo mecanismo sobre google/embeddinggemma-2 congelado, con 20 adaptadores SGPR sobre sus 20 capas de atencion por ventana deslizante, y mantiene paridad exacta (diferencia maxima absoluta 0,0) en entradas independientes de texto, video y voz.
+El modelo incorpora ademas una proyeccion Matryoshka de 128 dimensiones para interaccion tardia compacta y un `SaliencePooler` opcional para puntuacion de un solo vector a nivel de chunk. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO. La model card menciona tambien una variante HARE-Omni de caracter multimodal, pero no detalla su arquitectura ni su proceso de entrenamiento.
 
 ## Capacidades
 
-- Generacion de embeddings de texto para recuperacion y busqueda semantica (feature-extraction).
-- Embeddings multimodales en HARE-Omni: texto, video real y voz (LibriSpeech 16 kHz).
-- Streaming de contexto largo sin limite de longitud mediante estado recurrente de tamano fijo.
-- Paridad exacta con el modelo base en entradas independientes (chunk 0), lo que permite sustitucion directa sin reentrenar pipelines existentes.
-- Busqueda progresiva sobre ficheros de video fMP4 parcialmente descargados (evaluado a 25 %, 50 % y 100 % de bytes recibidos).
-- Soporte de dimensiones MRL (Matryoshka Representation Learning) en HARE-Omni: 128, 256, 512 y 768.
-- Recuperacion con MaxSim por tokens y con pooling CLS/mean segun configuracion.
-- Capacidad de binding entre clips disjuntos de vocabulario mediante el estado transportado (cross clip binding).
-- No se documenta soporte de tool calling, function calling, agentes ni modo de razonamiento.
+- Generacion de embeddings de texto para recuperacion y busqueda semantica.
+- Codificacion incremental con estado recurrente de tamano fijo por flujo activo, sin recodificar el prefijo.
+- Persistencia del estado en ficheros `.hare` portables: guardar, transferir, bifurcar entre continuaciones candidatas, fusionar entre historias y suprimir selectivamente.
+- Recuperacion causal en streaming sobre documentos largos evaluada con nDCG@10.
+- Late chunking offline sobre documento completo.
+- Capacidades multimodales en la variante HARE-Omni: indexacion de video H.264 + AAC en fMP4 y flujos de audio, con transferencia cross-modal de descripciones de texto a video silencioso.
+- Indexacion progresiva de texto y video en paquetes conforme llegan, permitiendo detener la descarga en cuanto se encuentra una coincidencia.
+- Proyeccion Matryoshka de 128 dimensiones para representaciones compactas.
+- Puntuacion de un solo vector por chunk mediante `SaliencePooler`.
+- Deteccion de cambios en embeddings para saltar llamadas redundantes a VLM en fotogramas inactivos (caso de uso de agentes de uso de ordenador).
+- No se documenta soporte de tool calling, function calling ni modo de razonamiento.
 
 ## Casos de uso
 
-- Recuperacion sobre documentos muy largos en streaming: el modelo procesa un documento por chunks llevando el estado de 2,8 MB entre ellos, de modo que la recuperacion sobre textos de decenas de miles de tokens no requiere reencodificar el prefijo ni truncar el contexto.
-- Busqueda progresiva sobre video en descarga: con HARE-Omni, a partir del 25 % de los bytes recibidos de un fMP4 ya hay 11 de 12 clips elegibles y la precision pasa del 50 % (reset sin estado) al 81,25 %, lo que permite indexar mientras se descarga.
-- Indexacion incremental de bases documentales: al anadir contenido nuevo a un documento ya indexado solo se procesan los chunks nuevos con el estado previo, evitando el coste de reencodificar el documento completo.
-- Busqueda semantica multilingue limitada a ingles en pipelines RAG: los embeddings de 768 dimensiones y la paridad exacta con GTE-ModernBERT-base permiten sustituir el modelo base en un pipeline existente sin recalibrar umbrales de similitud.
-- Recuperacion de voz y video para archivado multimedia: HARE-Omni obtiene R@1 del 100 % en LibriSpeech y del 94,74 % en Kinetics-Mini en entradas independientes, con dimensiones reducibles a 128 para almacenamiento compacto.
-- Analisis de documentos con referencias anafóricas: en el benchmark de recuperacion causal dura, el modo stream_carry alcanza 88,28 de nDCG@10 en Wiki Anaphora frente a 82,97 del baseline con solapamiento de 64 tokens.
-- Deteccion de contenido relevante en flujos continuos: el estado fijo por flujo permite mantener contexto entre clips o fragmentos sucesivos sin almacenar el historial completo de tokens.
+- Percepcion continua y memoria para agentes de uso de ordenador: HARE se coloca delante de modelos frontera abiertos o cerrados sobre flujos continuos de video de escritorio y voz, saltando llamadas redundantes a VLM en fotogramas inactivos mediante compuerta de cambio de embedding y recordando estado de UI fuera de pantalla de fases anteriores de la sesion sin recodificar historiales crecientes de capturas.
+- Memoria de agentes de programacion multi-turno y bifurcacion especulativa: transporta el historial de depuracion entre turnos con una aceleracion de 41,8x en el turno final a 16K tokens frente a replay completo del prefijo en SWE-bench, y bifurca un unico estado de prefijo entre 50 parches candidatos con una aceleracion de 55,6x sin recodificar la conversacion compartida.
+- Busqueda progresiva antes de que terminen las descargas: indexa piezas de texto secuenciales o fuera de orden y flujos de bytes parciales de video H.264 + AAC en fMP4 conforme llegan los paquetes, permitiendo al cliente dejar de descargar en cuanto encuentra una coincidencia sin almacenar ficheros completos.
+- Ficheros de estado `.hare` portables: comprime el historial del flujo en un estado BF16 de tamano fijo que se transfiere sin el texto crudo del prefijo, se fusiona entre historias, se suprime selectivamente o se transporta de forma cross-modal desde descripciones de texto a flujos de video silencioso.
+- Recuperacion causal en streaming sobre documentos largos: con `stream_carry` y pooling por media alcanza 85,98 de macro media y 79,68 en separacion D=4096, superando el late chunking offline completo sobre GTE-ModernBERT-base (80,72) sin recodificar chunks previos.
+- Busqueda semantica sobre sesiones de codificacion: al mantener el estado recurrente de la sesion, permite consultar decisiones y contexto de turnos anteriores sin reindexar el historial completo en cada nueva interaccion.
+- Indexacion de bibliotecas de audio y video locales: permite emparejar comandos de voz con medios locales y buscar en flujos de audio y video conforme se procesan.
 
 ## Benchmarks y rendimiento
 
-LongEmbed (6 tareas; Needle/Passkey nDCG@1, resto nDCG@10):
+Recuperacion causal en streaming (460 documentos largos, chunks de 256 tokens, nDCG@10):
 
-| Modelo / protocolo | Parametros | Needle | Passkey | NarrativeQA | QMSum | WikimQA | SummScreenFD | Media |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| dewey_en_beta-MultiVectors (publicado, offline span) | 0,40B | 83,00 | 98,50 | 72,18 | 67,50 | 99,13 | 99,21 | 86,59 |
-| HARE v2 (32K stream token MaxSim) | 0,19B | 79,50 | 97,00 | 69,74 | 74,61 | 99,21 | 97,24 | 86,22 |
-| voyage-multilingual-2 (publicado, API) | API | 75,20 | 97,00 | 64,70 | 51,50 | 87,50 | 99,10 | 79,17 |
-| dewey_en_beta-SingleVector (publicado) | 0,40B | 54,00 | 94,50 | 64,86 | 62,65 | 94,68 | 97,19 | 77,98 |
-| HARE v2 (8K matched token MaxSim) | 0,19B | 71,00 | 84,75 | 50,74 | 59,76 | 93,94 | 98,28 | 76,41 |
-| GTE-ModernBERT-base (8K token MaxSim) | 0,15B | 58,50 | 84,75 | 53,72 | 61,63 | 95,64 | 98,01 | 75,38 |
-| inf-retriever-v1 (publicado) | 7,10B | 61,50 | 78,80 | 60,70 | 55,10 | 85,80 | 97,40 | 73,19 |
-| GTE-ModernBERT-base (8K CLS indep) | 0,15B | 54,50 | 87,75 | 44,36 | 52,32 | 92,41 | 97,50 | 71,47 |
-| HARE v1 (256 token chunk MaxSim) | 0,17B | 84,00 | 96,30 | 54,20 | 44,20 | 73,60 | 72,20 | 70,75 |
+| Metodo | Protocolo | Wiki Anaphora | SummScreenFD | GovReport | Qasper | Macro Avg | D=4096 Avg |
+|---|---|---:|---:|---:|---:|---:|---:|
+| GTE-ModernBERT-base (`overlap64`) | Online stream | 82,51 | 66,22 | 91,88 | 70,36 | 77,74 | -- |
+| HARE (`reset`, sin estado) | Online stream | 84,85 | 69,47 | 93,09 | 65,55 | 78,24 | 70,59 |
+| HARE (estado barajado) | Control de estado | 84,54 | 69,20 | 93,70 | 66,01 | 78,36 | 70,72 |
+| HARE (`overlap64`) | Online stream | 86,72 | 72,21 | 94,14 | 70,43 | 80,88 | 73,46 |
+| HARE (`stream_carry`, mean pool) | Online stream | 92,52 | 79,46 | 95,90 | 76,04 | 85,98 | 79,68 |
+| HARE (`stream_carry`, salience pool) | Online stream | 92,15 | 78,48 | 95,54 | 74,41 | 85,15 | 79,23 |
+| GTE-ModernBERT-base (late chunking offline) | Documento completo offline | 86,44 | 72,34 | 95,89 | 68,20 | 80,72 | -- |
+| HARE (late chunking offline) | Documento completo offline | 94,00 | 96,80 | 98,82 | 90,58 | 95,05 | 93,85 |
 
-Recuperacion causal dura en streaming (460 documentos, nDCG@10):
-
-| Modo | Wiki Anaphora | SummScreenFD | GovReport | Qasper | Media |
-|---|---:|---:|---:|---:|---:|
-| GTE overlap64 | 82,97 | 69,29 | 93,40 | 65,31 | 77,74 |
-| GTE offline_late | 86,44 | 72,34 | 97,00 | 67,11 | 80,72 |
-| HARE v2 reset | 84,85 | 69,47 | 93,09 | 65,55 | 78,24 |
-| HARE v2 shuffled state (control) | 85,96 | 70,80 | 93,80 | 65,99 | 79,14 |
-| HARE v2 overlap64 | 86,72 | 72,21 | 94,14 | 70,43 | 80,88 |
-| HARE v2 stream_carry | 88,28 | 73,09 | 94,32 | 68,18 | 80,97 |
-| HARE v2 offline_late | 94,00 | 96,80 | 98,82 | 90,58 | 95,05 |
-
-BEIR corto y LoCo Core (nDCG@10):
-
-| Modelo | SciFact | NFCorpus | LoCo Stream | LoCo Offline |
-|---|---:|---:|---:|---:|
-| GTE-ModernBERT-base (CLS) | 76,20 | 34,37 | 80,34 | 80,34 |
-| GTE-ModernBERT-base (mean) | 69,91 | 30,66 | 75,38 | 70,50 |
-| HARE v2 (unwrapped) | 71,93 | 19,27 | 77,90 | 79,43 |
-| HARE v2 (CLS/SEP wrapped, content mean) | 74,41 | 34,61 | 77,90 | 79,43 |
-
-HARE-Omni, paridad multimodal en entradas independientes (S = None):
-
-| Modalidad / dataset | Dimensiones MRL | Diferencia maxima absoluta vs base | R@1 |
-|---|---|---:|---:|
-| Consultas de texto | 768 | 0,0 | no disponible |
-| Video real (Kinetics-Mini, 19 clips) | 128, 256, 512, 768 | 0,0 | 94,74 % |
-| Voz real (LibriSpeech 16 kHz, 12 clips) | 768 | 0,0 | 100,0 % |
-
-HARE-Omni, cross clip binding (vocabulario disjunto, azar = 50,0 %):
-
-| Distancia | HARE-Omni Carry | Reset | Indep Mean | Stock Offline | Swapped State |
-|---|---:|---:|---:|---:|---:|
-| 3 rellenos (828 tokens) | 87,50 % | 50,00 % | 50,00 % | 53,12 % | 12,50 % |
-| 6 rellenos (1656 tokens) | 79,17 % | 50,00 % | 50,00 % | 50,00 % | 20,83 % |
-
-HARE-Omni, streaming progresivo fMP4 con relleno real de Kinetics-Mini:
-
-| Bytes recibidos | Tamano medio de prefijo | Elegibles | Stateless Reset | HARE-Omni Carry |
-|---|---:|---:|---:|---:|
-| 10 % | 16,9 KB | 0/12 | 50,00 % | 50,00 % |
-| 25 % | 42,3 KB | 11/12 | 50,00 % | 81,25 % |
-| 50 % | 84,6 KB | 12/12 | 50,00 % | 85,42 % |
-| 100 % | 169,3 KB | 12/12 | 50,00 % | 85,42 % |
+La variante online `HARE (stream_carry)` lidera todas las lineas base de streaming en los cuatro benchmarks: +7,74 de macro media y +9,09 a D=4096 sobre `reset` sin estado, y +5,10 de macro media sobre `overlap64`. Supera ademas el late chunking offline completo sobre GTE-ModernBERT-base (85,98 frente a 80,72) sin recodificar chunks previos. La model card menciona una evaluacion adicional sobre TimeQA-Stream (N=120 pares de entidades retenidas) con indexacion de un solo vector independiente de la consulta, intercambio contrafactual de actualizaciones y 240 (dato truncado en la informacion disponible); no se dispone de la tabla completa de resultados de esa evaluacion.
 
 ## Requisitos de hardware
 
-- HARE v2 (191M parametros): inferencia en FP32 en torno a 1 GB de VRAM por copia del modelo; en FP16/BF16 aproximadamente la mitad. La RAM adicional por flujo de streaming es de 2,8 MB para texto y 2,6 MB para multimodal, independiente de la longitud del documento.
-- HARE-Omni: 740M de backbone congelado mas 26,44M de adaptadores (50,5 MiB); el backbone domina el consumo de memoria.
-- Cabe en GPU de consumo: si, en tarjetas tipo RTX 4090, RTX 3090 o inferiores con 8-12 GB de VRAM para HARE v2; HARE-Omni requiere algo mas de margen pero sigue siendo viable en consumer.
-- No se especifican GPU de datacenter recomendadas en la informacion disponible.
-- Opciones de despliegue: transformers con AutoModel y trust_remote_code=True; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, y el requisito de codigo personalizado (custom_code) limita los servidores de inferencia que lo soportan de serie.
-- Latencia y throughput: no disponibles.
+- El modelo tiene 192,7 millones de parametros y el repo ocupa 1,6 GB, por lo que cabe con holgura en GPUs de consumo.
+- VRAM estimada para inferencia: no disponible de forma explicita; por tamano de parametros, la inferencia en BF16 requiere aproximadamente 0,4 GB de pesos, mas el estado recurrente de 2,92 MB en FP32 por flujo activo.
+- GPUs recomendadas: no se especifican en la informacion disponible; por tamano, cualquier GPU consumer con al menos 4-8 GB de VRAM deberia ser suficiente.
+- Estado recurrente por flujo activo: 1,48 MB serializado en BF16 y 2,92 MB en FP32 para Text HARE; 1,60 MB en BF16 y 3,17 MB en FP32 para HARE-Omni.
+- Opciones de despliegue: libreria `transformers` con `custom_code`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles de forma absoluta; la model card reporta aceleraciones relativas de 41,8x en el turno final a 16K tokens frente a replay completo del prefijo en SWE-bench y 55,6x al bifurcar un prefijo entre 50 parches candidatos.
+- Complejidad de codificacion incremental: O(N) en pasadas secuenciales de chunk.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / protocolo | LongEmbed media | Licencia |
-|---|---|---|---|---|
-| HARE v2 | 0,19B | Streaming sin limite (32K evaluado) | 86,22 (32K stream MaxSim) / 76,41 (8K matched) | Apache 2.0 |
-| GTE-ModernBERT-base | 0,15B | 8K, sin estado | 75,38 (8K token MaxSim) / 71,47 (CLS indep) | Apache 2.0 |
-| dewey_en_beta | 0,40B | Offline span / single vector | 86,59 / 77,98 | no disponible |
-| inf-retriever-v1 | 7,10B | Publicado | 73,19 | no disponible |
-| voyage-multilingual-2 | API | Publicado | 79,17 | propietaria (API) |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| HARE (Text) | 192,7 M | No disponible; evaluado hasta 4096 tokens de separacion | Embeddings con estado recurrente sobre ModernBERT | Apache 2.0 | Hugging Face (`SixOpen/HARE`) |
+| GTE-ModernBERT-base | No disponible en la informacion | No disponible | Embeddings sin estado con atencion de ventana deslizante y global | No disponible en la informacion | Hugging Face (`Alibaba-NLP/gte-modernbert-base`) |
+| HARE-Omni | No disponible | No disponible | Variante multimodal de HARE | Apache 2.0 | Hugging Face (`SixOpen/HARE-Omni`) |
 
-HARE v2 iguala o supera a dewey_en_beta en protocolo 32K con menos de la mitad de parametros (0,19B frente a 0,40B) y supera a inf-retriever-v1 (7,10B) en la mayoria de tareas LongEmbed. Frente a su propio backbone, GTE-ModernBERT-base, la mejora en protocolo comparable (8K matched) es de 76,41 frente a 75,38, y de 86,22 frente a 75,38 cuando se aprovecha el streaming a 32K.
+Frente a GTE-ModernBERT-base, del que HARE hereda el backbone, la diferencia medible esta en la recuperacion en streaming: 85,98 de macro media frente a 77,74 con `overlap64`, y 95,05 frente a 80,72 en late chunking offline. No se dispone de comparativas con otros modelos de embeddings de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no hay evidencia de capacidades multilingues.
-- En BEIR de contexto corto, HARE v2 (unwrapped) obtiene 19,27 en NFCorpus frente a 34,37 de GTE-ModernBERT-base (CLS), y 71,93 frente a 76,20 en SciFact; con el envoltorio CLS/SEP y mean de contenido recupera hasta 34,61 y 74,41, por lo que el formato de pooling afecta de forma critica.
-- El beneficio del estado solo aparece en continuacion: en modo reset, HARE v2 queda por debajo del baseline GTE con solapamiento (78,24 frente a 77,74 de media, pero por debajo en GovReport y SummScreenFD).
-- La diferencia entre streaming (80,97) y offline_late (95,05) en recuperacion causal dura es de 14 puntos de nDCG@10, por lo que el streaming no sustituye a un reencodificado completo cuando la precision es critica.
-- El control con estado barajado obtiene 79,14 frente a 80,97 de stream_carry, lo que indica que parte de la senal proviene del propio mecanismo y no solo de la informacion transportada; conviene validar en el dominio propio.
-- Riesgo de alucinacion: no aplica directamente al ser un modelo de embeddings, pero los embeddings no verifican la veracidad del contenido recuperado.
-- Requiere trust_remote_code=True, lo que implica ejecutar codigo del autor del modelo en el entorno de produccion.
-- El modelo y el repo son muy recientes (creado en marzo de 2026) y con muy poca adopcion (41 descargas, 2 likes); no hay evidencia de despliegue en produccion a escala.
-- No se documentan tipos de cuantizacion ni soporte en servidores de inferencia estandar, lo que puede complicar el despliegue.
+- Solo soporta ingles (`en`); no hay soporte multilingue documentado.
+- La evaluacion de recuperacion en streaming se realiza con chunks de 256 tokens y separaciones de hasta 4096 tokens; el comportamiento mas alla de ese rango no esta documentado.
+- La rama recurrente anade estado que debe gestionarse con cuidado: la model card incluye un control con estado barajado (78,36 de macro media) que muestra que un estado incorrecto degrada el rendimiento respecto a `stream_carry` (85,98), aunque sigue por encima de `reset` (78,24).
+- Los ficheros `.hare` comprimen el historial del flujo en un estado de tamano fijo; la perdida de informacion asociada a esa compresion no esta cuantificada en la informacion disponible.
+- El modelo usa `custom_code`, lo que implica ejecutar codigo remoto al cargarlo con `transformers` y complica su integracion en frameworks de despliegue estandar.
+- No se documentan sesgos conocidos, tasas de alucinacion ni restricciones adicionales de licencia; la licencia Apache 2.0 permite uso comercial.
+- La variante HARE-Omni no tiene especificaciones tecnicas detalladas en la informacion disponible.
+- El modelo es de extraccion de caracteristicas (embeddings), no de generacion de texto; no debe usarse como modelo conversacional.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/SixOpen/HARE
+- Hugging Face: https://huggingface.co/SixOpen/HARE
 - Demo en Spaces: https://huggingface.co/spaces/SixOpen/HARE
+- Demo HARE-Omni en Spaces: https://huggingface.co/spaces/SixOpen/HARE-Omni
 - Modelo base: https://huggingface.co/Alibaba-NLP/gte-modernbert-base
-- Backbone de HARE-Omni: https://huggingface.co/google/embeddinggemma-2
+- Video de presentacion: https://huggingface.co/SixOpen/HARE/resolve/main/assets/hare_showcase.mp4

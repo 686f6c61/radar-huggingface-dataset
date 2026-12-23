@@ -2,84 +2,105 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-SAGE-REXL3-4.38bpw es una cuantizacion de precision mixta del modelo base meta-models/Muse-Glimmer-1.5-30B, publicada por el usuario vcruz305 en Hugging Face. El artefacto esta empaquetado en formato EXL3/REXL3 para la libreria exllamav3, con un promedio de 4,38 bits por peso (bpw) y un tamano de repositorio de 17,5 GB, lo que permite ejecutar un modelo de 30B en GPUs con menos VRAM que la version en precision completa.
+Muse-Glimmer-1.5-30B-SAGE-REXL3-4.38bpw es una cuantización en formato EXL3/REXL3 del modelo multimodal denso Muse-Glimmer-1.5-30B de meta-models, publicada por el usuario vcruz305. Se trata de un checkpoint de tipo image-text-to-text que conserva la torre de visión en BF16 y comprime el tronco de texto a 4,3811 bits por peso mediante SAGE, un método de cuantización de precisión mixta propio del autor cuyos detalles no se han publicado.
 
-La ficha tecnica del modelo base no esta disponible en la informacion proporcionada, por lo que los datos de arquitectura, contexto, entrenamiento y capacidades se limitan a lo que se puede inferir de los metadatos del Hub: pipeline de text-generation, orientacion conversacional, licencia Apache 2.0 y un total de 8.741.140.864 parametros registrados en los metadatos de pesos del Hub (cifra que no coincide con la denominacion "30B" del nombre del modelo). El acceso al repositorio esta restringido (gated) y requiere aceptar condiciones en Hugging Face.
+El empaquetado está pensado para servir el modelo en una única GPU de consumo de 24 GB (RTX 4090) con la ventana de contexto completa de 262.144 tokens, usando una caché KV global en q4 de 0,99 GiB y, opcionalmente, un drafter especulativo DFlash-2 en EXL3 de 4,00 bpw (1,62 GiB). El pack ocupa 19,86 GiB en 13 shards safetensors y requiere la librería exllamav3 para su carga.
 
-Su relevancia practica reside en que ofrece una via de despliegue eficiente en memoria para el modelo base mediante cuantizacion mixta EXL3, pensada para inferencia local o en servidores con GPUs consumer de gama alta o GPUs de datacenter de generaciones anteriores.
+Su relevancia radica en que permite ejecutar un modelo multimodal de 30B con contexto de 262K en hardware de consumo, manteniendo una fidelidad medida del 95,92 % de acuerdo Top-1 y una KLD media de 0,0290 frente al checkpoint BF16 oficial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base: meta-models/Muse-Glimmer-1.5-30B) |
-| Parametros totales | 8.741.140.864 segun metadatos de pesos del Hub (denominacion comercial "30B" en el nombre del repo; discrepancia no aclarada) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | EXL3 / REXL3 de precision mixta, promedio 4,38 bpw |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato EXL3/REXL3 para exllamav3) |
+| Arquitectura | Muse-Glimmer-1.5 densa 30B: 52 capas (39 SWA-2048 + 13 Global NoPE), hidden=6656, inter=19968, 32 cabezas Q / 2 cabezas KV, más torre de visión, adaptador y proyector multimodales |
+| Parametros totales | 10.662.986.624 (metadatos del Hub); el modelo base se denomina 30B |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 262.144 tokens |
+| Tipos de cuantizacion | EXL3/REXL3 (trellis) con precisión mixta SAGE; tronco de texto y LM head a 4,3811 bpw, torre de visión en BF16 |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 (heredada de meta-models/Muse-Glimmer-1.5-30B) |
+| Formato de pesos | Safetensors en formato EXL3/REXL3, 13 shards (model-00001-of-00013.safetensors a model-00013-of-00013.safetensors), índice model.safetensors.index.json con 2.687 tensores |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base meta-models/Muse-Glimmer-1.5-30B en la informacion proporcionada: no se especifica si es un transformer denso, un MoE, un modelo hibrido o de otro tipo, ni el numero de capas, dimensiones de atencion o mecanismo de atencion empleado. Tampoco hay datos sobre el corpus de entrenamiento, numero de tokens, composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF, DPO o similares.
+El modelo base es un transformer denso de 52 capas con una relación de atención 3:1 entre ventana deslizante (SWA-2048, 39 capas con ventana limitada a 2.048 tokens) y capas globales NoPE (13 capas con 2 cabezas KV de dimensión 128). Esta combinación mantiene la caché KV de 262K por debajo de 1 GiB en cuantización q4. El checkpoint incluye además una torre de visión, un adaptador y un proyector multimodal (809 tensores en BF16, 3,58 GiB).
 
-La innovacion tecnica documentada en esta publicacion es la cuantizacion: se trata de una cuantizacion de precision mixta en formato EXL3/REXL3 con un promedio de 4,38 bits por peso, generada para la libreria exllamav3. La cuantizacion mixta asigna diferentes precisiones a distintas capas o tensores del modelo, lo que permite reducir el tamano en memoria (17,5 GB de repositorio) manteniendo una calidad de inferencia superior a la de una cuantizacion uniforme de 4 bits. No se detallan en la informacion disponible los criterios de asignacion de bits por capa ni el metodo de calibracion empleado.
+La cuantización SAGE aplica distintos valores de K de EXL3 a distintos tensores; los kernels leen K directamente del tensor trellis en el momento de la carga. El autor no ha publicado el método SAGE. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base. El pack soporta decodificación especulativa mediante el drafter DFlash-2 en EXL3 de 4,00 bpw (1,62 GiB), calibrado como compañero del modelo.
 
 ## Capacidades
 
-- Generacion de texto en modo conversacional, segun el tag "conversational" del Hub.
-- Generacion de texto general, segun el pipeline declarado "text-generation".
-- Capacidades de razonamiento, codigo, matematicas, vision o audio: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (el campo de idiomas no esta informado).
-- Modo de razonamiento extendido (etiquetas think): no disponible.
+- Generación de texto conversacional en formato image-text-to-text.
+- Comprensión de imágenes mediante torre de visión, adaptador y proyector multimodales.
+- Razonamiento de largo alcance gracias a la ventana de 262.144 tokens.
+- Decodificación especulativa con el drafter DFlash-2 para acelerar la inferencia.
+- Cuantización de precisión mixta que preserva la torre de visión en BF16 mientras comprime el tronco de texto.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Modo de pensamiento (etiquetas think): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en GPU consumer de gama alta: al estar cuantizado a 4,38 bpw con un repositorio de 17,5 GB, el modelo puede cargarse en GPUs consumer con 24 GB de VRAM (por ejemplo, RTX 4090) usando exllamav3, lo que permite ejecutar un modelo de la familia 30B sin depender de servicios en la nube.
-- Servidores de inferencia con GPUs de datacenter de generaciones anteriores: el formato EXL3 reduce el consumo de VRAM frente a FP16/BF16, permitiendo desplegar el modelo en A100 de 40 GB o en GPUs con 24-48 GB donde la version completa no cabria.
-- Prototipado de asistentes conversacionales: el tag conversacional y el pipeline text-generation lo hacen adecuado para construir prototipos de chat multi-turno en entornos de desarrollo, siempre que se valide la calidad frente al modelo base.
-- Evaluacion comparativa de cuantizaciones: este artefacto sirve como referencia para medir la perdida de calidad de una cuantizacion mixta de 4,38 bpw frente al modelo base en tareas de generacion de texto.
-- Despliegue en entornos con restricciones de memoria: en estaciones de trabajo con una unica GPU de 24 GB, permite mantener el modelo residente en memoria junto con el contexto y el cache KV, algo inviable con pesos en precision completa.
-- Experimentacion en investigacion de cuantizacion: el repositorio documenta una configuracion concreta (SAGE-REXL3, 4,38 bpw) que puede usarse como punto de partida para reproducir o comparar tecnicas de cuantizacion mixta con exllamav3.
+- Análisis de documentos largos con imágenes: el modelo puede procesar hasta 262.144 tokens de contexto junto con entradas visuales, lo que permite resumir informes extensos con gráficos o extraer datos de tablas escaneadas en una sola pasada.
+- Asistencia multimodal en escritorio con GPU de consumo: con 17,27 GiB en modo solo texto y 22,48 GiB en modo multimodal completo, cabe en una RTX 4090 de 24 GB (texto) o en una GPU de 32 GB o superior (multimodal), lo que habilita asistentes locales con visión.
+- Atención al cliente automatizada: la ventana de 262K permite mantener conversaciones multi-turno con historial extenso y adjuntos de imagen sin truncar el contexto.
+- Generación de descripciones y etiquetado de imágenes a escala: la torre de visión en BF16 conserva la calidad visual mientras el tronco cuantizado reduce el coste de inferencia.
+- Investigación sobre cuantización de precisión mixta: el pack sirve como referencia reproducible con métricas de fidelidad (KLD 0,0290, Top-1 95,92 %) frente al BF16 oficial para estudiar el impacto de EXL3 en modelos multimodales.
+- Despliegue en DGX Spark GB10: el autor publica una receta de serving específica para DGX Spark GB10 y RTX 4090, orientada a entornos con 32 GB o más de memoria unificada o dedicada.
+- Aceleración de inferencia con decodificación especulativa: el drafter DFlash-2 de 1,62 GiB permite reducir la latencia en generación de texto largo manteniendo el presupuesto de VRAM dentro de 24 GB.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Evaluación teacher-forced con vocabulario completo (202.048 tokens), divergencia KL en float64 y acuerdo Top-1/Top-5 frente al checkpoint BF16 oficial (meta-models/Muse-Glimmer-1.5-30B), sobre dos suites disjuntas de 11 dominios (22 × 2.048 secuencias cada una):
+
+| Suite de evaluación | Slice | Tokens | KLD media vs BF16 | KLD p50 | Acuerdo Top-1 | Acuerdo Top-5 |
+|---|---|---:|---:|---:|---:|---:|
+| 11-Domain Held-Out (e2e_eval) | Assistant-turn | 9.635 | 0,0290 | 0,00114 | 95,89 % | 99,64 % |
+| 11-Domain Held-Out (e2e_eval) | Answer-only | 6.305 | 0,0433 | 0,00197 | 94,59 % | 99,44 % |
+| 11-Domain Independent (neutral_eval) | Assistant-turn | 10.507 | 0,0305 | 0,00109 | 95,92 % | 99,56 % |
+| 11-Domain Independent (neutral_eval) | Answer-only | 7.415 | 0,0427 | 0,00199 | 94,79 % | 99,38 % |
+| Checkpoint BF16 oficial | — | — | 0 | 0 | 100 % | 100 % |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 17,5 GB para los pesos cuantizados (tamano del repositorio), mas el cache KV y overhead de la libreria exllamav3; con contexto largo la VRAM necesaria crece de forma proporcional al contexto.
-- GPU recomendadas: RTX 4090 (24 GB) o superior para carga completa de pesos; A100 40/80 GB, H100 o L40S para despliegues con contexto amplio o mayor concurrencia.
-- Cabe en GPU consumer: si, en GPUs con 24 GB o mas de VRAM (RTX 3090, RTX 4090, RTX 5090), siempre que el contexto y el batch se dimensionen para no agotar la memoria.
-- Opciones de despliegue: exllamav3 (libreria nativa del formato), con integracion en servidores compatibles con la API de OpenAI a traves de los backends de exllamav3; no se indica compatibilidad con llama.cpp, Ollama, vLLM o TGI en la informacion disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada (según tabla del autor):
+  - Solo texto a 262K: 17,27 GiB (tronco + head + embed 16,28 GiB + KV q4 0,99 GiB).
+  - Texto + DFlash-2 a 262K: 18,90 GiB (añade 1,62 GiB del drafter).
+  - Multimodal completo + DFlash-2 a 262K: 22,48 GiB (añade 3,58 GiB de visión en BF16).
+- GPU recomendadas: RTX 4090 de 24 GB para modo texto (y texto + drafter); GPU de 32 GB o superior o DGX Spark GB10 para multimodal completo.
+- Cabe en GPU de consumo: sí, en RTX 4090 de 24 GB en modo solo texto; el modo multimodal completo requiere 32 GB o más.
+- Opciones de despliegue: ExLlamaV3 (librería exllamav3, con la API Config/Model/Tokenizer mostrada en la model card); el autor publica una receta de serving para DGX Spark GB10 y RTX 4090. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-SAGE-REXL3-4.38bpw (este) | 8,74B segun metadatos del Hub (denominacion 30B) | no disponible | EXL3/REXL3 mixta, 4,38 bpw | Apache 2.0 | Gated en Hugging Face |
-| meta-models/Muse-Glimmer-1.5-30B (modelo base) | no disponible | no disponible | no disponible | no disponible | no disponible |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Muse-Glimmer-1.5-30B-SAGE-REXL3-4.38bpw (este) | 30B denso (10.662.986.624 según metadatos) | 262.144 | EXL3/REXL3, 19,86 GiB | Apache-2.0 | Cuantización mixta SAGE; multimodal con visión en BF16 |
+| meta-models/Muse-Glimmer-1.5-30B (BF16 oficial) | 30B denso | 262.144 | BF16 | Apache-2.0 | Modelo base; referencia de calidad (KLD 0) |
+| vcruz305/Muse-Glimmer-1.5-30B-DFlash2-SAGE-REXL3-4.00bpw | Drafter especulativo | No aplica | EXL3, 1,62 GiB | Apache-2.0 | Compañero de decodificación especulativa, no un modelo independiente |
 
-No se dispone de informacion sobre modelos comparables en la informacion proporcionada.
+No se dispone de datos sobre otros modelos comparables de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; al no haber informacion sobre el modelo base, no se pueden documentar sesgos.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; la cuantizacion mixta de 4,38 bpw puede introducir degradacion adicional respecto al modelo base, especialmente en tareas sensibles a la precision numerica.
-- Limitaciones de contexto o idioma: no disponible; el campo de idiomas no esta informado y la longitud de contexto del modelo base no se especifica.
-- Restricciones de licencia: la publicacion declara Apache 2.0, pero el acceso al repositorio esta restringido (gated) y requiere aceptar condiciones en Hugging Face; conviene verificar la licencia del modelo base antes de uso comercial.
-- Caveat de produccion: la discrepancia entre la denominacion "30B" del nombre del repositorio y los 8.741.140.864 parametros registrados en los metadatos del Hub debe resolverse antes de dimensionar infraestructura; ademas, el modelo solo es utilizable con la libreria exllamav3, lo que limita la portabilidad a otros motores de inferencia.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia comunitaria de calidad o estabilidad.
+- El método de cuantización SAGE no está publicado; la reproducibilidad de la cuantización fuera del pack del autor no está garantizada.
+- La fidelidad frente al BF16 es alta pero no perfecta: 95,92 % de acuerdo Top-1 y KLD media de 0,0290 en el mejor slice; en el slice answer-only el acuerdo Top-1 baja al 94,59 %.
+- El modo multimodal completo a 262K exige 22,48 GiB, por lo que no cabe en una RTX 4090 de 24 GB; requiere 32 GB o más o una DGX Spark.
+- El modelo solo es cargable con exllamav3; no se documentan formatos alternativos (GGUF, vLLM, etc.).
+- Los idiomas soportados no están documentados en la información disponible.
+- Riesgo de alucinación y sesgos conocidos: no disponibles en la información proporcionada.
+- Licencia Apache-2.0 heredada del modelo base, que permite uso comercial con las obligaciones habituales de atribución y aviso de licencia.
+- El modelo base tiene 10.662.986.624 parámetros según los metadatos del Hub aunque se denomine 30B; conviene verificar el tamaño real antes de planificar presupuestos de memoria.
+- El pack tiene 75 descargas y 1 like en el momento de la consulta; es un artefacto reciente (creado el 19 de diciembre de 2026), por lo que la validación comunitaria es escasa.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/vcruz305/Muse-Glimmer-1.5-30B-SAGE-REXL3-4.38bpw
+- Pack en Hugging Face: https://huggingface.co/vcruz305/Muse-Glimmer-1.5-30B-SAGE-REXL3-4.38bpw
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Libreria exllamav3: no disponible en la informacion proporcionada
-- Paper, blog o demo: no disponible en la informacion proporcionada
+- Drafter DFlash-2: https://huggingface.co/vcruz305/Muse-Glimmer-1.5-30B-DFlash2-SAGE-REXL3-4.00bpw
+- Receta de serving (DGX Spark GB10 y RTX 4090): https://github.com/vcruz305/Meta-Muse-Glimmer-1.5-SAGE-REXL3-recipe
+- ExLlamaV3: https://github.com/turboderp-org/exllamav3
+- Perfil del autor: https://huggingface.co/vcruz305

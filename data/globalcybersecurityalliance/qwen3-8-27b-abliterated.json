@@ -5,7 +5,7 @@
   "author": "GlobalCybersecurityAlliance",
   "url": "https://huggingface.co/GlobalCybersecurityAlliance/Qwen3.8-27B-Abliterated",
   "created_at": "2026-08-19T09:58:36.000Z",
-  "updated_at": "2026-12-15T05:16:42.000Z",
+  "updated_at": "2026-12-16T12:04:07.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -55,8 +55,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "GCSA-AiLab/Qwen3.8-27B-Abliterated-MTP",
-  "renamed_at": "2026-11-11T02:49:02.913Z",
+  "renamed_to": "GCSA-AiLab/Qwen3.8-27B-Abliterated-MTP-Archive",
+  "renamed_at": "2026-12-23T03:35:11.180Z",
   "benchmarks": [],
   "sources": []
 }

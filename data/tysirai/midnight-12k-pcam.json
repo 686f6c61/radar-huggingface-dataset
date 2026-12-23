@@ -42,6 +42,55 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "PCam",
+      "metric": "accuracy",
+      "value": 92.89
+    },
+    {
+      "task": null,
+      "dataset": "PCam",
+      "metric": "auroc",
+      "value": 97.58
+    },
+    {
+      "task": null,
+      "dataset": "PCam",
+      "metric": "balanced_accuracy",
+      "value": 92.89
+    },
+    {
+      "task": null,
+      "dataset": "PCam",
+      "metric": "f1_macro",
+      "value": 92.87
+    },
+    {
+      "task": null,
+      "dataset": "histo/pcam@v1 average",
+      "metric": "accuracy, average",
+      "value": 92.89
+    },
+    {
+      "task": null,
+      "dataset": "histo/pcam@v1 average",
+      "metric": "auroc, average",
+      "value": 97.58
+    },
+    {
+      "task": null,
+      "dataset": "histo/pcam@v1 average",
+      "metric": "balanced_accuracy, average",
+      "value": 92.89
+    },
+    {
+      "task": null,
+      "dataset": "histo/pcam@v1 average",
+      "metric": "f1_macro, average",
+      "value": 92.87
+    }
+  ],
   "sources": []
 }

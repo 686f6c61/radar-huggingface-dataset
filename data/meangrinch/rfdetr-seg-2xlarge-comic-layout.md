@@ -2,98 +2,86 @@
 
 ## Resumen
 
-RF-DETR-Seg 2XLarge Comic Layout es un modelo de segmentación de instancias derivado de RF-DETR-Seg 2XLarge, la familia de detectores/segmentadores de Roboflow basada en DETR con backbone híbrido. El autor, meangrinch, lo ha afinado sobre aproximadamente 30 000 páginas de manga, webtoon/manhwa, manhua y cómic occidental para resolver un problema muy concreto: localizar y segmentar los elementos de maquetación de una página (bocadillos de diálogo, bloques de narración, texto de efectos sonoros y viñetas) antes de pasarla a un pipeline de traducción automática.
+RF-DETR-Seg 2XLarge Comic Layout es un modelo de segmentación de instancias basado en la arquitectura RF-DETR-Seg 2XLarge de Roboflow, afinado por el usuario meangrinch sobre aproximadamente 30 000 páginas de manga, webtoon/manhwa, manhua y cómic occidental. Su propósito es el análisis de maquetación (layout analysis): detectar y segmentar burbujas de diálogo, bloques de narración, texto de efectos de sonido (SFX) y viñetas (frames) en páginas de cómic.
 
-El modelo forma parte del ecosistema de MangaTranslator, la herramienta del mismo autor, y actúa como primera etapa del flujo: detectar regiones de texto y viñetas para que el OCR y el inpainting posteriores se apliquen solo donde toca. No es un modelo de lenguaje ni un VLM, sino un detector-segmentador de imagen puro con 38,3 millones de parámetros y cuatro clases de salida.
+El modelo se entrenó a resolución 864×864 con escalas múltiples y ofrece su mejor rendimiento a `resolution=1056`. Se distribuye en formato safetensors y ONNX (exportado a 1056×1056) y está pensado como componente del proyecto MangaTranslator, donde la segmentación de layout es un paso previo a la traducción automática de texto en cómics.
 
-Su relevancia práctica está en que cubre un nicho poco servido por los detectores genéricos (COCO, LVIS) y en que se distribuye tanto en `safetensors` como en ONNX exportado a 1056×1056, lo que facilita su integración en servicios de traducción de cómics. La licencia es restrictiva: solo uso académico y no comercial.
+Es relevante porque cubre una tarea especializada con pocas alternativas abiertas: la segmentación de instancias multiclase en páginas de cómic asiático y occidental, con cuatro clases bien definidas y un pipeline de inferencia sencillo mediante la librería `rfdetr`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RF-DETR-Seg 2XLarge (DETR con backbone transformer, cabeza de segmentación de instancias) |
-| Parametros totales | 38.338.735 |
+| Arquitectura | RF-DETR-Seg 2XLarge (detector transformer con cabecera de segmentación de instancias) |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; resolución de entrada 768×768 en entrenamiento, 1056×1056 en inferencia/ONNX) |
-| Tipos de cuantizacion | no disponible (se menciona uso de float16 en GPU; no se documentan cuantizaciones GGUF/AWQ/GPTQ) |
-| Idiomas soportados | no aplica (modelo de imagen); el texto detectado puede estar en cualquier idioma presente en los cómics |
-| Licencia | other (solo uso académico y no comercial; base RF-DETR-Seg-2XLarge Apache-2.0) |
-| Formato de pesos | safetensors y ONNX (exportado a 1056×1056) |
-| Clases | speech_bubble, narration_block, sfx_text, frame |
-| Resolucion de entrenamiento | 768×768 (multi-escala por lote) |
-| Resolucion recomendada de inferencia | 1056×1056 |
-| Tamano del repositorio | 0,3 GB |
-| Pipeline | image-segmentation |
+| Longitud de contexto | no aplica (modelo de visión, entrada de imagen 1056×1056 recomendada) |
+| Tipos de cuantizacion | no disponible (se menciona uso de float16 en GPU; no se recomienda bfloat16 puro) |
+| Idiomas soportados | no disponible (modelo de visión; las clases cubren texto en múltiples idiomas de cómic) |
+| Licencia | other (uso académico y no comercial únicamente) |
+| Formato de pesos | safetensors y ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura RF-DETR-Seg de Roboflow, un transformer tipo DETR con backbone de visión y cabeza de segmentación de instancias que predice máscaras por objeto además de cajas. Se instancia como `RFDETRSeg2XLarge` con `num_classes=4`, `resolution=1056` y `positional_encoding_size=64`, y los pesos se cargan con `strict=True` sobre el estado del modelo base.
+El modelo parte de RF-DETR-Seg 2XLarge de Roboflow (licencia Apache-2.0), un detector transformer con cabecera de segmentación de instancias, y se afina con `num_classes=4`, `resolution=1056` y `positional_encoding_size=72`. La inferencia se realiza con la clase `RFDETRSeg2XLarge` de la librería `rfdetr`, cargando los pesos safetensors con `strict=True`.
 
-El ajuste fino se realizó sobre unas 30 000 páginas de cómic a resolución 768×768 con escalas múltiples por lote (`expanded_scales`, `scale_jitter`), durante 20 épocas, con batch efectivo de 16 (batch 8 × acumulación 2), optimizador AdamW con weight decay 1e-4 y recorte de gradiente 0,1. La tasa de aprendizaje fue 1e-4, con decaimiento por capas en el encoder (1,5e-4) y en el ViT (factor 0,8) y decaimiento por componente (0,7), programador coseno con 2 épocas de calentamiento y factor mínimo 0,05. Se aplicó EMA con decaimiento 0,997 y tau 100, precisión mixta bf16, aumentos de datos moderados (volteo horizontal con p=0,5 y variación de brillo/contraste de ±0,12 con p=0,35), semilla 42 y una única NVIDIA A100 de 80 GB.
-
-Los conjuntos de datos citados en la model card son `mayocream/manga109-segmentation`, `KyungsuLee/WARD-Webtoon-SFX-dataset` y `emanuelevivoli/comix-v0_1-pages-tiny`. El autor advierte que para inferencia en GPU conviene usar `float16` en lugar de `bfloat16` puro, porque este último redondea las coordenadas de las cajas en pasos de 4 a 8 píxeles o más.
+El entrenamiento se realizó durante 24 épocas a resolución 864×864 con escalas múltiples por lote (`expanded_scales`, `scale_jitter`), batch efectivo de 16 (batch_size=8, grad_accum_steps=2), optimizador AdamW con weight_decay=1e-4 y clip_max_norm=0.1, learning rate de 1e-4 con decaimiento por capa ViT (lr_vit_layer_decay=0.8, lr_component_decay=0.7), schedule coseno con 2 épocas de warmup y min_factor=0.05, EMA con decay 0.997 y tau=100, drop path 0.05, precisión bf16-mixed y semilla 42. Las aumentaciones incluyeron HorizontalFlip (p=0.5), RandomBrightnessContrast (±0.15, p=0.4), ColorJitter (p=0.35), ToGray (p=0.15), GaussianBlur (p=0.12) y GaussNoise (p=0.12). Se entrenó en una NVIDIA A100 de 80 GB. Los datos provienen de los datasets manga109-segmentation, WARD-Webtoon-SFX-dataset y comix-v0_1-pages-tiny. Los pesos se actualizaron a la versión v2 el 15 de diciembre de 2026.
 
 ## Capacidades
 
-- Segmentación de instancias de cuatro clases de maquetación: bocadillos de diálogo, bloques de narración, texto de efectos sonoros y viñetas.
-- Detección de cajas delimitadoras junto con máscaras por instancia.
-- Funciona sobre manga en blanco y negro, webtoon/manhwa en color, manhua y cómic occidental, según la composición del dataset de entrenamiento.
-- Umbral de confianza configurable (el ejemplo de la model card usa `threshold=0.45`).
-- Exportación a ONNX a 1056×1056 para despliegue sin PyTorch.
-- No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto: es exclusivamente un modelo de visión.
-- No procesa audio ni vídeo de forma nativa; trabaja página a página.
+- Segmentación de instancias de cuatro clases: `speech_bubble` (0), `narration_block` (1), `sfx_text` (2) y `frame` (3).
+- Detección de objetos asociada a cada máscara de instancia (el pipeline `rfdetr` devuelve detecciones con umbral configurable, p. ej. `threshold=0.4`).
+- Procesamiento de páginas de manga, webtoon/manhwa, manhua y cómic occidental.
+- Inferencia en GPU con float16 (recomendado) o en CPU; exportación ONNX a 1056×1056 para despliegue con `RFDETRInference`.
+- No dispone de generación de texto, tool calling, razonamiento multi-paso ni capacidades de audio o vídeo: es un modelo puramente de visión para segmentación.
 
 ## Casos de uso
 
-- Traducción automática de cómics: el modelo localiza bocadillos, narración y efectos sonoros para que el OCR se ejecute solo en esas regiones y el inpainting borre el texto original sin dañar el dibujo. Es el caso para el que fue entrenado dentro de MangaTranslator.
-- Limpieza y remaquetado de páginas escaneadas: separar viñetas y bloques de texto permite recortar, reordenar o reflowar páginas para lectura en dispositivos móviles.
-- Digitalización de archivos de manga: generar capas estructuradas (texto, viñetas) sobre escaneos para indexación y búsqueda posterior.
-- Control de calidad en pipelines de traducción: verificar que cada página tiene sus regiones detectadas y marcar páginas problemáticas antes de enviarlas a revisión humana.
-- Preprocesado para OCR especializado: aislar `sfx_text` del resto para aplicar un modelo de OCR distinto o un tratamiento tipográfico específico.
-- Análisis de maquetación para investigación: estudiar distribución de bocadillos y viñetas por página, densidad de diálogo o estilo editorial en corpus de cómic.
-- Herramientas de autoría y edición: asistentes que sugieren recortes o detectan viñetas vacías en borradores de webtoon.
+- Traducción automática de cómics: segmentar burbujas de diálogo, bloques de narración y texto SFX para aislar las regiones de texto antes de aplicar OCR y traducción, tal como hace el proyecto MangaTranslator del autor.
+- Limpieza y redibujado de páginas: usar las máscaras de `speech_bubble` y `sfx_text` para localizar texto y aplicar inpainting sobre esas regiones.
+- Extracción de paneles (frame detection): obtener las viñetas segmentadas para reordenar la lectura, generar vistas por panel o alimentar visores de lectura guiada.
+- Análisis de maquetación editorial: medir densidad de burbujas, proporción de narración frente a diálogo o distribución de paneles en corpus de cómic para estudios o catalogación.
+- Preprocesado para modelos de visión-lenguaje: generar regiones candidatas (paneles y burbujas) que se pasan a un VLM para descripción o traducción contextual.
+- Detección de SFX en webtoons: el dataset WARD-Webtoon-SFX-dataset está orientado a efectos de sonido, útil para pipelines que separan texto narrativo de onomatopeyas.
+- Automatización de digitalización y archivo: segmentar páginas escaneadas de cómic para indexar paneles y texto en bases de datos documentales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de mAP, IoU ni comparaciones cuantitativas con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con 38,3 M de parámetros, los pesos en float16 ocupan unos 77 MB; el consumo real en inferencia lo domina la resolución de entrada (1056×1056) y las activaciones, no el tamaño del modelo. En la práctica cabe holgadamente en GPUs de consumo.
-- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para inferencia a 1056×1056; A100, H100, L4, RTX 4090, RTX 3090 o RTX 4060 Ti son suficientes. La A100 80 GB solo se usó para el entrenamiento.
-- Cabe en GPU de consumo: sí, en tarjetas con 6 GB o más, incluidas RTX 3060, RTX 4060 y superiores.
-- Opciones de despliegue: PyTorch con el paquete `rfdetr` (clase `RFDETRSeg2XLarge`), ONNX Runtime mediante `RFDETRInference(onnx_path)`, y exportación a TensorRT u otros runtimes ONNX si se necesita latencia baja.
-- Latencia y throughput: no disponibles en la información proporcionada. El autor recomienda `float16` en GPU y `compile=False` en el ejemplo de inferencia.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 0,9 GB en disco y el modelo se ejecuta en float16 en GPU, por lo que el pico de memoria depende de la resolución de entrada (1056×1056 recomendada).
+- GPU recomendadas: no se especifican; el entrenamiento se realizó en una NVIDIA A100 80 GB, pero la inferencia en float16 es viable en GPUs consumer de gama media-alta (no hay cifras oficiales).
+- Cabe en GPU consumer: previsiblemente sí en GPUs con suficiente VRAM para una entrada de 1056×1056 en float16, aunque no se publican requisitos mínimos.
+- Opciones de despliegue: librería `rfdetr` (PyTorch, safetensors) y ONNX mediante `RFDETRInference`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de visión de este tipo).
+- Latencia y throughput: no disponibles. Se advierte de que bfloat16 puro cuantiza las coordenadas de caja en pasos de 4–8+ px, por lo que se recomienda float16.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tarea | Contexto/Resolucion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| RF-DETR-Seg 2XLarge Comic Layout | 38,3 M | Segmentación de instancias de maquetación de cómic (4 clases) | 1056×1056 en inferencia | Solo académico/no comercial | Hugging Face (safetensors + ONNX) |
-| RF-DETR-Seg 2XLarge (Roboflow) | no disponible | Segmentación de instancias genérica | Resolución configurable | Apache-2.0 | GitHub de Roboflow |
-| YOLOv8/YOLO11-seg (Ultralytics) | 3-60 M según variante | Segmentación de instancias genérica | 640-1280 px | AGPL-3.0 / comercial | Ultralytics, Hugging Face |
-| Detectores de bocadillos tipo manga-bubble-detector | no disponible | Detección de bocadillos (sin máscaras) | variable | variable | Hugging Face, GitHub |
+No se dispone de datos de benchmarks ni de comparativas publicadas con otros modelos de segmentación de layout de cómic en la información proporcionada. Como referencia estructural, el modelo se basa en RF-DETR-Seg 2XLarge de Roboflow (Apache-2.0), pero no se ofrecen métricas comparativas.
 
-El modelo se diferencia de los detectores genéricos en que está especializado en cuatro clases de maquetación de cómic y produce máscaras, no solo cajas. Frente a RF-DETR-Seg 2XLarge base, la ventaja es la especialización; la desventaja, la licencia más restrictiva. No hay datos de rendimiento comparativo publicados.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| rfdetr-seg-2xlarge-comic-layout | no disponible | no aplica (imagen 1056×1056) | no disponible | other (académico/no comercial) | Hugging Face |
+| RF-DETR-Seg 2XLarge (base Roboflow) | no disponible | no aplica | no disponible | Apache-2.0 | GitHub Roboflow |
+| Alternativas de segmentación de cómic | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Licencia `other`: solo uso académico y no comercial. Cualquier despliegue comercial requiere permiso del autor, aunque la base RF-DETR-Seg-2XLarge sea Apache-2.0.
-- Riesgo de falsos positivos y negativos en páginas atípicas: maquetaciones no convencionales, cómics experimentales o estilos muy distintos al corpus de entrenamiento pueden degradar la detección.
-- El modelo está entrenado mayoritariamente sobre manga, webtoon/manhwa, manhua y cómic occidental; el rendimiento en otros formatos (tiras de prensa, novela gráfica europea atípica) no está documentado.
-- `bfloat16` puro produce cuantización de coordenadas de cajas en pasos de 4-8 píxeles; usar `float16` en GPU.
-- El rendimiento óptimo se declara a 1056×1056, pero el entrenamiento fue a 768×768; páginas con resoluciones muy distintas pueden requerir reescalado.
-- No es un modelo de lenguaje: no genera texto, no traduce y no razona sobre el contenido; solo localiza y segmenta regiones.
-- Solo cuatro clases; no distingue personajes, fondos ni otros elementos gráficos.
-- El repositorio tiene muy pocas descargas y me gusta (2 y 1 en el momento de la consulta), lo que sugiere poca validación comunitaria independiente.
-- Los conjuntos de datos citados incluyen material con posibles restricciones de derechos de autor; conviene revisar sus licencias antes de reutilizar el modelo en producción.
+- Licencia restrictiva: uso académico y no comercial únicamente, aunque el modelo base sea Apache-2.0. No es apta para producción comercial sin permiso del autor.
+- Riesgo de alucinación y falsos positivos en páginas con maquetación atípica, fondos complejos o texto integrado en dibujo; el umbral de detección (`threshold`) debe ajustarse por caso.
+- Entrenado a 864×864 y recomendado a 1056×1056; resoluciones muy distintas pueden degradar la precisión de las máscaras y las cajas.
+- No usar bfloat16 puro en inferencia: las coordenadas de caja se cuantizan en pasos de 4–8+ px; usar float16.
+- Solo cubre cuatro clases de layout; no detecta personajes, objetos ni texto fuera de esas categorías.
+- No hay información sobre sesgos por tipo de cómic (predominio de manga/webtoon en los datasets) ni sobre rendimiento en idiomas o estilos poco representados.
+- Los parámetros totales y los requisitos exactos de VRAM no están publicados; el tamaño de pesos no debe inferirse del recuento de parámetros sin verificar.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/meangrinch/rfdetr-seg-2xlarge-comic-layout
-- Repositorio MangaTranslator: https://github.com/meangrinch/MangaTranslator
-- RF-DETR de Roboflow (modelo base): https://github.com/roboflow/rf-detr
-- Dataset Manga109 segmentation: https://huggingface.co/datasets/mayocream/manga109-segmentation
-- Dataset WARD Webtoon SFX: https://huggingface.co/datasets/KyungsuLee/WARD-Webtoon-SFX-dataset
-- Dataset Comix v0.1 pages tiny: https://huggingface.co/datasets/emanuelevivoli/comix-v0_1-pages-tiny
+- Proyecto MangaTranslator: https://github.com/meangrinch/MangaTranslator
+- RF-DETR (Roboflow): https://github.com/roboflow/rf-detr
+- Dataset manga109-segmentation: https://huggingface.co/datasets/mayocream/manga109-segmentation
+- Dataset WARD-Webtoon-SFX-dataset: https://huggingface.co/datasets/KyungsuLee/WARD-Webtoon-SFX-dataset
+- Dataset comix-v0_1-pages-tiny: https://huggingface.co/datasets/emanuelevivoli/comix-v0_1-pages-tiny

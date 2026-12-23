@@ -2,99 +2,114 @@
 
 ## Resumen
 
-ShamVerse Native Reasoning es un checkpoint de investigacion de 2.812.800 parametros entrenado desde inicializacion aleatoria (from-scratch) por Vamshi Krishna Adam, investigador independiente, sobre un subconjunto filtrado de GSM8K. Se publica en Hugging Face bajo el identificador `vamskrish/shamverse-native-reasoning` y esta orientado a experimentacion academica sobre razonamiento aritmetico nativo, no a uso en produccion.
+ShamVerse Axiom — Native Reasoning es un repositorio de investigación de Vamshi Krishna Adam (usuario vamskrish) que agrupa una familia de experimentos de decodificadores causales entrenados desde cero ("from-scratch") sobre texto técnico y tareas de razonamiento aritmético. El repositorio no contiene un modelo de producción, sino artefactos y resultados de varios pilotos independientes: Axiom-P (decodificadores de 3,93 M y 11,97 M de parámetros entrenados sobre 9.581.384 exposiciones objetivo en 2.500 actualizaciones de GPU), Axiom v2 (8.773.760 parámetros) y el piloto Axiom original (5.822.976 parámetros con tokenizador BPE entrenado solo en train).
 
-El propio autor lo describe explicitamente como un checkpoint de investigacion que "no es un endpoint ni un modelo aritmetico capaz". Los resultados medidos son muy limitados: el checkpoint final ordeno la referencia por encima de una alteracion de un digito en 64/64 pares emparejados, pero obtuvo 0/64 respuestas exactas independientes, y el ajuste supervisado alcanzo un maximo de 1/64. El modelo no declara capacidades generales de razonamiento, acceso a herramientas ni garantias de seguridad.
+El objetivo declarado es estudiar si un decodificador nativo pequeño puede aprender la forma del razonamiento aritmético y la generación de propuestas de llamadas a herramientas, sin inicialización desde modelos preentrenados. Los resultados publicados son deliberadamente modestos: el mejor experimento (Axiom-P) alcanza una perplejidad de test de 70,35 en el modelo ancho y 91,81 en el compacto, y el autor indica explícitamente "2/3 gates; not a model release", es decir, no supera el umbral preregistrado del 10 % de mejora en NLL (obtiene 5,89 %).
 
-Su relevancia es metodologica: documenta de forma reproducible (informe tecnico, preprint en LaTeX, notebook de Kaggle, verificacion de checkpoint y scripts de restauracion del codigo fuente) un experimento de entrenamiento desde cero con evaluacion honesta de resultados negativos, lo que resulta util como referencia para investigadores que trabajan en modelos pequenos de razonamiento.
+Es relevante ahora como ejemplo metodológico de entrenamiento reproducible de bajo coste (una única Tesla T4, 75,62 segundos de tiempo de ejecución de modelo en el piloto) y por su énfasis en evaluación independiente, verificación de hashes de checkpoints y transparencia sobre limitaciones. No es un modelo utilizable en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (detalles de capas y dimensiones en `config.json` y en el informe tecnico; no disponibles en la informacion proporcionada) |
-| Parametros totales | 2.812.800 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el entrenamiento se realizo sobre un subconjunto filtrado de GSM8K, en ingles) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (`model.safetensors`), con libreria PyTorch |
+| Arquitectura | Transformer causal (decoder-only) nativo, entrenado from-scratch |
+| Parametros totales | 2.812.800 (metadatos del Hub); variantes de 2,49 M, 3,93 M, 5,82 M, 8,77 M y 11,97 M en los experimentos documentados |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | safetensors, PyTorch (librería pytorch) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de 2,8 millones de parametros entrenado desde inicializacion aleatoria sobre un subconjunto filtrado de GSM8K. El repositorio incluye el codigo fuente completo bajo `shamverse_llm/proprietary/reasoning/` (definicion del modelo, protocolo, entrenamiento y configuraciones `model.research.json` y `model.124m.json`) y un script `train_reasoning.py`. El informe tecnico describe hipotesis, dimensiones del modelo, procedencia de los datos, etapas de entrenamiento, evaluacion y limitaciones.
+Todos los experimentos son decodificadores causales de tipo transformer, inicializados aleatoriamente y entrenados desde cero sin utilizar pesos de modelos preentrenados (el autor indica que ni el checkpoint original de 124 M ni los pesos de la familia Relay inicializan estos modelos). El piloto Axiom incorpora un tokenizador BPE entrenado únicamente con datos de entrenamiento y un corpus compuesto por WikiText-2 (bajo CC BY-SA 3.0/GFDL), GSM8K (MIT), tareas originales de propuesta de herramientas y pruebas aritméticas con combinaciones disjuntas.
 
-El entrenamiento se organiza en etapas, incluyendo una fase de ajuste supervisado cuyo mejor resultado fue 1/64 respuestas exactas. La evaluacion se basa en un test especifico de pares emparejados: comparar la respuesta de referencia frente a una alteracion de un digito, donde el modelo alcanzo 64/64 de acierto en la ordenacion, pero 0/64 en respuestas exactas independientes. No se dispone de informacion sobre numero de tokens de entrenamiento, composicion detallada del dataset ni uso de RLHF o DPO.
+El experimento Axiom-P entrenó dos decodificadores (3,93 M y 11,97 M de parámetros) sobre las mismas 9.581.384 exposiciones objetivo durante 2.500 actualizaciones de GPU, con evaluación final independiente sobre 114 documentos técnicos no vistos, 99 grupos de origen y 371.702 objetivos. La evaluación comparó el modelo ancho frente al compacto y frente a una línea base de trigramas (perplejidad 217,24), obteniendo 70,35 y 91,81 respectivamente. El piloto Axiom original realizó 1.400 actualizaciones de preentrenamiento y 1.200 de SFT sobre una Tesla T4, sin actualizaciones descartadas.
 
 ## Capacidades
 
-- Generacion de texto: capacidad basica de un transformer pequeno entrenado sobre un subconjunto de GSM8K; no se documentan capacidades generales.
-- Razonamiento aritmetico: el autor indica explicitamente que no es un modelo aritmetico capaz; los resultados de evaluacion son 0/64 en respuestas exactas independientes.
-- Discriminacion entre respuestas correctas y alteradas: 64/64 en pares emparejados referencia vs. alteracion de un digito.
-- Codigo: no disponible.
-- Matematicas: limitado al subconjunto filtrado de GSM8K; sin resultados positivos medidos.
-- Tool calling / function calling: no soportado; el autor indica que no hay acceso a herramientas en vivo.
-- Agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (vision, audio, thinking mode): no disponible.
+- Generación de texto técnico en dominio estrecho (documentos técnicos del corpus de estudio).
+- Generación de propuestas de llamadas a herramientas con validez de esquema: en el piloto Axiom, 128/128 tras SFT frente a 0/128 antes de SFT, aunque la línea base constante ya obtiene 26/128 en argumentos exactos.
+- Razonamiento aritmético procedimental muy limitado: 7/128 exactos tras SFT.
+- Resolución de problemas GSM8K muy limitada: 4/128 exactos en el subconjunto de test tras SFT.
+- Ranking entre candidatos suministrados: 64/64 en la evaluación v1, que el autor aclara que mide ranking, no resolución.
+- No soporta tool calling en producción, ni agentes multi-paso, ni capacidades multilingües verificadas, ni modo de razonamiento extendido, ni visión o audio.
 
 ## Casos de uso
 
-- Reproduccion de experimentos de entrenamiento from-scratch: el repositorio incluye notebook de Kaggle, script de entrenamiento, configuraciones y verificacion de checkpoint, lo que permite replicar el pipeline completo en un entorno de investigacion.
-- Estudio de evaluacion honesta de modelos pequenos: el par de metricas (64/64 en ordenacion de pares frente a 0/64 en respuestas exactas) sirve como caso de estudio sobre por que las metricas de ranking no implican capacidad generativa.
-- Docencia sobre limitaciones de modelos de lenguaje: el modelo y su informe tecnico documentan de forma transparente un resultado negativo, util como material didactico sobre expectativas y evaluacion.
-- Base para experimentos de escalado: al ser un checkpoint de 2,8 millones de parametros con codigo abierto, puede servir como punto de partida para probar tecnicas de entrenamiento o arquitecturas alternativas en modelos pequenos.
-- Verificacion de pipelines de publicacion en Hugging Face: el repositorio incluye `verification.json`, `benchmarks.json`, `source-map.json` y scripts de restauracion, utiles como plantilla de trazabilidad para publicaciones de investigacion.
-- Referencia para preprints y reproducibilidad: el proyecto incluye manuscrito en LaTeX con estilo NeurIPS 2026, proyecto Overleaf y figuras vectoriales, util como ejemplo de empaquetado reproducible de un experimento.
-- No es adecuado para atencion al cliente, generacion de codigo en produccion, agentes ni ninguna aplicacion que requiera respuestas fiables.
+- Estudio académico de entrenamiento from-scratch: el repositorio sirve para reproducir protocolos de preentrenamiento y SFT de bajo coste en una sola GPU consumer, con notebooks de Kaggle y scripts de verificación de artefactos.
+- Evaluación metodológica de perplejidad y NLL: los agregados JSON de entrenamiento y test permiten auditar cómo varía la perplejidad antes y después de SFT (por ejemplo, de 115,26 a 8.311,56 en WikiText validation en el piloto Axiom).
+- Investigación sobre validez de esquemas en propuestas de herramientas: el modelo genera llamadas con validez de esquema 128/128 en el dominio entrenado, útil como banco de pruebas para harnesses que validen y autoricen llamadas.
+- Análisis de regresión por SFT especializado: documenta cómo el ajuste supervisado estrecho degrada la perplejidad general, un fenómeno relevante para quien diseñe mezclas de datos.
+- Verificación de reproducibilidad y trazabilidad: los scripts verify_artifacts.py y los hashes de checkpoint permiten comprobar integridad de artefactos en flujos de investigación.
+- Docencia sobre límites de modelos pequeños: los resultados de 0/128 a 7/128 en aritmética procedimental ilustran cuantitativamente qué no aprende un decodificador de menos de 12 M de parámetros.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado |
-|---|---|
-| Pares emparejados (referencia vs. alteracion de un digito) | 64/64 |
-| Respuestas exactas independientes (checkpoint final) | 0/64 |
-| Respuestas exactas independientes (mejor ajuste supervisado) | 1/64 |
+Resultados del piloto Axiom (5.822.976 parámetros), evaluación heldout:
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K completo, etc.) en la informacion disponible.
+| Benchmark | Antes de SFT | Después de SFT | Línea base constante |
+|---|---:|---:|---:|
+| Validez de esquema de herramienta | 0/128 | 128/128 | válido por construcción |
+| Herramienta y argumentos exactos | 0/128 | 128/128 | 26/128 |
+| Aritmética procedimental exacta | 0/128 | 7/128 | 0/128 |
+| GSM8K test subset exacto | 0/128 | 4/128 | 0/128 |
+
+Resultados de Axiom-P (evaluación final independiente, 371.702 objetivos):
+
+| Métrica | Valor |
+|---|---:|
+| Perplejidad de test, modelo ancho (11,97 M) | 70,35 |
+| Perplejidad de test, modelo compacto (3,93 M) | 91,81 |
+| Perplejidad de test, trigrama | 217,24 |
+| Mejora de NLL del ancho frente al compacto | 5,89 % (umbral preregistrado: 10 %) |
+
+Resultados históricos de la familia (v1 y v3):
+
+| Evaluación | Resultado verificado |
+|---|---:|
+| v1 ranking final con referencia emparejada | 64/64 |
+| v1 generación exacta independiente | 0/64 |
+| v1 etapa supervisada, exacta independiente | 1/64 |
+| v3 test nuevo, exacta independiente | 1/64 |
+| v3 línea base constante en modo entrenamiento | 2/64 |
+| v3 auditoría original de 64, exacta independiente | 2/64 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en precision completa (2,8 millones de parametros en float32 ocupan aproximadamente 11 MB de pesos); el cuello de botella es el overhead del runtime de PyTorch, no el modelo.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.) es sobradamente suficiente; tambien funciona en CPU.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU con soporte CUDA, e incluso en CPU.
-- Opciones de despliegue: el repositorio esta pensado para ejecucion via PyTorch y notebooks de Kaggle/Colab; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; por el tamaño (menos de 12 M de parámetros), el modelo cabe holgadamente en cualquier GPU consumer, aunque no se publican mediciones de VRAM.
+- GPU utilizadas en entrenamiento: una Tesla T4 (piloto Axiom), con 75,62 segundos de tiempo de ejecución de modelo y cero actualizaciones descartadas.
+- Cabe en GPU consumer: sí, por tamaño; los checkpoints documentados ocupan del orden de decenas de MB (el checkpoint del piloto Axiom tiene 23.296.464 bytes).
+- Opciones de despliegue: no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI; el repositorio usa PyTorch y notebooks de Kaggle.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han proporcionado modelos comparables en la informacion. Como referencia de categoria, se trata de un checkpoint de investigacion de 2,8 millones de parametros, muy por debajo de los modelos de lenguaje habituales (desde cientos de millones hasta miles de millones de parametros), y el autor no lo presenta como alternativa a ningun modelo existente.
+| Modelo | Parámetros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ShamVerse Axiom — Native Reasoning | 2,81 M (metadatos); variantes hasta 11,97 M | No disponible | Perplejidad de test 70,35–91,81; GSM8K 4/128 | No disponible | Pesos del piloto Axiom en Kaggle privado; Axiom-P privado |
+| Axiom v2 (mismo repositorio) | 8,77 M | No disponible | WikiText val PPL 51,88; GSM8K 4/128 | No disponible | Sin pesos publicados |
+| Axiom piloto (mismo repositorio) | 5,82 M | No disponible | GSM8K 4/128; herramienta exacta 128/128 | No disponible | Checkpoint verificado por hash, en Kaggle privado |
+
+No se dispone de comparativas con modelos externos en la información proporcionada; el autor restringe explícitamente cualquier afirmación de calidad general.
 
 ## Limitaciones y advertencias
 
-- El autor declara explicitamente que el modelo no es un endpoint ni un modelo aritmetico capaz.
-- Resultado medido de 0/64 respuestas exactas independientes y maximo de 1/64 tras ajuste supervisado; no debe usarse para tareas de razonamiento real.
-- La evaluacion se limita a un subconjunto corto de GSM8K; no hay evidencia de generalizacion.
-- No se declara licencia, lo que impide determinar condiciones de uso comercial; debe contactarse con el autor antes de cualquier uso.
-- No se declaran idiomas soportados; el entrenamiento se realizo sobre GSM8K, en ingles.
-- No se dispone de informacion sobre sesgos, riesgo de alucinacion medido, longitud de contexto ni cuantizaciones.
-- El autor indica que no se hace ninguna afirmacion de seguridad ni de acceso a herramientas en vivo.
-- Al ser un checkpoint de investigacion con 0 descargas y 0 likes en el momento de la consulta, no existe validacion externa de la comunidad.
-- El repositorio tiene un tamano de 0.0 GB segun los metadatos del Hub, lo que sugiere que los pesos y artefactos pueden estar almacenados de forma dispersa o que el tamano reportado no refleja el contenido real; conviene verificar antes de descargar.
+- El autor declara explícitamente que Axiom-P no es un lanzamiento de modelo ("not a model release") y que no hay afirmaciones de tool calling, post-entrenamiento, seguridad ni inferencia en producción.
+- El piloto Axiom se describe como "not a general reasoning LLM" y "not safe as an open-world agent".
+- Riesgo de alucinación alto: la perplejidad de test tras SFT especializado se degrada hasta 9.753,34 en el piloto Axiom, lo que indica un modelo muy estrecho y frágil fuera de su dominio.
+- Las llamadas a herramientas generadas deben tratarse como propuestas no confiables; el harness externo debe imponer validación de esquema, autorización, aprobación del usuario y seguridad de herramientas.
+- Los resultados de ranking (64/64) no equivalen a resolución de problemas, y la validez de formato (64/64) no equivale a corrección de la respuesta.
+- Licencia no disponible: no puede asumirse uso comercial permitido.
+- Los pesos de Axiom-P y el corpus fuente son privados; los pesos del piloto Axiom permanecen en Kaggle privado a la espera de revisión de redistribución y seguridad.
+- El corpus incluye WikiText-2 bajo CC BY-SA 3.0/GFDL, con obligaciones de atribución y share-alike que pueden afectar a redistribuciones derivadas.
+- No hay datos de sesgos, idiomas soportados ni longitud de contexto; no debe asumirse multilingüismo ni ventanas largas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/vamskrish/shamverse-native-reasoning
-- Notebook de entrenamiento en Kaggle: https://www.kaggle.com/code/vams2krish/shamverse-native-reasoning-training
-- Repositorio del modelo: https://huggingface.co/vamskrish/shamverse-native-reasoning/tree/main
-- Informe tecnico: https://huggingface.co/vamskrish/shamverse-native-reasoning/blob/main/TECHNICAL-REPORT.md
-- Manuscrito (PDF): https://huggingface.co/vamskrish/shamverse-native-reasoning/blob/main/MANUSCRIPT.pdf
-- Proyecto Overleaf (ZIP): https://huggingface.co/vamskrish/shamverse-native-reasoning/blob/main/OVERLEAF.zip
-- Notebook de referencia: https://huggingface.co/vamskrish/shamverse-native-reasoning/blob/main/run-reference.ipynb
-- Suplemento de codigo (ZIP): https://huggingface.co/vamskrish/shamverse-native-reasoning/blob/main/CODE.zip
-- Salida de ejecucion de referencia: https://huggingface.co/vamskrish/shamverse-native-reasoning/blob/main/reference-run.json
-- Registro de benchmarks: https://huggingface.co/vamskrish/shamverse-native-reasoning/blob/main/benchmarks.json
-- Verificacion de checkpoint: https://huggingface.co/vamskrish/shamverse-native-reasoning/blob/main/verification.json
-- Configuracion: https://huggingface.co/vamskrish/shamverse-native-reasoning/blob/main/config.json
-- Pesos: https://huggingface.co/vamskrish/shamverse-native-reasoning/blob/main/model.safetensors
+- Repositorio en Hugging Face: https://huggingface.co/vamskrish/shamverse-native-reasoning
+- Entrenamiento Axiom-P en Kaggle: https://www.kaggle.com/code/vams2krish/shamverse-axiom-p-native-technical-pretraining?scriptVersionId=386311162
+- Evaluación independiente Axiom-P en Kaggle: https://www.kaggle.com/code/vams2krish/shamverse-axiom-p-independent-heldout-evaluation?scriptVersionId=386330231
+- Piloto Axiom en Kaggle: https://www.kaggle.com/code/vams2krish/shamverse-axiom-native/output?scriptVersionId=385873986
+- Documentos referenciados en la model card (rutas relativas al repositorio): AXIOM-P-RESULTS.md, AXIOM-P-TECHNICAL-REPORT.pdf, AXIOM-P-TECHNICAL-REPORT.tex, AXIOM-P-ARCHITECTURE.svg, AXIOM-P-RESULTS.svg, AXIOM-P-PRETRAINING-AGGREGATE.json, AXIOM-P-FINAL-EVAL.json, AXIOM-V2-EXPANDED-RESULTS.md, AXIOM-V2-EXPANDED-PROTOCOL.md, AXIOM-PILOT-RESULTS.md, AXIOM-PILOT-BENCHMARKS.json, EXPERIMENT-PROTOCOL.md, MANUSCRIPT.pdf, OVERLEAF.zip, axiom.py, axiom_v2_expanded.py, verify_artifacts.py, ShamVerse_Axiom_Native.ipynb, ShamVerse_Axiom_V2_Expanded_Mixed_Replay.ipynb

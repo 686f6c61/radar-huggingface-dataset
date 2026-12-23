@@ -49,31 +49,5 @@
   "renamed_to": "beileng/jev-novel-3-27b-fp8",
   "renamed_at": "2026-12-03T14:11:00.347Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "aikexue170 (北棱) - Hugging Face",
-      "url": "https://huggingface.co/aikexue170",
-      "snippet": "aikexue170/jev-novel-2-27b-bf16 Text Classification • 26B•Updated about 13 hours ago• 1 models3"
-    },
-    {
-      "title": "aikexue170 (北棱) - Hugging Face",
-      "url": "https://huggingface.co/aikexue170/models",
-      "snippet": "aikexue170&#x27;s models3 Sort: Recently updated aikexue170/jev-novel-2-27b-bf16 Text Classification • 26B•Updated about 13 hours ago• 1"
-    },
-    {
-      "title": "Jev (AI model) - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Jev_(AI_model)",
-      "snippet": "Jev is a proprietary artificial intelligence model developed by TypeSafe AI, a San Francisco-based company founded in 2024. It was released in limited early access on 15 September 2026, alongside the announcement of a US$40 million seed round led by DCVC. [1][2]"
-    },
-    {
-      "title": "GitHub - jaredpalmer/kev: Jev-like family of decision models built on ...",
-      "url": "https://github.com/jaredpalmer/kev",
-      "snippet": "Jev-like family of decision models built on top of Qwen3.5/3.8 you can train and run on your own - jaredpalmer/kev"
-    },
-    {
-      "title": "JEV-27B Benchmarks & Sources (October 2026) | BenchLM.ai",
-      "url": "https://benchlm.ai/models/decision-index-0-3-jev-27b",
-      "snippet": "How does JEV-27B perform overall in AI benchmarks? + JEV-27B has 6 source-displayable benchmark rows, but it does not qualify for a public overall rank. The available rows remain visible by category without being converted into a site-wide score. Missing evidence stays blank instead of being estimated from an earlier model. Is JEV-27B open source? + JEV-27B is an open-weight model from ..."
-    }
-  ]
+  "sources": []
 }

@@ -51,9 +51,14 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "Netflix - Watch TV Shows Online, Watch Movies Online",
-      "url": "https://www.netflix.com/",
-      "snippet": "Watch Netflix movies & TV shows online or stream right to your smart TV, game console, PC, Mac, mobile, tablet and more."
+      "title": "Gartic Phone - The Telephone Game",
+      "url": "https://garticphone.com/",
+      "snippet": "The online Telephone Game! Play the popular game for free now"
+    },
+    {
+      "title": "Gartic Phone - Teléfono Descompuesto",
+      "url": "https://garticphone.com/es",
+      "snippet": "¡El juego Teléfono Descompuesto online! Juega gratis este popular juego que mezcla palabras y dibujos"
     }
   ]
 }

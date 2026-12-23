@@ -2,75 +2,86 @@
 
 ## Resumen
 
-`abiturient-llm-adapter` es un repositorio publicado en Hugging Face por el usuario zaxler116 bajo licencia Apache 2.0. Por su identificador y por la ausencia de especificaciones en la model card, se trata presumiblemente de un adaptador (del tipo LoRA o similar) destinado a ajustar un modelo base, aunque el autor no documenta cual es ese modelo base ni la tecnica concreta empleada.
+`zaxler116/abiturient-llm-adapter` es un adaptador LoRA publicado en Hugging Face por el usuario zaxler116, entrenado sobre el modelo base Qwen/Qwen3-8B. No se trata de un modelo completo, sino de un conjunto de pesos incrementales (adaptadores PEFT) que deben cargarse junto al modelo base para funcionar. El repositorio ocupa 0,2 GB, lo que es coherente con un adaptador LoRA de rango bajo sobre un transformer de 8.000 millones de parametros.
 
-La model card publicada se limita a la declaracion de licencia (`apache-2.0`) y no incluye informacion sobre arquitectura, datos de entrenamiento, idiomas, tamano o capacidades. El repositorio registra cero descargas y cero likes en el momento de la consulta, y no tiene pipeline asignado, lo que indica que no esta configurado para inferencia directa en la plataforma.
+El nombre sugiere un ajuste orientado a tareas academicas o de examenes (abiturient hace referencia al bachillerato en sistemas educativos centroeuropeos), aunque la model card no documenta el proposito, los datos de entrenamiento ni los resultados. El autor ha dejado la plantilla estandar de Hugging Face sin rellenar, con marcadores "[More Information Needed]" en todas las secciones.
 
-Su relevancia actual es muy limitada: al carecer de documentacion tecnica y de un modelo base identificado, no es posible evaluarlo ni integrarlo en un flujo de produccion sin informacion adicional del autor. Esta ficha recoge unicamente los datos verificables disponibles y marca explicitamente como "no disponible" todo aquello que la model card no especifica.
+Su relevancia es limitada pero real: demuestra el flujo habitual de publicacion de adaptadores LoRA sobre Qwen3-8B con licencia Apache 2.0, y puede servir como punto de partida para quien quiera inspeccionar la estructura de un adaptador PEFT o reutilizar el modelo base. No obstante, la ausencia total de documentacion tecnica impide evaluar su calidad o idoneidad para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente adaptador sobre un modelo base no identificado) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | LoRA (PEFT) sobre transformer Qwen/Qwen3-8B |
+| Parametros totales | No disponible (adaptador de 0,2 GB; el modelo base tiene 8B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada del modelo base Qwen3-8B, no documentada en la ficha) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Libreria | peft (framework PEFT 0.22.0) |
+| Modelo base | Qwen/Qwen3-8B |
+| Tamano del repositorio | 0,2 GB |
+| Pipeline | text-generation |
+| Tags | peft, lora, transformers, conversational, arxiv:1910.09700 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo. El nombre del repositorio sugiere que se trata de un adaptador (adapter) que se aplicaria sobre un modelo base, pero la model card no identifica ni el modelo base, ni el tipo de adaptador (LoRA, QLoRA, adaptador de atencion, etc.), ni la dimension o rango de las matrices adaptadoras.
+El artefacto es un adaptador LoRA (Low-Rank Adaptation) que modifica los pesos del modelo base Qwen/Qwen3-8B mediante matrices de bajo rango. La libreria declarada es PEFT en version 0.22.0 y el formato de pesos es safetensors. El tag `arxiv:1910.09700` corresponde al articulo original de LoRA (Hu et al., 2021), lo que confirma la tecnica empleada.
 
-Tampoco hay datos sobre el proceso de entrenamiento: numero de tokens, composicion del dataset, tecnicas de alineacion (RLHF, DPO, SFT) o hiperparametros. Toda esta informacion debe considerarse no disponible.
+No hay informacion sobre el dataset de entrenamiento, el numero de tokens, el rango del adaptador, la tasa de aprendizaje, el regimen de precision (fp16, bf16, fp8) ni si se aplicaron tecnicas de alineacion como RLHF o DPO. Tampoco se documenta si el ajuste fue supervisado (SFT) o mediante preferencias. La model card mantiene los marcadores "[More Information Needed]" en todas las secciones de detalles, entrenamiento y evaluacion.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la model card.
-- No hay informacion sobre generacion de texto, razonamiento, codigo o matematicas.
-- No hay informacion sobre soporte de tool calling o function calling.
-- No hay informacion sobre capacidades de agente o razonamiento multi-paso.
-- No hay informacion sobre capacidades multilingues.
-- No hay informacion sobre modos especiales (thinking mode, vision, audio).
+- Generacion de texto conversacional, heredada del modelo base Qwen3-8B.
+- Razonamiento y matematicas: capacidades propias de Qwen3-8B, no verificadas en el adaptador.
+- Generacion de codigo: no documentada especificamente para el adaptador.
+- Soporte de tool calling / function calling: no documentado.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingues: no disponibles (el campo de idiomas esta vacio).
+- Modo thinking: no disponible en la documentacion.
+- Vision o audio: no disponible.
 
 ## Casos de uso
 
-- Evaluacion experimental de adaptadores: el repositorio podria servir como ejemplo de publicacion de un adaptador en Hugging Face, aunque sin documentacion del modelo base no es posible reproducir su uso.
-- Investigacion sobre tecnicas de ajuste fino: si el autor publicase detalles del entrenamiento, podria emplearse como referencia en experimentos de personalizacion de modelos, pero actualmente faltan los datos necesarios.
-- Integracion en pipelines de inferencia: no es viable sin conocer el modelo base sobre el que se aplica el adaptador.
-- Despliegue en produccion: no recomendable, al no existir especificaciones de contexto, idiomas ni rendimiento.
-- Fine-tuning adicional: no es posible plantearlo sin identificar la arquitectura y el formato de pesos.
-- Comparativas de modelos: no es posible incluirlo en comparativas tecnicas por falta de benchmarks y especificaciones.
+- Evaluacion de adaptadores LoRA en pipelines de investigacion: el adaptador puede cargarse con PEFT sobre Qwen3-8B para estudiar como un ajuste de bajo rango modifica el comportamiento del modelo base en tareas conversacionales.
+- Prototipado de tutores academicos: por el nombre del repositorio (abiturient), podria emplearse como base para experimentos de asistencia educativa, aunque sin datos de evaluacion no hay garantia de calidad.
+- Fine-tuning incremental: sirve como ejemplo reproducible de como estructurar un adaptador PEFT con licencia Apache 2.0 para redistribucion.
+- Integracion en entornos con transformers: al declarar `library_name: peft` y `pipeline_tag: text-generation`, puede cargarse directamente con la API de transformers y PEFT.
+- Comparacion de tecnicas de adaptacion: util como referencia para comparar LoRA frente a otros metodos (QLoRA, DoRA) sobre el mismo modelo base.
+- Docencia y formacion: como caso practico de publicacion de un adaptador en Hugging Face con la plantilla estandar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye seccion de evaluacion completada ni metricas (MMLU, HumanEval, GSM8K u otras).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (depende del modelo base, que no se identifica).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible para el adaptador; depende del modelo base Qwen3-8B. Como referencia general, Qwen3-8B en bf16 requiere aproximadamente 16 GB de VRAM, y en cuantizacion de 4 bits alrededor de 5-6 GB, pero estos datos no estan confirmados en la ficha.
+- GPU recomendadas: no disponible. Para el modelo base Qwen3-8B se suelen emplear A100, H100 o RTX 4090, pero no hay datos especificos del adaptador.
+- Cabe en consumer GPU: no disponible.
+- Opciones de despliegue: transformers + PEFT (declarado); vLLM, llama.cpp, Ollama o TGI no estan documentados para este adaptador.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se identifican modelos comparables porque se desconoce el modelo base y la naturaleza exacta del adaptador.
+No disponible. No hay informacion sobre adaptadores comparables ni sobre el rendimiento de este adaptador frente a otros ajustes de Qwen3-8B.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos ni riesgos de alucinacion.
-- No hay informacion sobre limitaciones de contexto o de idioma.
-- La licencia Apache 2.0 permite uso comercial, pero al desconocerse el modelo base no se puede garantizar que la licencia del modelo subyacente sea compatible.
-- El repositorio tiene cero descargas y cero likes, y no tiene pipeline asignado, lo que sugiere que no esta validado ni configurado para uso directo.
-- La fecha de creacion y actualizacion registrada es 2026-12-18, dato que conviene verificar por si se trata de un error de metadatos.
-- Para cualquier uso en produccion es imprescindible contactar con el autor y obtener la documentacion del modelo base y del procedimiento de carga del adaptador.
+- La model card no contiene informacion tecnica: todos los campos estan como "[More Information Needed]", por lo que no se puede verificar el proposito, los datos de entrenamiento ni la calidad del ajuste.
+- Riesgo de alucinacion: no evaluado; al heredar el comportamiento de Qwen3-8B, persiste el riesgo tipico de los LLM, agravado por la falta de evaluacion del adaptador.
+- Sesgos conocidos: no documentados.
+- Limitaciones de contexto o idioma: no documentadas; el campo de idiomas esta vacio.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el adaptador depende del modelo base Qwen3-8B, cuya licencia debe verificarse por separado.
+- Caveat para produccion: sin benchmarks ni documentacion, no se recomienda su uso en produccion sin una evaluacion previa propia.
+- El adaptador no es autonomo: requiere cargar Qwen3-8B como modelo base.
+- El repositorio tiene 68 descargas y 0 likes, lo que sugiere un uso muy limitado y sin validacion comunitaria.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/zaxler116/abiturient-llm-adapter
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+- Hugging Face: https://huggingface.co/zaxler116/abiturient-llm-adapter
+- Modelo base Qwen/Qwen3-8B: https://huggingface.co/Qwen/Qwen3-8B
+- Articulo LoRA (arxiv:1910.09700): https://arxiv.org/abs/1910.09700
+- Libreria PEFT: https://github.com/huggingface/peft

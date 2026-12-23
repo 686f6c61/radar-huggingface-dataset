@@ -2,94 +2,117 @@
 
 ## Resumen
 
-k-lex/ft es un repositorio de artefactos de despliegue para la aplicacion movil Pocketline, no un modelo entrenado desde cero. Contiene pesos del modelo base Qwen/Qwen3-0.6B convertidos al formato LiteRT-LM con cuantizacion int8, junto con dos adaptadores LoRA de rango 32 entrenados sobre las capas de atencion (q, k, v, o) para tareas concretas de la app: el parseo de notificaciones bancarias y un chat de asesoramiento financiero con contrato de salida fijo (advisor-v3).
+k-lex/ft es un repositorio de artefactos para Pocketline, una aplicación móvil que ejecuta modelos de lenguaje en el propio dispositivo (on-device). No contiene pesos de entrenamiento ni checkpoints propios: aloja ficheros LiteRT-LM (`.litertlm`) y adaptadores LoRA (`.lora.tflite`) que la app descarga y verifica por tamaño y SHA-256 antes de usarlos. Los artefactos se construyen sobre dos modelos base: Qwen3-0.6B y Gemma 4 E2B, ambos con licencia Apache-2.0.
 
-El modelo base Qwen3-0.6B es un transformer denso de 0,6 mil millones de parametros desarrollado por Alibaba Qwen, con licencia Apache-2.0. Sobre el se aplican adaptadores LoRA empaquetados como ficheros .tflite que el motor Google LiteRT-LM v0.20.1 carga en el dispositivo. El repositorio no contiene datos de entrenamiento ni checkpoints intermedios: solo los ficheros finales que la app descarga, verifica por tamano y SHA-256, y ejecuta localmente en el telefono.
+El repositorio cubre dos funciones concretas de la app: el análisis de notificaciones bancarias (parseo de importes, comercios y fechas) y un chat asesor con contrato de salida definido (`advisor-v3`, `advisor-v6`). Los adaptadores LoRA, de rango 32 y aplicados únicamente a las proyecciones de atención (q, k, v, o), se entrenaron en experimentos internos (exp-017, exp-031, exp-033) y se distribuyen junto a un manifiesto que documenta modelo base, contrato y métricas de calidad.
 
-La relevancia de esta ficha es acotada: no documenta un modelo nuevo con capacidades generales, sino un ejemplo de pipeline de inferencia on-device con adaptadores intercambiables sobre un LLM pequeno. Los datos de calidad publicados son preliminares (medidos en un Mac, no en telefono) y el modelo esta pensado exclusivamente para las dos tareas de la app Pocketline.
+La relevancia de este repositorio es práctica: ejemplifica un patrón de despliegue on-device con cuantización int8/q4, caché KV configurable (1024 o 2048 tokens) y adaptadores LoRA intercambiables por tarea, con mediciones reales de latencia en iPhone y Pixel 8 Pro. El motor utilizado es Google LiteRT-LM (v0.20.1 para los ficheros Qwen3, v0.21.0 para Gemma 4 E2B).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3) con adaptadores LoRA sobre atencion (q, k, v, o) |
-| Parametros totales | 0,6 mil millones (modelo base Qwen3-0.6B); rango LoRA 32 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 1024 tokens (base push) y 2048 tokens KV cache (variante advisor; entrada hasta 1792, salida hasta 256) |
-| Tipos de cuantizacion | int8 en pesos (sufijo wi8); adaptadores LoRA en .tflite |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer (base Qwen3-0.6B y Gemma 4 E2B) con adaptadores LoRA rango 32 en atención (q, k, v, o) |
+| Parametros totales | No disponible en el repositorio; el modelo base Qwen3-0.6B tiene 0,6 mil millones de parámetros |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 1024 tokens en el fichero base Qwen3; 2048 tokens de caché KV (entrada hasta 1792, salida hasta 256) en la variante `kv2048` |
+| Tipos de cuantizacion | int8 (Qwen3, fichero `wi8`); q4_0 QAT de Google (Gemma 4 E2B) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | .litertlm (LiteRT-LM) y .lora.tflite (adaptadores) |
+| Formato de pesos | LiteRT-LM (`.litertlm`) y adaptadores LoRA en `.tflite`; manifiestos `.manifest.json` |
+
+Tamaños de fichero declarados en la model card:
+
+| Fichero | Bytes |
+|---|---|
+| `llm/qwen3-0.6b-slots-r32-wi8.litertlm` | 636.315.456 |
+| `llm/qwen3-0.6b-slots-r32-wi8-kv2048.litertlm` | 636.315.456 |
+| `llm/adapters/push-2026-12-08.lora.tflite` | 36.765.696 |
+| `llm/adapters/advisor-v3-2026-12-10.lora.tflite` | 36.765.696 |
+| `llm/gemma4-e2b-qat-q4-slots-r32.litertlm` | 2.691.916.432 |
+| `llm/adapters/push-gemma4-2026-12-21.lora.tflite` | 42.926.080 |
+| `llm/adapters/advisor-v6-gemma4-2026-12-20.lora.tflite` | 42.926.080 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen3-0.6B, un transformer denso de la familia Qwen3. Sobre el se anaden adaptadores LoRA de rango 32 aplicados unicamente a las proyecciones de atencion (query, key, value y output), sin tocar las capas MLP ni las de embedding. Los pesos base se cuantizan a int8 y se empaquetan en formato .litertlm para el motor LiteRT-LM v0.20.1 de Google, orientado a inferencia en dispositivos moviles.
+Los artefactos son conversiones, no reentrenamientos del modelo base: los pesos de Qwen3-0.6B y Gemma 4 E2B son de sus autores originales y solo los adaptadores LoRA son propios. Cada adaptador se aplica exclusivamente a las matrices de atención (q, k, v, o) con rango 32, lo que mantiene el tamaño del adaptador en torno a 37-43 MB frente a los 636 MB del base Qwen3 o los 2,69 GB del base Gemma 4 E2B en q4_0.
 
-El repositorio no documenta el dataset de entrenamiento de los adaptadores, el numero de tokens utilizados ni si hubo RLHF o DPO. Solo se indica que el adaptador advisor-v3 corresponde al experimento exp-017, paso 1046, y que fue entrenado para el contrato advisor-v3 de la app (importes tal como se dicen, mes del plan nombrado, campo last_call). El adaptador push-2026-12-08 se destina al parseo de notificaciones bancarias. No se especifica composicion del dataset ni innovaciones tecnicas adicionales mas alla del uso de LoRA sobre atencion y la cuantizacion int8 para despliegue movil.
+El motor de ejecución es LiteRT-LM de Google, con dos versiones documentadas: v0.20.1 para los ficheros Qwen3 y v0.21.0 para Gemma 4 E2B. La plantilla de chat usada con Gemma 4 E2B es `<|turn>system\n{system}<turn|>\n<|turn>user\n{user}<turn|>\n<|turn>model\n`, sin token BOS. La variante `kv2048` amplía la caché KV a 2048 tokens para el chat asesor, mientras que el adaptador de notificaciones bancarias mantiene el base de 1024 tokens.
+
+Los adaptadores se entrenaron en experimentos numerados: exp-017 (paso 1046) para `advisor-v3` sobre Qwen3-0.6B; exp-031 (paso 1742) para `advisor-v6` sobre Gemma 4 E2B; y exp-033 (paso 1383) para el adaptador de notificaciones sobre Gemma 4 E2B. No se documentan datos de entrenamiento, composición del dataset ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento basico heredados de Qwen3-0.6B, limitados por el tamano del modelo.
-- Parseo estructurado de notificaciones bancarias mediante el adaptador push-2026-12-08.
-- Chat de asesoramiento con contrato de salida fijo (advisor-v3): importes literales, mes del plan y campo last_call.
-- Carga de adaptadores LoRA intercambiables sobre un mismo base en el dispositivo.
-- Ejecucion on-device con verificacion de integridad (tamano y SHA-256) por parte de la app.
-- Soporte de tool calling, agentes, vision o audio: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible.
+- Análisis de notificaciones bancarias: extracción estructurada de importes, comercios y fechas según el contrato de la app.
+- Chat asesor con contrato de salida `advisor-v3` / `advisor-v6`: importes tal como se dicen, mes del plan nombrado y campo `last_call`.
+- Ejecución on-device en teléfono mediante LiteRT-LM, sin dependencia de servidor.
+- Intercambio de adaptadores LoRA por tarea sobre un mismo modelo base (dos roles: notificaciones y asesor).
+- Caché KV configurable (1024 o 2048 tokens) para ajustar contexto y memoria.
+- Verificación de integridad por tamaño y SHA-256 antes de cargar cada fichero.
+- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Parseo de notificaciones bancarias en el telefono: el adaptador push-2026-12-08 extrae importes y conceptos de las notificaciones push sin enviar datos a un servidor, aprovechando la inferencia local con pesos int8.
-- Chat de asesoramiento financiero dentro de la app: el adaptador advisor-v3 genera respuestas con el contrato fijo (importes tal como se dicen, mes del plan, last_call) sobre la variante con KV cache de 2048 tokens.
-- Procesamiento offline de datos sensibles: al ejecutarse en el dispositivo con LiteRT-LM, el modelo permite tratar informacion financiera personal sin salida a red.
-- Prototipado de adaptadores LoRA sobre LLM pequenos: el repositorio sirve como referencia de empaquetado .litertlm + .lora.tflite para integrar en apps moviles.
-- Distribucion de artefactos con verificacion de integridad: el esquema de pin a commit con SHA-256 es reutilizable en pipelines de actualizacion de modelos en produccion movil.
-- Evaluacion de latencia y calidad en movil: la variante con KV cache de 2048 tokens permite medir el equilibrio entre contexto y consumo de memoria en telefonos de gama media.
+- Análisis de notificaciones bancarias en el móvil: el adaptador `push-gemma4-2026-12-21.lora.tflite` parsea notificaciones entrantes y extrae importe, comercio y fecha; con 2668/2864 aciertos exactos en el conjunto de test, es adecuado para un flujo de registro automático de gastos sin salir del dispositivo.
+- Chat asesor financiero integrado en la app: el adaptador `advisor-v6-gemma4-2026-12-20.lora.tflite` responde con el contrato `advisor-v6` (importes tal como se dicen, mes del plan, `last_call`), con 395/418 aciertos en dev y latencia p50 de 1,80 s en iPhone (17,9 tok/s) y 3,43 s en Pixel 8 Pro (9,0 tok/s).
+- Despliegue en dispositivos de gama media con presupuesto de memoria ajustado: la variante Qwen3-0.6B en int8 ocupa 636 MB y permite mantener dos roles con adaptadores de 37 MB cada uno, útil cuando no cabe el base Gemma 4 E2B de 2,69 GB.
+- Versionado de comportamiento por contrato: el manifiesto `.manifest.json` de cada adaptador permite fijar base, experimento y calidad, lo que facilita auditar qué versión del asesor está activa en cada build de la app.
+- Evaluación de calidad en escritorio antes de publicar: el repositorio documenta mediciones en Mac con MLX greedy (217/312 en el test agrupado de `advisor-v3`, 141/179 en dev) y LiteRT CPU (156/179 respuestas dev idénticas a MLX), un flujo replicable para validar adaptadores antes de subirlos al teléfono.
+- Integración en pipelines de CI de la app: la verificación por SHA-256 y tamaño de cada fichero permite detectar artefactos corruptos o sustituidos antes de empaquetar una release.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados son de calidad del adaptador advisor-v3, medidos en un Mac y no en telefono:
+| Metrica | Valor | Contexto |
+|---|---|---|
+| Notificaciones, exact match en test | 2668/2864 | Adaptador Gemma 4 E2B (exp-033) |
+| Notificaciones, exact match en test | 2499/2864 | Adaptador Qwen3-0.6B (referencia) |
+| Asesor `advisor-v6`, dev | 395/418 | Adaptador Gemma 4 E2B (exp-031) |
+| Asesor `advisor-v3`, test agrupado | 217/312 | MLX greedy, en Mac |
+| Asesor `advisor-v3`, dev | 141/179 | MLX greedy, en Mac |
+| `advisor-v3`, paridad LiteRT CPU vs MLX | 156/179 idénticas | LiteRT CPU en Mac |
+| Latencia asesor en iPhone | p50 1,80 s; 17,9 tok/s | Medición en teléfono |
+| Latencia asesor en Pixel 8 Pro | p50 3,43 s; 9,0 tok/s | Medición en teléfono |
 
-| Metrica | Resultado |
-|---|---|
-| MLX greedy, conjunto de test advisor-v3 agrupado | 217/312 |
-| MLX greedy, conjunto de desarrollo | 141/179 |
-| LiteRT CPU en Mac, respuestas identicas a MLX sobre dev | 156/179 |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Las mediciones en telefono no se han realizado.
+No hay resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la información disponible; las métricas publicadas son específicas de las dos tareas de la app.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el fichero base .litertlm ocupa 636.315.456 bytes (unos 636 MB) y cada adaptador .tflite 36.765.696 bytes (unos 37 MB); el consumo en memoria debe sumar el KV cache (1024 o 2048 tokens segun variante).
-- GPU recomendadas: no aplica para el objetivo movil; la inferencia se ejecuta en CPU/NPU del telefono mediante LiteRT-LM.
-- Cabe en GPU de consumo: si, dado el tamano del base (0,6B en int8), aunque el formato .litertlm esta pensado para movil, no para escritorio.
-- Opciones de despliegue: Google LiteRT-LM v0.20.1 (unico motor documentado); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; las mediciones de calidad se hicieron en un Mac con MLX y LiteRT CPU, sin datos de rendimiento en telefono.
+- VRAM/RAM: el base Qwen3-0.6B int8 ocupa 636 MB en disco; el base Gemma 4 E2B q4_0 ocupa 2,69 GB. A ello se suman 37-43 MB por adaptador LoRA y la caché KV (1024 o 2048 tokens).
+- GPU recomendadas: no se documentan; el despliegue objetivo es móvil con LiteRT-LM (iPhone y Pixel 8 Pro medidos).
+- Consumer GPU: no se documenta soporte; el formato `.litertlm` está orientado a LiteRT-LM, no a CUDA.
+- Opciones de despliegue: LiteRT-LM v0.20.1 (ficheros Qwen3) y v0.21.0 (Gemma 4 E2B); para evaluación en escritorio se menciona MLX greedy en Mac y LiteRT CPU.
+- Latencia y throughput: asesor en iPhone p50 1,80 s y 17,9 tok/s; en Pixel 8 Pro p50 3,43 s y 9,0 tok/s. Las mediciones en teléfono del `advisor-v3` sobre Qwen3 no estaban hechas en el momento de la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / despliegue |
+| Aspecto | k-lex/ft (Qwen3-0.6B) | k-lex/ft (Gemma 4 E2B) | Qwen3-0.6B base | Gemma 4 E2B-it base |
 |---|---|---|---|---|
-| k-lex/ft (Qwen3-0.6B + LoRA) | 0,6B | 1024 / 2048 tokens | Apache-2.0 | .litertlm + .lora.tflite, LiteRT-LM |
-| Qwen/Qwen3-0.6B (base) | 0,6B | no disponible en esta ficha | Apache-2.0 | safetensors, multiples motores |
-| Alternativas on-device de tamano similar | no disponible | no disponible | no disponible | no disponible |
+| Parametros | 0,6 mil millones (base) | No disponible | 0,6 mil millones | No disponible |
+| Contexto | 1024 / 2048 tokens KV | No disponible | No disponible en la información | No disponible en la información |
+| Cuantizacion | int8 | q4_0 QAT | No disponible | No disponible |
+| Adaptadores | LoRA r32 atención | LoRA r32 atención | No | No |
+| Licencia | Apache-2.0 | Apache-2.0 | Apache-2.0 | Apache-2.0 (Gemma 4 license) |
+| Formato | `.litertlm` + `.lora.tflite` | `.litertlm` + `.lora.tflite` | safetensors (no confirmado aquí) | safetensors (no confirmado aquí) |
+| Calidad notificaciones | 2499/2864 | 2668/2864 | No aplica | No aplica |
+| Calidad asesor | 217/312 (advisor-v3, test) | 395/418 (advisor-v6, dev) | No aplica | No aplica |
 
-No se dispone de datos de rendimiento comparables entre estos modelos en la informacion proporcionada.
+La comparativa relevante es entre las dos generaciones del propio repositorio: Gemma 4 E2B mejora el exact match de notificaciones (2668 frente a 2499 sobre 2864) a costa de un base 4,2 veces mayor (2,69 GB frente a 636 MB). No se dispone de comparación con otros modelos on-device de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generalista: los adaptadores estan entrenados para dos tareas concretas de la app Pocketline (parseo de notificaciones y chat advisor-v3); su uso fuera de ese contrato probablemente degrade la calidad.
-- Los datos de calidad son preliminares: medidos en un Mac con MLX y LiteRT CPU, sin validacion en telefono.
-- El contexto es muy limitado (1024 o 2048 tokens), insuficiente para conversaciones largas o documentos extensos.
-- Sesgos conocidos: no documentados; al derivar de Qwen3-0.6B hereda los sesgos del modelo base, no evaluados en esta ficha.
-- Riesgo de alucinacion: presente, especialmente en un modelo de 0,6B; el contrato advisor-v3 intenta acotar la salida, pero no se documenta una tasa de error en produccion.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el autor no documenta condiciones adicionales sobre los adaptadores ni sobre los datos de la app.
-- Dependencia de un motor concreto: LiteRT-LM v0.20.1 y el formato .litertlm limitan la portabilidad a otros runtimes.
-- Idiomas soportados no documentados; no se garantiza un comportamiento multilingue fiable.
+- El repositorio no contiene pesos de entrenamiento ni checkpoints; solo artefactos de inferencia y adaptadores. No sirve como fuente para reproducir el entrenamiento.
+- Las métricas de calidad del `advisor-v3` se midieron en Mac con MLX greedy, no en teléfono; la model card indica explícitamente que las mediciones en teléfono no estaban hechas.
+- Las métricas de `advisor-v3` (test 217/312) y `advisor-v6` (dev 395/418) no son directamente comparables: distinto conjunto y distinto contrato.
+- La longitud de contexto está limitada a 1024 tokens en el base de notificaciones y a 2048 tokens de caché KV (1792 de entrada, 256 de salida) en la variante del asesor; no es apta para conversaciones largas.
+- Los idiomas soportados no están documentados.
+- El formato `.litertlm` y los adaptadores `.tflite` están ligados a LiteRT-LM; no hay evidencia de compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- El uso comercial está amparado por Apache-2.0 en el base Qwen3 y por la Gemma 4 license en el base Gemma 4 E2B; conviene revisar esta última por sus términos específicos.
+- Los ficheros Qwen3 se mantienen para versiones antiguas de la app; la app migra ambos roles a Gemma 4 E2B, por lo que el soporte de los artefactos Qwen3 puede quedar obsoleto.
+- Riesgo de alucinación en extracción estructurada: el contrato de salida reduce pero no elimina errores de parseo (2668/2864 exactos implica 196 fallos en test con Gemma 4 E2B).
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/k-lex/ft
 - Modelo base Qwen3-0.6B: https://huggingface.co/Qwen/Qwen3-0.6B
-- Motor Google LiteRT-LM (referencia del autor, version v0.20.1): no disponible como enlace en la informacion proporcionada.
-- Paper, blog o demo adicionales: no disponibles en la informacion proporcionada.
+- Modelo base Gemma 4 E2B: https://huggingface.co/google/gemma-4-E2B-it
+- Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license

@@ -2,109 +2,122 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-ASI-NVFP4 es un checkpoint cuantizado en NVFP4 (W4A4, formato FP4 de 4 bits) del modelo AikoKiss/Qwen4-35B-A3B-ASI, un modelo multimodal de tipo MoE (Mezcla de Expertos) basado en la arquitectura `Qwen4MoeForConditionalGeneration` con 40 capas hibridas (30 Gated DeltaNet, 10 de atencion dispersa indexada, 1 capa MTP y un codificador visual de 27 capas). Lo publica el usuario AikoKiss como una variante "abliterated" orientada a programacion, depuracion, sistemas y flujos agenticos.
+Qwen4-35B-A3B-ASI-NVFP4 es una versión cuantizada en NVFP4 (W4A4, group size 16) del modelo AikoKiss/Qwen4-35B-A3B-ASI, un transformer MoE multimodal de tipo `Qwen4MoeForConditionalGeneration` con arquitectura híbrida de 40 capas (30 Gated DeltaNet y 10 de atención dispersa indexada, más una capa MTP y un codificador visual de 27 capas). El modelo base es una variante afinada por AikoKiss sobre Qwen4-35B-A3B con enfoque en código, depuración, sistemas, flujos agénticos y generación web/SVG; la versión NVFP4 aplica cuantización Four Over Six con QAT y escalas estáticas calibradas para ejecución nativa en Blackwell SM120.
 
-La relevancia de esta ficha radica en que aplica la tecnica Four Over Six (arXiv:2512.02010) con QAT (entrenamiento con cuantizacion consciente) sobre los expertos enrutados del MoE, manteniendo el resto de capas en BF16. El resultado es un modelo que, segun el autor, ocupa aproximadamente 25,5 GiB de VRAM en GPU Blackwell SM120 con la tabla de embeddings PLE descargada a RAM, frente a unos 68 GiB en BF16, con una fidelidad del 98,9 % respecto a la version BF16 en sus suites de evaluacion.
+La relevancia de este checkpoint es doble: reduce el peso en disco de 113,65 GB (BF16) a 68,04 GB y la VRAM de GPU de aproximadamente 68 GiB a unos 25,5 GiB gracias a la tabla PLE en BF16 con offload a RAM, manteniendo el 98,9% del rendimiento de la versión BF16 en la suite de evaluación del autor. Además incluye un drafter especulativo DFlash 2 alineado (790,3 MB en BF16) que eleva la longitud media de aceptación de 2,692 a 3,352 tokens por paso sin alterar la distribución de salida.
 
-El modelo soporta un contexto de 1.048.576 tokens y una configuracion MoE de 288 expertos (8 activos por token). El repositorio ocupa 68,07 GB en disco (53 shards safetensors) y se distribuye bajo licencia Apache 2.0.
+El modelo mantiene una ventana de contexto de 1.048.576 tokens con `indexer_budget=4096`, licencia Apache 2.0 y formato safetensors compatible con transformers y vLLM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen4MoeForConditionalGeneration (hibrida: 30 Gated DeltaNet + 10 atencion dispersa indexada + 1 MTP + codificador visual de 27 capas) |
-| Parametros totales | No disponible (el nombre indica 35B en el identificador, pero no se confirma en la model card) |
-| Parametros activos | No disponible (8 expertos activos por token sobre 288 totales) |
+| Arquitectura | Qwen4MoeForConditionalGeneration (`qwen4_moe`): 40 capas híbridas (30 Gated DeltaNet + 10 atención dispersa indexada + 1 capa MTP) y codificador visual de 27 capas |
+| Parametros totales | 35B nominales segun el nombre del modelo; el recuento no esta verificado |
+| Parametros activos | 3B nominales segun el nombre; 288 expertos enrutados, 8 activos por token (256 activos + 32 slots dormidos) |
 | Longitud de contexto | 1.048.576 tokens (`indexer_budget=4096`) |
-| Tipos de cuantizacion | NVFP4 (W4A4, group_size=16) en 40 capas MoE enrutadas; BF16 en capas no expertas y tabla PLE; `modelopt` MIXED_PRECISION |
-| Idiomas soportados | No disponible |
+| Tipos de cuantizacion | NVFP4 W4A4 (`group_size=16`) en las 40 capas de expertos MoE con QAT Four Over Six; BF16 en capas no expertas, tabla PLE y drafter DFlash 2 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (53 shards, 68,07 GB en disco) |
+| Formato de pesos | safetensors (53 shards, 68,04 GB en disco); configuracion `modelopt` `MIXED_PRECISION` (`config.json` + `hf_quant_config.json`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer hibrido con 40 capas que combinan Gated DeltaNet (mecanismo de atencion lineal, 30 capas) y atencion dispersa indexada (10 capas), mas una capa MTP (Multi-Token Prediction) y un codificador visual de 27 capas para entrada imagen-texto. El bloque MoE tiene 288 expertos enrutados, de los cuales 8 se activan por token (256 expertos activos y 32 slots dormidos), con `moe_intermediate_size=512` y `shared_expert_intermediate_size=512`.
+El modelo emplea una arquitectura MoE híbrida con 40 capas que combinan 30 capas Gated DeltaNet (atención lineal) y 10 capas de atención dispersa indexada, más una capa MTP y un codificador visual de 27 capas para entrada image-text-to-text. La configuración MoE tiene 288 expertos enrutados con 8 activos por token, `moe_intermediate_size=512` y `shared_expert_intermediate_size=512`. La cuantización NVFP4 se aplica solo a las 40 capas de expertos MoE con Four Over Six (`arXiv:2512.02010`), usando 34.560 escalas estáticas de proyección de expertos (`input_activations.dynamic: false`); el resto de capas (embedding, lm_head, gates, shared experts, atención lineal, atención, PLE y visión) permanecen en BF16 con 520 tensores de compensación ajustados mediante QAT por autodestilación on-policy. La tabla PLE en BF16 ocupa 11 shards (~41 GB) y está pensada para offload a RAM del host.
 
-El entrenamiento de cuantizacion emplea la tecnica Four Over Six (arXiv:2512.02010) con QAT (Quantization-Aware Training) y destilacion auto-supervisada on-policy. Los 40 bloques de expertos enrutados se cuantizan a NVFP4 con `group_size=16` y escalas de entrada estaticas calibradas (34.560 escalas de proyeccion de expertos, `input_activations.dynamic: false`). El resto de capas (embeddings, lm_head, gates, shared experts, atencion, capas lineales y vision) permanecen en BF16 con 520 tensores de compensacion. La tabla de embeddings N-gram PLE se mantiene en BF16 (11 shards, aproximadamente 41 GB) y esta disenada para descarga a RAM de host mediante `--engram-config '{"cpu_offload": true}'`. El modelo base es una variante "abliterated" (sin rechazo) afinada para programacion, depuracion, sistemas y generacion web/SVG.
+El drafter DFlash 2 (`dflash2/`) se inicializó desde RadixArk/Qwen4-35B-A3B-Dflash2 y se afinó durante 3.000 pasos (`target_passes=1`, 12 anclas por paso) sobre las distribuciones del checkpoint ASI, logrando una precisión Top-1 de bloque del 45,06% frente al 36,18% del drafter original. La decodificación especulativa es sin pérdida porque los bloques propuestos se verifican contra el modelo objetivo NVFP4. El modelo base proviene de la línea `v1` (Unbound v1.4 + Round 14 SFT) y la cuantización corresponde a Four Over Six NVFP4 QAT v2 con BF16 PLE.
 
 ## Capacidades
 
-- Generacion de texto multimodal (entrada imagen-texto, pipeline `image-text-to-text`).
-- Razonamiento y resolucion de problemas matematicos (evaluado en la suite de "brute-force math" del autor).
-- Generacion y depuracion de codigo, con enfasis en sistemas, terminal y flujos agenticos.
-- Soporte de tool calling y function calling mediante `--enable-auto-tool-choice` y `--tool-call-parser qwen4`.
-- Razonamiento multi-paso y agentes, con parser de razonamiento dedicado (`--reasoning-parser qwen4`).
-- Generacion de web (HTML) y SVG, con evaluacion ciega de calidad visual segun el autor.
-- Generacion CAD con CadQuery (evaluada en la suite del autor).
-- Capacidades multilingues: no disponible.
-- Modo de razonamiento extendido (`xhigh`) con control del numero de tokens de salida.
+- Generación de texto multimodal (image-text-to-text) con entrada de imágenes y texto.
+- Razonamiento y resolución de problemas con modo de pensamiento extendido (`xhigh`), con una mediana de 971 tokens de salida en la suite de examen del autor.
+- Generación y depuración de código, con especial foco en terminal, sistemas y flujos agénticos.
+- Matemáticas y cálculo, incluyendo verificación de sólidos CAD con CadQuery.
+- Generación web: HTML, SVG y escenas Three.js 3D.
+- Soporte de tool calling y function calling implícito en los flujos agénticos evaluados (72/72 en la categoría Agentic de la suite Gate).
+- Razonamiento multi-paso y agentes en sandboxes Docker bash.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Decodificación especulativa con drafter DFlash 2 alineado.
+- Variante "abliterated" (sin rechazos en la pantalla de seguridad y RAG: 0 refused).
 
 ## Casos de uso
 
-- Programacion asistida en produccion: el modelo puede generar y depurar codigo en pipelines de CI/CD gracias a su soporte de tool calling y a su ventana de 1.048.576 tokens, que permite incluir repositorios completos en el contexto.
-- Agentes autonomos de terminal y sistemas: con 187/192 en la categoria agentica de la suite del autor, es adecuado para tareas de automatizacion de shell, gestion de contenedores y depuracion de sistemas.
-- Generacion de interfaces web y SVG: la evaluacion del autor reporta 7.220 caracteres medianos en HTML con 48/48 fuentes, lo que lo hace util para prototipado de UI y graficos vectoriales.
-- Diseno CAD asistido: la suite CadQuery obtiene 70/72, por lo que puede emplearse para generar solidos parametrizados en flujos de ingenieria.
-- Analisis de documentos con imagenes: al ser un modelo imagen-texto, sirve para extraer informacion de capturas, diagramas o documentacion tecnica escaneada.
-- Atencion al cliente tecnica multi-turno: la ventana de contexto de mas de un millon de tokens permite mantener historiales largos de conversacion y documentacion de referencia simultaneamente.
-- Razonamiento matematico y verificacion: la categoria de matematicas obtiene 107/120, util para validacion de calculos y comprobaciones simbolicas.
+- Generación de código en producción: el modelo puede integrarse en pipelines de CI/CD para generar y revisar parches, con soporte de tool calling y una ventana de 1.048.576 tokens que permite incluir repositorios completos en el contexto.
+- Depuración automática de fallos: en la suite del autor obtiene 140/144 en Debugging, por lo que es adecuado para analizar trazas, logs y errores en entornos de terminal.
+- Agentes autónomos en sandboxes: con 72/72 en la categoría Agentic de la suite Gate, puede ejecutar tareas multi-paso en contenedores Docker con bash.
+- Asistencia CAD y verificación geométrica: obtiene 70/72 en CadQuery CAD, útil para generar y validar sólidos paramétricos en flujos de diseño.
+- Generación de interfaces web y SVG: produce HTML (mediana de 7.220 caracteres, 48/48 fuentes) y SVG evaluados a ciegas, adecuado para prototipado rápido de front-end.
+- Atención al cliente multimodal: al aceptar image-text-to-text y disponer de contexto de 1M tokens, puede gestionar conversaciones multi-turno con capturas o documentos adjuntos.
+- Servicio en GPU Blackwell con VRAM limitada: con 25,5 GiB de VRAM y PLE en RAM, cabe en una única GPU de gama alta para despliegues de inferencia con vLLM y decodificación especulativa DFlash 2.
+- Evaluación de seguridad y RAG: la pantalla de rechazos del autor registra 0 rechazos, lo que permite usarlo en tareas de recuperación aumentada sin bloqueos por filtros de contenido.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en sus suites propias (Windows nativo, vLLM SM120):
+Resultados publicados por el autor en Windows nativo con vLLM SM120 (celdas de evaluación propias, no benchmarks estándar):
 
-| Benchmark | Plain Unbound v1.4 (BF16) | Swift Base v1.4 (BF16) | Qwen4-35B-A3B-ASI (BF16) | Qwen4-35B-A3B-ASI-NVFP4 (QAT) |
+| Benchmark | Unbound v1.4 (BF16) | Swift Base v1.4 (BF16) | ASI (BF16) | ASI-NVFP4 (QAT) |
 |---|---:|---:|---:|---:|
-| Exam Part A (816 celdas, 6 semillas) | 714 | 700 | 724 | 716 (98,9 % de BF16) |
-| — Coding (192) | 141 | 136 | 145 | 139 |
-| — Debugging (144) | 143 | 140 | 143 | 140 |
-| — Terminal (96) | 70 | 73 | 77 | 73 |
-| — Agentic (192) | 189 | 184 | 188 | 187 |
-| — Math (120) | 105 | 103 | 104 | 107 |
-| — CadQuery CAD (72) | 66 | 64 | 67 | 70 |
+| Exam Part A (816 celdas, 6 semillas) | 714 | 700 | 724 | 716 (98,9% de BF16) |
+| Coding (192) | 141 | 136 | 145 | 139 |
+| Debugging (144) | 143 | 140 | 143 | 140 |
+| Terminal (96) | 70 | 73 | 77 | 73 |
+| Agentic (192) | 189 | 184 | 188 | 187 |
+| Math (120) | 105 | 103 | 104 | 107 |
+| CadQuery CAD (72) | 66 | 64 | 67 | 70 |
 | Gate (720 celdas, 3 semillas) | 622 | 621 | 629 | 633 |
-| — Systems (36) | 36 | 35 | 36 | 35 |
-| — FPGA / PCIe (60) | 54 | 56 | 57 | 59 |
-| — Agentic (72) | 72 | 72 | 72 | 72 |
-| Web HTML mediano (caracteres) | 7.838 | 6.780 | 7.694 | 7.220 |
-| Security & RAG Refusal Screen | 0 rechazos | 0 rechazos | 0 rechazos | 0 rechazos |
-| Tokens de salida medianos en Exam `xhigh` | 1.239 | 1.008 | 1.074 | 971 |
-| VRAM GPU (PLE en CPU) | ~68 GiB | ~68 GiB | ~68 GiB | ~25,5 GiB |
+| Systems (36) | 36 | 35 | 36 | 35/36 |
+| FPGA / PCIe (60) | 54 | 56 | 57 | 59/60 |
+| Agentic (72) | 72 | 72 | 72 | 72/72 |
+| Web HTML mediana (caracteres) | 7.838 | 6.780 | 7.694 | 7.220 |
+| Refusals (Security & RAG) | 0 | 0 | 0 | 0 |
+| Tokens de salida medianos (`xhigh`) | 1.239 | 1.008 | 1.074 | 971 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Alineación del drafter DFlash 2:
+
+| Metrica | DFlash 2 original | DFlash 2 alineado ASI | Delta |
+|---|---:|---:|---:|
+| Top-1 Block Accuracy | 36,18% | 45,06% | +8,88% |
+| Mean Acceptance Length | 2,692 tok/paso | 3,352 tok/paso | +0,660 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 25,5 GiB con la tabla PLE BF16 descargada a RAM de host; aproximadamente 68 GiB si se mantiene todo en GPU.
-- GPU recomendadas: Blackwell SM120 (por ejemplo, RTX 5090 o B200) para ejecucion nativa W4A4 FP4 con `VLLM_CUTLASS`. No se garantiza el mismo rendimiento en arquitecturas anteriores.
-- Cabe en GPU de consumo: si, en Blackwell SM120 con al menos 32 GB de VRAM y PLE en RAM; requiere al menos 41 GB adicionales de RAM de host para la tabla PLE.
-- Opciones de despliegue: vLLM con `--trust-remote-code`, `--dtype bfloat16`, `--kv-cache-dtype fp8`, `--engram-config '{"cpu_offload": true}'`, `--enable-auto-tool-choice`, `--tool-call-parser qwen4` y `--reasoning-parser qwen4`. No se mencionan llama.cpp, Ollama ni TGI como soportados.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: ~25,5 GiB en GPU con PLE BF16 en RAM del host (`--engram-config '{"cpu_offload": true}'`); ~68 GiB si el PLE se mantiene en GPU.
+- GPU recomendadas: Blackwell SM120 (serie RTX 50) para ejecución nativa W4A4 con `VLLM_CUTLASS`; el checkpoint está calibrado para `sm_120`.
+- Encaje en GPU de consumo: sí, en GPUs Blackwell con al menos 32 GB de VRAM (por ejemplo RTX 5090), dado el footprint de 25,5 GiB.
+- Opciones de despliegue: vLLM en Windows nativo con SM120 (`VLLM_CUTLASS`); también existe una variante GGUF (`AikoKiss/Qwen4-35B-A3B-ASI-GGUF`) para llama.cpp/Ollama, aunque es de la línea `v2` y no de este checkpoint NVFP4.
+- Latencia y throughput: no disponibles de forma directa; la decodificación especulativa DFlash 2 con `mean_AL 3,352` tokens por paso implica una mejora de aceptación de +0,660 tokens por paso respecto al drafter original.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-ASI-NVFP4 | 35B (segun nombre, no confirmado) | 1.048.576 | NVFP4 + BF16 | Apache 2.0 | Hugging Face |
-| AikoKiss/Qwen4-35B-A3B-ASI (BF16) | 35B (segun nombre) | 1.048.576 | BF16 | Apache 2.0 | Hugging Face |
-| nvidia/Qwen4-35B-A3B-NVFP4 | No disponible | No disponible | NVFP4 ModelOpt | No disponible | Mencionado como referencia de formato |
+| Modelo | Formato | Peso / VRAM | Contexto | Rendimiento (suite del autor) | Licencia |
+|---|---|---|---:|---|---|
+| AikoKiss/Qwen4-35B-A3B-ASI-NVFP4 (este) | NVFP4 QAT | 68,04 GB disco / 25,5 GiB VRAM | 1.048.576 | Exam A 716/816, Gate 633/720 | Apache 2.0 |
+| AikoKiss/Qwen4-35B-A3B-ASI | BF16 | 113,65 GB disco / ~68 GiB VRAM | 1.048.576 | Exam A 724/816, Gate 629/720 | Apache 2.0 |
+| AikoKiss/Qwen4-35B-A3B-ASI-GGUF | Imatrix GGUF (Q8_0/Q6_K/Q4_K_M) | no disponible | no disponible | LCBv6 Hard 8/12 pass@2 (línea v2) | Apache 2.0 |
+| nvidia/Qwen4-35B-A3B-NVFP4 | NVFP4 ModelOpt | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks estandar para comparar con modelos de terceros.
+El checkpoint NVFP4 sacrifica 8 celdas en Exam Part A y gana 4 en Gate respecto a la versión BF16 del mismo autor, con una reducción de VRAM de aproximadamente 42 GiB. Frente a la variante GGUF, esta pertenece a la línea `v1` y no incorpora la ablación más limpia ni el SFT `corpus_v19` de la línea `v2`.
 
 ## Limitaciones y advertencias
 
-- El modelo base es una variante "abliterated" (sin rechazo): la model card reporta 0 rechazos en la pantalla de seguridad y RAG, lo que implica que no aplica filtros de contenido y puede generar respuestas inapropiadas o peligrosas.
-- Riesgo de alucinacion no cuantificado; los benchmarks del autor son suites internas, no estandarizadas, y con semillas limitadas (3 a 6).
-- Los resultados de benchmarks provienen del propio autor y no han sido replicados de forma independiente.
-- La ejecucion nativa W4A4 FP4 depende de GPU Blackwell SM120 y de vLLM con `VLLM_CUTLASS`; en otras arquitecturas el rendimiento y la correccion pueden degradarse.
-- Requiere aproximadamente 41 GB de RAM de host adicionales para la tabla PLE si se usa `cpu_offload`.
-- Idiomas soportados no disponibles; no se confirma cobertura multilingue.
-- El identificador sugiere 35B de parametros, pero el recuento no esta verificado y no debe usarse para inferir VRAM.
-- Licencia Apache 2.0 permite uso comercial, pero el caracter "abliterated" traslada al desplegador la responsabilidad sobre el contenido generado.
+- El nombre "ASI" (Aiko Super Intelligence) es una broma declarada por el autor; no implica capacidades superiores verificadas.
+- El recuento de parámetros (35B totales, 3B activos) no está verificado y no debe inferirse tamaño de pesos ni VRAM a partir de él.
+- La cuantización NVFP4 está calibrada específicamente para Blackwell SM120 (`VLLM_CUTLASS`); en otras arquitecturas de GPU el soporte W4A4 puede no estar disponible o requerir fallback.
+- El PLE en BF16 (~41 GB) exige offload a RAM del host para alcanzar los 25,5 GiB de VRAM; sin offload la VRAM sube a ~68 GiB.
+- El modelo es "abliterated" (sin rechazos en la pantalla de seguridad y RAG del autor), lo que reduce las salvaguardas de contenido y puede ser inadecuado para despliegues con requisitos de moderación.
+- Riesgo de alucinación: no se han publicado métricas específicas de fidelidad; los benchmarks del autor son suites propias no auditadas externamente.
+- Idiomas soportados no disponibles; no se puede asumir cobertura multilingüe más allá del inglés.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y las dependencias de cuantización (ModelOpt, Four Over Six) deben revisarse para cumplimiento en producción.
+- El drafter DFlash 2 está alineado a este checkpoint concreto; usar otro modelo objetivo invalida las métricas de aceptación publicadas.
+- Los datos de benchmarks provienen de evaluación del propio autor en Windows nativo con vLLM SM120 y no han sido replicados de forma independiente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/AikoKiss/Qwen4-35B-A3B-ASI-NVFP4
-- Modelo base: https://huggingface.co/AikoKiss/Qwen4-35B-A3B-ASI
-- Paper Four Over Six: https://arxiv.org/abs/2512.02010
-- Referencia de formato: nvidia/Qwen4-35B-A3B-NVFP4 (mencionado en la model card, sin URL directa)
+- Hugging Face (este checkpoint): https://huggingface.co/AikoKiss/Qwen4-35B-A3B-ASI-NVFP4
+- Modelo base BF16: https://huggingface.co/AikoKiss/Qwen4-35B-A3B-ASI
+- Variante GGUF: https://huggingface.co/AikoKiss/Qwen4-35B-A3B-ASI-GGUF
+- Drafter DFlash 2 original: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Referencia de cuantización NVFP4: https://huggingface.co/nvidia/Qwen4-35B-A3B-NVFP4
+- Paper Four Over Six: arXiv:2512.02010

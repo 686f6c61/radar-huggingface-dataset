@@ -2,91 +2,97 @@
 
 ## Resumen
 
-Este repositorio contiene una cuantizacion de 4 bits del modelo `0bserverx/Qwen3.8-27B-Heretic-Abliterated-Uncensored`, un derivado "abliterated" (sin mecanismos de rechazo) de la familia Qwen3.8 de 27.000 millones de parametros. La cuantizacion la ha realizado el usuario goodmai aplicando una tecnica propia denominada PV-MACaQ, que combina cuantizacion afin de 4 bits con una transformada de Hadamard por bloques para reducir el error de reconstruccion de pesos. El resultado es un modelo de 15,15 GB en formato MLX, pensado para ejecutarse en Apple Silicon con 24 GB o mas de memoria unificada.
+Qwen3.8-27B-Heretic-PV-MACaQ-4bit-Affine-MLX es una cuantizacion de 4 bits en formato MLX del modelo 0bserverx/Qwen3.8-27B-Heretic-Abliterated-Uncensored, una variante "abliterated" (sin censura) de la familia Qwen3.8 de 27.000 millones de parametros. La publica el usuario goodmai como artefacto listo para ejecutarse en Apple Silicon mediante Basalt, un runtime en Swift 6.4 sobre MLX, con soporte de API compatible con OpenAI, Anthropic y MCP.
 
-El modelo resuelve el problema de desplegar un LLM de ~27B en hardware de consumo con memoria limitada, manteniendo una fidelidad de pesos superior a la cuantizacion de 4 bits por redondeo simple (RTN): el autor reporta una mejora de SQNR medio de 20,59 dB a 21,59 dB, equivalente a una reduccion del 19,7 % del error cuadratico medio. Es relevante para desarrolladores que trabajan en Mac y necesitan un modelo grande, sin censura y con contexto amplio sin recurrir a GPUs dedicadas.
+El modelo es solo texto (sin torre de vision) y emplea una cuantizacion PV-MACaQ 4-bit Affine con group_size=64 y transformada de Hadamard H64 sobre las 496 proyecciones lineales del backbone, mas cuantizacion 4-bit affine en embed_tokens y lm_head. El autor reporta una huella de 15,15 GB en 4 shards y una mejora de fidelidad frente a un 4-bit RTN ingenuo de +1,0 dB de SQNR medio (de 20,59 a 21,59 dB, equivalente a -19,7 % de MSE).
 
-La arquitectura declarada es `qwen3_5_text`, es decir, la rama solo-texto de la familia Qwen3.5, sin torre de vision. El repositorio no incluye informacion sobre la longitud de contexto, los idiomas soportados ni la licencia, por lo que esos datos figuran como no disponibles.
+Su relevancia es practica: permite ejecutar un modelo de ~27B en equipos Apple Silicon con 24 GB o mas de memoria unificada, con decodificacion especulativa opcional y sin dependencias de CUDA. No obstante, se trata de un artefacto derivado de un modelo base modificado para eliminar mecanismos de rechazo, con licencia no declarada en el repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (`qwen3_5_text`, rama solo texto) |
-| Parametros totales | 26.899.389.952 (~26,9 mil millones) |
-| Parametros activos | no disponible (no se declara como MoE) |
+| Arquitectura | Transformer (familia Qwen3.5/Qwen3.8, tag qwen3_5_text), solo texto |
+| Parametros totales | 27B (segun el nombre del modelo; recuento no verificado) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits afin con `group_size=64` en 496 proyecciones lineales del backbone; 4 bits afin con `group_size=64` en `embed_tokens` y `lm_head`; bloque Hadamard H64 con `alpha=0.5` |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | PV-MACaQ 4-bit Affine (group_size=64, hadamard_block=64, alpha=0.5) en backbone; 4-bit affine (group_size=64) en embed_tokens y lm_head |
+| Idiomas soportados | no disponibles |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (formato MLX), 4 shards, 15,15 GB |
+| Formato de pesos | safetensors (MLX), 4 shards, 15,15 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer decoder-only de la familia Qwen3.5 en su variante solo texto, con 26.899.389.952 parametros. El modelo base (`0bserverx/Qwen3.8-27B-Heretic-Abliterated-Uncensored`) es un derivado "abliterated": se han eliminado o atenuado las direcciones de activacion asociadas al rechazo, de modo que el modelo no declina peticiones por motivos de seguridad. No hay informacion disponible sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO en el modelo base.
+El modelo subyacente es un transformer de la familia Qwen3.5/Qwen3.8 en configuracion solo texto, de aproximadamente 27B parametros. Sobre el modelo base 0bserverx/Qwen3.8-27B-Heretic-Abliterated-Uncensored (que a su vez es una version "abliterated" sin censura) se aplica una cuantizacion post-entrenamiento PV-MACaQ en 4 bits con transformada de Hadamard de bloque 64 y factor alpha=0.5. La cuantizacion cubre las 496 proyecciones lineales del backbone, mientras que la capa de embeddings y la cabeza de salida usan cuantizacion affine 4-bit con group_size=64.
 
-La innovacion tecnica de esta ficha es el esquema de cuantizacion PV-MACaQ. Se aplica cuantizacion afin de 4 bits con grupos de 64 elementos a las 496 proyecciones lineales del backbone, y se antepone a cada bloque una transformada de Hadamard de tamano 64 con factor `alpha=0.5`, que reparte la energia de los pesos y reduce los valores atipicos antes del redondeo. Frente a la cuantizacion RTN ingenua de 4 bits, el autor reporta un SQNR medio de 21,59 dB frente a 20,59 dB y una reduccion del 19,7 % del MSE. El resultado se empaqueta en 4 shards safetensors para la libreria MLX y se sirve con Basalt, herramienta del mismo autor que admite decodificacion especulativa mediante `--speculative-lookup`.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO en el modelo base. La innovacion tecnica destacable es la propia cuantizacion PV-MACaQ: el autor reporta una mejora de fidelidad frente a 4-bit RTN ingenuo de 20,59 dB a 21,59 dB de SQNR medio (-19,7 % de MSE). El paquete esta construido para Basalt, un runtime MLX en Swift que soporta decodificacion especulativa (`--speculative-lookup`) y exposicion de endpoints OpenAI, Anthropic y MCP.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general, heredados del modelo Qwen3.5 subyacente.
-- Respuesta sin rechazo: al ser un modelo abliterated, no aplica las negativas de seguridad típicas del modelo original.
-- Ejecucion nativa en Apple Silicon mediante MLX, con memoria unificada compartida entre CPU y GPU.
-- Decodificacion especulativa con Basalt (`--speculative-lookup`), orientada a reducir la latencia por token.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Vision y audio: no disponibles; el modelo es explicitamente solo texto y no incluye torre de vision.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional en modo solo texto.
+- Razonamiento y generacion de codigo (capacidades heredadas del modelo base Qwen3.8, no verificadas en la model card).
+- Soporte de tool calling y function calling a traves de la API compatible con OpenAI y Anthropic que expone Basalt.
+- Soporte de agentes y razonamiento multi-paso mediante el servidor MCP integrado (`basalt serve --mcp`).
+- Capacidades multilingues: no disponibles (no declaradas en el repositorio).
+- Sin vision: el artefacto excluye explicitamente la torre de vision.
+- Modo "abliterated": el modelo base ha sido modificado para reducir rechazos, lo que afecta al comportamiento en solicitudes sensibles.
 
 ## Casos de uso
 
-- Inferencia local en Mac: el modelo ocupa 15,15 GB y esta disenado para equipos con 24 GB o mas de memoria unificada, lo que permite ejecutar un LLM de ~27B en un portatil o Mac mini sin GPU dedicada.
-- Prototipado de aplicaciones LLM sin infraestructura cloud: sirve para desarrollar y probar prompts, cadenas de razonamiento y pipelines de generacion en local antes de migrar a produccion.
-- Generacion creativa sin restricciones de contenido: el caracter abliterated lo hace adecuado para experimentacion con narrativa, guiones o role-play donde los filtros del modelo original resultarian limitantes, siempre con las advertencias de la seccion de limitaciones.
-- Investigacion sobre cuantizacion: el repositorio permite comparar el esquema PV-MACaQ (Hadamard H64, `alpha=0.5`) con la cuantizacion RTN de 4 bits sobre el mismo modelo base, usando la metrica SQNR reportada por el autor.
-- Evaluacion de decodificacion especulativa: con Basalt y `--speculative-lookup` se puede medir la ganancia de latencia en Apple Silicon sobre un modelo de este tamano.
-- Base para ajuste fino ligero: al estar en formato MLX y ocupar 15,15 GB, deja margen de memoria en equipos de 32 GB o mas para tecnicas de adaptacion de bajo rango (LoRA) sobre la rama solo texto.
+- Asistente local en Mac con Apple Silicon: el modelo cabe en 15,15 GB de memoria unificada y se sirve con Basalt, permitiendo un asistente conversacional privado sin conexion a la nube en equipos de 24 GB o mas.
+- Desarrollo de agentes locales: el servidor MCP y la API compatible con OpenAI/Anthropic permiten integrar el modelo en flujos de agentes que llaman a herramientas sin salir del equipo.
+- Generacion de codigo en editor local: con tool calling y endpoints estandar, puede conectarse a clientes tipo IDE que esperan una API OpenAI-compatible.
+- Prototipado de pipelines RAG: la API local permite sustituir un endpoint remoto por este modelo para pruebas de recuperacion aumentada sin coste de tokens.
+- Evaluacion de tecnicas de cuantizacion: el artefacto sirve como caso de estudio reproducible de PV-MACaQ frente a 4-bit RTN, con metricas de SQNR y MSE publicadas por el autor.
+- Despliegue con decodificacion especulativa: `basalt serve --speculative-lookup` reduce latencia en generacion autoregresiva, util en aplicaciones interactivas de baja latencia.
+- Investigacion sobre alineamiento y rechazo: al ser una variante "abliterated", es util para estudiar el comportamiento de modelos sin mecanismos de rechazo, con las advertencias eticas correspondientes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato cuantitativo reportado por el autor es la fidelidad de pesos frente a la cuantizacion RTN de 4 bits:
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada es la fidelidad de cuantizacion:
 
-| Metrica | RTN 4 bits | PV-MACaQ 4 bits | Variacion |
-|---|---|---|---|
-| SQNR medio | 20,59 dB | 21,59 dB | +1,00 dB |
-| MSE relativo | referencia | -19,7 % | mejora |
+| Metrica | Valor |
+|---|---|
+| SQNR medio vs 4-bit RTN | 21,59 dB (frente a 20,59 dB) |
+| Reduccion de MSE vs 4-bit RTN | -19,7 % |
+| Huella de pesos | 15,15 GB (4 shards) |
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: 15,15 GB solo para los pesos; con cache KV y overhead de ejecucion se recomienda un minimo de 24 GB de memoria unificada, tal como indica el autor.
-- GPU recomendadas: Apple Silicon (series M1/M2/M3/M4, incluidos Pro, Max y Ultra) mediante MLX; no esta pensado para GPUs NVIDIA o AMD.
-- GPU de consumo: cabe en Mac con 24 GB o mas de memoria unificada; en equipos de 16 GB no hay margen suficiente para pesos mas cache KV.
-- Opciones de despliegue: Basalt (`basalt serve goodmai/Qwen3.8-27B-Heretic-PV-MACaQ-4bit-Affine-MLX --speculative-lookup`) y la libreria MLX. vLLM, llama.cpp, Ollama y TGI no son compatibles con este formato de pesos tal como se publica.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/memoria unificada estimada: 15,15 GB de pesos en 4-bit; se recomienda un minimo de 24 GB de memoria unificada en Apple Silicon, segun indica el autor.
+- GPU recomendadas: Apple Silicon (M-series) con 24 GB o mas de memoria unificada. No aplica a GPU NVIDIA/AMD, ya que el formato es MLX.
+- Cabe en GPU de consumo: si, en equipos Apple Silicon de gama alta (M2/M3/M4 Pro, Max y Ultra con 24 GB o mas).
+- Opciones de despliegue: Basalt (Swift 6.4 / MLX), con endpoints OpenAI (`/v1/*`), Anthropic (`/v1/messages`) y MCP (`basalt serve --mcp`). No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. El autor menciona soporte de decodificacion especulativa (`--speculative-lookup`) para reducir latencia, sin cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Qwen3.8-27B-Heretic-PV-MACaQ-4bit-Affine-MLX (este) | ~26,9B | no disponible | 4 bits PV-MACaQ | MLX safetensors | no disponible | Hugging Face, 0 descargas |
-| 0bserverx/Qwen3.8-27B-Heretic-Abliterated-Uncensored (base) | ~26,9B | no disponible | BF16 | safetensors | no disponible | Hugging Face |
-| Modelo Qwen3.5 de referencia (solo texto, sin abliteration) | no disponible | no disponible | BF16 y variantes | safetensors, GGUF | no disponible | Hugging Face |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| goodmai/Qwen3.8-27B-Heretic-PV-MACaQ-4bit-Affine-MLX | 27B (no verificado) | no disponible | MLX safetensors 4-bit | no disponible | Hugging Face, 74 descargas |
+| 0bserverx/Qwen3.8-27B-Heretic-Abliterated-Uncensored | 27B (no verificado) | no disponible | BF16 | no disponible | Hugging Face (modelo base) |
+| Qwen3.8-27B (modelo original de la familia) | 27B | no disponible | safetensors | no disponible | no disponible en la informacion |
 
-La comparativa con alternativas de terceros no esta disponible porque la informacion proporcionada no incluye datos de contexto, benchmarks ni licencia de los modelos de referencia.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo abliterated: se han eliminado los mecanismos de rechazo, por lo que puede generar contenido danino, ilegal o sexualmente explicito sin filtros. No es adecuado para aplicaciones de cara al publico sin una capa externa de moderacion.
-- Riesgo de alucinacion: inherente a los LLM de esta escala; no hay benchmarks publicados que permitan cuantificarlo en esta cuantizacion.
-- Perdida por cuantizacion: aunque el autor reporta una mejora de 19,7 % de MSE frente a RTN, sigue siendo una cuantizacion de 4 bits y puede degradar tareas sensibles a la precision numerica o al razonamiento largo.
-- Solo texto: no procesa imagenes ni audio.
-- Contexto e idiomas no documentados: el repositorio no declara la ventana de contexto ni la cobertura linguistica, lo que impide garantizar su comportamiento en castellano o en conversaciones largas.
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; hay que consultar la licencia del modelo base antes de desplegarlo en produccion.
-- Ecosistema restringido: el formato MLX solo se ejecuta en Apple Silicon con la libreria MLX o Basalt; no hay conversion a GGUF ni soporte en vLLM o TGI en este repositorio.
-- Madurez: 0 descargas y 0 likes en el momento de la consulta; es un artefacto reciente y sin validacion comunitaria.
+- El modelo base es "abliterated": se han eliminado mecanismos de rechazo, lo que aumenta el riesgo de generar contenido sensible o inapropiado sin filtros. No es adecuado para aplicaciones de cara al publico sin moderacion adicional.
+- Riesgo de alucinacion no cuantificado; no hay benchmarks publicados que permitan estimarlo.
+- Licencia no declarada en el repositorio. El autor advierte de que cada repositorio de modelo lleva su propia licencia de pesos, por lo que el uso comercial requiere verificar la licencia del modelo base 0bserverx/Qwen3.8-27B-Heretic-Abliterated-Uncensored.
+- Solo texto: no soporta vision ni audio.
+- Idiomas no declarados; no se puede asumir cobertura multilingue sin verificar el modelo base.
+- Formato exclusivo MLX: no ejecutable en GPU NVIDIA/AMD sin conversion previa.
+- La cuantizacion 4-bit introduce perdida de fidelidad respecto al BF16 original, aunque el autor reporta mejora frente a RTN.
+- El recuento de parametros (27B) proviene del nombre del modelo y no esta verificado; el tamano del repo (30,3 GB) incluye artefactos adicionales aparte de los pesos de 15,15 GB.
+- No se indica longitud de contexto; aplicaciones que requieran ventanas largas deben validarse empiricamente.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/goodmai/Qwen3.8-27B-Heretic-PV-MACaQ-4bit-Affine-MLX
+- Hugging Face: https://huggingface.co/goodmai/Qwen3.8-27B-Heretic-PV-MACaQ-4bit-Affine-MLX
 - Modelo base: https://huggingface.co/0bserverx/Qwen3.8-27B-Heretic-Abliterated-Uncensored
-- Basalt (herramienta de despliegue del autor): https://github.com/goodmai/basalt
+- Basalt (GitHub): https://github.com/goodmai/basalt
+- Basalt v0.23.0 (release): https://github.com/goodmai/basalt/releases/tag/v0.23.0
+- Agent Index (llms.txt): https://bas-alt.vercel.app/llms.txt
+- ModelScope Index: https://www.modelscope.ai/models/goodmai/Basalt
+- 1-Click Launcher: https://goodmai-run-with-basalt.static.hf.space/

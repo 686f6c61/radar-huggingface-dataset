@@ -52,5 +52,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "End-to-End Encrypted Messaging in 2026: Build the Workflow, Not …",
+      "url": "https://qrypt.chat/blog/end-to-end-encrypted-messaging-workflow-2026",
+      "snippet": "Jul 3, 2026 · End-to-end encrypted messaging is not just a chat feature. It is an operating model for identity, devices, metadata, …"
+    }
+  ]
 }

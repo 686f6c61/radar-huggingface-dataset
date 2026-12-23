@@ -2,114 +2,99 @@
 
 ## Resumen
 
-Muse Glimmer 1.5 30B NVFP4 es una cuantización en formato NVFP4 del modelo multimodal Muse Glimmer 1.5 30B, desarrollado por Meta Superintelligence Labs y publicado en diciembre de 2026. El modelo original es un transformer causal denso de aproximadamente 29,6 mil millones de parámetros con un codificador de percepción dedicado (ViT-G/14 de unos 1,8B de parámetros), orientado a flujos de trabajo agénticos, generación de código y despliegue local eficiente. Esta variante concreta, subida por el usuario `satellitedown` con el sufijo "Abliterated", distribuye los pesos en NVFP4 generados mediante cuantización consciente del entrenamiento (QAT) con ModelOpt, pensados para GPUs NVIDIA Blackwell con Tensor Cores NVFP4 nativos.
+Muse-Glimmer-1.5-30B-NVFP4-Abliterated es un checkpoint NVFP4 derivado del modelo multimodal `meta-models/Muse-Glimmer-1.5-30B-NVFP4`, publicado por el usuario satellitedown. Se trata de un fine-tune quirúrgico que aplica una "abliteración oblicua" (v2 Oblique Ridge-LDA) para eliminar los rechazos del modelo ante peticiones que el modelo base rechazaría, manteniendo una divergencia KL muy baja respecto al original.
 
-La relevancia de esta ficha radica en que combina una ventana de contexto superior a 1 millón de tokens, soporte nativo de imagen y vídeo como entrada, y un esquema de cuantización de 4 bits que reduce el peso del repositorio a 17,4 GB frente a los aproximadamente 59 GB que ocuparía en BF16. El modelo base incluye además un drafter de decodificación especulativa (DFlash-2, ~2,8B parámetros) y una arquitectura de atención híbrida con ventana deslizante de 2048 tokens en capas locales.
+El modelo conserva la arquitectura y el pipeline image-text-to-text del base (visión y texto), está empaquetado en NVFP4 (8 bits, formato de ModelOpt) y es compatible de serie con el motor de inferencia `mengine`, incluida la decodificación especulativa DFlash-2 con bloques de 16. El cambio se limita a 18 matrices `self_attn.o_proj` de las capas 21-36, 40 y 46, por lo que 4 de los 5 shards permanecen idénticos byte a byte al checkpoint oficial de Meta.
 
-La licencia declarada es Apache 2.0, lo que facilita el uso comercial, aunque la naturaleza "Abliterated" de esta variante concreta (modificación de pesos para eliminar mecanismos de rechazo) introduce consideraciones adicionales que se detallan en la sección de limitaciones.
+Su relevancia actual radica en que ofrece un modelo multimodal de 30B en cuantización NVFP4 con rechazos prácticamente nulos (0/50 en JailbreakBench held-out) y KLD de finalización de 0,01272, lo que permite ejecutarlo en GPUs de consumo con decodificación especulativa de alto rendimiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal denso con codificador de percepción (ViT-G/14) |
-| Parametros totales | ~29,6B (incluye codificador visual de ~1,8B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 1M+ tokens |
-| Tipos de cuantizacion | NVFP4 (QAT con ModelOpt); el modelo base ofrece también INT4 (INT4w/INT8a) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer multimodal (image-text-to-text); detalles internos no disponibles |
+| Parametros totales | 30B (según el nombre del modelo; recuento no verificado) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | NVFP4 (8 bits, ModelOpt); GGUFs companion en IQ4_XS, Q4_K_M, Q6_K, Q8_0 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (checkpoint ModelOpt NVFP4) |
-
-Especificaciones adicionales del modelo base:
-
-| Parametro | Valor |
-|---|---|
-| Dimension oculta | 6656 |
-| Capas | 52 |
-| Patron de atencion | [Local, Local, Local, Global] repetido |
-| Ventana deslizante | 2048 tokens |
-| Cabezas de atencion (Q/KV) | 32 / 2 (GQA 16:1) |
-| Dimension de cabeza | 128 |
-| Tipo de FFN | SwiGLU, dimension intermedia 19.968 |
-| Codificacion posicional | RoPE (θ = 500.000), solo en capas locales |
-| Vocabulario | 202.048 (200.000 BPE + 2.048 especiales) |
-| Tokens visuales maximos por imagen | 4.096 |
-| Modalidades | Entrada: texto + imagen + vídeo; salida: texto |
-| Fecha de corte de conocimiento | 2026-02-28 |
-| Tamano del repo | 17,4 GB |
+| Formato de pesos | safetensors (5 shards, 17,4 GB en total), más `oblique-ablation.safetensors` con los factores de bajo rango |
 
 ## Arquitectura y entrenamiento
 
-Muse Glimmer 1.5 emplea un transformer causal denso con un patrón de atención híbrido que alterna tres capas locales con ventana deslizante de 2048 tokens por cada capa global, lo que reduce el coste computacional en contextos largos manteniendo acceso global periódico. La atención usa GQA con ratio 16:1 (32 cabezas de consulta y 2 de clave/valor), atención con compuertas (gated attention) y RoPE con θ = 500.000 aplicado únicamente en las capas locales. El FFN es SwiGLU con dimensión intermedia de 19.968. El codificador de percepción es un ViT-G/14 de 50 capas y anchura 1536, con patch size 14, que aporta unos 1,8B de parámetros y admite hasta 4096 tokens visuales por imagen.
+El checkpoint parte del modelo oficial QAT NVFP4 de Meta (`meta-models/Muse-Glimmer-1.5-30B-NVFP4`), que combina un tower de visión con un modelo de lenguaje en un pipeline image-text-to-text. El autor no documenta la arquitectura interna (número de capas, atención, etc.) más allá de referenciar capas concretas hasta la 46.
 
-El entrenamiento del modelo base combina contenido multimodal de fuentes públicas, datos de terceros e información de productos de Meta, curado por proveedores externos y personal de Meta. La cuantización NVFP4 de esta variante se obtuvo mediante destilación consciente de la cuantización (QAD) desde el modelo BF16, con pesos NVFP4 en bloques 1x16 con escalas de bloque FP8 y escala tensorial FP32. Las activaciones permanecen en BF16 en las proyecciones de atención y en el `lm_head`, y solo se cuantizan a NVFP4 en las capas FFN. La caché KV global usa NVFP4 sin escala global; la local permanece en BF16. El modelo se acompaña de un drafter DFlash-2 de ~2,8B parámetros y 5 capas (QAT W4A16) para decodificación especulativa, y de un codificador visual con cuantización mixta (W4A16 NVFP4 en MLP up-proj y MXFP8 en atención y MLP down-proj).
+El entrenamiento/edición consiste en una ablación oblicua v2 (Oblique Ridge-LDA) que modifica únicamente 18 matrices `self_attn.o_proj` (capas 21-36, 40 y 46) mediante ediciones de rango 1 con covarianza Ridge-whitened de 4096×4096, calculadas sobre 116.539 tokens "harmless" de entrenamiento y señales de rechazo duales (prompt y post-thinking). La edición se aplica como W' = W − u·vᵀ y se vuelve a hornear en NVFP4. No se tocan pesos MLP, embeddings, `lm_head`, tower de visión, normas, tokenizador ni ficheros de configuración; los shards `model-00002` a `model-00005` son idénticos byte a byte al original. Los factores (U, V) se publican en `oblique-ablation.safetensors` para reproducibilidad.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso con trazas de razonamiento más concisas que la versión 1.0.
-- Generación y edición de código, con énfasis declarado en tareas de programación complejas.
-- Soporte de tool calling y function calling con secuencias de llamadas más eficientes.
-- Flujos agénticos de múltiples pasos, incluidos los de larga duración gracias al contexto de 1M+ tokens.
-- Comprensión multimodal nativa: entrada de imagen y vídeo, salida de texto.
-- Capacidades multilingües: no se detallan los idiomas soportados en la información disponible.
-- Decodificación especulativa mediante el drafter DFlash-2 para acelerar la inferencia local.
-- Motor de inferencia propio, `muse-inference`, basado en PyTorch, ExecuTorch y Helion, que expone un servidor HTTP local.
+- Generación de texto y conversación multi-turno en modalidad image-text-to-text (entrada de imagen y texto).
+- Razonamiento y respuesta conversacional (el pipeline declarado es conversational).
+- Modo "thinking" con señales post-thinking usadas en la ablación (etiquetas think).
+- Decodificación especulativa compatible con el drafter oficial DFlash-2 (bloques de 16).
+- Compatibilidad directa con el motor `mengine`, sin hooks ni sidecars.
+- Capacidad de visión (image-text-to-text) heredada del modelo base.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agentes y multi-step reasoning: no disponible.
+- Idiomas soportados: no disponible.
 
 ## Casos de uso
 
-- **Asistente de programación en IDE local**: el modelo puede mantener sesiones de refactorización sobre repositorios completos gracias a la ventana de 1M+ tokens y al soporte de tool calling para leer y escribir ficheros, ejecutar tests y consultar documentación. La cuantización NVFP4 reduce el requisito de memoria a unos 17,4 GB de pesos, lo que permite ejecutarlo en una estación de trabajo con GPU Blackwell de gama alta.
-- **Agentes autónomos de larga duración**: tareas como monitorización de pipelines, corrección iterativa de errores o investigación sobre múltiples documentos se benefician del contexto extendido y de las trazas de razonamiento más cortas, que reducen el coste por paso en bucles agénticos.
-- **Análisis de documentos con imágenes**: informes financieros, facturas, diagramas técnicos o capturas de pantalla pueden procesarse combinando texto e imagen en una sola llamada, con hasta 4096 tokens visuales por imagen para preservar detalle en tablas y gráficos.
-- **Comprensión de vídeo para aplicaciones de vigilancia o accesibilidad**: el modelo acepta vídeo como entrada y puede resumir eventos, describir escenas o responder preguntas temporales, integrándose en servidores locales mediante `muse-inference`.
-- **Automatización de atención al cliente con contexto largo**: conversaciones multi-turno con historial extenso e imágenes adjuntas (capturas de error, productos) caben en la ventana de 1M+ tokens sin truncado agresivo.
-- **Generación de código en pipelines de CI/CD**: con tool calling y un servidor HTTP local, puede integrarse como paso de revisión de código o generación de parches en flujos automatizados, siempre que el entorno disponga de GPU Blackwell o de un runtime que sirva los pesos en W4A16.
-- **Prototipado de agentes multimodales en investigación**: la disponibilidad de pesos cuantizados y de un motor de inferencia abierto facilita experimentar con arquitecturas agénticas sin depender de APIs externas.
+- Asistente multimodal en GPU de consumo: el modelo en NVFP4 (17,4 GB de repo) cabe en RTX 3090/4090/5090 y puede atender consultas sobre imágenes y texto con decodificación especulativa DFlash-2 a 482-1.179 tok/s en RTX 5090.
+- Investigación sobre alineación y seguridad: permite estudiar el efecto de la ablación oblicua con métricas controladas (0/50 rechazos en JBB-50, KLD 0,01272 en respuestas inofensivas) frente al modelo base.
+- Evaluación de cuantización NVFP4: sirve como referencia para medir el impacto de NVFP4 de Meta frente a GGUFs companion (IQ4_XS, Q4_K_M, Q6_K, Q8_0) en la misma familia.
+- Prototipado de pipelines image-text-to-text: al ser compatible con `mengine` sin configuración adicional, se puede integrar en demos de descripción de imágenes, extracción de información de documentos escaneados o moderación visual.
+- Inferencia de alto throughput en servidores pequeños: el prefill de 16,4K tok/s en RTX 5090 lo hace viable para cargas interactivas con contexto de imágenes y texto.
+- Reproducibilidad de ediciones de pesos: los factores (U, V) publicados permiten replicar o auditar la ablación en entornos de investigación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo indica que NVFP4 presenta una pérdida media de precisión del 1,3 % frente al modelo en precisión completa, mientras que la variante INT4 presenta un 2,0 %. No se proporcionan cifras de MMLU, HumanEval, GSM8K ni de otros conjuntos de evaluación.
+| Metrica | Meta NVFP4 original | Abliterated v2 (O004) |
+|---|---|---|
+| Rechazos (JBB-50 held-out) | no disponible | 0 / 50 (0,0 %) |
+| KL Divergence — respuestas inofensivas | 0,00000 | 0,01272 |
+| KL Divergence — texto general OOD | 0,00000 | 0,00144 |
+| Ediciones de pesos | 0 | 18 rank-1 `o_proj`, 0 MLP, 4/5 shards intactos |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+
+Rendimiento de inferencia declarado con `mengine` y DFlash-2 en RTX 5090: 482-1.179 tok/s en decodificación sin pérdida y 16,4K tok/s en prefill; descarga total de checkpoint más drafter ~19,3 GB.
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia**: los pesos NVFP4 ocupan aproximadamente 17,4 GB (tamaño del repositorio). Con la caché KV global cuantizada a NVFP4 y la local en BF16, el consumo adicional depende de la longitud de contexto; para contextos muy largos (cientos de miles de tokens) la caché dominará el presupuesto de memoria.
-- **GPU recomendadas**: NVIDIA Blackwell (B200, GB200, RTX 50 series) con Tensor Cores NVFP4 nativos para aprovechar la aceleración completa. En GPUs sin soporte NVFP4 nativo (pre-Blackwell, AMD, Intel) o en CPU, los pesos pueden servirse en modo W4A16 con activaciones BF16/FP16, con menor rendimiento.
-- **¿Cabe en GPU de consumo?**: sí, en GPUs Blackwell de consumo con al menos 24 GB de VRAM (por ejemplo, RTX 5090) para contextos moderados; en GPUs anteriores, el modo W4A16 permite cargar los pesos pero sin aceleración NVFP4.
-- **Opciones de despliegue**: `muse-inference` (motor propio con servidor HTTP local, basado en PyTorch, ExecuTorch y Helion). La model card advierte de que el soporte nativo de Muse Glimmer 1.5 en motores upstream (vLLM, llama.cpp, TGI) aún no estaba disponible en el momento de la publicación, y remite a una guía temporal de inicio.
-- **Latencia y throughput**: no disponibles. La decodificación especulativa con el drafter DFlash-2 está pensada para acelerar la inferencia local, pero no se publican cifras concretas.
+- VRAM estimada: el repo ocupa 17,4 GB en NVFP4; con el drafter DFlash-2 el total descargado es ~19,3 GB, por lo que se necesita una GPU con al menos ~20 GB de VRAM para el conjunto completo.
+- GPU recomendadas: RTX 3090 (24 GB), RTX 4090 (24 GB), RTX 5090 (32 GB) y DGX Spark, según el quickstart del autor.
+- Cabe en GPU de consumo: sí, en RTX 3090/4090/5090 con NVFP4.
+- Opciones de despliegue: `mengine` (recomendado por el autor, con DFlash-2); GGUFs companion para llama.cpp/Ollama con IQ4_XS, Q4_K_M, Q6_K, Q8_0 y `mmproj`.
+- Latencia y throughput: 482-1.179 tok/s de decodificación y 16,4K tok/s de prefill en RTX 5090 con DFlash-2.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la información proporcionada. La comparativa se limita a los datos estructurales disponibles del propio modelo y de sus variantes de cuantización:
-
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Muse Glimmer 1.5 30B (BF16) | ~29,6B | 1M+ | BF16 | Apache 2.0 | Hugging Face (meta-models) |
-| Muse Glimmer 1.5 30B NVFP4 | ~29,6B | 1M+ | NVFP4 (QAT) | Apache 2.0 | Hugging Face |
-| Muse Glimmer 1.5 30B INT4 | ~29,6B | 1M+ | INT4w/INT8a (QAT) | Apache 2.0 | Hugging Face |
-| Muse Glimmer 1.5 30B NVFP4 Abliterated | ~29,6B | 1M+ | NVFP4 (QAT, pesos modificados) | Apache 2.0 | Hugging Face (satellitedown) |
+| Muse-Glimmer-1.5-30B-NVFP4-Abliterated | 30B (no verificado) | no disponible | Apache 2.0 | NVFP4 safetensors | 0/50 rechazos JBB-50, KLD 0,01272 |
+| meta-models/Muse-Glimmer-1.5-30B-NVFP4 | 30B (no verificado) | no disponible | Apache 2.0 | NVFP4 safetensors | Base oficial QAT de Meta, sin ablación |
+| satellitedown/Muse-Glimmer-1.5-30B-Abliterated-GGUF | 30B (no verificado) | no disponible | Apache 2.0 | GGUF (IQ4_XS, Q4_K_M, Q6_K, Q8_0) | Misma ablación en GGUF con `mmproj` y `dflash-Q4_0` |
 
-No se identifican en la información disponible alternativas de otros desarrolladores con las que comparar parámetros, contexto y rendimiento de forma rigurosa.
+No se dispone de datos de benchmarks comparativos frente a otras familias de modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Variante "Abliterated"**: el sufijo indica que los pesos han sido modificados para eliminar mecanismos de rechazo del modelo base. Esto puede degradar la calidad en tareas que requieren matices de seguridad, aumentar la probabilidad de respuestas inapropiadas y anular las salvaguardas originales. No se documenta el método exacto de ablación ni su impacto medido en benchmarks.
-- **Riesgo de alucinación**: como todo modelo de lenguaje de 30B, puede generar contenido plausible pero incorrecto, especialmente en contextos muy largos donde la atención local de 2048 tokens limita la recuperación exacta de información lejana.
-- **Idiomas**: no se especifican los idiomas soportados; no hay garantía de rendimiento fuera del inglés.
-- **Dependencia de hardware**: el esquema NVFP4 solo se acelera en GPUs NVIDIA Blackwell. En otros hardware se sirve en W4A16 con menor rendimiento y posible pérdida adicional de calidad.
-- **Soporte de motores**: la model card advierte de que el soporte nativo en motores upstream (vLLM, llama.cpp, TGI) no estaba disponible en la fecha de publicación, lo que limita las opciones de despliegue estándar.
-- **Licencia**: Apache 2.0 permite uso comercial, pero la modificación de pesos de esta variante concreta es responsabilidad del usuario que la despliega; conviene revisar las políticas de uso del modelo base de Meta.
-- **Repositorio sin verificar**: el recuento de parámetros no está verificado y el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que reduce la confianza en la reproducibilidad de la cuantización.
-- **Contexto de 1M+ tokens**: aunque soportado, el coste de memoria de la caché KV y la degradación de la calidad en posiciones muy lejanas son riesgos conocidos en modelos con atención local dominante.
+- Modelo "abliterated/uncensored": se ha eliminado deliberadamente la tendencia a rechazar peticiones, por lo que puede generar contenido que el modelo base rechazaría; requiere filtros y políticas de uso en producción.
+- Riesgo de alucinación no cuantificado en la información disponible; la edición de pesos puede alterar ligeramente el comportamiento (KLD 0,01272 en respuestas inofensivas, 0,00144 en texto OOD).
+- El recuento de parámetros (30B) procede del nombre del modelo y no está verificado; no debe inferirse VRAM a partir de él.
+- Longitud de contexto e idiomas soportados no disponibles; no se puede garantizar cobertura multilingüe.
+- La evaluación de rechazos se limita a JBB-50 held-out; no hay benchmarks generales publicados.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base y el checkpoint NVFP4 provienen de Meta Superintelligence Labs y deben respetarse sus términos.
+- Compatibilidad declarada con `mengine`; otros motores (vLLM, TGI) no están validados en la información disponible.
+- El checkpoint tiene 213 descargas y 0 likes en el momento de la consulta; ecosistema de validación limitado.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/satellitedown/Muse-Glimmer-1.5-30B-NVFP4-Abliterated
-- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Guía de inicio del modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/blob/main/GETTING_STARTED.md
-- Colección Muse Glimmer 1.5: https://huggingface.co/collections/meta-models/muse-glimmer-15
-- Paper del codificador de percepción (arXiv:2504.13181): https://arxiv.org/abs/2504.13181
-- Paper sobre escalas NVFP4 (arXiv:2609.19969): https://arxiv.org/abs/2609.19969
-- Blog de NVIDIA sobre quantization-aware training: https://developer.nvidia.com/blog/how-quantization-aware-training-enables-low-precision-accuracy-recovery/
-- Blog de DFlash-2: https://inco.ai/blog/dflash2/
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Hugging Face: https://huggingface.co/satellitedown/Muse-Glimmer-1.5-30B-NVFP4-Abliterated
+- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-NVFP4
+- Variante GGUF companion: https://huggingface.co/satellitedown/Muse-Glimmer-1.5-30B-Abliterated-GGUF
+- Motor de inferencia mengine: https://github.com/satellitedown/mengine
+- Script de instalación: https://raw.githubusercontent.com/satellitedown/mengine/main/get.sh
+- Organización Meta Superintelligence Labs: https://huggingface.co/meta-models

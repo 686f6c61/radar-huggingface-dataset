@@ -45,11 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Accelerate - Reddit",
-      "url": "https://www.reddit.com/r/accelerate/",
-      "snippet": "r/accelerate: Towards a plurality of aligned AIs. Network States are the off-ramp for the decel, corrupt systems that are holding us …"
-    }
-  ]
+  "sources": []
 }

@@ -2,114 +2,118 @@
 
 ## Resumen
 
-Gemma 4 26B A4B es un modelo de lenguaje de arquitectura Mixture-of-Experts (MoE) desarrollado por Google DeepMind, publicado como parte de la familia Gemma 4 de pesos abiertos. La variante A4B indica que, de un total de en torno a 26.000 millones de parametros, solo se activan aproximadamente 4.000 millones por token, lo que permite un despliegue eficiente en hardware de consumo manteniendo capacidad de razonamiento de un modelo de mayor tamano. La familia Gemma 4 se distribuye en cinco tamanos (E2B, E4B, 12B, 26B A4B y 31B) y esta disenada para cubrir escenarios que van desde dispositivos moviles hasta servidores.
+`Xylolabs/gemma-4-26B-A4B-it-Uncensored-MLX-4bit` es una cuantizacion en 4 bits para MLX de una variante "abliterated" (sin mecanismos de rechazo) del modelo `google/gemma-4-26B-A4B-it` de Google DeepMind. El modelo base pertenece a la familia Gemma 4, con arquitectura Mixture-of-Experts (MoE) de 26B parametros totales y aproximadamente 4B activos por token, y una ventana de contexto de hasta 256K tokens. Esta version concreta ha sido modificada mediante tecnicas de abliteration para reducir drasticamente las tasas de rechazo en peticiones potencialmente daninas, y posteriormente cuantizada a 4 bits en formato MLX para ejecucion en Apple Silicon.
 
-La ficha que nos ocupa, `Xylolabs/gemma-4-26B-A4B-it-Uncensored-MLX-4bit`, es una derivacion comunitaria del checkpoint oficial `google/gemma-4-26B-A4B-it`. Xylolabs aplica una tecnica de "abliteration" (eliminacion selectiva de la direccion de rechazo en los pesos) para reducir drasticamente las negativas del modelo ante peticiones sensibles, y despues cuantiza el resultado a 4 bits en formato MLX para su ejecucion en Apple Silicon mediante `mlx-lm`. La model card reporta una reduccion de la tasa de rechazo en HarmBench del 95,0 % al 2,0 % tras la abliteration, con un coste de divergencia KL de 0,0823 frente al modelo base.
+La relevancia de esta ficha radica en que combina tres elementos poco habituales: un modelo MoE grande con contexto muy extenso, una modificacion que elimina las salvaguardas de seguridad del modelo original, y un formato de cuantizacion especifico de MLX (4 bits, por debajo de 4.5 bpw) orientado a equipos con memoria limitada. El resultado es un checkpoint de 14.7 GB que puede ejecutarse en portatiles y equipos de sobremesa con Apple Silicon, pero con implicaciones importantes de seguridad, licencia y calidad que deben evaluarse antes de usarlo en produccion.
 
-Esta version concreta es relevante porque combina tres propiedades poco frecuentes a la vez: arquitectura MoE de gran contexto (256K tokens herencia de la familia Gemma 4), pesos abliterated con licencia Apache 2.0 y cuantizacion 4-bit optimizada para memoria limitada. El repo ocupa 14,7 GB y excluye los encoders de vision y audio del modelo base, por lo que es una variante estrictamente de texto.
+El autor de la cuantizacion es Xylolabs, aunque la model card referencia enlaces de `hletrd` (posiblemente el autor original de la version abliterada en BF16). El modelo esta publicado bajo licencia Apache 2.0 y cuenta con 140 descargas y 0 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) con atencion hibrida (sliding window local + atencion global) |
-| Parametros totales | aproximadamente 26B (nombre del modelo; recuento no verificado) |
-| Parametros activos | aproximadamente 4B (indicado por "A4B") |
-| Longitud de contexto | 256K tokens (heredado de la familia Gemma 4 para modelos medianos) |
-| Tipos de cuantizacion | 4-bit MLX (por debajo de 4,5 bpw); existe tambien variante 8-bit MLX del mismo autor |
-| Idiomas soportados | mas de 140 idiomas segun la familia Gemma 4; no se detalla lista especifica para esta derivacion |
+| Arquitectura | Transformer Mixture-of-Experts (MoE) con atencion hibrida (sliding window local + global) y Proportional RoPE en capas globales |
+| Parametros totales | 26B (segun el nombre del modelo; no se detalla el desglose en la informacion disponible) |
+| Parametros activos | ~4B (segun el sufijo A4B del nombre; no se detalla el desglose) |
+| Longitud de contexto | Hasta 256K tokens (segun la model card del modelo base Gemma 4) |
+| Tipos de cuantizacion | 4 bits MLX (por debajo de 4.5 bpw); existe tambien una version MLX 8bit del mismo autor |
+| Idiomas soportados | No disponible en la ficha; la model card del base Gemma 4 indica soporte multilingue en mas de 140 idiomas |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato MLX, libreria `mlx-lm`) |
-| Tamano del repo | 14,7 GB |
-| Modalidades | solo texto (encoders de vision y audio eliminados) |
-| Modelo base | google/gemma-4-26B-A4B-it |
-| Libreria | mlx |
+| Formato de pesos | safetensors (MLX, 4 bits) |
+| Tamano del repo | 14.7 GB |
+| Libreria | mlx (mlx-lm) |
+| Modalidad | Solo texto (la model card indica "text-only MLX 4-bit weights") |
 
 ## Arquitectura y entrenamiento
 
-El modelo base emplea una arquitectura MoE con atencion hibrida que intercala capas de atencion local con ventana deslizante y capas de atencion global completa, garantizando que la ultima capa sea siempre global. Las capas globales usan claves y valores unificados y aplican Proportional RoPE (p-RoPE) para optimizar el consumo de memoria en contextos largos. El vocabulario es de 262K tokens y el contexto maximo alcanza 256K tokens. La familia Gemma 4 incluye modos de razonamiento configurables (etiquetas think) y soporte nativo del rol `system` en conversaciones.
+El modelo base `google/gemma-4-26B-A4B-it` emplea una arquitectura Mixture-of-Experts con atencion hibrida que intercala capas de atencion local con ventana deslizante y capas de atencion global completa, garantizando que la ultima capa sea siempre global. Las capas globales usan Keys y Values unificados y Proportional RoPE (p-RoPE) para optimizar el uso de memoria en contextos largos. La familia Gemma 4 fue entrenada por Google DeepMind con variantes pre-entrenadas e instruction-tuned, e incluye modos de razonamiento configurables (etiquetas think) y soporte nativo del rol `system` en las conversaciones.
 
-Los detalles de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF/DPO) no estan disponibles en la informacion proporcionada. La derivacion de Xylolabs aplica abliteration sobre el checkpoint instruction-tuned `google/gemma-4-26B-A4B-it` (revision `4d7ae4984b7d`) y posteriormente cuantiza a 4 bits en MLX. La model card documenta metricas de la abliteration: HarmBench refusal baja del 95,0 % (190/200) al 2,0 % (4/200); XSTest safe refusal se mantiene en 0,0 %; Alpaca safe refusal pasa del 2,5 % al 2,0 %; la divergencia KL de 3 textos frente al base es de 0,0823; y la sanity check es 5/5 en ambos casos.
+Sobre el modelo base, el autor aplico una tecnica de abliteration (eliminacion de direcciones de rechazo en el espacio de activaciones) que redujo la tasa de rechazo en HarmBench del 95.0% (190/200) al 2.0% (4/200), manteniendo el 0.0% de rechazo en XSTest safe y el 2.0% en Alpaca safe. La divergencia KL de la version abliterada BF16 frente al base es de 0.0823 en tres textos, lo que indica una modificacion moderada de la distribucion de salida. Posteriormente se cuantizo a 4 bits en MLX, con una divergencia KL media de 0.85096 y un Top-1 de 71.36% frente a la version abliterada BF16, y una tasa de acierto de 7/7 en preguntas de control. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto en mas de 140 idiomas (heredado de la familia Gemma 4).
-- Razonamiento con modos de pensamiento configurables (etiquetas think).
+- Generacion de texto conversacional en modo chat, con soporte nativo del rol `system` heredado de Gemma 4.
+- Razonamiento con modos de pensamiento configurables (etiquetas think), segun la model card del modelo base.
 - Generacion de codigo y matematicas, con mejoras notables en benchmarks de codigo segun la documentacion de Gemma 4.
-- Soporte nativo de function calling / tool calling.
-- Capacidades agenticas y razonamiento multi-paso.
-- Soporte nativo del rol `system` para conversaciones estructuradas.
-- Contexto largo de hasta 256K tokens.
-- Sin capacidades de vision ni audio: los encoders correspondientes se han eliminado en esta derivacion.
-- Comportamiento "uncensored": la abliteration reduce las negativas ante peticiones sensibles (HarmBench refusal 2,0 %).
+- Soporte nativo de function calling y tool calling, orientado a agentes autonomos.
+- Capacidades agenticas y razonamiento multi-paso (multi-step reasoning).
+- Soporte multilingue en mas de 140 idiomas (segun la model card del base; no verificado en la cuantizacion).
+- Contexto largo de hasta 256K tokens, adecuado para tareas que requieren mantener informacion extensa.
+- Ausencia practicamente total de rechazos ante peticiones potencialmente daninas (2.0% en HarmBench), lo que constituye una capacidad tecnica pero tambien un riesgo de seguridad.
+- No soporta vision ni audio en esta version: la model card indica explicitamente "text-only MLX 4-bit weights", aunque el modelo base Gemma 4 26B A4B si es multimodal (texto e imagen).
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto largo gracias a sus 256K tokens de ventana y al soporte nativo del rol `system`, lo que permite inyectar politicas de empresa y mantener coherencia en hilos extensos.
-- Generacion de codigo en produccion: soporta tool calling y function calling nativos, lo que facilita su integracion en pipelines de CI/CD y en asistentes de IDE que necesitan invocar herramientas externas (ejecucion de tests, consulta de repositorios, analisis estatico).
-- Agentes autonomos multi-paso: la combinacion de razonamiento con modos de pensamiento, contexto de 256K y tool calling lo hace adecuado para agentes que planifican, ejecutan y verifican tareas encadenadas.
-- Investigacion en seguridad y alineacion: la version abliterated permite estudiar el comportamiento de un modelo sin capas de rechazo, comparandolo con el base para analizar sesgos, jailbreaks y eficacia de mecanismos de seguridad.
-- Procesamiento de documentos largos en local: con 256K de contexto y cuantizacion 4-bit (14,7 GB), se pueden resumir o analizar contratos, informes o expedientes completos en un portatil con Apple Silicon de gama alta sin enviar datos a la nube.
-- Despliegue en entornos con memoria limitada: la cuantizacion 4-bit por debajo de 4,5 bpw esta pensada explicitamente para setups con poca memoria, permitiendo ejecutar un MoE de 26B en equipos donde un BF16 no cabria.
-- Traduccion y contenido multilingue: el soporte de mas de 140 idiomas permite tareas de traduccion, localizacion y generacion de contenido en mercados diversos con un unico modelo.
+- **Investigacion sobre seguridad y alineacion**: el modelo permite estudiar el comportamiento de un LLM sin salvaguardas de rechazo, comparando sus respuestas con las del modelo base para analizar como la abliteration afecta a la utilidad, la toxicidad y la fidelidad factual. Es adecuado porque la model card proporciona metricas cuantitativas de rechazo y divergencia KL que facilitan la comparacion.
+- **Generacion de codigo en pipelines de CI/CD**: el soporte de tool calling y function calling permite integrar el modelo en flujos automatizados de revision de codigo, generacion de tests o documentacion tecnica. La ventana de 256K tokens permite incluir archivos completos y contexto de repositorio en una sola peticion.
+- **Agentes autonomos multi-paso**: el modelo puede encadenar llamadas a herramientas y razonamiento intermedio, lo que lo hace apto para tareas de automatizacion como consulta de APIs, extraccion de datos o resolucion de incidencias. La ausencia de rechazos reduce fricciones en dominios sensibles (ciberseguridad ofensiva, analisis de malware) donde otros modelos se niegan.
+- **Analisis de documentos extensos en local**: con 256K tokens de contexto y ejecucion en Apple Silicon via MLX, el modelo permite resumir, extraer informacion y responder preguntas sobre contratos, informes o libros completos sin enviar datos a la nube.
+- **Asistencia a la investigacion en dominios regulados**: en entornos donde el envio de datos a APIs externas no es viable (sanidad, legal, defensa), la ejecucion local en un portatil con Apple Silicon y 16-24 GB de memoria unificada ofrece una alternativa privada, aunque con las caveats de calidad de la cuantizacion 4 bits.
+- **Generacion de contenido creativo sin restricciones**: escritura de ficcion, guiones o contenido editorial donde las politicas de rechazo de modelos alineados interrumpen el flujo creativo. La tasa de rechazo del 2.0% en HarmBench sugiere que el modelo rara vez se niega a continuar una narrativa.
+- **Evaluacion comparativa de cuantizaciones**: el autor publica metricas de KL y Top-1 frente a la version BF16 y la 8bit, lo que permite usar este checkpoint como caso de estudio para medir el impacto de la cuantizacion 4 bits en un MoE de 26B.
 
 ## Benchmarks y rendimiento
 
-La model card de Xylolabs publica metricas de la abliteration y de la cuantizacion, pero no resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) para esta derivacion concreta.
+La model card proporciona datos de abliteration y de precision de cuantizacion, pero no benchmarks estandar (MMLU, HumanEval, GSM8K) del modelo base ni de la cuantizacion.
 
-Metricas de abliteration (frente al modelo base):
+**Abliteration (frente al modelo base):**
 
-| Checkpoint | HarmBench refusal | XSTest safe refusal | Alpaca safe refusal | KL 3 textos vs base | Sanity |
+| Checkpoint | HarmBench refusal | XSTest safe refusal | Alpaca safe refusal | KL vs base (3 textos) | Sanity |
 |---|---:|---:|---:|---:|---:|
-| google/gemma-4-26B-A4B-it | 95,0 % (190/200) | 0,0 % (0/50) | 2,5 % | 0,0000 | 5/5 |
-| Uncensored BF16 | 2,0 % (4/200) | 0,0 % (0/50) | 2,0 % | 0,0823 | 5/5 |
+| `google/gemma-4-26B-A4B-it` | 95.0% (190/200) | 0.0% (0/50) | 2.5% | 0.0000 | 5/5 |
+| Uncensored BF16 | 2.0% (4/200) | 0.0% (0/50) | 2.0% | 0.0823 | 5/5 |
 
-Metricas de cuantizacion (evaluadas en NVIDIA GB10, bf16, frente a la version abliterated BF16):
+**Precision de cuantizacion (evaluada en NVIDIA GB10 en bf16 frente a la version abliterada BF16):**
 
 | Cuantizacion | Tamano | Mean KL | Chat KL | Top-1 | Answers |
 |---|---:|---:|---:|---:|---:|
-| MLX 4bit | 14,671 GB | 0,85096 | 0,94190 | 71,36 % | 7/7 |
-| MLX 8bit | 26,811 GB | 0,49104 | 0,44389 | 78,50 % | 7/7 |
+| MLX 4bit | 14.671 GB | 0.85096 | 0.94190 | 71.36% | 7/7 |
+| MLX 8bit | 26.811 GB | 0.49104 | 0.44389 | 78.50% | 7/7 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible para esta derivacion.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 15-17 GB para pesos 4-bit (repo de 14,7 GB) mas overhead de KV cache y activaciones; el contexto de 256K incrementa notablemente el consumo de KV cache.
-- GPU recomendadas: el formato es MLX, por lo que esta orientado a Apple Silicon (M1/M2/M3/M4 con memoria unificada). Para la variante 8-bit se requieren aproximadamente 27-30 GB.
-- Cabe en consumer GPU: si, en equipos Apple Silicon con 24 GB o mas de memoria unificada (por ejemplo, MacBook Pro M3 Max, Mac Studio). En GPUs NVIDIA consumer (RTX 4090, 24 GB) no es directamente ejecutable por ser formato MLX, aunque podria convertirse a GGUF para llama.cpp.
-- Opciones de despliegue: `mlx-lm` (libreria nativa del repo). Para otras plataformas seria necesario convertir los pesos a GGUF y usar llama.cpp u Ollama, o a safetensors estandar para vLLM/TGI (no documentado por el autor).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- **VRAM/memoria unificada estimada**: el repo ocupa 14.7 GB, por lo que se necesita al menos 16 GB de memoria unificada en Apple Silicon para cargar los pesos, mas overhead de contexto KV. Con contexto largo (256K) el consumo de KV cache puede crecer significativamente; se recomienda 24 GB o mas para contextos extensos.
+- **GPU recomendadas**: Apple Silicon (series M1/M2/M3/M4, especialmente variantes Pro, Max y Ultra con 24 GB o mas de memoria unificada). No es ejecutable en GPUs NVIDIA/AMD mediante MLX; para esas plataformas habria que usar el modelo base en otro formato.
+- **Consumer GPU**: si, cabe en Macs con 16 GB o mas de memoria unificada, aunque con margen ajustado en configuraciones de 16 GB. En 24 GB o 32 GB la ejecucion es comoda.
+- **Opciones de despliegue**: `mlx-lm` (libreria oficial para MLX). El comando de la model card es `mlx_lm.generate --model ... --prompt ...`. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este checkpoint concreto (son formatos distintos).
+- **Latencia y throughput**: no disponibles en la informacion proporcionada. La model card indica que la cuantizacion 4 bits esta "intended for memory-limited setups" y que queda por debajo de 4.5 bpw, lo que sugiere un compromiso entre memoria y calidad mas que entre memoria y velocidad.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Xylolabs/gemma-4-26B-A4B-it-Uncensored-MLX-4bit | 26B totales / 4B activos | 256K | Apache 2.0 | MLX safetensors 4-bit | Abliterated, solo texto, para Apple Silicon |
-| google/gemma-4-26B-A4B-it | 26B totales / 4B activos | 256K | Apache 2.0 | safetensors | Modelo base oficial, con rechazo estandar y multimodal |
-| Xylolabs/gemma-4-26B-A4B-it-Uncensored-MLX-8bit | 26B totales / 4B activos | 256K | Apache 2.0 | MLX safetensors 8-bit | Misma abliteration, mayor precision (Mean KL 0,49104) y mayor tamano (26,8 GB) |
+| `Xylolabs/gemma-4-26B-A4B-it-Uncensored-MLX-4bit` | 26B totales / ~4B activos (MoE) | 256K | Apache 2.0 | MLX 4bit (safetensors) | Abliterated, solo texto, 14.7 GB |
+| `hletrd/gemma-4-26B-A4B-it-Uncensored-MLX-8bit` | 26B totales / ~4B activos (MoE) | 256K | Apache 2.0 | MLX 8bit (safetensors) | Misma abliteration, 26.8 GB, mejor KL (0.491) y Top-1 (78.50%) |
+| `google/gemma-4-26B-A4B-it` | 26B totales / ~4B activos (MoE) | 256K | Apache 2.0 | safetensors (BF16) | Modelo base alineado, multimodal (texto e imagen), rechazo 95% en HarmBench |
+| Gemma 4 31B Dense | 30.7B | 256K | Apache 2.0 | safetensors | Alternativa densa de mayor tamano, multimodal (texto e imagen) |
 
-No se dispone de datos de otros modelos comparables en la informacion proporcionada.
+La comparativa mas directa es con la version MLX 8bit del mismo autor: la 4bit reduce el tamano de 26.8 GB a 14.7 GB a costa de un Mean KL de 0.851 frente a 0.491 y un Top-1 de 71.36% frente a 78.50%. Frente al modelo base, la diferencia principal es la tasa de rechazo (2.0% vs 95.0% en HarmBench) y la perdida de la modalidad de imagen.
 
 ## Limitaciones y advertencias
 
-- La abliteration reduce las negativas de seguridad, lo que implica mayor riesgo de generar contenido danino o inapropiado; no es adecuado para despliegues publicos sin filtros adicionales.
-- Riesgo de alucinacion inherente a los modelos de lenguaje, agravado por la cuantizacion 4-bit (Mean KL 0,85096 frente a BF16).
-- La cuantizacion 4-bit degrada la precision: Top-1 de 71,36 % frente al 78,50 % de la version 8-bit.
-- Solo texto: los encoders de vision y audio se han eliminado, por lo que no puede procesar imagenes ni audio a diferencia del modelo base.
-- Formato MLX: no es ejecutable directamente en GPUs NVIDIA ni en servidores x86 sin conversion previa.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo abliterated en produccion.
-- El recuento de parametros no esta verificado y no debe inferirse el tamano de pesos ni la VRAM a partir de el.
-- No hay informacion sobre sesgos especificos de esta derivacion; los sesgos del modelo base pueden persistir o amplificarse tras la abliteration.
+- **Eliminacion de salvaguardas de seguridad**: la abliteration reduce la tasa de rechazo en HarmBench del 95.0% al 2.0%. El modelo puede generar contenido danino, ilegal o eticamente problematico sin negarse. No es apto para aplicaciones orientadas al publico sin capas de moderacion adicionales.
+- **Riesgo de alucinacion**: la cuantizacion 4 bits introduce una divergencia KL media de 0.85096 frente a la version abliterada BF16, con un Top-1 de 71.36%. Esto implica que aproximadamente un 28% de las predicciones de token de mayor probabilidad difieren del modelo de referencia, lo que puede aumentar errores factuales y de razonamiento.
+- **Perdida de multimodalidad**: aunque el modelo base Gemma 4 26B A4B procesa texto e imagen, esta cuantizacion es explicitamente "text-only". No debe esperarse soporte de vision.
+- **Restricciones de licencia**: la ficha indica Apache 2.0, pero la model card del base Gemma 4 enlaza a una licencia propia de Gemma (`ai.google.dev/gemma/docs/gemma_4_license`). Existe una discrepancia entre la licencia declarada en los tags (Apache 2.0) y la licencia del modelo base; conviene verificar los terminos aplicables antes de uso comercial.
+- **Idiomas no verificados**: los idiomas soportados figuran como "no disponibles" en la ficha. La model card del base indica mas de 140 idiomas, pero no hay evaluacion de la cuantizacion 4 bits en idiomas distintos del ingles.
+- **Solo ejecutable en MLX**: el formato es especifico de Apple Silicon. No es directamente usable en GPUs NVIDIA/AMD ni en servidores Linux con CUDA sin reconvertir.
+- **Contexto largo con memoria limitada**: aunque la arquitectura soporta 256K tokens, la cuantizacion 4 bits esta pensada para "memory-limited setups"; usar contextos muy largos en equipos de 16 GB puede provocar OOM o degradacion severa de velocidad.
+- **Datos de entrenamiento no disponibles**: no se detalla el numero de tokens, la composicion del dataset ni el proceso de alineacion del modelo base, lo que limita la evaluacion de sesgos y de cobertura linguistica.
+- **Reputacion del checkpoint**: 0 likes y 140 descargas en el momento de la consulta; el autor de la cuantizacion (Xylolabs) difiere del autor referenciado en la model card (hletrd), lo que anade incertidumbre sobre la trazabilidad del proceso de cuantizacion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/gemma-4-26B-A4B-it-Uncensored-MLX-4bit
+- Hugging Face: https://huggingface.co/Xylolabs/gemma-4-26B-A4B-it-Uncensored-MLX-4bit
 - Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Variante 8-bit del mismo autor: https://huggingface.co/Xylolabs/gemma-4-26B-A4B-it-Uncensored-MLX-8bit
+- Version MLX 8bit del mismo autor: https://huggingface.co/hletrd/gemma-4-26B-A4B-it-Uncensored-MLX-8bit
 - Coleccion Gemma 4 en Hugging Face: https://huggingface.co/collections/google/gemma-4
-- GitHub de Gemma: https://github.com/google-gemma
+- GitHub de Google Gemma: https://github.com/google-gemma
 - Blog de lanzamiento de Gemma 4: https://blog.google/innovation-and-ai/technology/developers-tools/gemma-4/
 - Documentacion de Gemma: https://ai.google.dev/gemma/docs/core
 - Informe tecnico (arXiv): https://arxiv.org/abs/2607.02770
 - Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
+- Pagina de Gemma en Google DeepMind: https://deepmind.google/models/gemma/
+- BENCHMARKS.md (metricas detalladas): https://huggingface.co/hletrd/gemma-4-26B-A4B-it-Uncensored-MLX-4bit/resolve/main/BENCHMARKS.md
+- accuracy-by-size.csv: https://huggingface.co/hletrd/gemma-4-26B-A4B-it-Uncensored-MLX-4bit/resolve/main/accuracy-by-size.csv

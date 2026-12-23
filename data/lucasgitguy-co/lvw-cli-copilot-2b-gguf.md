@@ -2,61 +2,63 @@
 
 ## Resumen
 
-LvW-CLI-Copilot-2B-GGUF es la distribucion cuantizada en formato GGUF del modelo LvW-CLI-Copilot-2B, un fine-tuning de Qwen3.5-2B desarrollado por Lucasgitguy-co. Su proposito es muy concreto: traducir una peticion en lenguaje natural (ingles o neerlandes) a un unico comando de shell exacto para un conjunto cerrado de herramientas de terminal, entre las que se incluyen utilidades propias del autor (skyhold, needle, container, textarea-cli, pakket) y herramientas estandar como rclone, ffmpeg, git, tar, fd y rg. No es un asistente generalista, sino un generador de comandos especializado con un validador asociado.
+LvW-CLI-Copilot-2B-GGUF es la version cuantizada en Q8_0 (formato GGUF, 2,0 GB) de LvW-CLI-Copilot-2B, un modelo de 1.881.825.088 parametros (~1,88 B) desarrollado por Lucasgitguy-co. Se trata de un fine-tune de Qwen3.5-2B especializado en una tarea muy concreta: traducir una peticion en lenguaje natural (en ingles o neerlandes) a un unico comando de shell exacto para un conjunto cerrado de herramientas de terminal, entre ellas skyhold, needle, container, textarea-cli y pakket, ademas de rclone, ffmpeg, git, tar, fd y rg.
 
-El modelo parte de una arquitectura transformer densa de aproximadamente 1.880 millones de parametros (1.881.825.088 segun los pesos en safetensors) y se distribuye como un unico fichero Q8_0 de 2,0 GB, sin torre de vision ni cabeza MTP. La relevancia practica del proyecto reside en su pipeline de validacion: el modelo por si solo no alcanza el 100% de comandos validos, de modo que el harness (LvW-harness) descarta respuestas invalidas, remuestrea y pide confirmacion antes de ejecutar, lo que lo convierte en un caso de estudio de generacion de comandos con verificacion en bucle.
+El modelo resuelve el problema de la generacion de comandos CLI (nl2bash) con precision suficiente para uso interactivo: segun la model card, alcanza un 84,2% de coincidencia exacta y un 98,8% de comandos validos tras reintentos sobre un conjunto de test de 500 peticiones retenidas. Su relevancia practica reside en el ecosistema que lo acompania: el harness LvW-harness valida cada respuesta con un validador de flags y subcomandos, reintenta si el comando es invalido y pide confirmacion antes de ejecutar, de modo que el modelo nunca llega a ofrecer un comando no valido al usuario.
 
-La ficha se centra en el artefacto GGUF publicado (Q8_0), que es el que ofrece resultados de evaluacion medidos sobre 500 peticiones retenidas. El modelo base y el repositorio de codigo y validador estan enlazados desde la model card.
+Es un modelo pequeno, orientado a inferencia local en CPU o GPU de gama baja, distribuido bajo licencia Apache 2.0 y con soporte para llama.cpp y endpoints compatibles con la API de OpenAI.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (fine-tuning de Qwen3.5-2B) |
-| Parametros totales | 1.881.825.088 (aprox. 1,88 B) |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0 (unico fichero publicado) |
-| Idiomas soportados | ingles (en), neerlandes (nl) |
+| Arquitectura | Transformer (fine-tune de Qwen3.5-2B; detalles internos de la arquitectura base no disponibles) |
+| Parametros totales | 1.881.825.088 (~1,88 B) |
+| Parametros activos | No disponible (no es un modelo MoE segun la informacion disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q8_0 (publicada); el modelo base admite cuantizaciones GGUF adicionales no listadas en esta ficha |
+| Idiomas soportados | Ingles (en) y neerlandes (nl) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (Q8_0); el modelo base en safetensors |
-| Tamano del repo | 2,0 GB |
+| Formato de pesos | GGUF (fichero `LvW-CLI-Copilot-2B-Q8_0.gguf`, 2,0 GB, con `SHA256SUMS`); el modelo base en formato original de Hugging Face |
 | Libreria | gguf / llama.cpp |
-| Modelo base | Lucasgitguy-co/LvW-CLI-Copilot-2B |
-| Descargas | 211 |
+| Pipeline | text-generation |
+| Modelo base | Lucasgitguy-co/LvW-CLI-Copilot-2B (a su vez fine-tune de Qwen3.5-2B) |
+| Dataset de entrenamiento | Lucasgitguy-co/cli-copilot-commands |
+| Descargas (Hub) | 437 |
+| Fecha de creacion / actualizacion | 2026-12-10 / 2026-12-22 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning supervisado de Qwen3.5-2B, un transformer denso de unos 1,88 mil millones de parametros. La model card describe el proceso de conversion: se aplica la LoRA sobre los pesos dequantizados a 4 bits con los que se entreno (`mlx_lm fuse --dequantize`), se devuelven esos pesos al layout original de Hugging Face y se convierten a GGUF con `convert_hf_to_gguf.py --no-mtp --outtype q8_0`. El flag `--no-mtp` confirma que la cabeza de prediccion multi-token (MTP) del modelo base no se incluye en el artefacto publicado, y tampoco hay torre de vision.
+El modelo parte de Qwen3.5-2B y se afina mediante LoRA sobre una tarea de generacion de comandos de shell. La model card indica que la conversion a GGUF se realizo fusionando el adaptador LoRA sobre los pesos de 4 bits dequantizados (`mlx_lm fuse --dequantize`) y devolviendo esos pesos al layout original de Hugging Face antes de convertirlos con llama.cpp. El checkpoint publicado en GGUF es solo el modelo de texto: no incluye torre de vision ni cabeza MTP.
 
-El entrenamiento se realizo sobre el dataset cli-copilot-commands, con variantes de 1 y 2 epocas documentadas. La evaluacion compara el modelo sin fine-tunear (Qwen3.5-2B base) con la v1 (2 epocas sobre los primeros datos) y la v2 (1 y 2 epocas), lo que permite ver el salto de rendimiento que aporta el ajuste. No se detalla en la informacion disponible el numero de tokens de entrenamiento ni si hubo RLHF o DPO; el enfasis esta en el ajuste supervisado y en el bucle de validacion externo. La innovacion destacable no es arquitectonica sino de proceso: el prompt debe comenzar con una linea de instruccion exacta y las respuestas se validan con un script (`validate.py`) antes de ejecutarse.
+El entrenamiento se realizo sobre el dataset Lucasgitguy-co/cli-copilot-commands. La version publicada (v2) corresponde a 2 epocas de fine-tune; la model card reporta tambien resultados de v1 (2 epocas sobre los primeros datos) y de v2 tras 1 epoca. No se detalla el numero total de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO. La evaluacion se hizo sobre 500 peticiones retenidas del split `test` (21% en neerlandes), con decodificacion greedy y modo thinking desactivado.
+
+La innovacion tecnica destacable no esta en la arquitectura sino en el diseno del sistema: el prompt debe comenzar con una linea de instruccion exacta ("Translate the request into one shell command. Output only the command.") y las respuestas se validan contra un validador de binarios, subcomandos y flags (`validate.py`), con reintentos a temperatura 0,7 en caso de fallo.
 
 ## Capacidades
 
-- Generacion de comandos de shell a partir de lenguaje natural en ingles y neerlandes, con salida de un unico comando.
-- Cobertura de herramientas propias: skyhold, needle, container, textarea-cli y pakket.
-- Cobertura de herramientas estandar: rclone, ffmpeg, git, tar, fd y rg.
-- Generacion de pipelines de shell (por ejemplo, `fd | xargs rg`, cadenas con `&&`).
-- Generacion de variantes seguras (dry runs, listar antes de borrar).
-- Manejo de peticiones "negativas" que se parecen al trabajo de otra herramienta (pakket frente a tar, `fd -e` frente a `rg -t`).
-- Modo thinking desactivable mediante `chat_template_kwargs` (`enable_thinking: false`), usado en todas las evaluaciones.
-- Integracion con API compatible con OpenAI a traves de `llama-server` (`/v1/chat/completions`).
-- No dispone de vision, audio ni tool calling general; su "herramienta" es la generacion de comandos validados por el harness.
+- Generacion de comandos de shell a partir de peticiones en lenguaje natural, en ingles y neerlandes.
+- Cobertura de un conjunto cerrado de herramientas: skyhold, needle, container, textarea-cli, pakket, rclone, ffmpeg, git, tar, fd y rg.
+- Generacion de comandos simples, pipelines (`fd -e go | xargs rg -l '...'`, `needle --json | jq`, cadenas con `&&`) y variantes seguras (dry runs, listados previos a borrados).
+- Discriminacion entre herramientas con propositos solapados (por ejemplo, `pakket` frente a `tar`, o `fd -e` frente a `rg -t`).
+- Modo thinking desactivable mediante `chat_template_kwargs: {"enable_thinking": false}` en el servidor llama.cpp.
+- Compatibilidad con endpoints OpenAI (`/v1/chat/completions`) a traves de llama-server.
+- No soporta vision, audio ni tool calling generico segun la informacion disponible; su salida es un unico comando de texto.
 
 ## Casos de uso
 
-- Asistente de terminal interactivo: el usuario escribe "busca TODO en todos los ficheros python" y el modelo devuelve `rg -t py 'TODO'`; encaja en un flujo de linea de comandos donde el harness valida y pide confirmacion antes de ejecutar.
-- Automatizacion de tareas de copia de seguridad: peticiones como "haz copia de ~/Photos en mi vault de skyhold" se traducen a `skyhold add ~/Photos && skyhold push`, util para scripts de respaldo guiados por lenguaje natural.
-- Sincronizacion con almacenamiento en la nube: "sincroniza ~/Photos a b2:photos, primero en dry run" produce `rclone sync ~/Photos b2:photos --dry-run`, adecuado para operaciones sensibles donde se exige una previsualizacion.
-- Procesamiento multimedia por lotes: con un 96,0% de acierto exacto en la categoria ffmpeg, el modelo es fiable para generar comandos de conversion, recorte o transcodificacion a partir de descripciones.
-- Operaciones de control de versiones: genera comandos git (79,3% exacto, 100% de binario y subcomando correctos) para consultas y flujos cotidianos como `git log --oneline -n 5`.
-- Empaquetado y compresion: con pakket (94,0% exacto) y tar (92,9% exacto), sirve para construir comandos de compresion con opciones concretas, siempre que el validador confirme que las flags existen.
-- Entornos de contenedores: "ejecuta un shell ubuntu en un contenedor aqui" se traduce a `container here ubuntu bash`, con un 100% de flags validas en esa categoria.
-- Soporte bilingue para equipos neerlandofonos: el 21% del conjunto de test es neerlandes, con un 74,8% de acierto exacto, lo que permite usar el modelo en equipos que alternan ingles y neerlandes.
+- Asistente de terminal integrado en el shell: el modelo traduce una peticion como "back up ~/Photos to my skyhold vault" a `skyhold add ~/Photos && skyhold push`. Encaja en un flujo interactivo donde el usuario confirma antes de ejecutar, gracias a la validacion previa de LvW-harness.
+- Automatizacion de tareas de sincronizacion con rclone: peticiones como "sync ~/Photos to b2:photos, dry run first" se resuelven con `rclone sync ~/Photos b2:photos --dry-run`, util en scripts de copia de seguridad donde el dry run es obligatorio.
+- Busqueda y refactorizacion sobre repositorios: comandos con `fd` y `rg` para localizar ficheros por extension y contenido (`fd -e go | xargs rg -l 'context.Background'`), adecuado para integrarse en atajos de editor o en hooks de pre-commit.
+- Gestion de contenedores desde la linea de comandos: "run an ubuntu shell in a container right here" se traduce a `container here ubuntu bash`, util para entornos de desarrollo efimeros.
+- Operaciones con git de uso frecuente: "toon de laatste 5 commits op één regel" produce `git log --oneline -n 5`; el soporte de neerlandes lo hace apto para equipos neerlandofonos.
+- Compresion y empaquetado de directorios: peticiones con `pakket` o `tar` para crear archivos comprimidos con checksums; el validador descarta flags inexistentes antes de ejecutar.
+- Procesamiento multimedia con ffmpeg y reproduccion con needle: peticiones como "shuffle play ~/Music at volume 60 with needle" se resuelven con `needle play --shuffle --volume 60 ~/Music`, util en scripts de escritorio o alias personalizados.
+- Formacion y demos de tecnicas de nl2bash: al ser un modelo de 1,88 B con dataset y evaluador publicos, sirve como caso de estudio reproducible de fine-tuning con LoRA y validacion posterior.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre 500 peticiones retenidas del split `test` de cli-copilot-commands (21% neerlandes), decodificacion greedy, thinking desactivado:
+Resultados sobre 500 peticiones retenidas del split `test` de `cli-copilot-commands` (21% neerlandes), decodificacion greedy, thinking desactivado, evaluados con `eval.py`:
 
 | Modelo | Exact | Normalized | Right binary | Right subcommand | Valid flags | Valid after retries |
 |---|---|---|---|---|---|---|
@@ -66,7 +68,7 @@ Resultados sobre 500 peticiones retenidas del split `test` de cli-copilot-comman
 | v2 tras 2 epocas, adaptador MLX | 84,0% | 84,4% | 97,0% | 95,6% | 96,2% | 98,4% |
 | v2 tras 2 epocas, Q8_0 GGUF (publicado) | 84,2% | 84,4% | 96,8% | 95,4% | 96,2% | 98,8% |
 
-Desglose por idioma, categoria y herramienta del GGUF publicado:
+Desglose del GGUF publicado por idioma, categoria y herramienta:
 
 | Grupo | n | Exact | Normalized | Right binary | Right subcommand | Valid flags | Valid after retries |
 |---|---|---|---|---|---|---|---|
@@ -88,44 +90,45 @@ Desglose por idioma, categoria y herramienta del GGUF publicado:
 | tar | 14 | 92,9% | 92,9% | 100,0% | 100,0% | 100,0% | 100,0% |
 | text | 22 | 95,5% | 95,5% | 100,0% | 95,5% | 100,0% | 100,0% |
 
+Definiciones segun la model card: "Exact" es coincidencia literal con la referencia; "Normalized" compara binario, subcomando, conjunto de flags y argumentos parseados, ignorando orden de flags y la forma `--x=v` frente a `--x v`; "Valid after retries" es el resultado de LvW-harness al muestrear hasta tres respuestas adicionales a temperatura 0,7 y quedarse con la primera valida. El modelo por si solo no alcanza el 100% de validez.
+
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el fichero Q8_0 ocupa 2,0 GB, por lo que se necesita algo mas de 2 GB de VRAM o memoria unificada para cargar los pesos, mas el espacio de contexto y el runtime de llama.cpp.
-- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM (por ejemplo, RTX 3050, RTX 4060, RTX 4090) es suficiente; tambien cabe en Apple Silicon con memoria unificada.
-- Cabe en GPU consumer: si, con holgura, dado el tamano reducido del modelo.
-- Opciones de despliegue: llama.cpp (`llama-server` con `--jinja`), LvW-harness (`lvw model pull` y `lvw cmd`), y cualquier runtime compatible con GGUF. No se mencionan vLLM ni TGI en la informacion disponible.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: el fichero Q8_0 ocupa 2,0 GB, por lo que la inferencia requiere aproximadamente 2,5-3 GB de VRAM o memoria del sistema, incluyendo overhead de contexto.
+- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM; el modelo cabe sin problemas en RTX 3060, RTX 4060, RTX 4090, A100 o H100. En estas ultimas el cuello de botella sera la latencia de red, no el computo.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna con 4 GB o mas de VRAM, y tambien en CPU con cuantizacion Q8_0.
+- Opciones de despliegue: llama.cpp (`llama-server -hf Lucasgitguy-co/LvW-CLI-Copilot-2B-GGUF:Q8_0 --jinja --port 7891`), LvW-harness (`lvw model pull ...` y `lvw cmd "..."`), y cualquier runtime compatible con GGUF y API OpenAI. No se menciona soporte especifico para vLLM, TGI u Ollama en la informacion disponible.
+- Latencia y throughput estimados: no disponibles. Al tratarse de un modelo de 1,88 B en Q8_0, la latencia por comando sera baja en GPU consumer, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con modelos de la misma categoria en la informacion disponible. La unica comparacion documentada es interna: frente al Qwen3.5-2B sin fine-tunear, que obtiene un 1,2% de acierto exacto y un 29,6% de comandos validos tras reintentos, el modelo ajustado alcanza un 84,2% exacto y un 98,8% de validez tras reintentos.
-
-| Modelo | Parametros | Contexto | Exact (500 test) | Valid after retries | Licencia |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LvW-CLI-Copilot-2B Q8_0 | 1,88 B | no disponible | 84,2% | 98,8% | Apache 2.0 |
-| Qwen3.5-2B sin fine-tune | 1,88 B (aprox.) | no disponible | 1,2% | 29,6% | no disponible |
-| Alternativas de generacion de comandos | no disponible | no disponible | no disponible | no disponible | no disponible |
+| LvW-CLI-Copilot-2B-GGUF (este) | ~1,88 B | No disponible | Generacion de comandos CLI (en/nl) | Apache 2.0 | GGUF en Hugging Face |
+| Qwen3.5-2B (base) | ~2 B | No disponible | Modelo generalista | No disponible en la informacion | Hugging Face |
+| Modelos nl2bash genericos | No disponible | No disponible | Generacion de comandos shell | No disponible | No disponible |
+
+La comparativa mas directa disponible en la informacion proporcionada es contra el propio Qwen3.5-2B sin fine-tune, evaluado en el mismo conjunto: el fine-tune pasa de un 1,2% de coincidencia exacta a un 84,2%, y de un 29,6% de comandos validos tras reintentos a un 98,8%. No se dispone de datos de otros modelos especializados en nl2bash en la informacion consultada.
 
 ## Limitaciones y advertencias
 
-- El modelo por si solo no alcanza el 100% de comandos validos: el 96,2% de flags validas y el 84,2% de acierto exacto implican que una parte de las respuestas contiene errores, como el ejemplo de la model card donde inventa flags inexistentes (`--output-structure`, `--checksums`).
-- Depende de un validador externo (`validate.py`) y del harness para descartar respuestas invalidas y remuestrear; sin ese bucle, el riesgo de ejecutar un comando incorrecto es real.
-- El prompt debe comenzar con la linea de instruccion exacta indicada en la model card; desviarse de ese formato puede degradar la calidad de la salida.
-- Cobertura limitada a un conjunto cerrado de herramientas (skyhold, needle, container, textarea-cli, pakket, rclone, ffmpeg, git, tar, fd, rg); fuera de ese ambito no hay garantia de comportamiento.
-- Rendimiento desigual por herramienta: rg obtiene un 57,4% exacto y skyhold un 75,5% exacto con solo un 81,6% de flags validas, muy por debajo de ffmpeg (96,0%) o needle (94,6%).
-- Brecha de idioma: el neerlandes rinde un 74,8% exacto frente al 86,7% del ingles.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Riesgo de alucinacion de flags y subcomandos, mitigado solo parcialmente por el validador.
-- Licencia Apache 2.0, que permite uso comercial, pero el modelo se distribuye sin garantias y depende de herramientas de terceros con sus propias licencias.
-- No incluye vision ni cabeza MTP, por lo que no debe esperarse multimodalidad ni decodificacion especulativa.
+- Especializacion estrecha: el modelo esta entrenado para un conjunto cerrado de herramientas y devuelve un unico comando. No es un asistente generalista ni responde preguntas fuera de ese formato.
+- Riesgo de alucinacion de flags y subcomandos: la model card documenta un caso real en el que el modelo invento `--output-structure` y `--checksums` para `pakket`. El validador externo es obligatorio para uso en produccion.
+- El modelo por si solo no garantiza comandos validos: la tasa de validez tras reintentos es del 98,8%, no del 100%, y depende de LvW-harness para muestrear de nuevo.
+- Idiomas: solo ingles y neerlandes. El rendimiento en neerlandes es notablemente inferior (74,8% exacto frente a 86,7% en ingles).
+- Herramientas con peor rendimiento: `rg` (57,4% exacto), `skyhold` (75,5% exacto, 81,6% de flags validos) y `fd` (72,0% exacto). Las tareas que dependan de estas herramientas requieren revision manual.
+- No soporta vision ni audio; el GGUF publicado excluye la torre de vision y la cabeza MTP.
+- Requiere un prompt con una linea de instruccion exacta al principio ("Translate the request into one shell command. Output only the command."); desviarse de ese formato degrada la salida.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las obligaciones de atribucion y las condiciones del modelo base Qwen3.5-2B.
+- No hay informacion sobre sesgos, longitud de contexto maxima ni comportamiento en dominios fuera de las herramientas listadas.
 
 ## Enlaces
 
-- Modelo GGUF en Hugging Face: https://huggingface.co/Lucasgitguy-co/LvW-CLI-Copilot-2B-GGUF
+- Modelo en Hugging Face: https://huggingface.co/Lucasgitguy-co/LvW-CLI-Copilot-2B-GGUF
 - Modelo base: https://huggingface.co/Lucasgitguy-co/LvW-CLI-Copilot-2B
-- Dataset cli-copilot-commands: https://huggingface.co/datasets/Lucasgitguy-co/cli-copilot-commands
-- Codigo y validador: https://github.com/Gitguy268/cli-copilot
-- Harness LvW-harness: https://github.com/Gitguy268/LvW-harness
+- Dataset de entrenamiento: https://huggingface.co/datasets/Lucasgitguy-co/cli-copilot-commands
+- Repositorio de codigo y validador: https://github.com/Gitguy268/cli-copilot
+- Harness de ejecucion: https://github.com/Gitguy268/LvW-harness
 - Herramienta skyhold: https://github.com/Gitguy268/skyhold
 - Herramienta needle: https://github.com/Gitguy268/needle
 - Herramienta container: https://github.com/Gitguy268/container

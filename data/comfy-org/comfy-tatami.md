@@ -2,48 +2,54 @@
 
 ## Resumen
 
-Comfy Tatami es un conjunto de cinco LoRA para ComfyUI que convierten una imagen de textura en mapas de material PBR: basecolor, normal, height, roughness y ambient occlusion. Lo desarrolla Comfy Org (con Alexis Rolland como autor citado) y se publica bajo licencia Apache 2.0. Cada LoRA se ha ajustado a partir de los LoRA de Marigold v2 para el modelo base Qwen-Image-Edit-2509, de modo que el pipeline reutiliza las VAEs y los embeddings de condicionamiento de Marigold v2 en lugar de introducir un backbone nuevo.
+Comfy Tatami es un conjunto de cinco LoRAs para Qwen-Image-Edit-2509, desarrollado por Comfy Org (con Alexis Rolland como autor principal), que convierte una imagen de textura en mapas de material PBR: basecolor, normal, height, roughness y ambient occlusion (AO). Cada LoRA se ha afinado a partir del LoRA correspondiente de Marigold v2 (huawei-bayerlab/marigold-v2-0), reutilizando el VAE y el condicionamiento de embeddings de su tarea base.
 
-El problema que resuelve es la generacion automatica de mapas PBR coherentes a partir de una unica textura, una tarea habitual en pipelines de videojuegos, visualizacion arquitectonica y render offline. El repo pesa 29,9 GB e incluye tanto los cinco LoRA como el modelo de difusion cuantizado a int8 (`qwen_image_edit_2509_int8_convrot.safetensors`), los embeddings de condicionamiento y las VAEs necesarias. Su relevancia actual radica en que permite obtener un set PBR completo dentro de ComfyUI sin entrenar modelos propios y con una licencia permisiva para uso comercial.
+El modelo resuelve un problema concreto en pipelines de gráficos 3D y videojuegos: la generación automática de mapas PBR coherentes a partir de una única textura de entrada, sin necesidad de herramientas de autoría manual. Es relevante ahora porque el pipeline image-to-image de Qwen-Image-Edit-2509 combinado con los LoRAs de Marigold v2 permite estimar propiedades físicas de materiales con un coste de inferencia reducido y con licencia Apache 2.0, y porque el dataset de entrenamiento incluye materiales de Quixel Megascans cuya licencia se ha actualizado para permitir uso comercial y de IA.
+
+El repositorio ocupa 29,9 GB e incluye el modelo de difusión base en formato int8 (`qwen_image_edit_2509_int8_convrot.safetensors`), los cinco LoRAs, los embeddings de condicionamiento y los VAE de Marigold v2. La librería de destino es `diffusion-single-file` y el pipeline es `image-to-image`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (rank 128) sobre el modelo de difusion Qwen-Image-Edit-2509, con VAEs y embeddings de condicionamiento de Marigold v2 |
+| Arquitectura | Difusión (image-to-image) sobre Qwen-Image-Edit-2509 con LoRAs de Marigold v2 |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible (modelo de imagen, no de texto) |
-| Tipos de cuantizacion | Modelo base en int8 (`qwen_image_edit_2509_int8_convrot.safetensors`); LoRA entrenados sobre base en 4 bits |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (diffusion-single-file, LoRA, embeddings y VAE) |
+| Tipos de cuantizacion | int8 (modelo base `qwen_image_edit_2509_int8_convrot.safetensors`); LoRAs en safetensors |
+| Idiomas soportados | no disponible (modelo de imagen; sin texto de salida) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (diffusion-single-file, LoRAs, embeddings y VAE) |
+| Tamano del repo | 29,9 GB |
+| Pipeline | image-to-image |
+| Modelo base | huawei-bayerlab/marigold-v2-0, Qwen/Qwen-Image-Edit-2509 |
+| Descargas | 597.470 |
+| Likes | 364 |
 
 ## Arquitectura y entrenamiento
 
-Comfy Tatami no es un modelo unico sino cinco adaptadores LoRA de rango 128 entrenados sobre Qwen-Image-Edit-2509 en precision de 4 bits, cada uno partiendo del LoRA correspondiente de Marigold v2 (depth Log-stage2 para AO y height, albedo para basecolor y roughness, normals para normal). El pipeline combina el modelo de difusion con las VAEs y los embeddings de condicionamiento de Marigold v2: por ejemplo, AO y height usan la VAE `marigold_v2_depth_log_stage2_vae.safetensors` y el embedding `marigold_v2_depth_conditioning.safetensors`, mientras que basecolor y roughness usan la VAE de albedo y su embedding.
+Comfy Tatami no es un modelo único sino un conjunto de cinco LoRAs (rango 128) que se aplican sobre el modelo de difusión Qwen-Image-Edit-2509 en su variante int8. Cada LoRA parte del LoRA publicado de Marigold v2 para su tarea base: AO y height parten del LoRA de depth (Log-stage2), basecolor y roughness del LoRA de albedo, y normal del LoRA de normals. Cada tarea utiliza su VAE y su embedding de condicionamiento correspondientes, según la tabla del model card.
 
-El entrenamiento parte de renders cenitales de 2048 px generados en Blender, de los que se toma un recorte nativo aleatorio de 1024 px con volteos y rotaciones de 90 grados aleatorios. El dataset combina 3.543 materiales de Quixel Megascans (publicados en Fab con licencia que permite uso comercial y de IA) y 2.869 materiales de MatSynth; basecolor y AO solo usan Megascans, mientras que normal, height y roughness usan ambos. La optimizacion emplea batch size 1, learning rate 5e-5 con 100 pasos de warmup y decaimiento lineal hasta 5e-6. Las funciones de perdida combinan L1, perdida de gradiente de imagen y perdida de caracteristicas DINOv3 (peso 0,2 en todos los casos), con pesos de gradiente variables: 1,74 para AO y basecolor, 5 para height y 0,75 para normal. Los pasos de entrenamiento van de 6.000 (normal) a 13.000 (height).
+El entrenamiento se realizó sobre renders cenitales de 2048 px de cada material generados en Blender, con recortes aleatorios nativos de 1024 px, volteos y rotaciones de 90°. El dataset combina 3.543 materiales de Quixel Megascans y 2.869 materiales de MatSynth (gvecchio/MatSynth). La optimización usó batch size 1, learning rate 5e-5 con 100 pasos de warmup y decaimiento lineal hasta 5e-6, sobre el modelo base cuantizado a 4 bits. Las funciones de pérdida combinan L1, gradiente de imagen y pérdida de características de DINOv3 (peso 0,2 en todas las tareas). El número de pasos varía por mapa: 10.000 para AO y basecolor, 13.000 para height, 6.000 para normal y 8.000 para roughness. Height se entrena sobre log-height normalizado por muestra, con peso de gradiente 5; normal usa peso de gradiente 0,75; el resto, 1,74.
 
 ## Capacidades
 
-- Generacion de mapas PBR a partir de una textura: basecolor, normal, height, roughness y ambient occlusion.
-- Estimacion de profundidad y altura en escala logaritmica normalizada por muestra (LoRA de height).
-- Estimacion de normales de superficie y oclusion ambiental.
-- Generacion de mapas en escala de grises (AO y roughness) y en color (basecolor).
-- Integracion nativa en ComfyUI como nodos de difusion de archivo unico.
-- Procesamiento de recortes de 1024 px derivados de renders de 2048 px.
-- No dispone de capacidades de texto, tool calling, agentes ni vision general: es un pipeline de imagen a imagen.
+- Generación de mapas PBR a partir de una textura de entrada: basecolor, normal, height, roughness y ambient occlusion.
+- Procesamiento image-to-image dentro de ComfyUI mediante el pipeline de Qwen-Image-Edit-2509.
+- Estimación de profundidad y normales heredada de los LoRAs de Marigold v2 (tareas base de depth y normals).
+- Estimación de albedo heredada del LoRA de albedo de Marigold v2.
+- Integración con flujos de trabajo de ComfyUI mediante carpetas estándar (`diffusion_models`, `embeddings`, `loras`, `vae`).
+- No dispone de generación de texto, tool calling, agentes ni capacidades multilingües: es un modelo de imagen.
 
 ## Casos de uso
 
-- Creacion de materiales para videojuegos: a partir de una textura basecolor escaneada, el pipeline genera normal, height, roughness y AO coherentes con la misma iluminacion, listos para importar en Unreal Engine o Unity.
-- Visualizacion arquitectonica y render offline: convertir texturas fotograficas de paredes, suelos o fachadas en sets PBR completos para motores como Blender Cycles o V-Ray sin modelado manual.
-- Generacion de assets para comercios de materiales: producir rapidamente variantes de un material (por ejemplo, ladrillo romano o magma) con todos sus mapas para catalogos digitales.
-- Prototipado rapido en pipelines de arte: sustituir el trabajo manual de derivacion de mapas en fases de concepto, dejando el ajuste fino para produccion.
-- Automatizacion de bibliotecas de texturas: procesar por lotes miles de imagenes de un catalogo y generar los cinco mapas por material dentro de un flujo de ComfyUI.
-- Investigacion en vision por computador: usar los LoRA como linea base para estimacion de propiedades de materiales y comparar con Marigold v2 original.
-- Efectos y simulacion de terrenos: el mapa de height permite generar desplazamientos y geometria a partir de texturas planas en escenarios de agua, nieve o roca.
+- Generación automática de materiales PBR para videojuegos: a partir de una textura de entrada se obtienen los cinco mapas necesarios para un shader PBR estándar, reduciendo el trabajo manual de autoría en motores como Unreal o Unity.
+- Pipelines de asset production en estudios 3D: el conjunto de LoRAs se integra en ComfyUI para procesar lotes de texturas y producir mapas normal, height, roughness y AO de forma consistente.
+- Reconstrucción de materiales a partir de fotografías: una textura capturada con cámara o escaneada se convierte en un conjunto de mapas PBR utilizables en renders offline.
+- Prototipado rápido de entornos virtuales: para escenas de arquitectura o visualización, se generan materiales coherentes sin pasar por herramientas de autoría.
+- Enriquecimiento de datasets de materiales: los LoRAs permiten derivar mapas PBR de texturas existentes para entrenar otros modelos o para aumentar datasets de gráficos.
+- Flujos de conversión de assets heredados: texturas basecolor de baja calidad pueden completarse con height, normal y roughness estimados para su uso en motores modernos.
+- Investigación en estimación de propiedades físicas: los LoRAs de Marigold v2 y sus derivados sirven como base para experimentos de estimación de albedo, profundidad y normales.
 
 ## Benchmarks y rendimiento
 
@@ -51,32 +57,32 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El repo completo ocupa 29,9 GB; el modelo de difusion base cuantizado a int8 es el componente principal.
-- VRAM estimada: no disponible de forma explicita; por el tamano del modelo int8 y el pipeline de difusion, se requiere una GPU con al menos 16-24 GB para inferencia comoda a 1024 px.
-- GPU recomendadas: no disponibles en la informacion proporcionada; por tamano, encajan GPU de gama alta como RTX 4090, A100 o H100.
-- Compatibilidad con GPU de consumo: previsiblemente si en RTX 4090 y modelos con 24 GB o mas; no confirmado para GPU de 8-12 GB.
-- Opciones de despliegue: ComfyUI (formato diffusion-single-file), con los archivos colocados en `models/diffusion_models`, `models/embeddings`, `models/loras` y `models/vae`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; el modelo base se distribuye en int8 y el repositorio completo ocupa 29,9 GB, por lo que se requiere una GPU con al menos 16-24 GB de VRAM para cargar el modelo de difusión int8 junto con los VAE y embeddings.
+- GPU recomendadas: no disponible en la información proporcionada; por el tamaño del modelo base (Qwen-Image-Edit-2509 en int8) se recomiendan GPUs de gama alta (A100, H100, RTX 4090 o similares).
+- Cabe en GPU consumer: no confirmado; el modelo base int8 y los VAE adicionales hacen probable que requiera GPUs con 24 GB o más.
+- Opciones de despliegue: ComfyUI (librería `diffusion-single-file`), con carpetas específicas para `diffusion_models`, `embeddings`, `loras` y `vae`.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Comfy Tatami | 5 LoRA sobre Qwen-Image-Edit-2509 + Marigold v2 | no disponible | no aplica | Apache 2.0 | Hugging Face (Comfy-Org) |
-| Marigold v2 | Modelo de estimacion de profundidad/normales/albedo | no disponible | no aplica | no disponible | Hugging Face (huawei-bayerlab) |
-| Qwen-Image-Edit-2509 | Modelo de edicion de imagen | no disponible | no aplica | no disponible | Hugging Face (Qwen) |
+| Comfy Tatami | LoRAs sobre Qwen-Image-Edit-2509 | no disponible | no aplica (imagen) | apache-2.0 | Hugging Face, 597.470 descargas |
+| Marigold v2 (huawei-bayerlab) | Modelo base de estimación de profundidad/normales/albedo | no disponible | no aplica (imagen) | no disponible en la información | Hugging Face |
+| Qwen-Image-Edit-2509 | Modelo de edición de imagen | no disponible | no aplica (imagen) | no disponible en la información | Hugging Face |
 
-Comfy Tatami se diferencia de Marigold v2 en que anade los mapas de roughness, height y AO especificos para materiales PBR y los empaqueta como LoRA listos para ComfyUI, mientras que Marigold v2 se orienta a tareas genericas de estimacion (profundidad, normales, albedo). Frente a Qwen-Image-Edit-2509, Comfy Tatami no es un modelo general de edicion sino un conjunto de adaptadores especializados en mapas de material.
+No se dispone de datos de benchmarks ni de parámetros detallados de los modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un pipeline de imagen a imagen: no procesa texto ni tiene capacidades de razonamiento, codigo o agentes.
-- Los LoRA estan entrenados sobre recortes de 1024 px de renders cenitales de 2048 px; texturas con perspectiva, iluminacion dura o resoluciones muy distintas pueden degradar la calidad.
-- Basecolor y AO solo se entrenaron con Megascans (3.543 materiales), mientras que normal, height y roughness usan tambien MatSynth; puede haber diferencias de dominio entre mapas.
-- El modelo base se distribuye cuantizado a int8 y los LoRA se entrenaron sobre una base en 4 bits, lo que puede introducir perdida de fidelidad frente a una inferencia en precision completa.
-- Riesgo de alucinacion en texturas fuera de distribucion (materiales organicos, translucidos o con patrones poco frecuentes).
-- La licencia Apache 2.0 cubre el repo, pero el uso de los datos de Quixel Megascans depende de la licencia de Fab/Epic Games, que segun la model card permite uso comercial y de IA.
-- No hay datos publicados de benchmarks ni de requisitos exactos de VRAM, por lo que el dimensionamiento debe validarse en el entorno de despliegue.
+- El modelo está especializado en texturas de materiales; no es un modelo de propósito general de generación de imagen.
+- El entrenamiento se realizó sobre renders cenitales de 2048 px con recortes de 1024 px; el rendimiento en texturas con perspectivas o resoluciones muy distintas puede degradarse.
+- Los LoRAs de basecolor y AO se entrenaron solo con Megascans (3.543 materiales), mientras que normal, height y roughness incluyen también MatSynth (2.869 materiales); puede haber diferencias de calidad entre mapas.
+- La licencia Apache 2.0 del repositorio no cubre necesariamente los modelos base (Qwen-Image-Edit-2509 y Marigold v2), cuyas licencias deben verificarse por separado antes de uso comercial.
+- El dataset de Quixel Megascans se usa bajo la licencia actualizada de Epic Games que permite uso comercial y de IA; conviene confirmar los términos vigentes.
+- Riesgo de alucinación en mapas estimados: los mapas height, normal y roughness son predicciones, no medidas físicas, y pueden contener artefactos.
+- No se han publicado benchmarks que permitan comparar la calidad de los mapas generados frente a alternativas.
+- El repositorio requiere descargar el modelo base int8 y los VAE de Marigold v2, lo que implica un consumo de almacenamiento y VRAM considerable.
 
 ## Enlaces
 
@@ -85,10 +91,8 @@ Comfy Tatami se diferencia de Marigold v2 en que anade los mapas de roughness, h
 - Marigold v2: https://huggingface.co/huawei-bayerlab/marigold-v2-0
 - Qwen-Image-Edit-2509: https://huggingface.co/Qwen/Qwen-Image-Edit-2509
 - Dataset MatSynth: https://huggingface.co/datasets/gvecchio/MatSynth
-- Busqueda de materiales Quixel Megascans en Fab: https://www.fab.com/search?listing_types=material&sellers=o-cbf5bbfdb340d6a839b5520cb31328&is_free=1
-- Anuncio de licencia de Quixel Megascans: https://x.com/quixeltools/status/2118346475528994821?s=46
-- Comfy: https://comfy.org/
+- Quixel Megascans en Fab: https://www.fab.com/search?listing_types=material&sellers=o-cbf5bbfdb340d6a839b5520cb31328&is_free=1
+- Comfy Org: https://comfy.org/
+- ComfyUI (GitHub): https://github.com/Comfy-Org/ComfyUI
 - Descarga de Comfy Desktop: https://comfy.org/download
-- Documentacion oficial de ComfyUI: https://docs.comfy.org/
-- ComfyUI Portable para Windows: https://docs.comfy.org/installation/comfyui_portable_windows
-- ComfyUI France: https://comfyui.fr/
+- Comfy Cloud: https://wbd.comfy.org/

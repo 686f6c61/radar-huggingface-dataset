@@ -2,108 +2,98 @@
 
 ## Resumen
 
-Muse-Glimmer 1.5 30B Pi-Agent GGUF es una cuantización en formato GGUF Q4_K_M del modelo base `meta-models/Muse-Glimmer-1.5-30B`, publicada por James Arslan el 19 de diciembre de 2026. El autor fusionó previamente el adaptador LoRA Pi-Agent v4 en los pesos en precisión completa y después cuantizó una sola vez a Q4_K_M, de modo que el archivo resultante (15,77 GiB) se carga directamente en llama.cpp sin aplicar el adaptador de nuevo.
+Muse-Glimmer-1.5-30B-Pi-Agent-GGUF es una cuantización GGUF en formato Q4_K_M (15,77 GiB) del modelo meta-models/Muse-Glimmer-1.5-30B, publicada por el desarrollador independiente James Arslan. Se trata de un modelo de texto conversacional orientado a agentes de programación (coding agents), con especial énfasis en tool calling, function calling y flujos de trabajo multi-paso tipo SWE-agent. La cuantización incorpora, fusionada en los pesos antes de cuantizar, una actualización LoRA (Pi-Agent v4, r=16, α=32) entrenada mediante DPOP con consenso QR-SVD de tres semillas.
 
-El modelo está orientado a inferencia local con soporte de tool calling y flujos de agente de programación (pi-coding-agent), con pruebas documentadas en Apple Silicon (M3 Max, 48 GB de memoria unificada) y referencias a una RTX 5090. La ficha se centra en la variante cuantizada; los datos de arquitectura y entrenamiento del modelo base no están incluidos en la información disponible.
+El modelo está pensado para inferencia local en Apple Silicon (Metal) y en GPUs de consumo como la RTX 5090, con soporte declarado de decodificación especulativa DFlash y de proyector de visión BF16 (multimodal). Su relevancia actual radica en que ofrece un agente de programación de ~27,9 mil millones de parámetros ejecutable en un MacBook con 48 GB de memoria unificada, con un rendimiento medido de 20-35 tok/s en decodificación y una tasa de acierto del 100% en 20 sondas de flujo de trabajo de agente.
 
-Es relevante porque permite ejecutar un modelo de aproximadamente 27.850 millones de parámetros con ventana de contexto de 131.072 tokens en hardware de consumo, con licencia Apache 2.0 y una receta reproducible de despliegue.
+La ficha se centra en la versión GGUF publicada por jamesarslan; los datos de arquitectura interna del modelo base no están detallados en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de tipo transformer, segun el pipeline text-generation; detalles no publicados en la informacion disponible) |
-| Parametros totales | 27.854.794.240 (segun metadatos del Hub) |
+| Arquitectura | Transformer (detalles internos no disponibles; el modelo base es de tipo multimodal con proyector de visión) |
+| Parametros totales | 27.854.794.240 (~27,9 B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 131.072 tokens (valor usado en el comando de ejemplo con `-c 131072`) |
-| Tipos de cuantizacion | Q4_K_M (unico archivo publicado en este repo); el autor menciona otros quants en la comparativa de resultados |
-| Idiomas soportados | ingles (`en`) |
+| Longitud de contexto | 131.072 tokens (configuración recomendada con caché KV Q8_0) |
+| Tipos de cuantizacion | Q4_K_M (única incluida en este repo, 15,77 GiB); el modelo base ofrece otras cuantizaciones en repos de terceros (p. ej. UD-Q4_K_XL) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); tamano del repo 16,9 GB, archivo principal 15,77 GiB |
+| Formato de pesos | GGUF (llama.cpp); proyector de visión BF16 en repo separado |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de detalles sobre la arquitectura interna del modelo base `meta-models/Muse-Glimmer-1.5-30B` en la información proporcionada: no se especifican tipo de atención, número de capas, dimensión oculta ni si emplea algún mecanismo híbrido. El pipeline declarado es text-generation y el modelo se distribuye en formato GGUF para llama.cpp.
+La información disponible no detalla la arquitectura interna del modelo base meta-models/Muse-Glimmer-1.5-30B (número de capas, atención, tipo de normalización, etc.). Se sabe que es un modelo multimodal con capacidad de visión, ya que la receta de despliegue utiliza un proyector de visión BF16 (`mmproj-Muse-Glimmer-1.5-30B-BF16.gguf`) y el pipeline se etiqueta como text-generation con soporte de visión.
 
-Sobre el proceso de entrenamiento del modelo base no hay datos disponibles (número de tokens, composición del dataset, uso de RLHF o DPO). Lo que sí se documenta es el post-entrenamiento aplicado por el autor: un adaptador LoRA denominado Pi-Agent v4, orientado a tool calling y a un agente de programación, que fue fusionado en los pesos en precisión completa antes de la cuantización. El autor advierte explícitamente que volver a aplicar el adaptador sobre este GGUF duplicaría la actualización. También se menciona un modelo draft DFlash para decodificación especulativa en la receta de Mac, aunque no se detallan sus características.
+El proceso de entrenamiento de esta variante concreta consiste en la fusión de un adaptador LoRA (Pi-Agent v4, rango r=16, α=32) sobre los pesos BF16 completos del modelo base antes de cuantizar una sola vez a Q4_K_M. El adaptador se entrenó con DPOP (Dual-Gate OC-MC-DPOP) usando consenso QR-SVD de tres semillas, y abarca 416 módulos de texto (832 tensores). La model card menciona además el uso de decodificación especulativa DFlash (DFlash 2) como técnica de aceleración en inferencia, con un modelo borrador específico (`dflash-Muse-Glimmer-1.5-30B-Q4_K_M.gguf`). No se especifican el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO adicionales más allá del DPOP del adaptador.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés.
-- Tool calling y function calling, según las etiquetas del repositorio (`tool-calling`) y el ajuste Pi-Agent v4.
-- Uso como agente de programación (pi-coding-agent) con flujos de múltiples pasos.
-- Ventana de contexto larga de hasta 131.072 tokens, útil para repositorios y conversaciones extensas.
-- Modo de esfuerzo configurable (`low`, `high`, `xhigh`) en las pruebas del autor, con distinto rendimiento en tokens por segundo.
-- Soporte de visión mediante un proyector BF16 mencionado en la receta de Mac (no incluido en este archivo GGUF de texto).
-- Decodificación especulativa con un modelo draft DFlash en la configuración de Apple Silicon.
-- Capacidades multilingües: limitadas al inglés según el campo `language`.
+- Generación de texto conversacional en inglés con modo de razonamiento configurable (`--reasoning-effort` con niveles low, high y xhigh).
+- Tool calling y function calling, con soporte explícito de MCP (Model Context Protocol).
+- Comportamiento de agente de programación (coding agent, SWE-agent) con razonamiento multi-paso y adaptador de harness (Pi coding agent, Oh-My-Pi/OMP).
+- Capacidad multimodal de visión mediante proyector BF16 (según la receta de despliegue y las etiquetas del repo).
+- Flujos de trabajo de agente recurrentes: fan-out paralelo, búsqueda de investigación, abstención por guardrail y auditoría de código (los cuatro tipos de sonda evaluados).
+- Decodificación especulativa DFlash para acelerar la generación en Apple Silicon.
+- No se declara soporte de audio ni de otros idiomas distintos del inglés.
 
 ## Casos de uso
 
-- Asistente de programación local: el modelo puede ejecutarse con llama-server y conectarse a un agente tipo pi-coding-agent para editar código, ejecutar herramientas y razonar en varios pasos, aprovechando el tool calling y la ventana de 131.072 tokens para incluir archivos y contexto de repositorio.
-- Atención al cliente automatizada en inglés: con 131.072 tokens de contexto puede mantener conversaciones multi-turno largas con historial extenso y documentación de producto, siempre que el despliegue sea en inglés.
-- Automatización de tareas de desarrollo en CI/CD: integrado vía API compatible con OpenAI (`endpoints_compatible`), puede generar parches, revisar diffs o invocar herramientas de build dentro de pipelines, con la ventaja de no depender de servicios en la nube.
-- Análisis de documentos técnicos largos: la ventana de contexto permite resumir o extraer información de manuales, especificaciones o expedientes que superen decenas de miles de tokens en una sola pasada.
-- Prototipado de agentes en estación de trabajo: con el modo de esfuerzo ajustable (`low` para respuestas rápidas, `high` o `xhigh` para razonamiento más profundo), es adecuado para iterar sobre prompts y herramientas antes de pasar a producción.
-- Inferencia privada en Apple Silicon: la receta para M3 Max con 48 GB permite ejecutar el modelo completamente en local con Metal, útil en entornos con requisitos de confidencialidad de datos.
-- Evaluación de cuantizaciones: el repositorio incluye digests SHA-256 y recetas reproducibles, por lo que sirve como referencia para comparar el impacto de Q4_K_M frente a otros formatos en tareas de agente.
+- Agente de programación local en Mac: el modelo puede ejecutarse en un M3 Max de 48 GB con `llama-server` y gestionar tareas de edición de código, auditoría y ejecución de herramientas mediante MCP, con un arranque en frío de 4,1 s y un consumo de 23,13 GiB de RSS. Es adecuado porque el adaptador Pi-Agent v4 está entrenado específicamente para harness de agentes de código.
+- Asistente de investigación con búsqueda y abstención: las sondas `research_search` y `guardrail_abstain` verifican que el modelo busca información y se abstiene cuando corresponde; puede integrarse en pipelines que requieran citar fuentes o rechazar peticiones fuera de alcance.
+- Atención al cliente técnica multi-turno: con 131.072 tokens de contexto y caché KV Q8_0, el modelo mantiene conversaciones largas con historial de tickets y documentación técnica, aunque limitado al inglés.
+- Automatización de auditoría de código en CI/CD: el modelo puede revisar diffs y señalar problemas mediante tool calling, integrándose como paso de revisión en pipelines de integración continua con llama.cpp o vLLM.
+- Orquestación de agentes en paralelo: con `-np 2` el modelo mantiene 18,37 tok/s agregados en effort high, lo que permite atender dos flujos de agente concurrentes en un único equipo Apple Silicon.
+- Análisis de capturas y documentación visual: gracias al proyector de visión BF16, puede describir diagramas o pantallas dentro de un flujo de agente de programación (por ejemplo, interpretar un error mostrado en una captura).
+- Evaluación de modelos en local sin conexión: al ser un GGUF autocontenido con licencia Apache 2.0, sirve para probar agentes en entornos aislados o con requisitos de privacidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor sí publica mediciones de velocidad en Apple M3 Max con 48 GB de memoria unificada:
+Datos declarados por el autor (no verificados) en Apple M3 Max 48 GB con Metal, DFlash, proyector de visión BF16, contexto de 131.072 y caché KV Q8_0:
 
-| Slots | Esfuerzo | Checks | Decode mediana (tok/s) | Salida agregada (tok/s) |
-|---:|---|---:|---:|---:|
-| 1 | low | 4/4 | 34,74 | 19,43 |
-| 1 | high | 4/4 | 27,17 | 18,75 |
-| 1 | xhigh | 4/4 | 20,42 | 13,48 |
-| 2 | low | 4/4 | 13,28 | 15,16 |
-| 2 | high | 4/4 | 13,66 | 18,37 |
+| Slots (-np) | Effort | Sondas superadas | Decode mediano (tok/s) | Prompt mediano (tok/s) | Salida agregada (tok/s) | Tiempo total |
+|---:|---|---:|---:|---:|---:|---:|
+| 1 | low | 4/4 | 34,74 | 174,75 | 19,43 | 51,9 s |
+| 1 | high | 4/4 | 27,17 | 131,50 | 18,75 | 146,7 s |
+| 1 | xhigh | 4/4 | 20,42 | 136,20 | 13,48 | 205,8 s |
+| 2 | low | 4/4 | 13,28 | 77,72 | 15,16 | 67,2 s |
+| 2 | high | 4/4 | 13,66 | 63,92 | 18,37 | 134,9 s |
 
-El arranque con un slot fue de 4,1 s y el uso de memoria reportado de 23,13 GiB RSS. Se trata de cuatro pruebas de flujo de trabajo recurrentes en cinco configuraciones. El resultado de 411/488 en RTX corresponde, según el autor, a una cuantización distinta con adaptador en tiempo de ejecución, y la equivalencia de precisión tras la fusión no ha sido verificada.
+Resumen agregado: 20/20 sondas superadas (100%) en las cinco configuraciones. Arranque en frío de 4,1 s y 23,13 GiB de RSS con `-np 1`; 3,0 s y 23,07 GiB con `-np 2`.
+
+El autor aclara que el benchmark de precisión completo de 488 ítems (411/488, +3,69 pp, p_Holm = 0,00333, +10 pp en BFCL) se evaluó en RTX 5090 con UD-Q4_K_XL y LoRA en tiempo de ejecución, no sobre esta versión GGUF fusionada; la reevaluación completa tras la fusión queda como trabajo pendiente.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el archivo Q4_K_M ocupa 15,77 GiB en disco; en ejecución el autor reporta 23,13 GiB RSS con contexto de 131.072 tokens y un slot, por lo que se recomienda al menos 24 GB de memoria unificada o VRAM.
-- Apple Silicon: probado en M3 Max con 48 GB de memoria unificada usando Metal y `-ngl 999`; el rendimiento medido va de 13,28 a 34,74 tok/s según slots y esfuerzo.
-- GPU NVIDIA: el repositorio está etiquetado para RTX 5090 y el artículo del autor se titula sobre agentes locales en RTX 5090; no se detallan cifras de VRAM para esa GPU en la información disponible.
-- GPU de consumo: cabe en tarjetas con 24 GB o más de VRAM en Q4_K_M; no hay datos para GPUs de 16 GB o menos con contexto completo.
-- Despliegue: `llama-server` de llama.cpp con `--jinja`, `-ngl 999`, `-c 131072`, `-np 1`; también compatible con endpoints tipo OpenAI (`endpoints_compatible`). No se mencionan vLLM, TGI ni Ollama en la información disponible.
-- Latencia y throughput: ver tabla de la sección anterior (Apple M3 Max). Para RTX 5090 no hay cifras publicadas en la información disponible.
+- VRAM/memoria estimada: el archivo Q4_K_M ocupa 15,77 GiB; en la receta de M3 Max el proceso consume 23,13 GiB de RSS incluyendo contexto de 131.072 tokens y caché KV Q8_0.
+- GPU recomendadas: Apple M3 Max de 48 GB (medido), NVIDIA RTX 5090 (mencionada para la edición LoRA en tiempo de ejecución).
+- GPU de consumo: cabe en GPUs con 24 GB o más de VRAM en cuantización Q4_K_M; el autor no publica mediciones en RTX 4090 ni en GPUs de 16 GB.
+- Despliegue: llama.cpp (`llama-server`), con soporte de `--jinja`, `-ngl 999`, `-fa on`, caché KV `q8_0` y `--cache-reuse 256`; también etiquetado como compatible con endpoints. No se mencionan vLLM, Ollama ni TGI en la información disponible.
+- Latencia y throughput: 34,74 tok/s (low), 27,17 tok/s (high) y 20,42 tok/s (xhigh) en decodificación de un solo slot en M3 Max 48 GB con DFlash; 18,37 tok/s agregados con dos slots en high.
+- Nota de despliegue: cargar el GGUF directamente sin `--lora`, ya que el adaptador está fusionado en los pesos.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos suficientes para comparar este modelo con alternativas concretas, ya que no hay benchmarks del modelo base ni de la cuantización en la información proporcionada. La única comparación documentada es interna al propio repositorio:
-
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Muse-Glimmer 1.5 30B Pi-Agent GGUF (Q4_K_M) | 27,85 B | 131.072 | Apache 2.0 | Fusionado con LoRA v4, sin adaptador adicional |
-| Muse-Glimmer 1.5 30B Pi-Agent LoRA | no disponible | no disponible | Apache 2.0 | Adaptador separado, requiere modelo base |
-| Muse-Glimmer 1.5 30B GGUF (sin Pi-Agent) | 27,85 B | no disponible | Apache 2.0 | Cuantización sin la actualización de agente |
+No se han publicado comparativas con modelos similares en la información disponible. Los únicos puntos de referencia son las variantes del propio autor: la edición LoRA en tiempo de ejecución (`jamesarslan/Muse-Glimmer-1.5-30B-Pi-Agent-LoRA`, UD-Q4_K_XL + PEFT BF16 para RTX 5090) y las cuantizaciones de terceros del modelo base (`unsloth/Muse-Glimmer-1.5-30B-GGUF`). No se dispone de datos de otros modelos de ~30 B orientados a agentes de programación para comparar parámetros, contexto, rendimiento o licencia.
 
 ## Limitaciones y advertencias
 
-- Idioma: el modelo está declarado únicamente para inglés; el rendimiento en castellano u otros idiomas no está garantizado ni documentado.
-- Precisión tras la fusión: el autor indica que la equivalencia de precisión entre el adaptador LoRA aplicado en tiempo de ejecución y la fusión en precisión completa seguida de cuantización no ha sido verificada.
-- No volver a aplicar el adaptador Pi-Agent v4 sobre este GGUF: duplicaría la actualización.
-- Alucinación: no hay evaluación publicada de tasas de alucinación ni de fiabilidad en tool calling; en tareas de agente conviene validar las llamadas a herramientas.
-- Sesgos: no se documentan análisis de sesgos en la información disponible.
-- Cuantización Q4_K_M: introduce pérdida de precisión frente a BF16/FP16; no hay medición publicada del impacto en tareas de código o razonamiento.
-- Visión: el proyector BF16 mencionado en la receta de Mac no forma parte de este archivo GGUF de texto; para visión hay que usar la configuración completa.
-- Contexto: aunque el servidor admite 131.072 tokens, el uso de memoria crece con el contexto (23,13 GiB RSS medidos); en GPUs de 24 GB puede ser necesario reducir la ventana o cuantizar la caché KV.
-- Licencia: Apache 2.0 permite uso comercial, pero conviene conservar los avisos de licencia y los digests SHA-256 publicados para trazabilidad.
-- Repositorio recién creado (0 descargas, 0 likes en el momento de la consulta): no hay validación comunitaria independiente de la calidad de la cuantización.
+- Idioma: solo inglés; no se declara soporte multilingüe, lo que limita su uso en castellano.
+- Benchmark de precisión incompleto: el resultado de 488 ítems (411/488) corresponde a otra variante (RTX 5090 con LoRA en tiempo de ejecución), no a este GGUF fusionado; la verificación completa tras la fusión está pendiente.
+- Riesgo de alucinación: no se documentan tasas de alucinación; como agente de código, los errores en tool calling pueden propagarse a acciones reales.
+- Sesgos: no se documentan sesgos conocidos en la información disponible.
+- Licencia: Apache 2.0 permite uso comercial, pero los pesos base son de meta-models/Muse-Glimmer-1.5-30B y conviene verificar sus términos; el autor no detalla restricciones adicionales.
+- Configuración delicada: aplicar `--lora` sobre este GGUF duplicaría la actualización de pesos; además, el rendimiento medido depende de DFlash y de la caché KV Q8_0, por lo que sin esas optimizaciones el throughput será menor.
+- Contexto: los 131.072 tokens se logran con caché KV Q8_0; con caché en BF16 el consumo de memoria crecería y podría no caber en 48 GB.
+- Datos de arquitectura del modelo base ausentes: no se dispone de número de capas, cabezas ni detalles de entrenamiento, lo que dificulta evaluar su comportamiento fuera de los casos medidos.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/jamesarslan/Muse-Glimmer-1.5-30B-Pi-Agent-GGUF
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Adaptador LoRA Pi-Agent: https://huggingface.co/jamesarslan/Muse-Glimmer-1.5-30B-Pi-Agent-LoRA
-- GGUF sin Pi-Agent: https://huggingface.co/jamesarslan/Muse-Glimmer-1.5-30B-Pi-Agent-GGUF
-- LoRA de Sabi: https://huggingface.co/jamesarslan/sabi-noema-1.5-Pi-Agent-LoRA
-- Artículo de investigacion: https://jamesarslan.com/rtx-5090-local-agents
-- Receta de configuracion: https://github.com/jamesarslan/local-ai-coding-setup/tree/master/recipe/muse-glimmer-1.5
-- Receta para Mac: https://github.com/jamesarslan/local-ai-coding-setup/tree/master/recipe/muse-glimmer-1.5/mac.md
-- Archivos de auditoria: https://github.com/jamesarslan/local-ai-coding-setup/tree/master/results/rtx5090-2026-study/audit
-- Timings: https://github.com/jamesarslan/local-ai-coding-setup/tree/master/results/rtx5090-2026-study/audit/speed.json
-- Repositorio de recetas: https://github.com/jamesarslan/local-ai-coding-setup
+- Edición LoRA en tiempo de ejecución: https://huggingface.co/jamesarslan/Muse-Glimmer-1.5-30B-Pi-Agent-LoRA
+- Cuantizaciones de terceros (DFlash y proyector de visión): https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF
+- Artículo de investigación: https://jamesarslan.com/rtx-5090-local-agents
+- PDF del estudio: https://jamesarslan.com/research/muse/study.pdf
+- Receta para Mac: https://github.com/jamesarslan/local-ai-coding-setup/blob/master/recipe/muse-glimmer-1.5/mac.md
+- Resultados de velocidad: https://github.com/jamesarslan/local-ai-coding-setup/blob/master/results/rtx5090-2026-study/audit/speed.json

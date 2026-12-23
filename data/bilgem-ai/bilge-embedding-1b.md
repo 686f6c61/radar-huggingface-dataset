@@ -2,51 +2,53 @@
 
 ## Resumen
 
-Bilge-embedding-1B es un modelo de embeddings de frases (sentence embedding) desarrollado por BILGEM-AI, orientado a tareas de recuperación de información y similitud semántica, con soporte principal para turco e inglés. Se distribuye a través de Hugging Face bajo la librería `sentence-transformers` y utiliza una arquitectura derivada de Llama con pesos en formato safetensors, con un total de 1.268.058.112 parámetros (aproximadamente 1,27 mil millones).
+Bilge-embedding-1B es un modelo de embeddings de frases (feature-extraction y similitud semantica) desarrollado por BILGEM-AI, construido sobre una arquitectura Llama con aproximadamente 1.268 millones de parametros. Su proposito principal es generar representaciones vectoriales densas de texto para tareas de recuperacion de informacion (retrieval), busqueda semantica y similitud entre frases, con soporte nativo para turco e ingles.
 
-El modelo convierte texto en representaciones vectoriales densas que pueden compararse mediante similitud coseno, lo que lo hace adecuado para motores de búsqueda semántica, sistemas RAG (generación aumentada por recuperación) y clasificación por similitud. Su relevancia actual radica en que cubre un nicho poco poblado: embeddings de alta calidad para turco, un idioma con menos recursos que el inglés, manteniendo compatibilidad con el ecosistema estándar de `sentence-transformers` y con `text-embeddings-inference`.
+El modelo se distribuye a traves de Hugging Face bajo la libreria sentence-transformers y el formato safetensors, con un repositorio de 2,5 GB. Es relevante porque cubre un nicho poco atendido: embeddings de alta calidad especificamente optimizados para turco, un idioma con menor representacion en los modelos de embeddings multilingues genericos. Su compatibilidad con text-embeddings-inference y endpoints permite desplegarlo en infraestructura de produccion para pipelines RAG y sistemas de busqueda.
 
-El acceso al modelo está restringido (gated): es necesario aceptar las condiciones de la licencia `bilge-community-1.0` en Hugging Face antes de descargar los pesos.
+El acceso al modelo esta restringido (gated): es necesario aceptar las condiciones de la licencia comunitaria bilge-community-1.0 en Hugging Face antes de descargar los pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Llama (derivada de Llama), adaptada para extracción de características y embeddings |
-| Parametros totales | 1.268.058.112 (aproximadamente 1,27 mil millones) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada |
-| Idiomas soportados | Turco (tr) e ingles (en) |
-| Licencia | bilge-community-1.0 (licencia comunitaria con acceso restringido) |
-| Formato de pesos | safetensors (tamano del repositorio: 2,5 GB) |
+| Arquitectura | Llama (transformer decoder) adaptada para embeddings |
+| Parametros totales | 1.268.058.112 (~1,27 B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | Turco (tr), ingles (en) |
+| Licencia | bilge-community-1.0 (acceso restringido, requiere aceptar condiciones) |
+| Formato de pesos | safetensors |
+| Dimension de embedding | no disponible |
+| Libreria | sentence-transformers |
+| Tamano del repositorio | 2,5 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en una arquitectura transformer de tipo Llama, según las etiquetas del repositorio (`llama`, `custom_code`), y se utiliza como modelo de extracción de características para generar embeddings de frases y documentos. La librería asociada es `sentence-transformers`, lo que implica que los pesos están preparados para producir representaciones vectoriales normalizadas o comparables mediante similitud coseno. El repositorio incluye código personalizado (`custom_code`), lo que sugiere que la implementación de la capa de pooling o de la cabeza de embeddings requiere código específico del autor.
+El modelo emplea una arquitectura basada en Llama (transformer decoder-only) reutilizada como modelo de embeddings mediante sentence-transformers. Con 1.268 millones de parametros, se situa en la categoria de modelos de embeddings de tamano medio-grande, lo que permite representaciones mas ricas que los modelos de 100-500 M tipicos, a costa de mayor huella de memoria.
 
-No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre si se aplicaron técnicas de ajuste como RLHF, DPO o entrenamiento contrastivo supervisado. Tampoco se especifican innovaciones técnicas concretas (decodificación especulativa, atención lineal, etc.) en la información proporcionada. El tamaño de 1,27 mil millones de parámetros lo sitúa en la gama de embeddings de alta capacidad, por encima de los modelos típicos de 300-500 millones de parámetros, lo que sugiere una mayor capacidad de representación semántica a costa de un mayor coste computacional.
+No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de tecnicas de contraste (contrastive learning, multiple negatives ranking loss) ni si hubo etapas de ajuste fino supervisado. Tampoco se especifica la dimension del vector de salida ni la estrategia de pooling (CLS, mean pooling o last token). El tag custom_code indica que el repositorio incluye codigo personalizado para cargar o usar el modelo, lo que sugiere adaptaciones especificas sobre la clase base de Llama.
 
 ## Capacidades
 
-- Generación de embeddings de frases y documentos para similitud semántica y recuperación de información.
-- Extracción de características (`feature-extraction`) mediante la librería `sentence-transformers`.
-- Búsqueda semántica y recuperación densa (dense retrieval) en turco e inglés.
-- Soporte para pipelines de similitud de frases (`sentence-similarity`).
-- Compatibilidad con `text-embeddings-inference` (TEI) para despliegue en producción.
-- Compatibilidad con endpoints de Hugging Face (`endpoints_compatible`).
-- Capacidades multilingües limitadas a turco e inglés.
-- No se dispone de información sobre soporte de tool calling, agentes, razonamiento multi-paso, visión o audio; al tratarse de un modelo de embeddings, estas capacidades no aplican.
+- Generacion de embeddings densos de texto para similitud semantica entre frases (pipeline sentence-similarity).
+- Recuperacion de informacion (retrieval) y busqueda semantica en turco e ingles.
+- Soporte para pipelines RAG (retrieval-augmented generation) como componente de indexacion y recuperacion.
+- Compatibilidad con text-embeddings-inference y endpoints de Hugging Face, lo que facilita el despliegue como servicio de inferencia.
+- Integracion directa con la libreria sentence-transformers y con transformers.
+- Capacidad multilingue limitada a turco e ingles (no se declaran otros idiomas).
+- No se declaran capacidades de generacion de texto, tool calling, agentes, vision ni audio: es un modelo exclusivamente de extraccion de caracteristicas.
 
 ## Casos de uso
 
-- Búsqueda semántica en turco: el modelo puede indexar documentos en turco y recuperar los más relevantes ante consultas en lenguaje natural, gracias a su entrenamiento específico para ese idioma y su capacidad de generar embeddings densos comparables por similitud coseno.
-- Sistemas RAG (generación aumentada por recuperación): se usaría como componente de recuperación para localizar pasajes relevantes en una base documental antes de pasarlos a un modelo generador, aprovechando su soporte para turco e inglés.
-- Clasificación de textos por similitud: permite agrupar o etiquetar documentos comparando sus embeddings con prototipos de cada categoría, sin necesidad de entrenar un clasificador supervisado.
-- Deduplicación de contenidos: al comparar embeddings de documentos o frases, se pueden detectar duplicados o near-duplicates en corpus turcos e ingleses.
-- Atención al cliente y FAQ: se puede usar para emparejar preguntas de usuarios con respuestas predefinidas en una base de conocimiento, midiendo la similitud semántica entre la consulta y las entradas del FAQ.
-- Recomendación de contenido: permite sugerir artículos, productos o documentos similares a partir de la similitud entre sus representaciones vectoriales.
-- Moderación y filtrado semántico: se puede emplear para detectar contenido similar a patrones predefinidos (spam, discurso de odio) comparando embeddings contra ejemplos de referencia.
+- Busqueda semantica en turco: indexar un corpus de documentos turcos (noticias, documentacion legal, catalogos) y recuperar los fragmentos mas relevantes para una consulta en lenguaje natural, aprovechando que el modelo esta optimizado para ese idioma.
+- Sistemas RAG para atencion al cliente: usar el modelo como retriever en un pipeline que indexa FAQs y documentacion de producto en turco e ingles, alimentando a un LLM generador con los pasajes recuperados.
+- Clasificacion y agrupacion de textos: generar embeddings de tickets, correos o reseñas y aplicar clustering o clasificacion por vecino mas cercano para enrutamiento automatico o analisis de temas.
+- Deduplicacion y deteccion de near-duplicates: comparar embeddings de articulos o registros para identificar contenido repetido en bases de datos grandes.
+- Recomendacion de contenido: calcular similitud entre descripciones de productos o articulos para sugerir elementos relacionados en un motor de recomendacion.
+- Evaluacion de calidad de traduccion o parafraseo: medir la similitud semantica entre una frase original en turco y su traduccion o reformulacion en ingles mediante la distancia coseno de los embeddings.
+- Moderacion y filtrado semantico: comparar mensajes entrantes contra un conjunto de embeddings de referencia de contenido no permitido para detectar coincidencias semanticas.
 
 ## Benchmarks y rendimiento
 
@@ -54,33 +56,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 1,27 mil millones de parámetros en precisión FP16, se requieren aproximadamente 2,5-3 GB de VRAM solo para los pesos; en FP32, alrededor de 5 GB. No se dispone de datos sobre cuantizaciones específicas publicadas.
-- GPU recomendadas: el modelo cabe en GPUs de consumo como la RTX 4090 (24 GB) con holgura, y en GPUs de gama media como la RTX 3090 o RTX 4080. Para despliegue en producción a escala, se recomiendan A100 o H100.
-- Cabe en consumer GPU: sí, en GPUs con al menos 4-6 GB de VRAM en FP16, dependiendo del tamaño de lote y de la longitud de las secuencias.
-- Opciones de despliegue: `sentence-transformers` (Python), `text-embeddings-inference` (TEI), y endpoints de Hugging Face. No se dispone de información sobre soporte en llama.cpp u Ollama.
-- Latencia y throughput estimados: no disponible en la informacion proporcionada.
+- VRAM estimada para inferencia en precision completa (fp32): aproximadamente 5 GB solo para pesos, mas overhead de activaciones y batch.
+- VRAM estimada en fp16/bf16: aproximadamente 2,5-3 GB para pesos, lo que permite ejecucion en GPUs consumer con 8 GB o mas.
+- GPU recomendadas: cualquier GPU con 8 GB o mas de VRAM para fp16 (RTX 3070/4060 en adelante); A100, H100 o L4 para despliegue de alto throughput con text-embeddings-inference.
+- Cabe en GPU consumer: si, en tarjetas con 8 GB o mas en fp16; en cuantizacion de 8 bits o 4 bits cabria en GPUs de 4-6 GB, aunque los tipos de cuantizacion soportados no estan documentados.
+- Opciones de despliegue: text-embeddings-inference (tag explicito), endpoints de Hugging Face, sentence-transformers en Python, y potencialmente llama.cpp/Ollama si se convierte a GGUF (no confirmado en la informacion).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Acceso |
 |---|---|---|---|---|---|
-| Bilge-embedding-1B | 1,27 mil millones | No disponible | Turco, ingles | bilge-community-1.0 (gated) | Hugging Face, acceso restringido |
-| Alternativas de embeddings multilingues (p. ej. familia BGE-M3, E5) | No disponible en la informacion proporcionada | No disponible | No disponible | No disponible | No disponible |
+| Bilge-embedding-1B | ~1,27 B | no disponible | tr, en | bilge-community-1.0 | Restringido (gated) |
+| Alternativas de embeddings turcos de ~1 B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelos de embeddings multilingues genericos | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de información suficiente en la búsqueda proporcionada para comparar con modelos concretos de la misma categoría (embeddings de 1B parámetros). Se recomienda consultar el ranking MTEB para comparar el rendimiento de Bilge-embedding-1B frente a alternativas como BGE-M3, multilingual-E5 o modelos específicos para turco.
+No se dispone en la informacion proporcionada de datos concretos sobre modelos comparables (parametros, contexto, rendimiento o licencia) para establecer una comparativa cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el modelo es gated y requiere aceptar las condiciones de la licencia `bilge-community-1.0` en Hugging Face antes de descargar los pesos.
-- Licencia comunitaria: las condiciones de uso comercial y redistribución deben revisarse en la licencia `bilge-community-1.0`; no se dispone de un resumen de sus restricciones en la información proporcionada.
-- Cobertura lingüística limitada: solo turco e inglés; no se garantiza un buen rendimiento en otros idiomas.
-- Riesgo de sesgos: no se dispone de información sobre sesgos conocidos del modelo; como todo modelo entrenado con datos web, puede reflejar sesgos presentes en los datos.
-- Alucinación: al ser un modelo de embeddings, no genera texto, por lo que el riesgo de alucinación se traslada a los sistemas que lo usan (por ejemplo, RAG puede recuperar pasajes irrelevantes si el modelo falla en la similitud).
-- Longitud de contexto: no disponible; se desconoce la longitud máxima de secuencia soportada, lo que es crítico para indexar documentos largos.
-- Código personalizado: el repositorio incluye `custom_code`, lo que puede requerir versiones específicas de `transformers` o `sentence-transformers` para cargar el modelo correctamente.
-- No se dispone de información sobre cuantizaciones oficiales ni sobre rendimiento en benchmarks públicos.
+- Acceso restringido: el repositorio es gated y requiere aceptar la licencia bilge-community-1.0 antes de descargar los pesos; esto puede bloquear pipelines automatizados de CI/CD si no se gestiona la aceptacion de condiciones.
+- Licencia comunitaria no estandar: bilge-community-1.0 no es una licencia open source ampliamente conocida; es necesario revisar sus terminos antes de uso comercial o redistribucion.
+- Cobertura linguistica limitada: solo turco e ingles; el rendimiento en otros idiomas no esta garantizado ni documentado.
+- Longitud de contexto no documentada: se desconoce el maximo de tokens por secuencia, lo que afecta al diseno de chunking en pipelines de retrieval.
+- Dimension de embedding y estrategia de pooling no disponibles: es necesario inspeccionar el codigo del repositorio (tag custom_code) para conocer la configuracion exacta.
+- Riesgo de sesgos: no hay informacion sobre la composicion del dataset de entrenamiento ni sobre evaluaciones de sesgo; en produccion conviene auditar el comportamiento en dominios sensibles.
+- No es un modelo generativo: no debe usarse para generar texto, razonar ni ejecutar tool calling; su unica funcion es producir embeddings.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de rendimiento frente a alternativas, por lo que la seleccion debe validarse con una evaluacion propia en el dominio objetivo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/BILGEM-AI/Bilge-embedding-1B
-- No se han encontrado otros enlaces relevantes (papers, blogs, repos, demos) en la información proporcionada.
+- Licencia bilge-community-1.0: disponible en la pagina del modelo en Hugging Face (requiere aceptar condiciones)
+- No se han encontrado en la informacion proporcionada otros enlaces a papers, blogs, repositorios o demos.

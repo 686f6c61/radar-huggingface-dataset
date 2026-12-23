@@ -2,112 +2,91 @@
 
 ## Resumen
 
-`rewrite-grm-logic1-fp8` es un modelo de recompensa generativo por pares (Pairwise GenRM) en chino, desarrollado por el usuario `beileng`, especializado en evaluar reescrituras de novelas chinas para eliminar el "sabor a IA". Se basa en `Qwen/Qwen4-35B-A3B` (arquitectura MoE de 35B parámetros totales y ~3B activos) y se distribuye en cuantización FP8 con bloques de 128×128, el mismo formato que la versión oficial FP8 de Qwen4-35B-A3B. Recibe el texto original y dos candidatos (A y B), genera una cadena de razonamiento y emite una de cuatro sentencias: `[[A++]]`, `[[A+]]`, `[[B+]]` o `[[B++]]`.
+rewrite-grm-logic1-fp8 es un modelo de recompensa generativo por pares (Pairwise GenRM) especializado en la evaluación de reescrituras de novelas en chino. Lo desarrolla el usuario beileng y está construido sobre el modelo base Qwen/Qwen4-35B-A3B, una arquitectura MoE de 35.000 millones de parámetros totales con 3.000 millones activos (según el nombre del modelo base). Su función es recibir un texto original y dos candidatos de reescritura (A y B), analizar sus diferencias en etiquetas think y emitir un veredicto en cuatro niveles: A++, A+, B+ o B++.
 
-La versión `logic1` prioriza la detección de errores lógicos y factuales (causalidad invertida, contradicciones de personaje o ambientación, pronombres y roles intercambiados, saltos temporales o de objetos entre párrafos, errores gramaticales graves, copia literal del original) sobre la calidad estilística. Está pensado como modelo de recompensa para la siguiente fase de RL (BRPO) del modelo `rewrite4-flash`. Su relevancia actual radica en que demuestra un flujo completo de entrenamiento de reward models especializados en dominio (datos propios, LoRA SFT, evaluación con vLLM y FP8) para tareas de generación creativa, un nicho poco cubierto por los reward models generalistas.
+El modelo está orientado a la detección de errores lógicos y factuales en reescrituras: causalidad invertida, contradicciones de personajes o ambientación, errores de pronombres y sujeto-objeto, saltos temporales o de utilería entre párrafos, vicios gramaticales evidentes y copia literal extensa del original. El estilo literario se considera un criterio secundario. Se entrenó con el dataset abierto beileng/rewrite-grm-logic-v1 y se emplea como recompensa en el bucle de aprendizaje por refuerzo en línea BRPO del proyecto rewrite4-flash.
+
+La relevancia actual radica en su uso como juez automático para pipelines de mejora de texto con RL: permite puntuar pares de candidatos de forma determinista (decodificación greedy) y con verificación bidireccional para mitigar el sesgo posicional. Se distribuye en cuantización FP8 por bloques de 128×128, con un tamaño de repositorio de 60,2 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE basada en Qwen4-35B-A3B (transformer con mezcla de expertos) |
-| Parametros totales | 56.823.261.843 (pesos completos en el Hub) |
-| Parametros activos | ~3B (según el sufijo A3B del modelo base) |
-| Longitud de contexto | 16.384 tokens (configuración recomendada con `--max-model-len 16384`); entrenado con secuencias de 11.520 tokens |
-| Tipos de cuantizacion | FP8 (bloques 128×128); existe versión BF16 y versión LoRA |
-| Idiomas soportados | chino (`zh`) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (repo de 60,2 GB) |
+| Arquitectura | MoE (mezcla de expertos) tipo transformer, base Qwen4-35B-A3B |
+| Parametros totales | 56.823.261.843 (según metadatos del Hub) |
+| Parametros activos | no disponible (el nombre del modelo base sugiere 3B activos, sin confirmar en la ficha) |
+| Longitud de contexto | no disponible (el ejemplo de despliegue usa `--max-model-len 16384`) |
+| Tipos de cuantizacion | FP8 por bloques de 128×128 (existe variante bf16 y LoRA en el mismo proyecto) |
+| Idiomas soportados | chino (zh) |
+| Licencia | apache-2.0 (con cláusula de que los términos concretos se rigen por la normativa oficial de Qwen) |
+| Formato de pesos | safetensors (FP8) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `Qwen/Qwen4-35B-A3B`, un transformer con mezcla de expertos. Sobre esa base se aplicó un LoRA en BF16 con rango variable por proyección (`q_proj=12`, `k_proj=16`, `v_proj=16`, `o_proj=16`, `in_proj_qkv=12`, `in_proj_z=12`, `out_proj=16`, `shared_gate=12`, `shared_up=12`, `shared_down=24`, `expert_down=8`), determinado mediante un sondeo inicial de rango 64 durante 75 pasos y análisis del espectro de valores singulares con teoría de matrices aleatorias. En total, 226,5M parámetros entrenables. El conjunto de datos es `beileng/rewrite-grm-logic-v1`: 1.834 ejemplos de entrenamiento con balance exacto A/B (917:917) y distribución por niveles de 251/666/667/250, generados con el profesor 4-Argon.
+El modelo hereda la arquitectura MoE de Qwen/Qwen4-35B-A3B y se ha ajustado como juez generativo por pares. El proceso de inferencia espera una única mensaje de usuario rellenado con una plantilla de doble dominio (plantilla literaria general y plantilla de dominio marginal) que incluye las variables JEV_OVERVIEW (media y solapamiento JEV de los dos candidatos), ORIGINAL, CAND_A y CAND_B. La salida sigue el formato de etiquetas think con el análisis y, a continuación, un veredicto entre A++, A+, B+ y B++.
 
-El entrenamiento consistió en SFT con pérdida de entropía cruzada de peso uniforme 1,0 sobre la secuencia completa `think + sentencia`, con batches de 8 ejemplos (4 A-gana y 4 B-gana, estratificados por registro y magnitud), 2 épocas y 460 pasos, learning rate 6e-5 con esquema WSD (28 pasos de calentamiento, decaimiento 1-sqrt de 138 pasos desde el paso 322), longitud de secuencia 11.520 sin truncamientos, sobre una RTX PRO 6000 Blackwell de 96 GB a ~31,5 s/paso. La pérdida de validación (`cot_ce` sobre 100 ejemplos) descendió de forma monótona de 1,1744 (paso 75) a 1,0197 (paso 460). No se menciona RLHF ni DPO en el entrenamiento de este modelo; el propio modelo está destinado a alimentar una fase posterior de BRPO.
+El entrenamiento se realizó sobre el dataset beileng/rewrite-grm-logic-v1. La model card no detalla el número de tokens ni la composición exacta del dataset, ni si hubo fases de RLHF o DPO; remite al informe técnico TECHNICAL_REPORT.md para la configuración completa de entrenamiento, curvas de validación y datos de evaluación dual. La innovación principal es el enfoque en "logic": el modelo prioriza la detección de fallos lógicos y factuales sobre la calidad estilística, y se recomienda un protocolo de verificación bidireccional (intercambiar A y B cuando el veredicto es "+") para eliminar el sesgo posicional débil.
 
 ## Capacidades
 
-- Evaluación pairwise generativa con cadena de razonamiento explícita antes de la sentencia (etiquetas think).
-- Detección de errores lógicos y factuales en reescrituras: causalidad invertida, contradicciones de personaje o ambientación, errores de pronombre y de sujeto/objeto, saltos temporales o de objetos entre párrafos, errores gramaticales graves y copia literal de fragmentos del original.
-- Emisión de cuatro niveles de preferencia (`A++`, `A+`, `B+`, `B++`) con análisis previo.
-- Uso como reward model en pipelines de RL (BRPO) con reglas de agregación definidas por el autor (sentencia `++` directa a ±1; sentencia `+` con doble evaluación en orden invertido).
-- Procesamiento de entradas largas (hasta 11.520 tokens de entrenamiento; 16.384 configurados en inferencia).
-- Integración con vLLM mediante `--reasoning-parser qwen4` para separar la cadena de razonamiento de la sentencia.
-- No soporta tool calling, agentes, visión ni audio según la información disponible.
+- Evaluación comparativa por pares de dos reescrituras frente a un original, con veredicto en cuatro niveles (A++, A+, B+, B++).
+- Razonamiento explícito en etiquetas think antes del veredicto, con análisis párrafo a párrafo de las diferencias.
+- Detección de errores lógicos: causalidad invertida, contradicciones de personajes y ambientación, errores de pronombres y sujeto-objeto, saltos temporales o de utilería, vicios gramaticales y copia literal extensa.
+- Uso como modelo de recompensa en aprendizaje por refuerzo en línea (BRPO) y en filtrado automático por lotes.
+- Decodificación determinista recomendada (temperature = 0) para reproducibilidad.
+- Compatibilidad con el parser de razonamiento de vLLM (`--reasoning-parser qwen4`) y con `skip_special_tokens: false` si no se activa el parser.
+- Capacidad multilingüe limitada al chino; no se documentan capacidades de visión, audio ni tool calling.
 
 ## Casos de uso
 
-- Filtrado de reescrituras en producción editorial: el modelo compara el original con dos versiones candidatas y descarta automáticamente las que introducen errores lógicos o factuales, reduciendo la revisión humana a los casos con sentencia `+`.
-- Reward model en RL para modelos de escritura: integrado en un pipeline BRPO, proporciona señales ±1 o 0 según la regla de doble evaluación con orden invertido, permitiendo entrenar un modelo generador (`rewrite4-flash`) sin anotación humana adicional.
-- Control de calidad en pipelines de "des-IAización" de novelas: detecta copias literales del original y errores gramaticales graves que otros evaluadores estilísticos pasan por alto.
-- Evaluación A/B de variantes de prompt o de modelo: dado un mismo original y dos salidas de dos configuraciones distintas, el modelo emite una preferencia razonada que sirve como métrica automática en experimentos de ablación.
-- Detección de inconsistencias narrativas: en novelas largas, el modelo identifica contradicciones de personaje, saltos de objetos o cambios temporales entre párrafos, útil como linter narrativo.
-- Selección de candidatos en generación con muestreo múltiple: con 8 muestras por original, el voto mayoritario del modelo (74,0% de precisión reportada) elige la mejor reescritura antes de publicar.
-- Auditoría de datasets de escritura: el modelo puede puntuar pares de textos de un corpus para detectar ejemplos con defectos lógicos y limpiar el conjunto de entrenamiento de un modelo generador.
+- Filtrado automático de reescrituras en producción editorial: el modelo compara dos candidatos generados por un sistema de reescritura y descarta el que presenta errores lógicos, reduciendo la revisión humana a los empates.
+- Modelo de recompensa en RL en línea (BRPO): se usa como juez en el bucle de entrenamiento de rewrite4-flash para puntuar pares de candidatos con decodificación greedy y verificación bidireccional.
+- Control de calidad en pipelines de "des-IAización" de novelas chinas: detecta copias literales extensas del original y vicios gramaticales antes de publicar.
+- Evaluación de coherencia narrativa a largo plazo: al analizar párrafos y detectar saltos temporales o de utilería entre secciones, sirve para validar reescrituras de capítulos completos.
+- Selección de variantes en generación aumentada por recuperación: cuando un sistema produce varias reescrituras de un pasaje, el modelo elige la mejor pareja a pareja de forma determinista.
+- Auditoría de sesgos posicionales en sistemas de evaluación: el protocolo de doble dirección (A,B) y (B,A) permite medir y corregir el sesgo de posición del propio juez.
+- Investigación sobre modelos de recompensa generativos: el repositorio incluye variantes bf16 y LoRA y un informe técnico con curvas de validación, útil como referencia reproducible.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre `val.jsonl` (100 ejemplos, sentencias nativas de 4-Argon, 50 A-gana / 50 B-gana) con pesos FP8 y vLLM, 1.000 juicios completos (1.578.232 tokens generados, 0 fallos de parseo, 0 etiquetas think sin cerrar):
-
-| Metrica | Global | NSFW | SFW | Verdad `++` | Verdad `+` |
-|---|---|---|---|---|---|
-| Precision greedy orden directo | 72,0% | 68,3% | 77,5% | 76,7% | 70,0% |
-| Precision greedy orden inverso | 69,0% | 70,0% | 67,5% | 83,3% | 62,9% |
-| Precision muestreo orden directo (T=0,6) | 71,0% | 68,8% | 74,4% | 80,8% | 66,8% |
-| Precision muestreo orden inverso | 68,8% | 67,5% | 70,6% | 79,2% | 64,3% |
-| Precision voto mayoritario 8 muestras | 74,0% | 68,3% | 82,5% | 83,3% | 70,0% |
-| Consistencia directo/inverso (greedy) | 73,0% | 75,0% | 70,0% | 73,3% | 72,9% |
-| Consistencia directo/inverso (muestreo) | 71,2% | 72,9% | 68,8% | 76,7% | 68,9% |
-| Proporcion asignada al slot A (ideal 50%) | 54,4% | 55,0% | 53,5% | 53,3% | 54,9% |
-| Proporcion predicha `++` | 27,8% | 24,8% | 32,2% | 38,0% | 23,4% |
-| Precision al predecir `++` | 86,3% | 87,2% | 85,3% | 91,2% | 82,9% |
-| Precision al predecir `+` | 63,7% | 62,1% | 66,4% | 73,1% | 60,4% |
-| `++` en orden inverso sigue apuntando al mismo candidato | 83,5% | 86,4% | 80,0% | 90,0% | 79,7% |
-| Cobertura regla Stage 2 (ventaja no nula) | 75,8% | 76,2% | 75,0% | 80,0% | 73,9% |
-| Precision regla Stage 2 | 77,6% | 74,9% | 81,7% | 89,6% | 72,0% |
-| Cobertura regla bidireccional completa | 71,2% | 72,9% | 68,8% | 76,7% | 68,9% |
-| Precision regla bidireccional completa | 77,9% | 74,9% | 82,7% | 89,1% | 72,5% |
-| Tasa de fallo de parseo | 0,0% | 0,0% | 0,0% | 0,0% | 0,0% |
-| Tasa de etiquetas think sin cerrar | 0,0% | 0,0% | 0,0% | 0,0% | 0,0% |
-
-Datos adicionales reportados: con greedy T=0 y sentencia `++` (25% de los casos), la precisión frente a 4-Argon alcanza el 96,0% (24/25); cuando las evaluaciones greedy directa e inversa coinciden en `++`, la precisión es del 100,0% (11/11). Con la regla Stage 2 a T=0, la cobertura es del 76,0% y la precisión neta del 78,9%. En un conjunto reservado de 500 pares sin etiquetar (2.000 juicios, MTP=2), la proporción del slot A es del 51,4% (NSFW 52,0%, SFW 50,3%), la consistencia directo/inverso a T=0 es del 75,0% (91,1% cuando el orden directo predice `++`; 94,6% en NSFW) y la tasa de cierre de etiquetas think es del 99,95% (1999/2000).
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al informe técnico TECHNICAL_REPORT.md para datos de evaluación dual y curvas de validación, pero no se incluyen cifras concretas en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repo FP8 ocupa 60,2 GB en disco; en vLLM con pesos FP8 y KV cache para 16.384 tokens se requiere del orden de 65-75 GB de VRAM, por lo que encaja en una GPU de 80 GB o superior.
-- GPU recomendadas: A100 80GB, H100 80GB, H200, RTX PRO 6000 Blackwell 96GB (la usada en entrenamiento). No cabe en GPUs de consumo de 24 GB en FP8; las versiones cuantizadas adicionales no están documentadas.
-- Opciones de despliegue: vLLM es el recomendado por el autor (`vllm serve beileng/rewrite-grm-logic1-fp8 --served-model-name grm --max-model-len 16384 --language-model-only --trust-remote-code --reasoning-parser qwen4`). No se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles de forma explícita; el autor reporta 2.000 juicios con MTP=2 sobre 500 pares en el conjunto reservado, sin cifras de latencia por juicio.
+- VRAM estimada para inferencia: el repositorio pesa 60,2 GB en FP8; se necesita al menos esa cantidad de memoria más overhead de activaciones y caché KV. Con `--max-model-len 16384` el consumo de caché KV es apreciable.
+- GPU recomendadas: A100 80 GB, H100 80 GB o H200 para despliegue cómodo en FP8; dos GPU de 48 GB (A6000, L40S) pueden ser necesarias si no cabe en una sola.
+- GPU de consumo: no cabe en RTX 4090 (24 GB) ni en tarjetas de 32 GB en FP8 sin cuantización adicional; se requeriría una cuantización más agresiva no publicada.
+- Opciones de despliegue: vLLM con `--reasoning-parser qwen4 --language-model-only --trust-remote-code --max-model-len 16384`; también existe variante bf16 y LoRA en el mismo proyecto.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `beileng/rewrite-grm-logic1-fp8` | 56,8B totales, ~3B activos | 16.384 | GenRM pairwise en chino para reescritura de novelas | apache-2.0 | Hugging Face (30 descargas) |
-| `beileng/rewrite-grm-logic1-bf16` | 56,8B totales, ~3B activos | 16.384 | Idéntica, pesos BF16 | apache-2.0 | Hugging Face |
-| `beileng/rewrite-grm-logic1-lora` | Adaptador LoRA (226,5M) sobre Qwen4-35B-A3B | 16.384 | Idéntica, adaptador | apache-2.0 | Hugging Face |
-| `Qwen/Qwen4-35B-A3B` | 35B totales, ~3B activos | no disponible en la información | Modelo generativo base | no disponible en la información | Hugging Face |
+| rewrite-grm-logic1-fp8 | 56,8B totales (MoE, base 35B-A3B) | no disponible (ejemplo con 16384) | Juez por pares en chino para reescritura de novelas | apache-2.0 | Hugging Face (beileng) |
+| rewrite-grm-logic1-bf16 | mismos que el anterior | no disponible | Misma tarea, precisión bf16 | apache-2.0 | Hugging Face (beileng) |
+| rewrite-grm-logic1-lora | adaptador LoRA sobre la base | no disponible | Misma tarea, adaptador ligero | apache-2.0 | Hugging Face (beileng) |
+| Qwen/Qwen4-35B-A3B | 35B-A3B (MoE) | no disponible | Modelo base generalista en chino | según Qwen | Hugging Face (Qwen) |
 
-No se dispone de datos de precisión de los modelos comparables en la información proporcionada. La comparativa se limita a parámetros, contexto, tarea y licencia.
+No se dispone de datos de benchmarks comparativos entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente con "duelos lógicos" (un candidato con defecto grave, otro sin él); el juicio entre dos reescrituras sin defectos lógicos, donde solo difiere el estilo, no está específicamente entrenado.
-- El formato de entrada es estricto: cambiar la plantilla de prompt (`PROMPT_STUDENT_NSFW.txt` / `PROMPT_STUDENT_SFW.txt`) o el formato del resumen JEV degrada el rendimiento.
-- Solo entrenado y evaluado en chino y en el dominio de reescritura de novelas; no hay garantías fuera de ese dominio o idioma.
-- Sesgo de posición medido: 54,4% de sentencias al slot A en el conjunto de validación (ideal 50%); el autor recomienda la doble evaluación con orden invertido para mitigarlo.
-- El modelo se distribuye con la etiqueta `not-for-all-audiences` y los datos de entrenamiento y evaluación incluyen novelas para adultos (NSFW); está dirigido a investigadores y desarrolladores mayores de 18 años.
-- Riesgo de alucinación en la cadena de razonamiento: el análisis previo a la sentencia puede contener afirmaciones no verificadas sobre el texto; la sentencia final es la salida utilizable.
-- La licencia apache-2.0 permite uso comercial, pero el autor declara que el modelo es solo para investigación y pide no usarlo para generación ilegal o inapropiada; no hay restricciones adicionales en la licencia.
-- Al servir con vLLM sin `--reasoning-parser qwen4`, es obligatorio enviar `"skip_special_tokens": false` en la petición para no perder las etiquetas think y separar correctamente razonamiento y sentencia.
-- La precisión al predecir `+` es notablemente inferior (63,7%) que al predecir `++` (86,3%); las sentencias `+` deben tratarse con cautela o con doble evaluación.
+- Sesgo posicional: la model card reconoce un sesgo débil de posición; se recomienda verificación bidireccional cuando el veredicto es "+".
+- Riesgo de alucinación en el análisis de las etiquetas think: el modelo puede justificar veredictos con razonamientos no verificados; el veredicto final debe tratarse como señal, no como verdad absoluta.
+- Idioma: solo chino (zh); no se documenta soporte para otros idiomas.
+- Licencia: Apache-2.0, pero los términos concretos se rigen por la normativa oficial de Qwen; el autor indica que el modelo es solo para investigación y prohíbe usos ilegales o indebidos.
+- Uso en producción: requiere decodificación greedy (temperature = 0) y, si no se activa el parser de razonamiento de vLLM, pasar `skip_special_tokens: false` para no perder la etiqueta de cierre de think.
+- Contexto máximo: no documentado formalmente; el ejemplo de despliegue fija 16384 tokens, por lo que textos más largos requieren troceado.
+- Sin datos de benchmarks publicados en la ficha; la evaluación debe hacerse con el informe técnico y validación propia.
+- Tamaño: 60,2 GB en FP8 impide su despliegue en GPU de consumo estándar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/beileng/rewrite-grm-logic1-fp8
-- Versión BF16: https://huggingface.co/beileng/rewrite-grm-logic1-bf16
-- Versión LoRA: https://huggingface.co/beileng/rewrite-grm-logic1-lora
+- Informe técnico: https://huggingface.co/beileng/rewrite-grm-logic1-fp8/blob/main/TECHNICAL_REPORT.md
 - Dataset de entrenamiento: https://huggingface.co/datasets/beileng/rewrite-grm-logic-v1
+- Variante bf16: https://huggingface.co/beileng/rewrite-grm-logic1-bf16
+- Variante LoRA: https://huggingface.co/beileng/rewrite-grm-logic1-lora
+- Colección rewrite-GRM: https://huggingface.co/collections/beileng/rewrite-grm-6b22a9981cdddcb78f414536
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B

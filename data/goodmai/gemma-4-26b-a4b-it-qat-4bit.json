@@ -47,5 +47,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Gemma 4 Download - Free AI Models for Windows, Mac & Linux",
+      "url": "http://go/v1/ATcWBVjiHYtiaysA8AHNSWenoY4V1GpmU87J5bndgfobt7tNzNWEyKnnGvclmvcUnX64eBvTpnvufUSr7ggOjaCZHvLuV4wQiCbJnRzbjSZVNw_AcNqt2fG5pt4YqZjmySvBzNfepMUxEN9E5kR-9iPhpY7rHTu-TNaaNUVQwVXHgA7rAHGN_IVDUzWobc0L",
+      "snippet": "Gemma 4 12B: gemma4:26b-a4b · 16 - 19 GB · 256K · MoE, fast inference; gemma4:26b also works · gemma4:26b-a4b-it-qat · 16 GB · 256K · MoE at 4-bit"
+    }
+  ]
 }

@@ -2,96 +2,89 @@
 
 ## Resumen
 
-`Ka5en/phase0_diffusion_pusht` es una política de imitación basada en Diffusion Policy entrenada desde cero sobre el benchmark `lerobot/pusht` mediante la librería LeRobot v0.7.1. Se trata de un modelo de robótica (pipeline `robotics`) que aprende a controlar un agente bidimensional que debe empujar un bloque en forma de T hasta alinearlo con una pose objetivo, a partir de 206 demostraciones humanas (25.650 fotogramas) del dataset `lerobot/pusht`.
+Ka5en/phase0_diffusion_pusht es una política de imitación basada en Diffusion Policy para la tarea robótica PushT (empujar un bloque en forma de T hasta una zona objetivo), entrenada con la librería LeRobot v0.7.1 de Hugging Face sobre el dataset lerobot/pusht (206 demostraciones, 25.650 fotogramas). El modelo combina un backbone visual ResNet-18 preentrenado en ImageNet con un UNet condicional 1D y modulación FiLM, y suma 262,7 millones de parámetros en total.
 
-La arquitectura combina un backbone visual ResNet-18 preentrenado en ImageNet-1K con SpatialSoftmax (32 keypoints) y una UNet 1D condicional con condicionamiento FiLM de 263 millones de parámetros, que predice secuencias de acciones mediante difusión DDPM. El modelo consume observaciones de imagen RGB de 96×96 píxeles junto con el estado 2D del agente y genera horizontes de acción de 64 pasos (32 ejecutados en bucle abierto).
+Su principal aportación no es arquitectónica sino metodológica: el autor documenta un estudio de ablación controlado que demuestra que reducir `n_action_steps` de 32 (valor por defecto en LeRobot v0.7.1) a 8 en tiempo de inferencia, sin reentrenar, casi duplica la tasa de éxito estricta en 50 episodios (de 28,0 % a 54,0 %, McNemar p = 0,011). Es relevante para quien entrene políticas de difusión con LeRobot en tareas de control a 10 Hz, porque documenta tanto el efecto del horizonte de ejecución en bucle abierto como cuellos de botella prácticos de entrenamiento (decodificación de vídeo en CPU).
 
-Es relevante como referencia reproducible de un pipeline completo de entrenamiento y evaluación en Embodied AI con LeRobot: documenta curvas de pérdida, métricas de éxito en PushT y análisis de modos de fallo, todo con licencia Apache 2.0 y pesos en safetensors de 1,1 GB.
+El modelo se publica bajo licencia Apache 2.0 y está pensado exclusivamente como política de control robótico, no como modelo de lenguaje.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Diffusion Policy: UNet 1D condicional con FiLM + ResNet-18 (ImageNet-1K) + SpatialSoftmax (32 keypoints) |
+| Arquitectura | Diffusion Policy: UNet condicional 1D con FiLM (`down_dims=[512, 1024, 2048]`) + backbone visual ResNet-18 con SpatialSoftmax (32 keypoints) |
 | Parametros totales | 262.718.644 (~263 M) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica; observacion de `n_obs_steps = 2`, horizonte de accion 64 (32 ejecutados) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de robótica, sin capacidades linguisticas) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (no es un modelo de lenguaje; observación de `n_obs_steps = 2`, `horizon = 64`) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; no se documentan cuantizaciones) |
+| Idiomas soportados | No disponible (modelo de robótica, sin capacidades lingüísticas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria LeRobot) |
+| Formato de pesos | safetensors (repo de 1,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo implementa una Diffusion Policy con una UNet 1D condicional y condicionamiento FiLM de 263 M de parámetros. La entrada visual pasa por un ResNet-18 preentrenado en ImageNet-1K seguido de SpatialSoftmax con 32 keypoints; la observación combina imagen RGB de 96×96 píxeles y el estado 2D del agente con `n_obs_steps = 2`. El planificador de ruido es DDPM con 100 pasos de entrenamiento, `squaredcos_cap_v2` y predicción de epsilon. La salida es un horizonte de acción de 64 pasos, de los cuales se ejecutan 32 en bucle abierto (`n_action_steps = 32`).
+La política es una Diffusion Policy condicional: un UNet 1D con modulación FiLM que predice el ruido épsilon de un proceso DDPM de 100 pasos (`squaredcos_cap_v2`). La observación consiste en una imagen RGB de 96×96 píxeles procesada por un ResNet-18 preentrenado en ImageNet (`ResNet18_Weights.IMAGENET1K_V1`) con SpatialSoftmax de 32 keypoints, más el estado 2D del agente, con `n_obs_steps = 2`. El horizonte de entrenamiento es `horizon = 64` y el autor recomienda sobrescribir `n_action_steps = 8` en inferencia.
 
-El entrenamiento se realizó desde cero con AdamW (`lr = 1e-4`), warmup lineal de 500 pasos y Cosine Annealing, `batch_size = 64` y 15.000 pasos (aproximadamente 37,4 épocas) sobre una RTX 4080 SUPER de 32 GB. La pérdida MSE de predicción de ruido bajó de 0,953 (paso 50) a 0,046 (paso 800) y 0,014 (paso 10.000). El autor documenta un cuello de botella de E/S en el DataLoader: la decodificación de vídeo con `pyav` en CPU consumía `data_s ≈ 0,33 s` frente a `updt_s ≈ 0,12 s` de forward/backward en GPU, con utilización de GPU en dientes de sierra (0–95 %) y CPU al ~1100 % (11 núcleos).
+El entrenamiento se realizó durante 15.000 pasos (~37,4 épocas) con `batch_size = 64`, optimizador AdamW con `lr = 1e-4`, warmup lineal de 500 pasos y Cosine Annealing, semilla 1000, sobre una RTX 4080 SUPER de 32 GB. El estudio de ablación compara tres configuraciones con las mismas semillas (1000–1049): el valor por defecto `n_action_steps=32` (28,0 % de éxito estricto), el mismo checkpoint con `n_action_steps=8` (54,0 %) y una variante desde cero con GroupNorm ResNet + recorte `[84,84]` + EMA (20,0 %). El autor documenta además que sustituir la decodificación de vídeo en CPU por `torchcodec` con `--num_workers=12` reduce `data_s` de 0,328 s a 0,002 s (~164× de aceleración de E/S) y el tiempo total de entrenamiento de ~110 min a 22,5 min.
 
 ## Capacidades
 
-- Generación de trayectorias de acción continuas para control robótico 2D a partir de observaciones de imagen y estado.
-- Política de imitación entrenada sobre demostraciones humanas (206 episodios, 25.650 fotogramas) del benchmark PushT.
-- Condicionamiento visual mediante ResNet-18 con SpatialSoftmax de 32 keypoints.
-- Predicción de chunks de acción de 64 pasos con ejecución de 32 pasos en bucle abierto.
-- Inferencia mediante difusión DDPM con 100 pasos de entrenamiento y predicción de epsilon.
-- Integración nativa con la librería LeRobot (`DiffusionPolicy.from_pretrained`).
-- No dispone de generación de texto, razonamiento, código, matemáticas, tool calling, capacidades de agente ni multilingüismo.
+- Control robótico por imitación para la tarea PushT: genera secuencias de acciones 2D a partir de observaciones de imagen y estado del agente.
+- Planificación por difusión: muestreo DDPM de 100 pasos para producir chunks de acciones.
+- Replanificación en bucle cerrado al reducir `n_action_steps` a 8 (0,8 s a 10 Hz), lo que evita el sobreimpulso del bloque T.
+- Percepción visual integrada mediante ResNet-18 con SpatialSoftmax (32 keypoints).
+- No soporta tool calling, function calling, agentes multi-paso, capacidades multilingües ni modos de razonamiento: es una política de control, no un modelo generativo de texto.
 
 ## Casos de uso
 
-- Evaluación de referencia en PushT: usar el modelo como baseline reproducible para comparar políticas de imitación sobre `lerobot/pusht` con la métrica `avg_max_reward` y `pc_success`.
-- Prototipado de pipelines de entrenamiento en LeRobot: sirve como plantilla de configuración (UNet 1D + FiLM, DDPM de 100 pasos, AdamW con warmup y cosine) para validar infraestructura de entrenamiento en GPU antes de escalar a tareas reales.
-- Estudio de modos de fallo en control de precisión: el modelo alcanza >93 % de alineación pero sobrepasa el umbral del 95 % en ajustes milimétricos, lo que lo hace útil para analizar el efecto de la resolución de entrada (96×96), el presupuesto de entrenamiento (15k pasos) y la longitud del chunk de acción (32 pasos).
-- Benchmarking de decodificación de vídeo en DataLoader: el cuello de botella documentado con `pyav` permite comparar alternativas de carga de datos (decodificación en GPU, caché de fotogramas) en tareas de robótica.
-- Docencia y formación en Diffusion Policy: ejemplo completo y documentado de entrenamiento desde cero con curvas de pérdida, métricas de evaluación y análisis de fallos.
-- Base para fine-tuning en tareas de empuje 2D: los pesos Apache 2.0 permiten adaptar la política a variantes del entorno PushT o a datasets propios con observaciones de imagen de baja resolución.
+- Evaluación de referencia en PushT: usar el checkpoint como línea base reproducible con `lerobot-eval --policy.path=Ka5en/phase0_diffusion_pusht --policy.n_action_steps=8 --env.type=pusht --eval.n_episodes=50 --seed=1000` para comparar nuevas políticas de imitación bajo las mismas semillas.
+- Estudio de ablación de hiperparámetros de inferencia: sirve para demostrar empíricamente el efecto de `n_action_steps` en tareas de control a 10 Hz, con un caso documentado de +26 puntos de éxito sin reentrenar.
+- Prototipado de políticas de difusión en robótica de manipulación: el modelo se puede cargar con `DiffusionPolicy.from_pretrained("Ka5en/phase0_diffusion_pusht")` en Python para integrarlo en pipelines de LeRobot.
+- Docencia e investigación en imitación robótica: el repositorio incluye comparativas visuales por semilla (por ejemplo, la semilla 1003 con y sin replanificación) que ilustran el fallo por ejecución en bucle abierto.
+- Optimización de pipelines de entrenamiento: las notas del autor sobre `torchcodec` y `--num_workers=12` son directamente aplicables a entrenamientos de LeRobot con datos de vídeo.
+- Validación de infraestructura de simulación: al ser un modelo pequeño (263 M de parámetros, 1,1 GB) y con evaluación determinista por semillas, es adecuado para probar entornos de evaluación y reproducibilidad en CI.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Contexto |
-|---|---|---|
-| `avg_max_reward` | 0,916 | Evaluación PushT, 10 episodios, paso 10.000 |
-| `avg_max_reward` (sanity check) | 0,008 | Paso 100 |
-| `pc_success` (umbral estricto ≥ 95 %) | 20,0 % (2/10) | Evaluación PushT, paso 10.000 |
-| Episodios con cobertura 1,0 | 2/10 | Evaluación PushT, paso 10.000 |
-| Episodios con solapamiento 0,916–0,987 | 6/10 | Evaluación PushT, paso 10.000 |
-| Pérdida MSE de ruido | 0,953 → 0,046 → 0,014 | Pasos 50 → 800 → 10.000 |
+| Configuracion | Exito estricto en 50 episodios (`pc_success`) | IC 95 % Wilson | Solapamiento maximo medio | Episodios >= 0,95 | Tiempo de entrenamiento (15k pasos) |
+|---|---|---|---|---|---|
+| `v1_default32` (por defecto en LeRobot 0.7.1, `n_action_steps=32`) | 28,0 % (14/50) | [17,5 %, 41,7 %] | 0,894 | 38/50 | ~110 min (`pyav`, 4 workers) |
+| `v1_replan8` (mismos pesos, inferencia `n_action_steps=8`) | 54,0 % (27/50) | [40,4 %, 67,0 %] | 0,874 | 39/50 | 0 pasos extra |
+| `v2_ema15k` (GroupNorm ResNet desde cero + recorte `[84,84]` + EMA) | 20,0 % (10/50) | [11,2 %, 33,0 %] | 0,811 | 17/50 | 22,5 min (`torchcodec`, 12 workers) |
 
-No se han publicado resultados de benchmarks comparativos frente a otras políticas en la información disponible.
+Todas las configuraciones se entrenaron con 15.000 pasos, `batch_size = 64`, semilla 1000, AdamW `lr = 1e-4`, warmup de 500 pasos + Cosine Annealing y DDPM de 100 pasos, y se evaluaron con las mismas 50 semillas (1000–1049). La diferencia entre `v1_default32` y `v1_replan8` es significativa según la prueba de McNemar (p = 0,011): 18 episodios fallidos rescatados frente a 5 regresiones.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 263 M de parámetros en safetensors (1,1 GB de repo) la inferencia en fp32 requiere aproximadamente 1,1 GB de pesos más activaciones de la UNet 1D y del ResNet-18, por lo que cabe holgadamente en GPUs consumer.
-- GPU recomendadas para entrenamiento: el autor usó 1× RTX 4080 SUPER de 32 GB con `batch_size = 64`; para inferencia basta una GPU consumer de gama media.
-- Cabe en GPU consumer: sí, previsiblemente en RTX 3060 12 GB o superiores; no se proporcionan mediciones específicas.
-- Opciones de despliegue: LeRobot (`DiffusionPolicy.from_pretrained`), con soporte de PyTorch; no se documentan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput: no disponibles. El autor reporta tiempos de entrenamiento (`data_s ≈ 0,33 s`, `updt_s ≈ 0,12 s` por paso), no de inferencia.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 262,7 M de parámetros y pesos en safetensors (repo de 1,1 GB), la inferencia cabe holgadamente en GPUs de consumo.
+- GPU recomendadas: el autor entrenó en una RTX 4080 SUPER de 32 GB; no se documentan requisitos mínimos de inferencia.
+- Cabe en GPU de consumo: sí, por tamaño de modelo (263 M de parámetros); no se especifican modelos concretos mínimos.
+- Opciones de despliegue: librería LeRobot (`lerobot.policies.diffusion.modeling_diffusion.DiffusionPolicy` y CLI `lerobot-eval`). No se documentan soportes para vLLM, llama.cpp, Ollama ni TGI (no aplican a una política de control).
+- Latencia y throughput: no disponibles; el autor solo reporta tiempos de entrenamiento (~110 min con `pyav` y 4 workers; 22,5 min con `torchcodec` y 12 workers en RTX 4080 SUPER).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / horizonte | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / horizonte | Rendimiento PushT | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `Ka5en/phase0_diffusion_pusht` | 263 M | `n_obs_steps = 2`, horizonte 64 (32 ejecutados) | `avg_max_reward` 0,916; `pc_success` 20 % | Apache 2.0 | Hugging Face (LeRobot) |
-| Diffusion Policy oficial de LeRobot en PushT | no disponible | no disponible | no disponible | no disponible | Repositorio LeRobot |
-| Otras políticas de imitación sobre `lerobot/pusht` (ACT, TDMPC) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Ka5en/phase0_diffusion_pusht (`n_action_steps=8`) | ~263 M | `horizon=64`, `n_obs_steps=2` | 54,0 % éxito estricto (50 episodios) | Apache 2.0 | Hugging Face (53 descargas, 1 like) |
+| Ka5en/phase0_diffusion_pusht (`n_action_steps=32`) | ~263 M | `horizon=64`, `n_obs_steps=2` | 28,0 % éxito estricto (50 episodios) | Apache 2.0 | Hugging Face |
+| Variante `v2_ema15k` del mismo estudio | ~263 M (no confirmado) | `horizon=64` | 20,0 % éxito estricto (50 episodios) | Apache 2.0 | No publicada como checkpoint independiente en la información disponible |
+| Otras políticas de LeRobot para PushT | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos verificados de modelos comparables en la información proporcionada; la comparativa queda limitada a la referencia del propio autor frente a los benchmarks completos de PushT (~200k pasos), que sitúan el presupuesto de entrenamiento de este modelo (15k pasos) muy por debajo.
+No se dispone de datos de benchmarks de otras políticas PushT en la información proporcionada, por lo que la comparativa se limita a las configuraciones del propio estudio de ablación.
 
 ## Limitaciones y advertencias
 
-- Presupuesto de entrenamiento reducido: 15.000 pasos (~37,4 épocas) frente a ~200.000 pasos en los benchmarks completos de PushT, lo que explica el `pc_success` del 20 %.
-- Sobreoscilación en ajustes finos: la política supera el 93 % de alineación pero a veces sobrepasa el objetivo al intentar ajustes milimétricos cerca del umbral del 95 %.
-- Resolución de entrada baja (96×96 RGB): los bordes objetivo sub-milimétricos ocupan menos de 1 píxel, lo que limita la precisión final.
-- Ejecución en bucle abierto de chunks largos (`n_action_steps = 32`): reduce la capacidad de corrección durante la trayectoria.
-- Dominio muy restringido: entrenado exclusivamente en PushT 2D; no generaliza a otras tareas robóticas sin fine-tuning.
-- Sin capacidades lingüísticas ni multimodales más allá de la observación visual de la tarea.
-- Riesgo de alucinación: no aplica en el sentido habitual; el riesgo equivalente es la deriva de la trayectoria en estados fuera de la distribución de entrenamiento.
-- Sesgos: no documentados; el dataset proviene de 206 demostraciones humanas, por lo que hereda la distribución de esas demostraciones.
-- Licencia Apache 2.0: permite uso comercial con atribución y sin garantías; el modelo se distribuye tal cual, sin soporte del autor.
-- Repositorio con 0 descargas y 1 like en el momento de la consulta: no hay evidencia de uso en producción ni validación externa.
+- Ámbito muy restringido: el modelo solo está entrenado para la tarea PushT con el dataset lerobot/pusht; no generaliza a otras tareas ni entornos sin reentrenamiento.
+- Riesgo de fallo por ejecución en bucle abierto: con el valor por defecto `n_action_steps=32` (3,2 s a 10 Hz) el bloque T puede desalinearse durante el posicionamiento fino; es imprescindible sobrescribir `n_action_steps=8` en inferencia.
+- Sensibilidad al presupuesto de entrenamiento: desactivar los pesos preentrenados de ResNet-18 y añadir recorte aleatorio `[84,84]` con solo 15.000 pasos provoca infraajuste (pérdida 0,023 frente a 0,014; éxito 20,0 %).
+- Evaluación limitada a 50 episodios y a un único entorno simulado; los intervalos de confianza de Wilson son amplios (por ejemplo, [40,4 %, 67,0 %] para la mejor configuración).
+- Sin capacidades lingüísticas, de razonamiento ni multilingües; no debe usarse como modelo de texto.
+- No se documentan sesgos, riesgos de alucinación ni restricciones adicionales de licencia más allá de Apache 2.0; el uso comercial está permitido por la licencia, pero la validez en robots reales no está verificada en la información disponible.
+- El repositorio tiene un historial mínimo (53 descargas, 1 like) y no consta validación por parte de terceros.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Ka5en/phase0_diffusion_pusht
-- Dataset `lerobot/pusht`: https://huggingface.co/datasets/lerobot/pusht
+- Hugging Face: https://huggingface.co/Ka5en/phase0_diffusion_pusht
+- Dataset: https://huggingface.co/datasets/lerobot/pusht
 - Repositorio LeRobot: https://github.com/huggingface/lerobot

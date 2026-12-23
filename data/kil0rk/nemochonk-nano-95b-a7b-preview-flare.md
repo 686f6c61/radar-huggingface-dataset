@@ -2,117 +2,117 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Preview-FLARE es un paquete de despliegue firmado («Flare core») del modelo base `mistralai/NemoChonk-Nano-95B-A7B-Preview`, preparado por el usuario `kil0rk`. No es un modelo entrenado desde cero, sino una exportación optimizada y firmada del modelo de Mistral para ejecutarse en una única GPU Blackwell de gama profesional (`gb203` / SM120, 32 GiB), con offload jerárquico de los expertos MoE entre VRAM, RAM de host y NVMe.
+NemoChonk-Nano-95B-A7B-Preview-FLARE es un paquete de ejecución (runtime package) firmado de tipo Flare, preparado por el usuario kil0rk, que empaqueta el modelo base `mistralai/NemoChonk-Nano-95B-A7B-Preview` para su despliegue sobre una única GPU NVIDIA Blackwell de 32 GiB (arquitectura gb203/SM120, clase RTX PRO 4500). El modelo base es un MoE de 95,2B de parámetros totales con 6,7B activos, entrada de imagen y texto, y una ventana de contexto declarada de 1.048.576 tokens.
 
-El modelo base es un Mixture-of-Experts de 95,2B parámetros totales con 6,7B activos por token, entrada multimodal (texto e imagen) y una ventana de contexto declarada de 1.048.576 tokens. El paquete emplea cuantización online MXFP8 para los pesos y un draft head en NVFP4 para decodificación especulativa (MTP), lo que permite servir un MoE de casi 100B en hardware de 32 GiB de VRAM.
+La relevancia del paquete radica en que permite servir un modelo de casi 100B de parámetros en una GPU de consumo profesional de 32 GiB mediante offload jerárquico (tiered-MoE) entre VRAM, RAM del host y NVMe, combinado con cuantización online MXFP8 para el modelo principal y NVFP4 para la cabeza de borrador especulativa. El repositorio no contiene pesos en precisión original: es un núcleo exportado y firmado con un contrato de despliegue concreto (TP1, concurrencia máxima de 4, chunk de prefill de 8.192 tokens).
 
-Su relevancia radica en que demuestra una vía práctica de inferencia local de modelos MoE grandes en una sola GPU consumer/prosumer, con resultados medidos de tool calling (97/100 en `tool-eval-bench` hardmode) y soporte de concurrencia de 4 peticiones con chunk de prefill de 8.192 tokens.
+Se trata de una variante orientada a un hardware muy específico y a un runtime propietario (Flare/Hyperflare), con 81 descargas y 0 likes en el momento de la consulta, lo que indica un uso experimental más que un despliegue de producción generalizado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (tiered-MoE con offload), multimodal imagen+texto |
-| Parametros totales | 95,2B |
-| Parametros activos | 6,7B |
-| Longitud de contexto | 1.048.576 tokens (metadata del core); 524.224 tokens con la configuración de KV usada en las mediciones |
-| Tipos de cuantizacion | MXFP8 online (GDP) para pesos; NVFP4 para draft head; KV cache con compresión lossless en CPU |
+| Arquitectura | MoE (tiered-MoE con offload), transformer con capacidades de visión; el paquete incluye MTP (multi-token prediction) |
+| Parametros totales | 95,2B (modelo base) |
+| Parametros activos | 6,7B (modelo base) |
+| Longitud de contexto | 1.048.576 tokens en metadatos del núcleo; la configuración de servicio de ejemplo limita el pool KV a 524.288 tokens (max_model_len reportado: 524.224) |
+| Tipos de cuantizacion | MXFP8 online para el cuerpo principal (GDP), NVFP4 para la cabeza de borrador (draft head) |
 | Idiomas soportados | no disponible |
-| Licencia | Mistral 5 Ecosystem Open-Weight License (`license: other`) |
-| Formato de pesos | safetensors (`model.safetensors` + directorio `weights/`) |
+| Licencia | mistral-5-ecosystem-open-weight-license (license: other) |
+| Formato de pesos | safetensors (`model.safetensors` + directorio `weights/` + `deployments/`); tamaño del repo 60,7 GB |
+
+Otros datos del núcleo exportado:
+
+| Parametro | Valor |
+|---|---|
 | Vocabulario | 262.144 tokens |
-| Revision / rama | `gb203-tp1` (core ID `gb203-tp1-202612182214`) |
-| Hardware objetivo | `gb203` / SM120, 32 GiB, GPU única (TP1) |
+| Revisión / rama | `gb203-tp1` |
+| ID de exportación | `gb203-tp1-202612182214` |
+| Despliegue | `gb203-tp1-pool` (1 rank, TP1) |
+| Hardware objetivo | gb203 / SM120, GPU única de 32 GiB |
 | Concurrencia máxima | 4 peticiones |
-| Prefill chunk size | 8.192 tokens |
-| Decodificación especulativa | MTP con anchuras 1, 2, 4; draft head NVFP4 |
-| Tamaño del repo | 60,7 GB |
-| Pipeline | image-text-to-text |
+| Chunk de prefill | 8.192 tokens |
+| Especulación / MTP | anchuras 1, 2, 4; cabeza de borrador en nvfp4 |
+| Asignaciones fijas | 13,89 GiB en dispositivo, 4,61 GiB de host mapeado, 33 grafos |
+| Pool MoE dinámico | `tiered_moe_device_pool`, hasta 44,62 GiB (14 extents) |
+| Publicador | kil0rk (hash de clave `a2eb5de8...e5d2fd72`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base sigue una arquitectura Mixture-of-Experts con 95,2B parámetros totales y 6,7B activos por token, lo que reduce el coste computacional por token a aproximadamente el 7% del total de parámetros. Acepta entrada multimodal (imagen y texto) y declara un contexto de 1.048.576 tokens en los metadatos del core. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO; esos datos corresponden al modelo base de Mistral y no están incluidos en la información proporcionada.
+El modelo base es un transformer de mezcla de expertos (MoE) con 95,2B de parámetros totales y 6,7B activos por token, lo que reduce el coste de cómputo por inferencia a la de un modelo denso de ~7B. Acepta entrada multimodal de imagen y texto (`pipeline_tag: image-text-to-text`) y declara una ventana de contexto de 1.048.576 tokens. El paquete añade soporte de MTP (multi-token prediction) con anchuras de especulación 1, 2 y 4 y una cabeza de borrador cuantizada en NVFP4, lo que habilita decodificación especulativa.
 
-La capa de optimización propia de este repositorio (Flare / Hyperflare) introduce varias innovaciones técnicas: cuantización online MXFP8 de los pesos, un draft head en NVFP4 para decodificación especulativa con MTP (anchuras 1, 2 y 4), y un pool dinámico de expertos MoE (`tiered_moe_device_pool`) con offload jerárquico entre VRAM (hasta 44,62 GiB en 14 extents), RAM de host mapeada (4,61 GiB fijos) y un directorio NVMe. Las asignaciones fijas de rango son 13,89 GiB en dispositivo y 33 grafos capturados. El core no es una exportación bit-exacta de precisión stock y no incluye despliegues para `gb10` ni `gb202`.
+La innovación técnica del paquete FLARE no está en el entrenamiento, sino en el despliegue: emplea cuantización online MXFP8 (GDP, `--gdp-quantization mxfp8`) y offload jerárquico del MoE entre VRAM, RAM fijada del host y un directorio de extents en NVMe. El núcleo se exportó a partir de snapshots pre-sync de los repositorios `hyperflare-inference` y `hyperflare-recipes` (ramas `nemochonk-v5-pre-sync-20261219` y `mistral5-v5-upstream-pre-sync-20261219`), y posteriormente se verificó con las ramas rebasadas sobre upstream `main`. El autor advierte explícitamente de que no es una exportación bit-exacta en precisión original y de que no incluye despliegues para `gb10` ni `gb202`.
+
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO del modelo base en la información proporcionada.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en un modelo MoE de 95,2B con 6,7B activos por token.
-- Entrada multimodal imagen+texto (pipeline `image-text-to-text`), con concurrencia de imagen de 4.
-- Tool calling / function calling: validado con `tool-eval-bench` en modo hardmode (97/100).
-- Razonamiento multi-paso y uso de herramientas en escenarios de agentes (109 escenarios evaluados).
-- Contexto largo: hasta 1.048.576 tokens declarados, con KV cache configurable (512K en las mediciones) y compresión lossless en CPU.
-- Decodificación especulativa MTP con draft head NVFP4 para reducir latencia en generación.
-- Multilingüe: no disponible (los idiomas no están listados en la información proporcionada).
-- Servicio concurrente de hasta 4 peticiones con prefill chunk de 8.192 tokens.
+- Generación de texto y comprensión de imágenes (pipeline `image-text-to-text`), con entrada multimodal de texto e imagen.
+- Razonamiento y generación de código: capacidades propias del modelo base, no detalladas en la model card del paquete.
+- Decodificación especulativa mediante MTP con anchuras 1, 2 y 4 y cabeza de borrador NVFP4.
+- Contexto largo: ventana declarada de 1.048.576 tokens, con pool KV configurable (512K en la configuración de ejemplo).
+- Caché de prefijos (`--prefix-cache-memory`) y compresión KV sin pérdida en CPU (`--lossless-kv-compression cpu`).
+- Servicio concurrente: hasta 4 peticiones simultáneas y concurrencia de imagen de 4.
+- Capacidades de tool calling, function calling y agentes: no disponibles en la información proporcionada.
+- Idiomas soportados: no disponible.
 
 ## Casos de uso
 
-- Agentes de tool calling en producción: el modelo obtiene 97/100 en `tool-eval-bench` hardmode con 109 escenarios, lo que lo hace adecuado para asistentes que encadenan llamadas a herramientas y requieren fiabilidad en la selección de funciones.
-- Análisis de documentos largos: con una ventana declarada de 1M tokens (512K configurados en la medición), puede procesar contratos, informes o bases de código completas en una sola pasada sin troceado.
-- Asistentes multimodales de atención al cliente: al aceptar imagen y texto, puede gestionar conversaciones multi-turno donde el usuario adjunta capturas o fotos, con hasta 4 peticiones concurrentes.
-- Inferencia local en estación de trabajo: el offload jerárquico VRAM/RAM/NVMe permite ejecutar un MoE de 95B en una RTX PRO 4500 de 32 GiB, útil para equipos con presupuesto de VRAM limitado que no pueden usar un clúster.
-- Generación de código asistida con contexto de repositorio: el contexto largo y el soporte de tool calling permiten integrarlo en pipelines que consultan ficheros y ejecutan herramientas antes de proponer cambios.
-- Evaluación y benchmarking de infraestructura: el paquete incluye scripts (`try-gb203-tp1.sh`), perfiles de publisher y recetas reproducibles, útil para validar rendimiento de serving en hardware SM120 antes de escalar.
-- Procesamiento batch de tareas de razonamiento con imagen: la concurrencia de imagen de 4 y el prefill chunk de 8.192 tokens permiten lotes moderados en un único proceso en el puerto 30000.
+- Análisis de documentos extensos con imágenes: el modelo puede procesar entradas de hasta 1.048.576 tokens (512K en la configuración de servicio de ejemplo), lo que permite ingerir contratos, informes técnicos o expedientes completos junto con figuras y diagramas en una sola pasada, sin fragmentación.
+- Asistente multimodal sobre hardware de 32 GiB: el offload jerárquico permite ejecutar un MoE de 95,2B en una RTX PRO 4500 Blackwell (32 GiB), escenario inalcanzable sin offload; adecuado para laboratorios o equipos con una única GPU profesional.
+- Servicio de chat de baja concurrencia: con concurrencia máxima de 4 peticiones y chunk de prefill de 8.192 tokens, encaja en entornos internos de prototipado o demos donde no se requiere escalado horizontal.
+- Evaluación y benchmarking de cuantización MXFP8/NVFP4: el paquete documenta el contrato de exportación exacto y las ramas de código, lo que lo hace útil para reproducir experimentos de cuantización online y medir su impacto frente a precisión original.
+- Generación de código asistida con contexto de repositorio: los 1M de tokens de contexto permiten incluir varios ficheros fuente y documentación en el prompt; la decodificación especulativa MTP reduce la latencia en generación de secuencias largas.
+- Investigación sobre decodificación especulativa: las anchuras de especulación 1, 2 y 4 y la cabeza de borrador NVFP4 permiten estudiar el compromiso entre tasa de aceptación y throughput en GPUs SM120.
+- Extracción de información de capturas y documentos escaneados: la entrada image-text-to-text permite transcribir y estructurar contenido visual en pipelines internos de digitalización.
 
 ## Benchmarks y rendimiento
 
-Resultados de `tool-eval-bench` hardmode (`--hardmode --seed 42 --timeout 240 --no-live`), medidos en un RTX PRO 4500 Blackwell 32 GiB (SM120) con el core `gb203-tp1`:
-
-| Metrica | Resultado |
-|---|---:|
-| Score | 97 / 100 |
-| Puntos | 211 / 218 |
-| Rating | Excellent (5 estrellas) |
-| Deployability | 84 |
-| Quality | 97 |
-| Responsiveness | 52 (mediana 2,9 s) |
-| Fallos críticos de seguridad | TC-108 |
-| Escenarios | 109 |
-| Tiempo total | 1348,6 s |
-
-Se ejecutó también `tool-eval-bench` en modo throughput (`--perf-only --perf-preset short`) con llama-benchy 0.4.0 (continuation `tg=128`, prefill `pp=2048`, profundidades 0 / 4096 / 8192, concurrencia 1 / 2 / 4, 3 repeticiones), pero los valores numéricos de tokens/s y TTFT no están incluidos en la información proporcionada. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona una sección de resultados de rendimiento ("Performance results") medida sobre el hardware objetivo, pero los datos concretos no están incluidos en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM: asignación fija de 13,89 GiB en dispositivo más un pool dinámico MoE de hasta 44,62 GiB (14 extents); en la práctica el paquete está dimensionado para 32 GiB de VRAM con offload a RAM de host (4,61 GiB mapeados fijos, `--pool-ram 48G`) y NVMe.
-- GPU objetivo: NVIDIA RTX PRO 4500 Blackwell 32 GiB (SM120, `gb203`), un proceso, TP1. No es compatible con `gb10` (DGX Spark) ni con `gb202` (RTX PRO 6000) según la model card.
-- GPU consumer: no está soportado en GPUs consumer estándar; el core está firmado y optimizado específicamente para la clase `gb203` / SM120.
-- Despliegue: runtime Flare (`flare run ...`), con el helper `try-gb203-tp1.sh`; no se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Configuración de servicio: `--max-concurrency 4`, `--prefill-chunk-size 8192`, `--kv-cache-limit 524288`, `--memory-limit -512M`, `--pool-vram 16G`, `--pool-ram 48G`, `--prefix-cache-memory 16G`, `--lossless-kv-compression cpu`, puerto 30000.
-- Latencia: mediana de 2,9 s en el benchmark de tool calling (responsiveness 52). Throughput en tokens/s no disponible en la información proporcionada.
+- VRAM estimada: el núcleo fija 13,89 GiB en dispositivo para asignaciones estáticas y un pool MoE dinámico de hasta 44,62 GiB (14 extents); el hardware objetivo es una GPU única de 32 GiB. La configuración de ejemplo usa `--pool-vram 16G`, `--pool-ram 48G` y `--prefix-cache-memory 16G`.
+- GPU recomendadas: NVIDIA RTX PRO 4500 Blackwell (32 GiB, 82 SMs, gb203/SM120). El autor indica explícitamente que no es un núcleo para DGX Spark `gb10` ni para RTX PRO 6000 `gb202`.
+- Cabe en GPU de consumo: sí, en la clase RTX PRO 4500 Blackwell de 32 GiB; no se indica compatibilidad con GPUs de consumo de 24 GiB o menos.
+- Opciones de despliegue: runtime Flare (`flare run kil0rk/NemoChonk-Nano-95B-A7B-Preview-FLARE --revision gb203-tp1 ...`) o el script incluido `try-gb203-tp1.sh`. No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Almacenamiento: el offload usa un directorio de extents en NVMe, por lo que se requiere almacenamiento NVMe con espacio suficiente para el pool MoE.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Multimodal | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Preview-FLARE | 95,2B | 6,7B | 1.048.576 (512K configurado) | Mistral 5 Ecosystem Open-Weight License | Hugging Face (repo de `kil0rk`) |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95,2B | 6,7B | 1.048.576 | Mistral 5 Ecosystem Open-Weight License | Hugging Face (modelo base oficial) |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
+| NemoChonk-Nano-95B-A7B-Preview-FLARE | 95,2B totales / 6,7B activos | 1.048.576 (512K en servicio de ejemplo) | Sí (imagen + texto) | Mistral 5 Ecosystem Open-Weight License | Paquete FLARE para gb203/SM120 |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview (modelo base) | 95,2B totales / 6,7B activos | 1.048.576 | Sí (imagen + texto) | Mistral 5 Ecosystem Open-Weight License | Pesos originales en Hugging Face |
+| Otras alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La única comparación directa disponible es con el modelo base del que deriva: mismo tamaño y contexto, pero el paquete FLARE añade cuantización MXFP8, draft head NVFP4, offload jerárquico y firma de publisher para ejecución en una sola GPU de 32 GiB. No se dispone de datos de otros modelos comparables en la información proporcionada.
+No se dispone de datos de benchmarks ni de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El core no es una exportación bit-exacta de precisión stock: la cuantización MXFP8 y el draft head NVFP4 introducen aproximaciones respecto al modelo base.
-- Solo está soportado en `gb203` / SM120 (RTX PRO 4500 32 GiB); no funciona en `gb10` ni `gb202`, lo que restringe enormemente el hardware válido.
-- El contexto efectivo en las mediciones fue de 524.224 tokens (`--kv-cache-limit 524288`), no el 1.048.576 declarado en los metadatos; hay que ajustar la configuración de KV para aprovechar el contexto completo.
-- La licencia es `mistral-5-ecosystem-open-weight-license` (`license: other`), con restricciones que deben revisarse en `LICENSE.md` antes de cualquier uso comercial.
-- Los idiomas soportados no están documentados en la información disponible.
-- Riesgo de alucinación y sesgos: no hay datos específicos en la información proporcionada; son riesgos inherentes a modelos de este tipo que deben evaluarse en el caso de uso concreto.
-- El benchmark de tool calling registra un fallo crítico de seguridad (TC-108) en 109 escenarios, lo que exige validación adicional en flujos sensibles.
-- El paquete está firmado por un publisher de terceros (`kil0rk`), no por Mistral; en el primer uso Flare solicita revisar y aceptar el namespace del publisher y la licencia del modelo base.
-- Los resultados de rendimiento se midieron en un host concreto (`pluto`) y deben reproducirse en el hardware y configuración de destino antes de planificar capacidad.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria extensa.
+- Acoplamiento a hardware: el núcleo está exportado y firmado para gb203/SM120 con 32 GiB; no funciona en `gb10` ni `gb202`, y no se garantiza su uso en otras GPUs.
+- Acoplamiento a runtime: requiere el runtime Flare/Hyperflare y la aceptación de la clave de publicador `kil0rk`; no hay soporte documentado para vLLM, llama.cpp, Ollama o TGI.
+- No es una exportación bit-exacta: usa cuantización online MXFP8 y cabeza de borrador NVFP4, por lo que la calidad puede diferir de los pesos originales en precisión completa.
+- Contexto efectivo reducido en la configuración de ejemplo: aunque los metadatos declaran 1.048.576 tokens, el servicio de ejemplo usa `--kv-cache-limit 524288` y reporta `max_model_len: 524224`; hay que ajustar el pool KV para aprovechar el contexto completo.
+- Concurrencia limitada: máximo 4 peticiones simultáneas, lo que restringe su uso en producción de alto tráfico.
+- Licencia restrictiva: Mistral 5 Ecosystem Open-Weight License con `license: other`; es necesario revisar `LICENSE.md` antes de cualquier uso comercial.
+- Idiomas soportados no documentados: no se puede asumir cobertura multilingüe sin verificación.
+- Sesgos y riesgo de alucinación: no documentados en la información proporcionada; deben evaluarse empíricamente en el dominio de uso.
+- Madurez del paquete: 81 descargas y 0 likes, con fecha de creación y actualización en diciembre de 2026; se trata de un artefacto reciente y poco validado por la comunidad.
+- El offload a NVMe introduce dependencia del almacenamiento y puede afectar a la latencia bajo carga; no se han publicado mediciones al respecto.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/kil0rk/NemoChonk-Nano-95B-A7B-Preview-FLARE
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Runtime (rama `nemochonk-v5`): https://github.com/kilork/hyperflare-inference/tree/nemochonk-v5
-- Commit del runtime: https://github.com/kilork/hyperflare-inference/commit/c1958ab47d03c53c6e21851cb098f16f7c175764
-- Upstream del runtime: https://github.com/NVIDIA/hyperflare-inference
-- Recetas (rama `mistral5-v5-upstream`): https://github.com/kilork/hyperflare-recipes/tree/mistral5-v5-upstream
-- Commit de recetas: https://github.com/kilork/hyperflare-recipes/commit/69b0ed6b148564ae04788b9b5fe7a81610c00670
-- Upstream de recetas: https://github.com/local-inference-lab/hyperflare-recipes
+- Runtime (rama pre-sync): https://github.com/kilork/hyperflare-inference/tree/nemochonk-v5-pre-sync-20261219
+- Runtime (commit pre-sync): https://github.com/kilork/hyperflare-inference/commit/c1958ab47d03c53c6e21851cb098f16f7c175764
+- Runtime (rama de trabajo): https://github.com/kilork/hyperflare-inference/tree/nemochonk-v5
+- Runtime (commit de trabajo): https://github.com/kilork/hyperflare-inference/commit/3562f3e37d681846884c7acf512fdbd289dda4d3
+- Proyecto upstream de runtime: https://github.com/NVIDIA/hyperflare-inference
+- Recipes (rama pre-sync): https://github.com/kilork/hyperflare-recipes/tree/mistral5-v5-upstream-pre-sync-20261219
+- Recipes (commit pre-sync): https://github.com/kilork/hyperflare-recipes/commit/69b0ed6b148564ae04788b9b5fe7a81610c00670
+- Recipes (rama de trabajo): https://github.com/kilork/hyperflare-recipes/tree/mistral5-v5-upstream
+- Recipes (commit de trabajo): https://github.com/kilork/hyperflare-recipes/commit/98e4f6a877133c973dc23af0e66e2b714a0698d3
+- Proyecto upstream de recipes: https://github.com/local-inference-lab/hyperflare-recipes

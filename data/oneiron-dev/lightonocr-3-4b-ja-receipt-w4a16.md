@@ -1,99 +1,101 @@
 # oneiron-dev/LightOnOCR-3-4B-ja-receipt-W4A16
 
 ## Resumen
-LightOnOCR-3-4B-ja-receipt-W4A16 es una cuantización selectiva en 4 bits (W4A16, formato compressed-tensors, lista para Marlin) del modelo LightOnOCR-3-4B-ja-receipt, publicada por oneiron-dev y construida sobre LightOnOCR-3-4B de LightOn (arquitectura Qwen 3.5). El modelo está especializado en OCR y extracción de información estructurada (KIE) de recibos y facturas japonesas, incluyendo facturas cualificadas (qualified invoices) con campos como fecha, total, impuesto, número de factura y bases imponibles al 10 % y al 8 %. El problema que resuelve es el coste de inferencia en producción: mantiene la precisión del modelo BF16 original mientras acelera la decodificación 1,94x en modo autónomo y hasta 4,92x cuando se combina con el drafter MMFlash en decodificación especulativa.
 
-La cuantización aplica GPTQ con Cholesky amortiguado y group_size 128 únicamente a las proyecciones lineales del modelo de lenguaje, dejando en BF16/FP32 el codificador visual (model.visual.*), embed_tokens, lm_head y las puertas recurrentes de Gated DeltaNet (linear_attn.{conv1d, in_proj_a, in_proj_b, norm}). El resultado es un checkpoint de 3,8 GB en safetensors (3786644024 bytes) con licencia Apache-2.0, pensado para servirse con vLLM en una única GPU consumer (RTX 4090) con esquema JSON estricto.
+LightOnOCR-3-4B-ja-receipt-W4A16 es una versión cuantizada a 4 bits (W4A16) de LightOnOCR-3-4B-ja-receipt, un modelo OCR especializado en la lectura de recibos y facturas japonesas desarrollado por oneiron-dev a partir de la arquitectura Qwen3.5 y del modelo base lightonai/LightOnOCR-3-4B. El modelo realiza extracción de información clave (KIE) devolviendo campos estructurados en JSON, con soporte específico para facturas cualificadas japonesas (qualified-invoice).
 
-## Especificaciones técnicas
+La cuantización selectiva a 4 bits con Marlin mantiene las capas de visión y las puertas DeltaNet en BF16/FP32, y según el autor ofrece una aceleración de 1,94x en vLLM de forma autónoma y hasta 4,71x en recibos (4,92x en facturas) cuando se combina con el borrador especulativo MMFlash. El archivo de pesos ocupa menos de 4 GB en disco (3.786.644.024 bytes), aunque el autor advierte que el pico de memoria GPU en su prueba con vLLM no fue inferior al del modelo completo.
 
-| Parámetro | Valor |
+El modelo está orientado a un caso de uso muy concreto: lectura de documentos financieros japoneses con salida JSON estricta, en modo de una o dos vistas de imagen por documento. Su relevancia radica en la combinación de velocidad de decodificación y precisión mantenida (49,6% de recibos completamente correctos frente a 49,8% del modelo completo en las pruebas del autor).
+
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido con atención lineal recurrente Gated DeltaNet y codificador visual (familia Qwen 3.5) |
-| Parámetros totales | no disponible (el repositorio indica alcance de parámetros sin verificar; no se infiere del tamaño de pesos) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | W4A16 simétrico (group_size 128, pack-quantized, Marlin-ready) en proyecciones lineales del LM; BF16/FP32 en visión, embeddings, lm_head y puertas DeltaNet |
+| Arquitectura | Qwen3.5 (transformer con DeltaNet, según los tags del repositorio) |
+| Parametros totales | no disponible (el recuento de parámetros no está verificado) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 6144 tokens (valor configurado en los comandos de servicio de vLLM) |
+| Tipos de cuantizacion | W4A16 (GPTQ, Marlin, compressed-tensors); capas de visión y puertas DeltaNet en BF16/FP32 |
 | Idiomas soportados | japonés (ja), inglés (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (compressed-tensors), compatible con vLLM |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (compressed-tensors), 3,8 GB en el repositorio |
 
 ## Arquitectura y entrenamiento
-El modelo base LightOnOCR-3-4B pertenece a la familia Qwen 3.5 y combina un codificador visual con un backbone de lenguaje que incorpora capas de atención lineal recurrente Gated DeltaNet junto con atención estándar. La cuantización se ha realizado con GPTQ secuencial con amortiguamiento de Cholesky, calibrada estrictamente sobre recibos y facturas del conjunto de entrenamiento, aplicando 4 bits a los pesos con activaciones en 16 bits (W4A16) y group_size 128. Se preservan en BF16/FP32 las partes más sensibles: el encoder visual, los embeddings, la cabeza de salida y las proyecciones de compuerta de DeltaNet (conv1d, in_proj_a, in_proj_b y norm), lo que evita degradar la percepción visual y la memoria recurrente.
 
-El modelo original fue ajustado para OCR japonés y KIE sobre conjuntos como llm-jp/jawildtext y raihan-js/invoice-check-jp. La cuantización se certifica en modo zero-cache con esquema JSON estricto (xgrammar) y decodificación greedy (temperature = 0). No se detallan en la información disponible el número de tokens de entrenamiento, la composición completa del dataset ni si hubo fases de RLHF o DPO.
+El modelo hereda la arquitectura Qwen3.5 del modelo base lightonai/LightOnOCR-3-4B, con un componente de visión dedicado y puertas DeltaNet que, en esta versión cuantizada, se mantienen en BF16/FP32 para preservar la precisión. La cuantización W4A16 se aplica de forma selectiva mediante GPTQ con kernels Marlin y el formato compressed-tensors, pensado para servir con vLLM.
+
+Los datos de entrenamiento del modelo base no se detallan en la información disponible. Los tags del repositorio mencionan los datasets llm-jp/jawildtext y raihan-js/invoice-check-jp, pero no se especifica el número de tokens, la composición del dataset ni si hubo fases de RLHF o DPO. El autor indica que la precisión se mantuvo en sus pruebas: 49,6% de recibos completamente correctos frente a 49,8% del modelo completo, y sin empeoramiento en facturas. La innovación técnica destacable es la decodificación especulativa con el borrador MMFlash (método dflash, 15 tokens especulativos, cuantización FP8 del borrador), que multiplica la velocidad de decodificación en flujo único.
 
 ## Capacidades
-- OCR de documentos japoneses: extracción de texto de recibos, facturas y facturas cualificadas (qualified invoices) con diseño variable.
-- Extracción de información estructurada (KIE): salida en JSON estricto con campos como date, total, tax, t_number, taxable_10 y taxable_8.
-- Validación de números de factura cualificada: el modelo alcanza un 99,09 % de validez NTA Mod-9 en t_number sobre el conjunto BizDocVQA.
-- Procesamiento multimodal de imágenes: codificador visual mantenido en BF16 para preservar la lectura de documentos.
-- Salida restringida por gramática: compatible con xgrammar para forzar esquemas JSON válidos al 100 % en el conjunto de prueba.
-- Decodificación especulativa: acoplable al drafter MMFlash (k = 15, pesos FP8) para multiplicar el throughput.
-- Multilingüe limitado: japonés e inglés.
-- No se documentan capacidades de tool calling, razonamiento multi-paso ni modo thinking en la información disponible.
+
+- OCR de recibos y facturas japonesas con salida JSON estricta y campos estructurados.
+- Extracción de información clave (KIE) en documentos financieros, incluido el formato de factura cualificada japonesa.
+- Procesamiento de una o dos vistas de imagen por documento (modo 1-View y 2-View).
+- Salida en JSON con esquema definido por el usuario, pensada para integración en pipelines.
+- Soporte de decodificación especulativa mediante el borrador MMFlash para acelerar la inferencia.
+- Capacidad de calibración de confianza mediante un calibrador externo (receipt_calibrator_v1.json, disponible en el repositorio del modelo completo) con puerta estricta alpha_01pct.
+- Capacidades multilingües limitadas a japonés e inglés.
+- No se documentan capacidades de razonamiento general, generación de código, matemáticas avanzadas, tool calling ni agentes multi-paso.
 
 ## Casos de uso
-- Digitalización masiva de recibos japoneses: el modelo procesa lotes de recibos (c = 16 alcanza 3,500 rec/s en W4A16 autónomo y 3,9875 rec/s con MMFlash) extrayendo fecha, total e impuesto en JSON, adecuado para sistemas de contabilidad que ingieren miles de tickets al día.
-- Procesamiento de facturas cualificadas: con un 78,07 % de exact match en BizDocVQA y un 96,49 % de paridad en cuatro campos, sirve para pipelines de cumplimiento fiscal japonés que necesitan validar t_number y bases imponibles al 10 % y al 8 %.
-- Servicio de OCR en tiempo real en una sola RTX 4090: la latencia de decodificación baja de 1765,96 ms a 787,24 ms en W4A16 y a 165,9 ms con MMFlash, lo que permite responder en menos de 200 ms por recibo en atención interactiva.
-- Backend de vLLM en producción: el checkpoint está en formato compressed-tensors Marlin-ready, por lo que se despliega directamente con vLLM y esquema JSON estricto para APIs de extracción documental.
-- Auditoría de gastos empresariales: el modelo extrae campos estructurados de facturas escaneadas para conciliación automática, con la ventaja de que la cuantización conserva el 100 % de paridad en date y total respecto al BF16.
-- Integración en flujos de RPA documental: al emitir siempre JSON válido (500/500 en JaWildText TEST), se puede encadenar directamente a sistemas ERP sin post-procesado heurístico.
-- Evaluación de calidad de documentos: el modelo puede usarse para clasificar y verificar facturas cualificadas antes de enviarlas a sistemas de presentación fiscal.
+
+- Automatización de contabilidad para pymes japonesas: el modelo extrae los campos de recibos y facturas en JSON estricto, lo que permite volcar los datos directamente a un ERP o sistema de gastos sin transcripción manual.
+- Procesamiento de facturas cualificadas japonesas: el soporte específico de qualified-invoice permite validar los campos exigidos por la normativa fiscal nipona en un pipeline de cumplimiento.
+- Digitalización masiva de archivos de gastos: con una ventana de 6144 tokens y modo de dos vistas, se pueden procesar recibos de una sola página con la precisión de campos que el autor reporta (49,6% completamente correctos).
+- Servicio de extracción en tiempo real con vLLM: la aceleración de 1,94x en modo autónomo y hasta 4,71x con el borrador MMFlash hace viable atender peticiones individuales con baja latencia en una RTX 4090.
+- Clasificación y validación con umbral de confianza: usando el calibrador externo con la puerta alpha_01pct, el sistema puede derivar a revisión humana los documentos con baja confianza y procesar automáticamente el resto.
+- Integración en flujos de gastos corporativos: la salida JSON con esquema fijo permite encadenar el modelo a validadores y sistemas de aprobación sin postprocesado complejo.
+- Procesamiento por lotes de facturas de proveedores: el autor señala que con 16 documentos simultáneos el modelo completo con pesos FP8 y el borrador resultó más rápido, por lo que este build W4A16 es preferible para flujo único y no para alto paralelismo.
 
 ## Benchmarks y rendimiento
-Resultados en una única RTX 4090, sin caché de prefijo, con esquema JSON estricto y greedy (temperature = 0):
 
-| Configuración | c = 1 rec/s | vs BF16 | Decode ms (ms/step) | c = 16 rec/s | ACR TEST | Paridad 4 campos | VRAM pico (MiB) |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| BF16 (control) | 0,4951 | 1,00x | 1765,96 (9,83) | 2,846 | 49,8 % | control | 22598 |
-| W4A16 autónomo | 0,9586 | 1,94x | 787,24 (4,42) | 3,500 | 49,6 % | 89,0 % | 22758 |
-| W4A16 + MMFlash (k = 15) | 2,3296 | 4,71x | 165,9 (8,81) | 3,9875 | 49,2 % | 89,0 % | no disponible |
+| Metrica | W4A16 (este modelo) | Modelo completo (BF16) | Notas |
+|---|---|---|---|
+| Recibos completamente correctos | 49,6% | 49,8% | Prueba del autor sobre 30 recibos JaWildText TEST en modo 2-View, JSON estricto |
+| Facturas | Sin empeoramiento | Referencia | Según el autor |
+| Coincidencia de los cuatro campos clave | 89,0% | 98,8% (con borrador) | El nombre de la tienda difiere en aproximadamente 1 de cada 10 recibos |
+| Velocidad de decodificación (rec/s) | 0,9586 | 0,4951 | RTX 4090, vLLM, flujo único, 30 recibos JaWildText TEST |
+| Aceleración autónoma | 1,94x | 1,0x | Recibos; 1,96x en facturas |
+| Aceleración con MMFlash | 4,71x | — | Recibos; 4,92x en facturas |
 
-En BizDocVQA (114 facturas cualificadas japonesas):
-
-| Configuración | c = 1 rec/s | vs BF16 | Decode ms (ms/step) | c = 16 rec/s | Exact match | Paridad 4 campos |
-|---|---:|---:|---:|---:|---:|---:|
-| BF16 (control) | 0,5319 | 1,00x | 1673,36 | 3,1885 | 74,56 % | control |
-| W4A16 autónomo | 1,0399 | 1,96x | no disponible | 4,041 | 78,07 % | 96,49 % |
-| W4A16 + MMFlash (k = 15) | 2,6192 | 4,92x | 169,68 (9,34) | 4,6833 | 78,07 % | 96,49 % |
-
-Paridad por campo en JaWildText TEST (W4A16 frente a BF16): date 98,20 % (100 % de paridad), total 99,40 % (100 %), tax 96,55 % frente a 96,35 % (99,2 % de paridad). En BizDocVQA: date 99,12 %, t_number 99,12 % con 99,09 % de validez NTA Mod-9, taxable_10 84,07 % frente a 80,53 %, taxable_8 92,11 %. La significación estadística se reporta con McNemar (p = 1,0 en JaWildText, p = 0,125 en BizDocVQA).
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
-- VRAM pico medida en inferencia: 22 758 MiB en RTX 4090 con W4A16 autónomo (frente a 22 598 MiB en BF16), es decir, aproximadamente 22,2 GB; el checkpoint en disco ocupa 3,8 GB.
-- GPU recomendadas: RTX 4090 (validada en la certificación), A100 40/80 GB, H100, L40S; cualquier GPU con al menos ~24 GB de VRAM para el modo medido.
-- GPU consumer: cabe en RTX 4090 (24 GB) con los ajustes de certificación (sin caché de prefijo y sin caché de procesador multimodal); no se garantiza en GPUs de 16 GB o menos.
-- Opciones de despliegue: vLLM (soporte nativo de compressed-tensors y Marlin), con decodificación especulativa mediante el drafter MMFlash; no se mencionan llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput: 0,9586 rec/s en c = 1 y 3,500 rec/s en c = 16 en modo autónomo; hasta 2,3296 rec/s en c = 1 y 3,9875 rec/s en c = 16 con MMFlash en JaWildText; latencia de decodificación de 165,9 ms por recibo con el drafter.
+
+- VRAM estimada: el archivo de pesos ocupa menos de 4 GB en disco, pero el autor advierte que el pico de memoria GPU en su prueba con vLLM no fue inferior al del modelo completo; no se ha probado en tarjetas más pequeñas.
+- GPU recomendadas: RTX 4090 (configuración usada en las pruebas del autor con vLLM).
+- Cabe en GPU de consumo: sí, según la prueba en RTX 4090; no hay datos para tarjetas de gama inferior.
+- Opciones de despliegue: vLLM con `--quantization compressed-tensors`, `--dtype bfloat16`, `--max-model-len 6144`, `--gpu-memory-utilization 0.90`, `--max-num-seqs 24`, `--no-enable-prefix-caching`, `--limit-mm-per-prompt '{"image":2}'` y `--trust-remote-code`. El borrador MMFlash se añade con `--speculative-config` (método dflash, 15 tokens especulativos, cuantización FP8).
+- Latencia y throughput: 0,9586 rec/s en flujo único autónomo y 0,4951 rec/s en BF16 sobre RTX 4090; con MMFlash, 4,71x en recibos y 4,92x en facturas respecto al modelo completo. Con 16 documentos simultáneos, el modelo completo FP8 con borrador fue más rápido.
+- Requisito importante: mantener `--no-enable-prefix-caching` y el V2 model runner de vLLM activado (por defecto en vLLM 0.31.0); desactivarlo reduce drásticamente la aceleración del borrador.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento (JaWildText TEST) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LightOnOCR-3-4B-ja-receipt-W4A16 | no disponible (base 4B) | no disponible | 0,9586 rec/s, ACR 49,6 % | Apache-2.0 | Hugging Face |
-| LightOnOCR-3-4B-ja-receipt (BF16) | 4B (según nombre) | no disponible | 0,4951 rec/s, ACR 49,8 % | Apache-2.0 | Hugging Face |
-| LightOnOCR-3-4B-ja-receipt-MMFlash (drafter) | no disponible | no disponible | 2,3296 rec/s combinado, ACR 49,2 % | no disponible | Hugging Face |
-| LightOnOCR-3-4B (base) | 4B (según nombre) | no disponible | no disponible | no disponible | Hugging Face |
+| oneiron-dev/LightOnOCR-3-4B-ja-receipt-W4A16 (este) | no disponible (4-bit) | 6144 | OCR recibos/facturas japonesas, JSON estricto | Apache 2.0 | Hugging Face, vLLM |
+| oneiron-dev/LightOnOCR-3-4B-ja-receipt | no disponible | 6144 | Modelo completo BF16 del que deriva este build | Apache 2.0 | Hugging Face |
+| lightonai/LightOnOCR-3-4B | no disponible | no disponible | Modelo base OCR de LightOn | Apache 2.0 | Hugging Face |
 
-La ventaja de la variante W4A16 es la velocidad (1,94x en c = 1) con pérdida de precisión no significativa (McNemar p = 1,0 en JaWildText). Frente a alternativas OCR generalistas como PaddleOCR o Donut, no se han publicado comparativas en la información disponible.
+No se dispone de datos de benchmarks comparativos con otros modelos OCR de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
-- La precisión en extracción de campos es moderada: 49,6 % de ACR en recibos japoneses salvajes y 78,07 % de exact match en facturas cualificadas; no es adecuada para extracción sin revisión humana en contextos fiscales críticos.
-- La cuantización W4A16 introduce ligeras diferencias frente al BF16 (por ejemplo, tax 96,55 % frente a 96,35 % y ACR 49,6 % frente a 49,8 %), aunque la paridad en date y total es del 100 %.
-- El modelo está especializado en documentos japoneses; su rendimiento en otros idiomas o tipos documentales no está documentado.
-- El modo de certificación exige desactivar la caché de prefijo y la caché del procesador multimodal (--no-enable-prefix-caching, --mm-processor-cache-gb 0); no se han publicado cifras con esas cachés activadas.
-- La VRAM pico medida (~22,2 GB) deja poco margen en GPUs de 24 GB, por lo que no es apto para GPUs consumer de gama media.
-- El número de parámetros totales no está verificado en el repositorio; no debe inferirse del tamaño de los pesos.
-- Licencia Apache-2.0: permite uso comercial, pero deben respetarse las condiciones de atribución y las licencias de los modelos base y datasets de origen.
-- El modelo puede alucinar campos cuando la imagen es de baja calidad o el documento no sigue el formato esperado; el esquema JSON estricto garantiza la validez sintáctica, no la veracidad de los valores.
+
+- El nombre de la tienda difiere del modelo completo en aproximadamente 1 de cada 10 recibos (89,0% de coincidencia en los cuatro campos clave frente a 98,8% del modelo completo con borrador); si el nombre debe coincidir exactamente, el autor recomienda usar el modelo completo con el borrador.
+- El calibrador de confianza (receipt_calibrator_v1.json) no está en este repositorio; debe obtenerse del repositorio del modelo completo y usarse con la puerta alpha_01pct, ya que la puerta del 5% superó su presupuesto de error en cadenas de tiendas no vistas.
+- El pico de memoria GPU en vLLM no fue inferior al del modelo completo pese al menor tamaño en disco; el autor recomienda este build por velocidad, no por ahorro de memoria.
+- No se ha probado en tarjetas gráficas más pequeñas que la RTX 4090.
+- Con 16 documentos simultáneos, el modelo completo FP8 con borrador resultó más rápido, por lo que este build no es óptimo para alto paralelismo.
+- Los comandos de servicio requieren `--trust-remote-code`; el autor recomienda revisar el código del repositorio si esto supone un riesgo.
+- No se documentan sesgos específicos ni tasas de alucinación más allá de la discrepancia en nombres de tienda.
+- El alcance del recuento de parámetros no está verificado; no debe inferirse el tamaño del modelo a partir de los pesos.
+- Idiomas limitados a japonés e inglés; no hay soporte documentado para otros idiomas.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/oneiron-dev/LightOnOCR-3-4B-ja-receipt-W4A16
-- Modelo base ajustado: https://huggingface.co/oneiron-dev/LightOnOCR-3-4B-ja-receipt
-- Modelo base original: https://huggingface.co/lightonai/LightOnOCR-3-4B
-- Drafter para decodificación especulativa: https://huggingface.co/oneiron-dev/LightOnOCR-3-4B-ja-receipt-MMFlash
-- Sitio del autor: https://oneiron.dev
-- Dataset JaWildText: https://huggingface.co/datasets/llm-jp/jawildtext
-- Dataset de facturas japonesas: https://huggingface.co/datasets/raihan-js/invoice-check-jp
+
+- Hugging Face: https://huggingface.co/oneiron-dev/LightOnOCR-3-4B-ja-receipt-W4A16
+- Modelo completo: https://huggingface.co/oneiron-dev/LightOnOCR-3-4B-ja-receipt
+- Borrador MMFlash: https://huggingface.co/oneiron-dev/LightOnOCR-3-4B-ja-receipt-MMFlash
+- Modelo base LightOn: https://huggingface.co/lightonai/LightOnOCR-3-4B
+- Metadatos de la release en JSON: https://huggingface.co/oneiron-dev/LightOnOCR-3-4B-ja-receipt-W4A16/resolve/main/oneiron-release.json

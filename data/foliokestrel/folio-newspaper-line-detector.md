@@ -2,106 +2,116 @@
 
 ## Resumen
 
-Folio Newspaper Line Detector es un modelo de deteccion de objetos especializado en localizar lineas de texto horizontal en paginas de periodicos historicos escaneados. Lo desarrolla el usuario foliokestrel y se distribuye en formato ONNX con un peso de tan solo 2,03 MB, lo que permite ejecutarlo en CPU sin GPU. El modelo resuelve un problema concreto dentro de los pipelines de digitalizacion: separar el contenido textual de una pagina de periodico (columnas, anuncios, ilustraciones) para alimentar despues un motor de OCR, como el modelo complementario folio-newspaper-fraktur del mismo autor.
+Folio Newspaper Line Detector es un modelo de deteccion de objetos especializado en localizar lineas horizontales de texto en escaneos de periodicos historicos. Lo desarrolla el usuario foliokestrel y se distribuye bajo licencia CC-BY-4.0. Su proposito es sustituir o complementar la segmentacion automatica de layout de motores OCR como Tesseract, ofreciendo cajas delimitadoras precisas en coordenadas de la imagen original que pueden exportarse a PAGE XML para flujos de correccion o reconocimiento posterior.
 
-Su relevancia radica en la evaluacion comparativa publicada frente a la segmentacion automatica de Tesseract en paneles de validacion de bibliotecas nacionales de Austria, Francia y Finlandia. En el panel austriaco, el detector alcanzo un F1 del 83,78% frente al 71,40% de Tesseract, mientras que en el panel frances Tesseract fue superior (80,62% frente a 60,34%). El modelo ofrece seleccion automatica de anchura de trabajo (1.536 o 3.072 pixeles) para adaptarse a variaciones en el tamano de impresion entre escaneos.
+El modelo es extremadamente ligero: los pesos ONNX ocupan 2,03 MB y el recuento de parametros de los metadatos del Hub es de 507,875. Se ejecuta en CPU, lo que lo hace adecuado para digitalizacion masiva de fondos documentales sin GPU. Acepta TIFF, PNG y JPEG, y dispone de un modo de anchura de trabajo automatica (`--width auto`) que elige entre 1.536 y 3.072 pixeles segun el tamano de impresion estimado de la pagina.
 
-Con 507.875 parametros y soporte para salida en formato PAGE XML, se posiciona como una pieza ligera y desplegable en local dentro de flujos de trabajo de OCR-D para periodicos historicos, sin dependencia de servicios en la nube.
+Su relevancia actual radica en que la segmentacion de lineas en prensa historica es un cuello de botella para proyectos de OCR a gran escala, y este detector ofrece una alternativa ligera y desplegable localmente, con resultados competitivos frente a Tesseract en varios paneles de validacion (por ejemplo, F1 de 83,78% frente a 71,40% en 13 paginas austriacas).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Detector de objetos (no se especifica la familia concreta; pesos en ONNX y safetensors) |
+| Arquitectura | no disponible (detector de objetos; pesos en ONNX y safetensors) |
 | Parametros totales | 507.875 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | No disponible (se distribuye un unico modelo ONNX de 2,03 MB) |
-| Idiomas soportados | No disponible (el modelo detecta lineas, no texto; se ha evaluado con periodicos en aleman, frances, finlandes y sueco) |
-| Licencia | CC-BY-4.0 |
-| Formato de pesos | ONNX y safetensors |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica; entrada de imagen) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (independiente del idioma del texto; evaluado en aleman, frances, fines y sueco) |
+| Licencia | cc-by-4.0 |
+| Formato de pesos | ONNX (2,03 MB) y safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se detalla en la informacion disponible la arquitectura interna del detector (familia de red, backbone, cabeza de deteccion). Se trata de un modelo de deteccion de objetos orientado a layout documental, con pesos exportados a ONNX para inferencia en CPU. El repositorio incluye los modulos `detect_lines.py` y `geometry.py`, que gestionan el preprocesado de la imagen, la inferencia y la conversion de las predicciones a rectangulos en coordenadas de la imagen original.
+No se dispone de informacion detallada sobre la arquitectura interna del detector en la documentacion proporcionada. Los metadatos indican que es un modelo de deteccion de objetos con pesos en ONNX y safetensors, con 507.875 parametros totales. El pipeline declarado en el Hub es `object-detection`.
 
-Respecto a los datos de entrenamiento, la model card indica que las paginas austriacas de validacion son disjuntas del entrenamiento por checksum de imagen fuente, aunque doce de las trece pertenecen a numeros de periodico representados en el entrenamiento. No se especifica el numero de tokens, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO (no aplicables a un detector de objetos). La innovacion tecnica destacable es la seleccion automatica de anchura de trabajo: el detector estima la altura tipica de los componentes de tinta y elige 1.536 o 3.072 pixeles por pagina, lo que mejora el F1 en colecciones mixtas (74,48% frente a 58,90% y 70,35% con anchuras fijas en 118 escaneos franceses).
+Tampoco se especifican el numero de tokens, la composicion del dataset de entrenamiento ni si se emplearon tecnicas de ajuste fino supervisado o refuerzo. La model card menciona que las paginas austriacas de validacion estan disjuntas del entrenamiento por checksum de la imagen fuente, y que doce de las trece provienen de numeros de periodico representados en el entrenamiento, lo que sugiere un conjunto de entrenamiento basado en escaneos de prensa historica de varias colecciones europeas. Como innovacion practica destaca el modo de anchura automatica, que estima la altura tipica de los componentes de tinta para seleccionar entre 1.536 y 3.072 pixeles de anchura de trabajo.
 
 ## Capacidades
 
-- Deteccion de lineas de texto horizontal en imagenes escaneadas de periodicos (TIFF, PNG, JPEG).
+- Deteccion de lineas horizontales de texto en escaneos de periodicos historicos (TIFF, PNG, JPEG).
 - Devolucion de rectangulos `[left, top, right, bottom]` en coordenadas de la imagen original, con bordes derecho e inferior exclusivos.
-- Generacion de PAGE XML con identificadores de linea y poligonos para proofreading o para alimentar un motor de OCR.
-- Exportacion por lotes de paginas PDF escaneadas y fotogramas TIFF, generando PNG en escala de grises y PAGE XML editable con registro del fichero fuente y numero de pagina.
-- Seleccion automatica de anchura de trabajo (`--width auto`) para colecciones con tamano de impresion variable.
-- Ejecucion en CPU, sin GPU, con inferencia offline tras la descarga.
-- Integracion con el modelo de OCR folio-newspaper-fraktur del mismo autor para transcripcion linea a linea.
-- No resuelve fronteras de articulos ni orden de lectura en columnas adyacentes.
+- Exportacion a PAGE XML con identificadores de linea y poligonos en una region de pagina completa.
+- Generacion de imagenes de previsualizacion con las cajas superpuestas a resolucion original.
+- Procesamiento por lotes de numeros completos o rangos de paginas fisicas, con registro de archivo fuente y numero de pagina.
+- Modo de anchura de trabajo automatica (`--width auto`) para colecciones con tamanos de impresion variables.
+- Ejecucion en CPU y funcionamiento offline tras la descarga.
+- Integracion con un modelo OCR complementario del mismo autor (`folio-newspaper-fraktur`) para transcripcion linea a linea.
+- Priorizacion de recortes propuestos por Scan Tailor para revision manual.
+- No resuelve fronteras de articulo ni orden de lectura entre columnas adyacentes.
 
 ## Casos de uso
 
-- Digitalizacion masiva de hemerotecas: el detector procesa lotes de paginas PDF o TIFF y genera PAGE XML con las lineas de texto, que despues se pasan a un motor de OCR para producir transcripciones buscables. Es adecuado por su bajo coste computacional en CPU y su salida estandarizada.
-- Preprocesado para OCR de prensa historica en aleman fracturado: combinado con folio-newspaper-fraktur, el detector aisla cada linea y el OCR la transcribe; el ejemplo incluido produce 278 cajas de linea, todas procesadas correctamente por el comando de OCR.
-- Correccion y proofreading en proyectos de humanidades digitales: el PAGE XML generado permite a revisores validar y ajustar las cajas de linea sobre la imagen original antes de la transcripcion definitiva.
-- Investigacion en colecciones multinacionales: la seleccion automatica de anchura permite aplicar un unico flujo a escaneos de distintas bibliotecas nacionales (evaluado en paneles de Austria, Francia y Finlandia) sin ajuste manual por coleccion.
-- Extraccion de estructura en anuncios y columnas: el modelo detecta lineas en zonas de anuncios y columnas multiples, util para analisis de layout y segmentacion de contenido publicitario en prensa antigua.
-- Pipeline OCR-D: el exportador por lotes y la salida PAGE XML encajan en el estandar OCR-D, lo que facilita la integracion en flujos de trabajo de digitalizacion ya existentes en bibliotecas.
-- Prototipado y pruebas locales: al pesar 2,03 MB y ejecutarse en CPU, permite experimentar con deteccion de lineas en un portatil sin infraestructura GPU.
+- Digitalizacion masiva de hemerotecas: el detector procesa lotes de escaneos TIFF o PDF y genera PAGE XML con cajas de linea editables, lo que permite alimentar flujos de correccion o reconocimiento sin depender de la segmentacion de Tesseract, que obtuvo menor F1 en el panel austriaco (71,40% frente a 83,78%).
+- Pipeline OCR en dos etapas: se detectan primero las lineas con este modelo y despues se transcribe cada linea con un reconocedor como `folio-newspaper-fraktur`; en el ejemplo incluido, las 278 cajas generadas pasaron integras al comando de OCR.
+- Control de calidad de recortes de Scan Tailor: el detector puntua escaneos donde un recorte vertical de pagina unica podria cortar escritura; en 192 recortes archivisticos reservados, los primeros 48 ordenados por el detector incluyeron 35 de los 85 escaneos afectados conocidos.
+- Revision de colecciones con tipografia heterogenea: con `--width auto` el modelo adapta la resolucion de trabajo a cada pagina, obteniendo 90,23% de recall y 74,48% de F1 en 118 escaneos franceses frente a 58,90% y 70,35% de F1 con anchuras fijas.
+- Mejora de OCR en prensa de letra pequena: con `--width 3072` se detectaron 5.298 de 5.481 lineas de referencia en ocho paginas francesas, frente a 3.557 con la anchura por defecto de 1.536.
+- Reduccion de errores de caracter en regiones multilinea: en 156 regiones de periodicos suecos, la anchura de 3.072 bajo el error de caracter de 20,65% a 6,72% usando el mismo reconocedor sueco.
+- Despliegue en entornos sin GPU: al ejecutarse en CPU con pesos de 2,03 MB, es viable en servidores modestos o estaciones de digitalizacion locales, con un coste aproximado de tres veces mas tiempo al usar la anchura de 3.072 frente a 1.536.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card con anchura por defecto (1.536 pixeles). Un acierto requiere al menos un 50% de interseccion sobre union (IoU) entre la caja predicha y la linea de referencia.
+Resultados de deteccion de lineas a anchura por defecto (1.536 px), con coincidencia definida como interseccion sobre union de al menos 50% entre prediccion y linea de referencia:
 
-| Panel de validacion | Paginas | Lineas de referencia | Precision Folio | Recall Folio | F1 Folio | F1 Tesseract |
+| Paginas de validacion | Paginas | Lineas de referencia | Precision Folio | Recall Folio | F1 Folio | F1 Tesseract |
 |---|---:|---:|---:|---:|---:|---:|
 | Austria | 13 | 4.810 | 83,21% | 84,37% | 83,78% | 71,40% |
 | Francia | 8 | 5.481 | 56,38% | 64,90% | 60,34% | 80,62% |
-| Finlandia, finlandes | 8 | 2.631 | 86,87% | 94,03% | 90,31% | 89,47% |
+| Finlandia, fines | 8 | 2.631 | 86,87% | 94,03% | 90,31% | 89,47% |
 | Finlandia, sueco | 5 | 1.364 | 65,83% | 85,04% | 74,22% | 62,16% |
 
-Con seleccion automatica de anchura en 118 escaneos franceses: 56.839 de 62.994 lineas (90,23% recall, 63,42% precision, 74,48% F1), frente a 58,90% y 70,35% de F1 con anchuras fijas y 75,63% de F1 de Tesseract.
+Resultados de anchura automatica en 118 escaneos franceses:
 
-Con anchura 3.072 en ocho paginas francesas: 5.298 de 5.481 lineas de referencia, frente a 3.557 con anchura por defecto. En 156 regiones multilinea de periodicos suecos, la anchura mayor redujo el error de caracter del 20,65% al 6,72% con el mismo reconocedor sueco. El coste fue aproximadamente tres veces mayor en el benchmark de deteccion en CPU.
+| Metodo | Recall | Precision | F1 |
+|---|---:|---:|---:|
+| Folio, anchura automatica | 90,23% | 63,42% | 74,48% |
+| Folio, anchura fija | no disponible | no disponible | 58,90% y 70,35% |
+| Tesseract, layout automatico | no disponible | no disponible | 75,63% |
 
-Las entradas cortas siguen siendo dificiles: en las paginas austriacas, el detector acerto 595 de 1.235 entradas de uno a ocho caracteres, frente a 36 de Tesseract.
+Otros datos reportados: en 13 paginas austriacas el detector coincidio con 4.058 de 4.810 lineas anotadas, frente a 3.296 de Tesseract; en ocho paginas francesas con anchura 3.072 coincidio con 5.298 de 5.481 lineas frente a 3.557 a 1.536; en 156 regiones multilinea suecas el error de caracter bajo de 20,65% a 6,72%.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica; el modelo se ejecuta en CPU.
-- GPU recomendadas: no necesarias. El modelo esta pensado para inferencia en CPU.
-- Cabe en cualquier equipo consumer: el peso ONNX es de 2,03 MB y el repositorio ocupa 0,0 GB.
-- Opciones de despliegue: ONNX Runtime mediante el script `detect_lines.py` incluido; Python 3.10 o superior; descarga con `huggingface_hub`. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput: no se publican cifras absolutas; la model card indica que la anchura de 3.072 pixeles tarda aproximadamente tres veces mas que la de 1.536 en el benchmark de deteccion en CPU.
+- Inferencia en CPU: el modelo esta disenado para ejecutarse sin GPU; los pesos ONNX ocupan 2,03 MB.
+- VRAM estimada: no aplica en el flujo documentado (ejecucion en CPU); no se proporcionan cifras de VRAM para GPU.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no documentada; el caso de uso previsto es CPU.
+- Opciones de despliegue: script Python `detect_lines.py` con `huggingface_hub` y dependencias de `requirements.txt`; pesos en ONNX y safetensors; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un detector de imagenes).
+- Latencia y throughput: no se dan cifras absolutas; se indica que la anchura de 3.072 tarda aproximadamente tres veces mas que la de 1.536 en el benchmark de deteccion en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | F1 Austria | F1 Francia | Licencia | Disponibilidad |
-|---|---|---:|---|---:|---:|---|---|
-| Folio Newspaper Line Detector | Detector de lineas | 507.875 | No aplica | 83,78% | 60,34% | CC-BY-4.0 | Hugging Face (ONNX) |
-| Tesseract (segmentacion automatica) | Motor OCR con layout | No disponible | No aplica | 71,40% | 80,62% | Apache 2.0 | Ampliamente disponible |
-| folio-newspaper-fraktur | OCR de linea | No disponible | No aplica | No disponible | No disponible | No disponible | Hugging Face (mismo autor) |
+| Modelo | Tipo | Parametros | Contexto | Rendimiento (F1 en Austria) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Folio Newspaper Line Detector | Detector de lineas (ONNX/safetensors) | 507.875 | no aplica | 83,78% | CC-BY-4.0 | Hugging Face |
+| Tesseract (layout automatico) | Motor OCR con segmentacion integrada | no disponible | no aplica | 71,40% | Apache 2.0 (no indicado en la informacion) | Codigo abierto |
+| Folio Newspaper Fraktur | Reconocedor OCR de lineas | no disponible | no aplica | no disponible | no disponible | Hugging Face (mismo autor) |
 
-Tesseract se incluye como referencia porque la model card lo usa como linea base de segmentacion de layout. No se dispone de datos de otros detectores de layout documental comparables en la informacion proporcionada.
+Tesseract supera al detector Folio en el panel frances (80,62% frente a 60,34% de F1), mientras que Folio lo supera en Austria (83,78% frente a 71,40%) y en el panel sueco de Finlandia (74,22% frente a 62,16%); en el panel fines los resultados son cercanos (90,31% frente a 89,47%). No se dispone de datos de otros detectores de layout comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Rendimiento desigual por coleccion: en el panel frances el F1 (60,34%) queda por debajo de Tesseract (80,62%); la anchura por defecto no es optima para todos los escaneos.
-- Entradas cortas: solo acierta 595 de 1.235 lineas de uno a ocho caracteres en el panel austriaco, por lo que los titulares breves y fragmentos pueden perderse.
-- Falsos positivos en ilustraciones y bordes: algunas cajas caen sobre ilustraciones o fragmentos en el margen del escaneo.
-- No resuelve fronteras de articulos ni orden de lectura en columnas adyacentes; esa tarea queda fuera del alcance del modelo.
-- La anchura de 3.072 pixeles mejoro el recall en frances pero redujo precision y recall en los dos paneles de la biblioteca finlandesa, por lo que no es una opcion universal.
-- El modelo detecta lineas, no transcribe texto; requiere un motor de OCR posterior para obtener contenido legible.
-- Licencia CC-BY-4.0: permite uso comercial con atribucion; no se indican restricciones adicionales, pero conviene revisar el fichero NOTICE.md del repositorio por derechos sobre las imagenes de ejemplo.
-- No se documentan sesgos especificos ni riesgos de alucinacion (no genera texto), pero la calidad depende de la resolucion y el estado del escaneo de entrada.
-- El repositorio tiene 77 descargas y 0 likes en el momento de la consulta, lo que indica una validacion comunitaria limitada.
+- Rendimiento dependiente de la coleccion: en el panel frances el detector queda por debajo de Tesseract (60,34% frente a 80,62% de F1 a anchura por defecto).
+- Algunas cajas caen sobre ilustraciones o fragmentos en el borde del escaneo, segun la propia model card.
+- La anchura de 3.072 no mejora siempre: en los dos paneles de la biblioteca finesa redujo tanto la precision como el recall.
+- No resuelve fronteras de articulo ni orden de lectura entre columnas adyacentes; el PAGE XML generado coloca todas las lineas en una unica region de pagina.
+- La anchura automatica selecciono 1.536 pixeles en las 22 paginas suecas mas antiguas evaluadas, lo que sugiere menor adaptabilidad en ciertos tipos de impresion.
+- Riesgo de sesgo hacia las colecciones de entrenamiento: doce de las trece paginas austriacas de validacion provienen de numeros representados en entrenamiento, aunque estan separadas por checksum.
+- Licencia CC-BY-4.0: permite uso comercial con atribucion; no se indican restricciones adicionales.
+- No se documentan sesgos demograficos ni linguisticos especificos, ni tasas de alucinacion (no aplica a un detector).
+- El uso en produccion requiere validar la precision en la coleccion concreta antes de confiar en las cajas para OCR automatico.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/foliokestrel/folio-newspaper-line-detector
-- Modelo de OCR complementario: https://huggingface.co/foliokestrel/folio-newspaper-fraktur
-- Evaluacion de anchura automatica: https://huggingface.co/foliokestrel/folio-newspaper-line-detector/blob/main/evaluation/automatic-width/README.md
-- Evaluacion de anchura de trabajo: https://huggingface.co/foliokestrel/folio-newspaper-line-detector/blob/main/evaluation/working-width/README.md
-- Evaluacion general y comandos de reproduccion: https://huggingface.co/foliokestrel/folio-newspaper-line-detector/blob/main/evaluation/README.md
-- Exportacion por lotes y OCR-D: https://huggingface.co/foliokestrel/folio-newspaper-line-detector/blob/main/evaluation/page-batch/README.md
-- Comprobacion del flujo de trabajo: https://huggingface.co/foliokestrel/folio-newspaper-line-detector/blob/main/evaluation/page-workflow.json
-- Fuente y derechos de las imagenes: https://huggingface.co/foliokestrel/folio-newspaper-line-detector/blob/main/NOTICE.md
+- Modelo OCR complementario: https://huggingface.co/foliokestrel/folio-newspaper-fraktur
+- Dataset de benchmark de recortes: https://huggingface.co/datasets/foliokestrel/folio-spread-bench/blob/9d02f61d3b4e958c222d358f52d6b73a78c8cee4/page-layout/scantailor/queue/README.md
+- Ejemplo de detecciones: examples/example-detections.jpg (en el repositorio del modelo)
+- TIFF original de ejemplo: examples/newspaper.tif (en el repositorio del modelo)
+- PAGE XML generado: examples/newspaper.xml (en el repositorio del modelo)
+- Guia de exportacion por lotes y OCR-D: ./evaluation/page-batch/README.md (en el repositorio del modelo)
+- Evaluacion de anchura automatica: ./evaluation/automatic-width/README.md (en el repositorio del modelo)
+- Evaluacion de anchura de trabajo: ./evaluation/working-width/README.md (en el repositorio del modelo)
+- Comprobacion del flujo de trabajo: evaluation/page-workflow.json (en el repositorio del modelo)
+- Aviso de derechos: NOTICE.md (en el repositorio del modelo)

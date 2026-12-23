@@ -2,57 +2,56 @@
 
 ## Resumen
 
-Kandinsky5 es un repositorio de pesos en formato de archivo unico (diffusion-single-file) que empaqueta los modelos de generacion de video de la familia Kandinsky 5.0 desarrollados por Kandinsky Lab, y que esta preparado para su uso con WanGP (Wan2GP), la interfaz de generacion de video de codigo abierto mantenida por DeepBeepMeep. El repositorio no define un modelo propio: es una redistribucion optimizada de los pesos oficiales, con el modelo base declarado kandinskylab/Kandinsky-5.0-I2V-Lite-5s, es decir, la variante Lite de imagen-a-video con clips de 5 segundos.
+DeepBeepMeep/Kandinsky5 es un repositorio de pesos en formato de archivo unico para difusion ("diffusion-single-file") que empaqueta los modelos de generacion de video de la familia Kandinsky 5.0 de kandinskylab, adaptados para su uso con WanGP (Wan2GP), la interfaz de generacion de video de DeepBeepMeep. El modelo base declarado es kandinskylab/Kandinsky-5.0-I2V-Lite-5s, una variante de imagen-a-video de 5 segundos en version "Lite". El repositorio incluye ademas los modelos de superresolucion de imagen Kandinsky ImageSR 2.0 y Kandinsky ImageSR 2.0 Flash en BF16 e INT8 ConvRot.
 
-Su relevancia practica esta en el enfoque "GPU poor": WanGP carga estos pesos con requisitos de VRAM muy reducidos (segun la model card, desde 6 GB en determinados modelos), soporta GPUs antiguas (series RTX 10XX y 20XX) y ofrece una interfaz web completa con editor de mascaras, enhancer de prompts, generacion temporal y espacial, soporte de LoRAs y sistema de colas. El repositorio ocupa 211,1 GB, lo que refleja que contiene multiples variantes y cuantizaciones de los modelos de video de Kandinsky.
+Su relevancia radica en que WanGP rebaja los requisitos de VRAM (hasta 6 GB en algunos modelos), da soporte a GPUs antiguas (RTX 10XX, 20XX) y ofrece una interfaz web completa con editor de mascaras, potenciador de prompts, generacion temporal y espacial, soporte de LoRAs y sistema de colas. El repositorio ocupa 217,2 GB y acumula 6267 descargas y 5 likes en el momento de la consulta.
 
-La ficha se centra en lo que la informacion disponible permite afirmar. Los detalles de arquitectura interna, numero de parametros, contexto, licencia o idiomas no estan publicados en la informacion proporcionada y se marcan como no disponibles.
+No se dispone de informacion publicada en la ficha sobre arquitectura interna, numero de parametros, longitud de contexto ni licencia del modelo de video; los datos de licencia MIT solo se indican explicitamente para los modelos ImageSR.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de difusion para generacion de video; pesos en archivo unico) |
+| Arquitectura | Modelo de difusion para generacion de video (imagen-a-video); detalles internos no disponibles |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (WanGP descarga automaticamente la variante adaptada a la arquitectura del usuario) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | diffusion-single-file (archivo unico de difusion) |
-| Modelo base | kandinskylab/Kandinsky-5.0-I2V-Lite-5s |
-| Tamano del repositorio | 211,1 GB |
-| Descargas | 16.216 |
+| Longitud de contexto | no disponible (no aplica a modelos de difusion de video) |
+| Tipos de cuantizacion | BF16 e INT8 ConvRot (confirmado para los modelos ImageSR); no disponible para el modelo de video |
+| Idiomas soportados | no disponible (la generacion de video usa prompts de texto; no se declara cobertura linguistica) |
+| Licencia | no disponible para el modelo de video; MIT para Kandinsky_ImageSR_2_LICENSE y Kandinsky_ImageSR_2_Flash_LICENSE |
+| Formato de pesos | diffusion-single-file (archivos unicos de difusion); tambien BF16 e INT8 ConvRot para los superresolutores |
 | Libreria | diffusion-single-file |
+| Modelo base | kandinskylab/Kandinsky-5.0-I2V-Lite-5s |
+| Tamano del repositorio | 217,2 GB |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base (tipo de backbone, mecanismo de atencion, VAE, text encoder o esquema de difusion). El modelo base declarado es Kandinsky-5.0-I2V-Lite-5s, una variante de imagen-a-video con clips de 5 segundos, pero la informacion proporcionada no detalla el numero de parametros, los datos de entrenamiento, el numero de tokens vistos ni si se aplicaron tecnicas de RLHF, DPO u otras etapas de alineacion.
+El repositorio no documenta la arquitectura interna del modelo de video: se indica unicamente que se trata de un modelo de difusion de imagen-a-video de 5 segundos en variante Lite, derivado de kandinskylab/Kandinsky-5.0-I2V-Lite-5s, y que los pesos se distribuyen en archivos unicos compatibles con WanGP. No hay informacion sobre numero de parametros, datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de ajuste como RLHF o DPO.
 
-La innovacion destacable de este repositorio no es arquitectonica sino de empaquetado y despliegue: los pesos se distribuyen como archivos unicos de difusion compatibles con WanGP, que gestiona la descarga automatica de la variante adecuada a la GPU del usuario, admite GPUs antiguas (RTX 10XX, 20XX), reduce los requisitos de VRAM hasta 6 GB en ciertos modelos e integra herramientas de generacion (editor de mascaras, prompt enhancer, generacion temporal y espacial, LoRAs y colas de trabajos).
+Para los superresolutores de imagen se especifica que Kandinsky ImageSR 2.0 ofrece factores de escala x2 y x4, mientras que Kandinsky ImageSR 2.0 Flash es un modelo mas ligero con factores x1, x2 y x4; ambos se distribuyen en BF16 e INT8 ConvRot y con licencia MIT. La innovacion practica del paquete es la integracion con WanGP: descarga automatica del modelo adaptado a la arquitectura del usuario, soporte de LoRAs, editor de mascaras, potenciador de prompts y generacion temporal y espacial.
 
 ## Capacidades
 
-- Generacion de video a partir de imagen (image-to-video) con la variante Lite de 5 segundos del modelo base.
-- Generacion de video a partir de texto, en la medida en que el repositorio empaqueta "todos los modelos de video Kandinsky" usados con WanGP.
-- Generacion temporal y espacial integrada en la interfaz de WanGP.
-- Edicion mediante editor de mascaras para acotar regiones de generacion.
-- Prompt enhancer para reformular y enriquecer las descripciones de entrada.
-- Soporte de LoRAs para personalizar el estilo o el comportamiento del modelo.
-- Sistema de colas para encadenar multiples generaciones de video.
-- Interfaz web completa, sin necesidad de programar llamadas a la API.
-- Compatibilidad con GPUs antiguas y entornos de baja VRAM.
-- Soporte de tool calling, agentes, razonamiento o capacidades multilingues: no disponible (no es un modelo de lenguaje y la informacion no lo documenta).
+- Generacion de video a partir de imagen (image-to-video) con clips de 5 segundos en la variante Lite del modelo base.
+- Superresolucion de imagen con Kandinsky ImageSR 2.0 (x2, x4) y Kandinsky ImageSR 2.0 Flash (x1, x2, x4).
+- Generacion temporal y espacial dentro de la interfaz WanGP.
+- Potenciador de prompts integrado para mejorar las descripciones textuales.
+- Editor de mascaras para controlar regiones de la generacion.
+- Soporte de LoRAs para personalizar el modelo.
+- Sistema de colas para encadenar generaciones y recuperarlas mas tarde.
+- Interfaz web completa, con descarga automatica de pesos segun la arquitectura.
+- Compatibilidad con GPUs antiguas (RTX 10XX, 20XX) y requisitos de VRAM reducidos (hasta 6 GB en algunos modelos del ecosistema WanGP).
+- No se documenta soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingues.
 
 ## Casos de uso
 
-- Generacion de clips cortos para redes sociales: el modelo base produce videos de 5 segundos a partir de una imagen, adecuado para crear teasers, stories o loops con una sola imagen de referencia y la interfaz web de WanGP.
-- Prototipado rapido de animaciones en estudios pequenos: con soporte de LoRAs y editor de mascaras, un equipo puede iterar sobre un estilo concreto sin infraestructura de GPU de gama alta, gracias al bajo requisito de VRAM de WanGP.
-- Previsualizacion de storyboards: convertir fotogramas clave en clips animados de 5 segundos para validar ritmo y composicion antes de una produccion mayor.
-- Equipos con hardware limitado: usuarios con RTX 10XX o 20XX pueden ejecutar el modelo porque WanGP soporta GPUs antiguas y descarga automaticamente la variante adaptada a su arquitectura.
-- Generacion por lotes en segundo plano: el sistema de colas de WanGP permite encolar varias generaciones y recuperarlas mas tarde, util para producir variaciones de un mismo concepto.
-- Enriquecimiento de prompts en flujos creativos: el prompt enhancer integrado ayuda a usuarios no expertos a obtener resultados mas cercanos a la intencion original sin reescribir manualmente las descripciones.
-- Experimentacion con LoRAs de dominio: artistas e investigadores pueden entrenar o aplicar LoRAs sobre el modelo base para especializarlo en un estilo visual o un tipo de escena concreto.
+- Generacion de clips cortos a partir de una imagen fija: el modelo I2V Lite-5s produce videos de 5 segundos a partir de una imagen de entrada, adecuado para animar fotografias o ilustraciones en redes sociales y prototipos creativos.
+- Superresolucion de imagenes generadas o capturadas: Kandinsky ImageSR 2.0 (x2, x4) permite escalar imagenes de baja resolucion en flujos de postproduccion, y la variante Flash (x1, x2, x4) cubre casos donde el presupuesto de computo es limitado.
+- Prototipado rapido en equipos con GPUs modestas: WanGP reduce los requisitos de VRAM (hasta 6 GB en algunos modelos) y soporta RTX 10XX y 20XX, lo que permite experimentar con generacion de video en hardware de consumo.
+- Creacion de storyboards y prevision visual: la generacion temporal y espacial y el editor de mascaras permiten construir secuencias controladas por region y por tiempo, utiles para previsualizar escenas antes de una produccion.
+- Personalizacion estilistica con LoRAs: un equipo puede entrenar o aplicar LoRAs para fijar un estilo visual concreto y reutilizarlo en lotes de generacion encolados.
+- Automatizacion de lotes de video: el sistema de colas de WanGP permite lanzar una lista de videos y recuperarlos posteriormente, lo que encaja en pipelines de contenido programado.
+- Mejora de prompts para usuarios no tecnicos: el potenciador de prompts integrado reformula descripciones breves en instrucciones mas detalladas antes de la generacion.
 
 ## Benchmarks y rendimiento
 
@@ -60,37 +59,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: segun la model card de WanGP, desde 6 GB de VRAM es suficiente para determinados modelos del conjunto soportado; no se especifica la cifra exacta para la variante Kandinsky-5.0-I2V-Lite-5s.
-- GPUs recomendadas: no se detallan modelos concretos; WanGP declara ser "muy rapido en las GPUs mas recientes" y compatible con GPUs antiguas RTX 10XX y 20XX.
-- Cabe en GPU de consumo: si, el enfoque del proyecto esta explicitamente orientado a "GPU poor" y a hardware de gama baja; no se indica que GPUs concretas de consumo son suficientes para esta variante.
-- Opciones de despliegue: WanGP (Wan2GP), la interfaz web de DeepBeepMeep, con descarga automatica de la variante de pesos adaptada a la arquitectura del usuario. No se documentan otros runners (vLLM, llama.cpp, Ollama, TGI) en la informacion disponible.
+- VRAM estimada para inferencia: no disponible de forma especifica para Kandinsky 5.0 I2V Lite-5s. WanGP declara que algunos modelos de su ecosistema funcionan con tan solo 6 GB de VRAM.
+- GPUs recomendadas: no disponible para este modelo concreto. WanGP indica soporte para GPUs antiguas (RTX 10XX, 20XX) y un rendimiento "muy rapido" en las GPUs mas recientes.
+- Cabe en GPU de consumo: si, segun las declaraciones generales de WanGP sobre requisitos reducidos de VRAM; no se detalla que modelo concreto cabe en cada GPU.
+- Opciones de despliegue: WanGP (Wan2GP) con interfaz web; descarga automatica de pesos adaptada a la arquitectura del usuario. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a modelos de difusion de video).
 - Latencia y throughput estimados: no disponible.
+- Tamano del repositorio: 217,2 GB, lo que implica un espacio en disco considerable antes de seleccionar los archivos necesarios.
 
 ## Comparativa con modelos similares
 
+No se dispone de datos de rendimiento ni de especificaciones internas de este repositorio que permitan una comparativa cuantitativa fiable. Como referencia cualitativa del ecosistema WanGP, el proyecto declara soporte para modelos Wan (y derivados), Hunyuan Video, Flux 1 y 2, Qwen, Z-Image y LTV Video.
+
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DeepBeepMeep/Kandinsky5 | no disponible | no disponible | no disponible | no disponible | Hugging Face (16.216 descargas) |
-| kandinskylab/Kandinsky-5.0-I2V-Lite-5s | no disponible | no disponible | no disponible | no disponible | Hugging Face (modelo base oficial) |
-| Otros modelos de video soportados por WanGP (Wan, Hunyuan Video, Flux 1 y 2, Qwen, Z-Image, LTV) | no disponible | no disponible | no disponible | no disponible | Hugging Face / repositorios propios |
-
-La informacion proporcionada no incluye datos de parametros, contexto ni rendimiento de los modelos comparables, por lo que la comparativa cuantitativa no esta disponible.
+| DeepBeepMeep/Kandinsky5 (I2V Lite-5s) | no disponible | no aplica | no disponible | no disponible (MIT solo en ImageSR) | Hugging Face, 6267 descargas |
+| Wan (y derivados) | no disponible | no aplica | no disponible | no disponible | Soportado en WanGP |
+| Hunyuan Video | no disponible | no aplica | no disponible | no disponible | Soportado en WanGP |
+| Flux 1 y 2 | no disponible | no aplica | no disponible | no disponible | Soportado en WanGP |
 
 ## Limitaciones y advertencias
 
-- Es una redistribucion de pesos, no un modelo original: cualquier limitacion del modelo base Kandinsky-5.0-I2V-Lite-5s se hereda, y la informacion no detalla cuales son.
-- La licencia no esta declarada en la informacion disponible; antes de un uso comercial es imprescindible verificar la licencia del modelo base oficial en kandinskylab/Kandinsky-5.0-I2V-Lite-5s.
-- El repositorio ocupa 211,1 GB, lo que exige espacio de almacenamiento considerable y una descarga potencialmente larga.
-- La generacion de video de difusion puede producir artefactos, incoherencias temporales y fallos de consistencia entre fotogramas; no se documentan tasas de fallo.
-- No hay informacion sobre sesgos, idiomas soportados ni calidad multilingue de los prompts.
-- El modelo esta pensado para ejecutarse con WanGP; no se documenta compatibilidad con otros runners, lo que limita la portabilidad.
-- Los requisitos de VRAM concretos para esta variante no estan publicados; la cifra de 6 GB corresponde a "ciertos modelos" del conjunto soportado por WanGP, no necesariamente a este.
-- No se han publicado benchmarks en la informacion disponible, por lo que no es posible evaluar su calidad frente a alternativas con datos objetivos.
+- No se declara licencia para el modelo de video; solo los modelos ImageSR tienen licencia MIT explicita. Antes de un uso comercial es necesario verificar la licencia del modelo base kandinskylab/Kandinsky-5.0-I2V-Lite-5s en su repositorio original.
+- No hay informacion sobre sesgos, composicion del dataset de entrenamiento ni riesgos de alucinacion visual.
+- El repositorio ocupa 217,2 GB, por lo que requiere planificar el almacenamiento y descargar solo los archivos necesarios.
+- El modelo genera clips de 5 segundos en la variante Lite; no se documentan capacidades de videos mas largos.
+- Los pesos estan empaquetados para WanGP; su uso fuera de esa herramienta no esta documentado.
+- No se declara cobertura multilingue de los prompts; no se puede asumir un rendimiento uniforme en castellano.
+- La fecha de actualizacion del repositorio (2026-12-22) es posterior a la de creacion (2025-12-21); conviene revisar cambios recientes antes de fijar una version en produccion.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/DeepBeepMeep/Kandinsky5
-- Modelo base oficial: https://huggingface.co/kandinskylab/Kandinsky-5.0-I2V-Lite-5s
-- WanGP (Wan2GP) en GitHub: https://github.com/deepbeepmeep/Wan2GP
-- Servidor de Discord: https://discord.gg/g7efUW9jGV
+- Modelo base: https://huggingface.co/kandinskylab/Kandinsky-5.0-I2V-Lite-5s
+- Kandinsky ImageSR 2.0: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0
+- Kandinsky ImageSR 2.0 Flash: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-Flash
+- WanGP (Wan2GP): https://github.com/deepbeepmeep/Wan2GP
+- Servidor de Discord de WanGP: https://discord.gg/g7efUW9jGV
 - Twitter/X de DeepBeepMeep: https://x.com/deepbeepmeep

@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "Stelath/tern-e2b-coreml",
+  "slug": "stelath-tern-e2b-coreml",
+  "author": "Stelath",
+  "url": "https://huggingface.co/Stelath/tern-e2b-coreml",
+  "created_at": "2026-12-23T04:23:18.000Z",
+  "updated_at": "2026-12-23T04:41:33.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "mlx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "mlx",
+    "coreml",
+    "apple-silicon",
+    "dictation",
+    "text-generation",
+    "en",
+    "base_model:google/gemma-4-E2B-it",
+    "base_model:quantized:google/gemma-4-E2B-it",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 6151901386,
+  "storage_human": "6.2 GB",
+  "context_length": null,
+  "base_model": "google/gemma-4-E2B-it",
+  "formats": [
+    "mlx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

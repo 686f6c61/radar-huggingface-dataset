@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 194,
+  "downloads_30d": 197,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -44,5 +44,16 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Fine-tuned Models for Qwen/Qwen3-VL-8B-Instruct-GGUF",
+      "url": "https://huggingface.co/models?other=base_model%3Afinetune%3AQwen%2FQwen3-VL-8B-Instruct-GGUF",
+      "snippet": "vor 4 Tagen ... Models · 1bit-MONSTER/qwen3-vl-8b-instruct-loom · loom-draft/Qwen-Qwen3-VL-8B-Instruct-loom."
+    },
+    {
+      "title": "Machine learning — list of Rust libraries/crates // Lib.rs",
+      "url": "https://lib.rs/science/ml",
+      "snippet": "Core library for Aphelion AI framework - unified frontend for AI model development ... Qwen3-VL ONNX image captioner used by anima-tagger, with an OpenAI ..."
+    }
+  ]
 }

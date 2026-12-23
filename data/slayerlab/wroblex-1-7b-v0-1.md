@@ -2,63 +2,67 @@
 
 ## Resumen
 
-Wroblex-1.7B-v0.1 es un checkpoint experimental de 1.728.801.536 parámetros desarrollado por SlayerLab, consistente en un ajuste fino supervisado (SFT) de parámetros completos sobre `SlayerLab/Wrobel-1.7B-Preview`, que a su vez deriva de `LiquidAI/LFM3-1.7B-Base`. Está especializado en dominio legal polaco y se distribuye con la plantilla de chat oficial de LFM3 y el tokenizador sin modificar. El modelo resuelve el problema de responder preguntas de tipo test del examen de acceso a la abogacía, la notaría y el turno de oficio en Polonia, mejorando en +7,35 puntos porcentuales a su modelo base en el examen oficial del 26 de septiembre de 2026 (57,5% frente a 50,1%, 258/449 aciertos frente a 225/449, McNemar exacto p = 0,006).
+Wroblex-1.7B-v0.1 es un checkpoint experimental de ajuste fino supervisado (SFT) en polaco para el dominio legal, desarrollado por SlayerLab (Fabryka AI, Arkadiusz Słota) sobre el modelo base SlayerLab/Wrobel-1.7B-Preview, que a su vez deriva de LiquidAI/LFM3-1.7B-Base. Con 1.728.801.536 parámetros (1,73B), emplea la arquitectura LFM3 de tipo Liquid Foundation Model y está disponible en formato safetensors con código personalizado (custom_code) bajo transformers.
 
-La relevancia de este checkpoint es doble: por un lado, demuestra que un ajuste fino de dominio sobre un modelo de 1,7B puede superar de forma estadísticamente significativa a su base en una tarea legal concreta; por otro, publica una evaluación rigurosa con protocolo de rotación cíclica de opciones para reducir el sesgo de posición. El modelo es multilingüe limitado a polaco (principal) e inglés, con una ventana de contexto no especificada en la documentación disponible, y se publica bajo la LFM Open License v1.0 con restricción comercial por umbral de facturación anual de 10 millones de dólares.
+Su relevancia reside en el enfoque de evaluación: el autor mide el rendimiento en el examen oficial de acceso a las profesiones jurídicas de Polonia (Ministerio de Justicia, 26 de septiembre de 2026, 449 preguntas únicas en tres hojas: abogado/asesor legal, notario y alguacil), donde el modelo acierta el 57,5% frente al 50,1% de su base. Es un caso poco habitual de ficha que reporta ganancia estadísticamente significativa (+7,35 pp, IC 95% +2,2 a +12,5, McNemar exacto p = 0,006) en una tarea de opción múltiple, junto con una advertencia explícita de contaminación por incluir preguntas de exámenes de 2017-2025 en el entrenamiento.
+
+El modelo está pensado para investigación y evaluación de SFT en dominio legal polaco, no como asesor jurídico. Su licencia LFM Open License v1.0 restringe el uso comercial a entidades con ingresos anuales inferiores a 10 millones de USD.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LFM3 (liquid; misma que el modelo base) |
-| Parametros totales | 1.728.801.536 (~1,73B) |
+| Arquitectura | LFM3 (Liquid Foundation Model, misma que el base) |
+| Parametros totales | 1.728.801.536 (1,73B) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible en la model card; el repo contiene safetensors en fp32/bf16 |
-| Idiomas soportados | Polaco (principal), inglés |
-| Licencia | LFM Open License v1.0 (licencia "other" en el Hub) |
-| Formato de pesos | safetensors (librería transformers, requiere `custom_code`) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; el repo no documenta GGUF ni otras) |
+| Idiomas soportados | pl (principal), en |
+| Licencia | LFM Open License v1.0 (license_name: lfm1.0, license: other) |
+| Formato de pesos | safetensors (repo de 3,5 GB, custom_code) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es LFM3, la familia "liquid" de LiquidAI, heredada sin cambios estructurales desde `LiquidAI/LFM3-1.7B-Base` a través de `SlayerLab/Wrobel-1.7B-Preview`. El checkpoint no modifica código ni tokenizador: solo los pesos, mediante ajuste fino supervisado de parámetros completos (full-parameter SFT). No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset fuera del dominio legal, ni si hubo etapas de RLHF o DPO.
+El modelo emplea la arquitectura LFM3 heredada del base LiquidAI/LFM3-1.7B-Base, sin cambios en código ni en el tokenizador respecto al checkpoint del que parte. El entrenamiento consistió en un ajuste fino supervisado de parámetros completos (full-parameter SFT) sobre SlayerLab/Wrobel-1.7B-Preview, usando la plantilla de chat oficial de LFM3.
 
-El dato de entrenamiento más relevante es que el SFT incluyó preguntas de los exámenes oficiales de acceso a las profesiones legales polacas de 2017 a 2025, publicados por el Ministerio de Justicia de Polonia. Esta decisión de diseño explica tanto la mejora en el examen de 2026 (que se mantuvo fuera del ajuste) como la advertencia de contaminación sobre benchmarks construidos con preguntas de esos años. La evaluación se realizó con un protocolo de log-verosimilitud de la letra de respuesta, promediado sobre tres rotaciones cíclicas del orden de opciones, en fp32 y sin recuperación.
+El conjunto de entrenamiento incluyó preguntas de los exámenes oficiales de acceso a las profesiones jurídicas de Polonia de 2017 a 2025, publicadas por el Ministerio de Justicia (gov.pl: zestawy pytań testowych). No se documenta el número total de tokens de entrenamiento, la composición completa del dataset ni si hubo etapas de RLHF o DPO. La innovación destacable no es arquitectónica sino metodológica: la evaluación se realiza por log-verosimilitud de la letra de respuesta promediada sobre tres rotaciones cíclicas del orden de opciones, en fp32, con el mismo código y prompt para todos los modelos y sin recuperación.
 
 ## Capacidades
 
-- Generación de texto conversacional en polaco e inglés, con plantilla de chat oficial de LFM3.
-- Respuesta a preguntas de opción múltiple (A/B/C) en dominio legal polaco, con precisión medida del 57,5% en el examen oficial de 2026.
-- Razonamiento de dominio limitado: mejora en exámenes legales, pero sin acceso a legislación vigente ni a fuentes externas.
-- Capacidad multilingüe restringida a polaco (principal) e inglés; no se documentan otros idiomas.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, modo thinking, visión ni audio en la información disponible.
-- Capacidad de instrucciones generales medida con IFEval (59,89 de precisión estricta a nivel de prompt, 541 prompts, decodificación greedy, hasta 1024 tokens nuevos).
+- Generación de texto conversacional en polaco (idioma principal) e inglés.
+- Resolución de preguntas de opción múltiple en dominio legal polaco, con mejora medida frente al base en el examen de 2026.
+- Razonamiento de sentido común y comprensión lectora evaluados en benchmarks generales (ARC, HellaSwag, PIQA, WinoGrande, WSC273, Social IQa).
+- Conocimiento lingüístico del polaco (MultiBLiMP Polish 94,35 de precisión).
+- Seguimiento de instrucciones básico mediante plantilla de chat LFM3 (IFEval prompt strict 59,89).
+- Soporte de tool calling / function calling: no disponible en la documentación.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la documentación.
+- Capacidades multimodales (visión, audio): no disponible; el modelo es text-generation.
+- Modo de razonamiento explícito (thinking mode): no disponible en la documentación.
 
 ## Casos de uso
 
-- Preparación de opositores al examen de acceso a la abogacía, notaría y turno de oficio en Polonia: el modelo puede responder preguntas de tipo test con opciones A/B/C y explicar la respuesta, aprovechando su ajuste específico sobre exámenes de 2017-2025 y su evaluación en el examen de 2026.
-- Asistente de estudio para estudiantes de Derecho polaco: generación de preguntas de repaso y resolución de supuestos prácticos con opciones múltiples, con la salvedad de que no debe usarse como fuente de derecho vigente.
-- Clasificación y etiquetado de preguntas legales en pipelines de datos: el modelo puede asignar la opción correcta en conjuntos de preguntas de examen ya etiquetados, útil para construir datasets de evaluación o para filtrar contenido.
-- Generación de borradores de respuestas a consultas legales en polaco, siempre con revisión humana y sin valor de asesoramiento legal, dado que el modelo no tiene acceso a legislación actualizada.
-- Evaluación comparativa de modelos polacos: el checkpoint sirve como referencia reproducible para medir el efecto de un SFT de dominio sobre un base de 1,7B, con protocolo de log-verosimilitud documentado.
-- Investigación sobre contaminación de benchmarks: al publicar explícitamente el solapamiento con exámenes de 2017-2025, el modelo es útil como caso de estudio para diseñar evaluaciones con conjuntos de retención temporal.
-- Despliegue en entornos con recursos limitados: con 1,73B de parámetros y pesos en safetensors, puede ejecutarse en GPUs de consumo para tareas de generación de texto en polaco, aunque la calidad conversacional no está medida.
+- Evaluación de SFT en dominio legal polaco: el modelo sirve como referencia reproducible para medir cuánto gana un ajuste fino supervisado sobre LFM3-1.7B-Base en preguntas de examen tipo test, gracias al protocolo de log-verosimilitud con rotaciones y al código idéntico entre modelos.
+- Investigación sobre contaminación de benchmarks: al declarar explícitamente que el entrenamiento incluyó preguntas de 2017-2025, es útil para estudiar cómo se comporta la evaluación en conjuntos parcialmente solapados con el entrenamiento.
+- Clasificación de preguntas legales de opción múltiple en prototipos de estudio: con 57,5% de acierto en 449 preguntas, puede emplearse como componente de práctica de exámenes en entornos de investigación, siempre que se advierta de que no alcanza el umbral de aprobado real (aproximadamente 66,7%).
+- Generación de texto en polaco en entornos con presupuesto de cómputo reducido: con 1,73B de parámetros y pesos safetensors de 3,5 GB, es viable en GPU de consumo para tareas de generación y evaluación offline.
+- Base para experimentos de ajuste fino posterior en dominio legal: al ser un checkpoint SFT documentado sobre Wrobel-1.7B-Preview, sirve como punto de partida para comparar estrategias de entrenamiento adicionales con la misma arquitectura LFM3.
+- Evaluación de seguimiento de instrucciones en polaco e inglés: permite medir el compromiso entre especialización legal y capacidad general comparando IFEval (59,89) frente a Wrobel-1.7B-SFT (65,62) en el mismo entorno de lm-evaluation-harness.
+- Estudio de sesgos de identidad en modelos pequeños: el autor documenta que, preguntado en polaco, el modelo puede afirmar ser GPT-4 o de OpenAI, lo que lo convierte en un caso de análisis de alucinación de identidad.
 
 ## Benchmarks y rendimiento
 
-Evaluación en el examen oficial de acceso del 26 de septiembre de 2026 (449 preguntas únicas, tres hojas oficiales: abogado/asesor legal, notario, turno de oficio; protocolo de log-verosimilitud con tres rotaciones cíclicas de opciones, fp32, sin recuperación):
+Examen de acceso a profesiones jurídicas de Polonia (26.09.2026), 449 preguntas, log-verosimilitud de la letra de respuesta promediada sobre tres rotaciones, fp32, mismo código y prompt, sin recuperación:
 
 | Modelo | Precisión (449) |
 |---|---:|
-| Bielik-11B-v2.3-Instruct | 73,5% |
-| **Wroblex-1.7B-v0.1** | **57,5%** |
+| Wroblex-1.7B-v0.1 | 57,5% |
 | Wrobel-1.7B-Preview | 50,1% |
 | Wrobel-1.7B-SFT | 49,2% |
 | LFM3-1.7B-Base | 47,4% |
 
-Diferencia frente al base: 258/449 frente a 225/449, +7,35 pp (IC 95% +2,2 a +12,5; McNemar exacto p = 0,006). Umbral de aprobado en el examen real: ~66,7%; azar: 33,3%. En un segundo protocolo (completar la frase sin letras de opción) la ganancia no es significativa (+1,6 pp), por lo que la mejora solo se confirma en respuesta de opción múltiple.
+Diferencia frente al base: 258/449 frente a 225/449, +7,35 pp (IC 95% +2,2 a +12,5, McNemar exacto p = 0,006). Umbral de aprobado en el examen real: aproximadamente 66,7%; azar: 33,3%. En un segundo protocolo (completar la frase sin letras de opción) la ganancia no es significativa (+1,6 pp). El autor retiró la cifra de Bielik-11B-v2.3-Instruct por diferencias de tokenización en la letra de respuesta.
 
-Evaluación general con lm-evaluation-harness 0.4.13 (0-shot, bf16), configuración de Post-Training Arena:
+Benchmarks generales con lm-evaluation-harness 0.4.13 (0-shot, bf16, ajustes del Post-Training Arena); IFEval con 541 prompts, decodificación greedy y hasta 1024 tokens nuevos:
 
 | Benchmark (métrica) | Wrobel-1.7B-SFT | Wroblex-1.7B-v0.1 |
 |---|---:|---:|
@@ -78,46 +82,45 @@ Evaluación general con lm-evaluation-harness 0.4.13 (0-shot, bf16), configuraci
 | WikiText-2 bits-per-byte (menor es mejor) | 0,7141 | 0,7195 |
 | WikiText-2 byte perplexity (menor es mejor) | 1,6404 | 1,6467 |
 
-No medidos: EWoK, PubMedQA, GPQA Diamond y el panel de agentes de la arena. La columna Wrobel-1.7B-SFT es una remedición del mismo run y difiere ligeramente de los valores publicados en su model card.
+No medidos: EWoK, PubMedQA, GPQA Diamond y el panel de agentes del arena. La columna Wrobel-1.7B-SFT es una remedición del autor en la misma ejecución y difiere ligeramente de los valores publicados en su ficha.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~3,5 GB en fp16/bf16 (1,73B × 2 bytes) más overhead de activaciones y KV cache; ~1,8-2 GB en cuantización de 8 bits; ~1,0-1,2 GB en 4 bits. No se publican requisitos oficiales.
-- GPU recomendadas: no disponibles en la documentación. Por tamaño, cabría en GPUs de consumo como RTX 3060 12 GB, RTX 4060 Ti 16 GB o RTX 4090, y en GPUs de datacenter como A100, H100 o L40S para despliegues con mayor concurrencia.
-- Cabe en GPU de consumo: sí, por el tamaño de 1,73B, incluso en fp16 en tarjetas con 4 GB o más de VRAM.
-- Opciones de despliegue: transformers con `custom_code` (requerido por la arquitectura LFM3); no se documentan soportes de vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible en la documentación. Como referencia por tamaño (1,73B de parámetros), en bf16 los pesos ocupan aproximadamente 3,5 GB, por lo que la inferencia requiere del orden de 4-6 GB de VRAM sumando caché KV y overhead; en cuantizaciones de 8 o 4 bits bajaría a rangos aproximados de 2-3 GB y 1-2 GB, aunque el repo no publica pesos cuantizados.
+- GPU recomendadas: no disponibles en la documentación. Por tamaño, cabría en GPU de consumo tipo RTX 3060 12 GB, RTX 4070, RTX 4090, y en GPU de datacenter como A100 o H100 sin problema de memoria.
+- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con 6 GB o más en bf16/fp16, aunque el dato no está confirmado por el autor.
+- Opciones de despliegue: transformers con custom_code (librería declarada); el modelo está marcado como endpoints_compatible. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles. La evaluación se ejecutó en fp32 con lm-evaluation-harness, sin cifras de rendimiento publicadas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Precisión examen 2026 (449) | Licencia | Disponibilidad |
-|---|---:|---|---:|---|---|
-| Bielik-11B-v2.3-Instruct | ~11B | no disponible | 73,5% | no disponible | Hugging Face |
-| **Wroblex-1.7B-v0.1** | 1,73B | no disponible | 57,5% | LFM Open License v1.0 (restricción comercial >10 M USD) | Hugging Face |
-| Wrobel-1.7B-Preview | ~1,73B | no disponible | 50,1% | no disponible | Hugging Face |
-| Wrobel-1.7B-SFT | ~1,73B | no disponible | 49,2% | no disponible | Hugging Face |
-| LFM3-1.7B-Base | ~1,73B | no disponible | 47,4% | no disponible | Hugging Face |
+|---|---|---|---|---|---|
+| Wroblex-1.7B-v0.1 | 1,73B | no disponible | 57,5% | LFM Open License v1.0 | Hugging Face (SlayerLab) |
+| Wrobel-1.7B-Preview | 1,73B (base) | no disponible | 50,1% | LFM Open License v1.0 (derivada) | Hugging Face (SlayerLab) |
+| Wrobel-1.7B-SFT | 1,73B | no disponible | 49,2% | LFM Open License v1.0 (derivada) | Hugging Face (SlayerLab) |
+| LFM3-1.7B-Base | 1,73B | no disponible | 47,4% | LFM Open License v1.0 | Hugging Face (LiquidAI) |
+| Bielik-11B-v2.3-Instruct | 11B | no disponible | retirada (tokenización distinta) | no disponible en esta ficha | Hugging Face |
 
-La comparación con Bielik-11B-v2.3-Instruct usa el mismo protocolo y el mismo código, pero no es comparable con cifras publicadas bajo otros protocolos. El modelo de 11B supera claramente al de 1,73B en el examen, lo que indica que el tamaño sigue siendo un factor limitante para el dominio legal polaco.
+La comparativa directa solo es válida entre modelos LFM3 evaluados con el mismo protocolo; el autor advierte que las cifras no son comparables con números publicados bajo otros protocolos. Para benchmarks generales, la referencia más cercana es Wrobel-1.7B-SFT, con mejor IFEval (65,62 frente a 59,89) y mejor WikiText-2 bits-per-byte (0,7141 frente a 0,7195), mientras Wroblex gana en ARC-Easy, ARC-Challenge, HellaSwag y MedMCQA.
 
 ## Limitaciones y advertencias
 
-- Advertencia de contaminación: el ajuste supervisado incluyó preguntas de los exámenes del Ministerio de Justicia de 2017-2025; benchmarks construidos con esos años (por ejemplo, la parte de examen de PolishLawLLM) pueden solaparse con el entrenamiento y no deben usarse para medir este modelo.
-- Checkpoint experimental de investigación; no constituye asesoramiento legal. Las leyes cambian y el modelo no tiene acceso a legislación vigente, por lo que puede citar disposiciones obsoletas o erróneas.
-- En textos de evaluación de Wikipedia polaca (117 artículos), el bits-per-byte es un 1,92% peor que el de un ajuste fino conversacional general del mismo base no publicado.
-- El seguimiento de instrucciones es más débil que en `SlayerLab/Wrobel-1.7B-SFT` (IFEval 59,89 frente a 65,62); la calidad conversacional no está medida.
-- La ganancia solo se confirma en elección entre opciones A/B/C; no es significativa sin letras de opción.
-- Restricción de licencia: según la Sección 5 de la LFM Open License v1.0, el uso comercial está condicionado a que el usuario o su entidad jurídica no superen el umbral de 10 millones de dólares de facturación anual; por encima de ese umbral no está licenciado.
-- Sesgos conocidos: no documentados en la información disponible.
-- Riesgo de alucinación: alto en dominio legal por falta de acceso a fuentes actualizadas.
-- Idiomas: solo polaco e inglés; no se documenta soporte de otros idiomas.
+- Contaminación: el ajuste fino supervisado incluyó preguntas de los exámenes del Ministerio de Justicia de 2017-2025; benchmarks construidos con esos años (por ejemplo, la parte de examen de PolishLawLLM) pueden solaparse con el entrenamiento y no deben usarse para medir el modelo.
+- Checkpoint de investigación experimental; no es asesoramiento jurídico. Las leyes cambian, el modelo no tiene acceso a la legislación vigente y puede citar disposiciones obsoletas o incorrectas.
+- La mejora solo está confirmada en respuesta de opción múltiple A/B/C; en el protocolo de completar la frase sin letras de opción la ganancia no es significativa (+1,6 pp).
+- En textos de evaluación de Wikipedia polaca (117 artículos), bits-per-byte es un 1,92% superior al de un ajuste fino conversacional general del mismo base no publicado (menor es mejor).
+- El seguimiento de instrucciones es inferior al de Wrobel-1.7B-SFT (IFEval 59,89 frente a 65,62) y la calidad conversacional no se ha medido.
+- Identidad: preguntado en polaco por quién es, el modelo puede afirmar incorrectamente ser GPT-4 o estar hecho por OpenAI.
+- Licencia: los pesos son una versión modificada de LiquidAI/LFM3-1.7B-Base (vía SlayerLab/Wrobel-1.7B-Preview) bajo LFM Open License v1.0; según la sección 5, el uso comercial está condicionado a que el usuario o su entidad jurídica no superen el umbral de 10 millones de USD de ingresos anuales, y por encima de ese umbral no está licenciado.
+- Longitud de contexto, cuantizaciones disponibles y rendimiento en despliegue no están documentados en la información proporcionada.
+- El modelo no ha superado el umbral de aprobado del examen real (57,5% frente a aproximadamente 66,7%) y solo supera al azar (33,3%) en 24,2 puntos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/SlayerLab/Wroblex-1.7B-v0.1
 - Modelo base: https://huggingface.co/SlayerLab/Wrobel-1.7B-Preview
-- Modelo base original de LiquidAI: `LiquidAI/LFM3-1.7B-Base` (referenciado en la model card, sin URL explícita)
-- Preguntas de examen del Ministerio de Justicia de Polonia: https://www.gov.pl/web/sprawiedliwosc/zestawy-pytan-testowych
-- Post-Training Arena (configuración de evaluación): https://huggingface.co/spaces/SlayerLab/post-training-arena
-- Licencia LFM Open License v1.0: archivo `LICENSE` en el repositorio del modelo
-- Aviso de cambios: archivo `MODIFIED.txt` en el repositorio del modelo
+- Conjuntos de preguntas del Ministerio de Justicia de Polonia: https://www.gov.pl/web/sprawiedliwosc/zestawy-pytan-testowych
+- Post-Training Arena (ajustes de evaluación): https://huggingface.co/spaces/SlayerLab/post-training-arena
+- Licencia LFM Open License v1.0: archivo LICENSE en el repositorio del modelo
+- Aviso de modificación: archivo MODIFIED.txt en el repositorio del modelo

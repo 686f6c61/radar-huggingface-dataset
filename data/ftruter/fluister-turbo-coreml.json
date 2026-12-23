@@ -5,7 +5,7 @@
   "author": "FTruter",
   "url": "https://huggingface.co/FTruter/fluister-turbo-coreml",
   "created_at": "2026-09-17T21:57:04.000Z",
-  "updated_at": "2026-09-18T23:04:35.000Z",
+  "updated_at": "2026-12-17T13:14:34.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 18,
+  "downloads_30d": 43,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

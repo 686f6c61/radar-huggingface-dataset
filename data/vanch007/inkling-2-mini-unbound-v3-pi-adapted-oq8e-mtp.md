@@ -2,51 +2,51 @@
 
 ## Resumen
 
-Inkling-2-Mini-Unbound-v3-pi-adapted-oQ8e-mtp es una conversión cuantizada en formato MLX del modelo multimodal Inkling-2-Mini, publicada por el usuario vanch007. El modelo parte de la rama "Unbound" (nokeepai/Inkling-2-Mini-Unbound v3, con los rechazos eliminados y entrenamiento de refuerzo Prime RL) a la que se le ha fusionado un LoRA agéntico AsyncGRPO de harness-hub. El resultado es un modelo de imagen-texto a texto que combina capacidades de visión con razonamiento y comportamiento agéntico, distribuido con licencia Apache 2.0.
+Inkling-2-Mini-Unbound-v3-pi-adapted-oQ8e-mtp es una conversión cuantizada en formato MLX (`oQ8e-mtp`) del modelo multimodal Inkling-2-Mini, orientada a ejecución local en Apple Silicon. El autor, vanch007, combina el fine-tuning sin censura `nokeepai/Inkling-2-Mini-Unbound` (v3, con Prime RL) con el adaptador LoRA agéntico AsyncGRPO de `harness-hub/Inkling-2-Mini-pi-adapted` (rango 32, alpha 64, escala 2.0), fusionado sobre 96 matrices de atención en BF16 y cuantizado con oMLX v0.8.5.dev1 mediante calibración imatrix `oQe` (128 muestras de 512 tokens sobre `oqe_code_multilingual`).
 
-Se trata de una cuantización de precisión mixta (denominada oQ8e-mtp) que reparte los pesos entre NVFP4, MXFP8, affine 8-bit, BF16 y FP32, con un promedio efectivo de 5,619 bits por peso para el modelo de lenguaje y el codificador visual. Incluye además el borrador especulativo DSpark (mtp.safetensors) para decodificación especulativa. El repositorio ocupa 18,8 GB.
+El resultado es un checkpoint mixto de precisión que almacena 26,707B parámetros lógicos en 17,470 GiB, con una media efectiva de 5,619 bits por peso en el modelo de lenguaje y el codificador de visión (5,741 bits incluyendo el borrador especulativo DSpark). Incluye el modelo de lenguaje, el codificador de visión y el borrador especulativo `mtp.safetensors`, lo que permite decodificación especulativa nativa en MLX.
 
-Con 26.388 millones de parámetros en el modelo de lenguaje y unos 318 millones adicionales en el codificador visual, está pensado para ejecutarse en hardware Apple Silicon mediante la librería MLX (oMLX 0.8.4+ o Splash 1.7.4 con el borrador DFlash2). Es relevante para desarrolladores que quieran desplegar un modelo multimodal agéntico de tamaño medio en Mac con memoria unificada, sin depender de GPUs de datacenter.
+Su relevancia radica en que permite desplegar un modelo multimodal de conversación con capacidades agénticas y decodificación especulativa en hardware Apple, con licencia Apache 2.0 y sin las restricciones de rechazo del modelo base original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (modelo de lenguaje + codificador visual + borrador especulativo MTP); detalles internos no disponibles |
-| Parametros totales | 26.388.646.400 (modelo de lenguaje); 27.024B incluyendo visión y borrador DSpark |
+| Arquitectura | Transformer multimodal (lenguaje + visión) con borrador especulativo MTP (DSpark); tag de arquitectura `inkling2_loop` |
+| Parametros totales | 26,707B lógicos en el modelo de lenguaje y visión; 27,024B incluyendo el borrador DSpark (0,318B) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Precisión mixta oQ8e-mtp: NVFP4 (grupo 16), MXFP8 (grupo 32), affine 8-bit (grupo 64), BF16 y FP32; media efectiva 5,619 bits/peso (5,741 con el borrador) |
+| Tipos de cuantizacion | Mixta: NVFP4 grupo 16 (76,327% de los pesos), MXFP8 grupo 32 (15,265%), afin 8 bits grupo 64 (5,887%), BF16 (2,387%) y FP32 (0,133%); media efectiva 5,619 bits/peso |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors en formato MLX (librería mlx), con mtp.safetensors para el borrador DSpark |
+| Formato de pesos | safetensors en formato MLX (librería `mlx`), con `mtp.safetensors` para el borrador especulativo |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una conversión cuantizada de una cadena de derivados: parte de thinkingmachines/Inkling-2-Mini, sobre el que nokeepai/Inkling-2-Mini-Unbound v3 aplicó un proceso de eliminación de rechazos y entrenamiento de refuerzo Prime RL. Después se fusionó el LoRA agéntico AsyncGRPO de harness-hub/Inkling-2-Mini-pi-adapted (r=32, alpha=64, escala 2,0), entrenado sobre el modelo oficial con reasoning_effort=high. La fusión se aplicó sobre 96 matrices de atención BF16 (wq_du, wk_dv, wv_dv, wo_ud) con un delta relativo máximo de 0,00202.
+La arquitectura es un transformer multimodal con un bucle de iteración (`inkling2_loop`) que procesa entrada de imagen y texto (`image-text-to-text`). El checkpoint deriva de `thinkingmachines/Inkling-2-Mini` y sobre él se aplicaron dos adaptaciones sucesivas: primero `nokeepai/Inkling-2-Mini-Unbound` v3, que elimina los rechazos mediante Prime RL, y después `harness-hub/Inkling-2-Mini-pi-adapted`, un LoRA agéntico entrenado con AsyncGRPO sobre el modelo oficial a `reasoning_effort=high` (rango 32, alpha 64, escala 2.0). La fusión del LoRA se realizó sobre 96 matrices de atención BF16 (`wq_du`, `wk_dv`, `wv_dv`, `wo_ud`) con un delta relativo máximo de 0,00202.
 
-La cuantización se realizó con oMLX v0.8.5.dev1 usando calibración de imatriz oQe sobre 128 muestras de 512 tokens del dataset oqe_code_multilingual. La distribución de pesos lógicos es: 76,3 % en NVFP4, 15,3 % en MXFP8, 5,9 % en affine 8-bit, 2,4 % en BF16 y 0,1 % en FP32. El modelo incluye decodificación especulativa mediante el borrador DSpark (MTP), lo que permite acelerar la generación en MLX. No se dispone de información sobre el número de tokens de entrenamiento ni la composición completa del dataset original.
+La cuantización se llevó a cabo con oMLX v0.8.5.dev1 usando calibración imatrix `oQe` sobre 128 muestras de 512 tokens del conjunto `oqe_code_multilingual`. El reparto de precisión asigna NVFP4 (grupo 16) al 76,3% de los pesos lógicos, MXFP8 (grupo 32) al 15,3% y mantiene en BF16/FP32 las capas más sensibles. El modelo incluye un borrador especulativo DSpark (`mtp.safetensors`) para decodificación especulativa multi-token, compatible con oMLX 0.8.4+ en MLX nativo o con Splash 1.7.4 junto a `incoai/Inkling-2-Mini-DFlash2`.
 
 ## Capacidades
 
-- Generación de texto y razonamiento conversacional multi-turno, con soporte de un modo de razonamiento de alta intensidad (reasoning_effort=high) heredado del modelo base.
-- Procesamiento de imagen y texto (pipeline image-text-to-text): acepta entradas visuales junto con prompts textuales.
-- Comportamiento agéntico y multi-step reasoning, incorporado mediante el LoRA AsyncGRPO fusionado.
-- Capacidades de código, potenciadas por la calibración de cuantización sobre un dataset de código multilingüe (oqe_code_multilingual).
-- Decodificación especulativa con el borrador DSpark (MTP) para acelerar la inferencia.
-- Modelo "uncensored": la rama Unbound v3 ha eliminado los rechazos del modelo original.
+- Generación de texto conversacional multi-turno.
+- Comprensión de imágenes y entrada multimodal (`image-text-to-text`).
+- Razonamiento con esfuerzo configurable (`reasoning_effort=high` en el adaptador), con etiquetas think.
+- Capacidades agénticas entrenadas mediante AsyncGRPO, orientadas a tareas de varios pasos.
+- Decodificación especulativa multi-token mediante el borrador DSpark incluido.
+- Comportamiento sin censura (variante Unbound), sin rechazos aprendidos por defecto.
+- Capacidades multilingües: no disponibles en la información proporcionada.
 - Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional local en Mac: el modelo puede gestionar diálogos multi-turno con entradas de imagen y texto directamente en Apple Silicon mediante MLX, sin necesidad de GPU dedicada, gracias a su cuantización de ~5,6 bits/peso y 18,8 GB de repositorio.
-- Análisis de documentos e imágenes en escritorio: al aceptar entradas image-text-to-text, se puede usar para extraer información de capturas, diagramas o documentos escaneados en flujos de trabajo locales.
-- Agentes autónomos de múltiples pasos: el LoRA AsyncGRPO fusionado está orientado a comportamiento agéntico, lo que lo hace adecuado para pipelines que requieren planificación y ejecución secuencial de tareas.
-- Generación y revisión de código en local: la calibración sobre código multilingüe sugiere un rendimiento razonable en tareas de programación, útil para asistentes de código en entornos de desarrollo sobre macOS.
-- Prototipado e investigación en entornos sin censura: la variante Unbound elimina los rechazos, lo que puede interesar a investigadores que estudian el comportamiento de modelos sin filtros de seguridad, siempre con las advertencias legales y éticas correspondientes.
-- Despliegue con decodificación especulativa: el borrador DSpark incluido permite acelerar la generación en oMLX o Splash, útil para aplicaciones interactivas donde la latencia importa.
-- Evaluación de técnicas de cuantización: sirve como caso de estudio de precisión mixta (NVFP4 + MXFP8 + affine 8-bit) para quienes investigan el equilibrio entre tamaño y calidad en MLX.
+- Asistente multimodal local en Mac: el modelo acepta imagen y texto y puede ejecutarse íntegramente en Apple Silicon con MLX, sin enviar datos a la nube, lo que resulta adecuado para flujos de trabajo con información sensible.
+- Automatización de tareas agénticas de varios pasos: el adaptador AsyncGRPO está entrenado para razonamiento agéntico, por lo que encaja en pipelines que requieren planificación iterativa y uso de herramientas.
+- Generación de código asistida por imagen: al combinar entrada visual con razonamiento de alto esfuerzo, puede transcribir y explicar capturas de código, diagramas o errores de terminal.
+- Análisis de documentos y capturas: extracción de información de imágenes y conversación posterior sobre el contenido, aprovechando la ventana de contexto del modelo base (longitud exacta no disponible).
+- Prototipado de agentes de investigación: el borrador especulativo DSpark reduce la latencia de generación en respuestas largas, útil en bucles de razonamiento extendido.
+- Evaluación de modelos sin censura en entornos de investigación: la variante Unbound permite estudiar el comportamiento del modelo sin filtros de rechazo en tareas de red teaming o análisis de sesgos.
+- Despliegue en portátiles Apple con memoria unificada: el checkpoint ocupa 18,062 GiB en disco, por lo que cabe en equipos con 32 GB o más de memoria unificada.
 
 ## Benchmarks y rendimiento
 
@@ -54,41 +54,44 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: el repositorio ocupa 18,8 GB; para cargar el modelo completo en memoria se necesitan aproximadamente 18-19 GB de memoria unificada, más overhead de inferencia.
-- Hardware objetivo: Apple Silicon con MLX (oMLX 0.8.4+ o Splash 1.7.4 con incoai/Inkling-2-Mini-DFlash2). Se requiere un Mac con memoria unificada suficiente (por ejemplo, configuraciones de 32 GB o superiores) para acomodar el modelo y el contexto.
-- GPU NVIDIA: no disponible; la conversión está empaquetada para MLX, no para CUDA.
-- Cabe en GPU de consumo: no aplica en el sentido tradicional; está pensado para Mac con memoria unificada, no para GPUs discretas.
-- Opciones de despliegue: oMLX (nativo MLX) o Splash 1.7.4 con el borrador DFlash2. No se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible; la inclusión del borrador especulativo DSpark sugiere mejoras de velocidad, pero no se han publicado cifras.
+- Almacenamiento: 18,062 GiB en disco (19,394 GB) para el checkpoint completo, incluyendo visión y borrador DSpark.
+- VRAM/memoria unificada estimada para inferencia: no disponible de forma explícita; el tamaño de los pesos cuantizados (17,470 GiB) sugiere un mínimo práctico de 24-32 GB de memoria unificada en Apple Silicon, aunque no se proporciona una cifra oficial.
+- GPU recomendadas: hardware Apple Silicon con MLX; no se especifican modelos concretos (M1/M2/M3/M4) en la información disponible.
+- Compatibilidad con GPU consumer NVIDIA: no disponible; el formato es MLX, específico de Apple Silicon.
+- Opciones de despliegue: oMLX 0.8.4+ (MLX nativo) o Splash 1.7.4 con `incoai/Inkling-2-Mini-DFlash2`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; se espera mejora por la decodificación especulativa DSpark, pero sin cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-Unbound-v3-pi-adapted-oQ8e-mtp (este) | 26,4B (LM) + 0,3B visión + 0,3B borrador | no disponible | MLX safetensors, precisión mixta ~5,6 bits/peso | Apache 2.0 | Multimodal, agéntico, uncensored, decodificación especulativa |
-| thinkingmachines/Inkling-2-Mini | no disponible | no disponible | no disponible | Apache 2.0 | Modelo base original, con rechazos |
-| nokeepai/Inkling-2-Mini-Unbound | no disponible | no disponible | no disponible | Apache 2.0 | Variante sin rechazos con Prime RL |
-| harness-hub/Inkling-2-Mini-pi-adapted | no disponible | no disponible | no disponible | Apache 2.0 | LoRA agéntico AsyncGRPO sobre el modelo oficial |
+| Inkling-2-Mini-Unbound-v3-pi-adapted-oQ8e-mtp | 26,707B lógicos (5,619 bits/peso) | no disponible | MLX safetensors | Apache 2.0 | Cuantizado mixto, con visión y borrador DSpark |
+| thinkingmachines/Inkling-2-Mini | no disponible | no disponible | no disponible | Apache 2.0 | Modelo base oficial |
+| nokeepai/Inkling-2-Mini-Unbound | no disponible | no disponible | no disponible | no disponible | Variante sin censura con Prime RL |
+| harness-hub/Inkling-2-Mini-pi-adapted | no disponible | no disponible | no disponible | no disponible | Adaptador LoRA agéntico AsyncGRPO |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+No se dispone de datos de rendimiento ni de especificaciones completas de los modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Al ser una variante "uncensored" (Unbound v3), el modelo puede generar contenido que otros modelos rechazarían; es responsabilidad del desplegador aplicar salvaguardas y cumplir la legislación aplicable.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se han publicado evaluaciones de fiabilidad.
-- La cuantización de precisión mixta (76 % de pesos en NVFP4) puede degradar la calidad respecto al modelo en BF16; no se han publicado métricas de la pérdida de calidad.
-- Longitud de contexto e idiomas soportados no documentados; no se debe asumir un contexto largo ni cobertura multilingüe sin verificación.
-- Dependencia del ecosistema MLX y Apple Silicon: no es portable directamente a CUDA ni a otros runtimes sin reconversión.
-- El modelo es una conversión de terceros (vanch007), no una publicación oficial de thinkingmachines; la trazabilidad de la fusión del LoRA y del proceso de cuantización depende de la documentación del autor.
-- Aunque la licencia es Apache 2.0, conviene revisar las condiciones de los modelos base y del dataset de calibración para uso comercial.
-- Solo 113 descargas y 0 likes en el momento de la consulta: comunidad pequeña y poca validación externa.
+- La variante Unbound elimina los rechazos del modelo base, lo que implica un mayor riesgo de generar contenido inapropiado o dañino; requiere salvaguardas externas en producción.
+- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad; el razonamiento de alto esfuerzo no garantiza corrección factual.
+- La cuantización mixta a 5,619 bits/peso puede introducir degradación frente al modelo en BF16, especialmente en tareas sensibles a precisión numérica.
+- El formato MLX limita el despliegue a hardware Apple Silicon; no es portable a GPUs NVIDIA ni a servidores x86 sin conversión adicional.
+- Idiomas soportados no documentados; el comportamiento multilingüe no está verificado.
+- Longitud de contexto no documentada; no se puede garantizar el rendimiento en conversaciones muy largas.
+- El adaptador agéntico se entrenó a `reasoning_effort=high`, por lo que el comportamiento con otros niveles de esfuerzo no está validado.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base y las variantes intermedias deben cumplir sus propios términos; verificar la cadena de licencias antes de producción.
+- El recuento de parámetros no está verificado por la plataforma y no debe usarse para inferir VRAM.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/vanch007/Inkling-2-Mini-Unbound-v3-pi-adapted-oQ8e-mtp
+- Hugging Face: https://huggingface.co/vanch007/Inkling-2-Mini-Unbound-v3-pi-adapted-oQ8e-mtp
 - Modelo base Unbound: https://huggingface.co/nokeepai/Inkling-2-Mini-Unbound
-- LoRA agéntico: https://huggingface.co/harness-hub/Inkling-2-Mini-pi-adapted
-- Modelo original: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Borrador especulativo DFlash2: https://huggingface.co/incoai/Inkling-2-Mini-DFlash2
-- Herramienta de cuantización oMLX: https://github.com/jundot/omlx
+- Adaptador pi-adapted: https://huggingface.co/harness-hub/Inkling-2-Mini-pi-adapted
+- Modelo base oficial: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Borrador DFlash2: https://huggingface.co/incoai/Inkling-2-Mini-DFlash2
+- oMLX (repositorio): https://github.com/jundot/omlx
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Autor en X: https://x.com/vanchYe
+- Autor en Hugging Face: https://huggingface.co/vanch007

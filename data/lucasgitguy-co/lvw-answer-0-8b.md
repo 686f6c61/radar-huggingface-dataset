@@ -2,65 +2,65 @@
 
 ## Resumen
 
-LvW-Answer-0.8B es un ajuste fino (LoRA) del modelo Qwen/Qwen3.5-0.8B desarrollado por Lucasgitguy-co, orientado a una tarea muy concreta: responder preguntas a partir de un conjunto reducido de fragmentos de busqueda (hasta cinco snippets) con citas numeradas, o bien rechazar la respuesta con el literal `Not in these results` cuando la informacion no esta respaldada por las fuentes. El modelo se distribuye en multiples formatos (MLX, GGUF, ONNX, safetensors) y esta pensado para despliegue local en entornos con recursos limitados, incluyendo navegador via WebGPU.
+LvW-Answer-0.8B es un modelo experimental de generación de texto derivado de Qwen/Qwen3.5-0.8B (Apache-2.0) mediante adaptación LoRA en MLX sobre una base cuantizada a 4 bits. Lo desarrolla el usuario Lucasgitguy-co y su propósito concreto es responder preguntas de usuario a partir de hasta cinco fragmentos (snippets) de resultados de búsqueda, devolviendo la respuesta con citas numeradas o, si la información no está en los fragmentos, la cadena exacta `Not in these results`. El propio autor indica en la model card que el lanzamiento no superó la puerta de calidad ("The release failed the gate"), por lo que debe tratarse como un artefacto de investigación y no como un modelo listo para producción.
 
-La relevancia de esta ficha es doble. Por un lado, documenta un caso de uso especifico de generacion aumentada por recuperacion (RAG) con verificacion de citas, un patron cada vez mas demandado en aplicaciones de busqueda y asistentes. Por otro, el propio autor declara explicitamente que "the release failed the gate": las metricas de evaluacion no alcanzan los objetivos fijados (precision de citas del 62,20 % frente a un objetivo de >=90 %, y una caida de precision de respuesta de 36,92 puntos porcentuales respecto al modelo base). Es, por tanto, un modelo experimental y no apto para produccion sin validacion adicional.
+El modelo tiene aproximadamente 0,8 mil millones de parámetros (heredados del modelo base; el recuento de parámetros del repositorio no está verificado) y se distribuye en varios formatos: MLX, GGUF (Q4_K_M y Q8_0), ONNX con datos externos y safetensors en fp16/int8. Está orientado a un caso de uso muy acotado —generación aumentada por recuperación (RAG) ligera con citas verificables— y su interés actual radica en que ejemplifica el patrón de adaptar modelos pequeños con LoRA para tareas de grounding estricto, además de servir como caso de estudio de un fallo de puerta de calidad documentado con métricas transparentes.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de Qwen3.5-0.8B) con adaptador LoRA |
-| Parametros totales | 0.8B (modelo base Qwen3.5-0.8B; recuento de parametros no verificado) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit (base MLX), Q4_K_M, Q8_0, fp16, int8 |
-| Idiomas soportados | en (ingles) |
-| Licencia | Apache-2.0 (adaptacion declarada tambien bajo CC BY-SA 4.0 en la seccion de entrenamiento) |
-| Formato de pesos | safetensors, GGUF, MLX, ONNX |
+| Arquitectura | Transformer (derivado de Qwen/Qwen3.5-0.8B, adaptado con LoRA) |
+| Parámetros totales | ~0,8B (heredados del modelo base; recuento del repo no verificado) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la ficha; el ejemplo de despliegue usa `-c 4096` |
+| Tipos de cuantización | 4-bit (base de entrenamiento MLX), Q4_K_M y Q8_0 en GGUF, fp16 e int8 en safetensors, ONNX |
+| Idiomas soportados | inglés (`en`) |
+| Licencia | Apache-2.0 para el modelo; la adaptación se publica bajo CC BY-SA 4.0; los datos de entrenamiento tienen términos propios |
+| Formato de pesos | safetensors, GGUF, MLX, ONNX (con archivo de datos externo) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.5-0.8B (Qwen Team, Apache-2.0) y se adapta mediante MLX LoRA sobre una base cuantizada a 4 bits. El ajuste usa rango 8 en las ultimas 12 capas durante 1.296 iteraciones con una tasa de aprendizaje de 0,0001. El conjunto de entrenamiento contiene 648 ejemplos (265 de NQ-open, 383 de HotpotQA y 162 no respondibles), con un split de validacion de 32 ejemplos (12 de NQ-open, 20 de HotpotQA y 8 no respondibles). Las preguntas provienen de NQ-open (CC BY-SA 3.0) y HotpotQA (CC BY-SA 4.0), y los textos de Wikipedia via HotpotQA, busquedas locales en SearXNG y el dataset `wiki-model-facts`. Los snippets se acortaron, se mezclaron con distractores y se barajaron.
+El modelo parte de Qwen3.5-0.8B (Qwen Team, Apache-2.0) y se adapta mediante MLX LoRA sobre una base cuantizada a 4 bits. El entrenamiento usó rango 8 en las últimas 12 capas durante 1.296 iteraciones con una tasa de aprendizaje de 0,0001. No se especifica el número total de tokens de entrenamiento ni si hubo fases de RLHF o DPO; la adaptación es exclusivamente LoRA supervisada sobre datos generados y filtrados automáticamente.
 
-El pipeline de generacion de datos uso etiquetas automaticas producidas por una conversion MLX de 4 bits de Qwen3.5-9B como profesor, con una segunda pasada que verificaba la equivalencia con la referencia y el respaldo de cada cita en su snippet correspondiente. Los rechazos exigieron un juicio negativo de respondibilidad separado. El autor advierte que estas etiquetas automaticas pueden ser erroneas, especialmente en preguntas multi-salto. Se excluyeron TriviaQA (licencia no verificable) y MS MARCO (restringido a evaluacion no comercial).
+Los datos de entrenamiento proceden de NQ-open (CC BY-SA 3.0) y HotpotQA (CC BY-SA 4.0), con texto de Wikipedia (CC BY-SA 4.0) obtenido vía HotpotQA, búsquedas locales en SearXNG y el dataset wiki-model-facts. El conjunto de entrenamiento tiene 648 ejemplos (265 de NQ-open, 383 de HotpotQA, 162 no respondibles) y el de validación 32 (12 NQ-open, 20 HotpotQA, 8 no respondibles). Los fragmentos se acortaron, se mezclaron con distractores y se barajaron. Las etiquetas se generaron con el modelo Qwen3.5-9B en 4 bits ejecutado en un Mac: una segunda pasada comprobó la equivalencia con la referencia y el soporte de cada cita en su snippet, y un juicio negativo separado determinó las negativas a responder. El mismo profesor evaluó las salidas de test. TriviaQA se excluyó por no poder verificar su licencia y MS MARCO se excluyó por estar restringido a evaluación no comercial.
 
 ## Capacidades
 
-- Generacion de respuestas extractivas y breves a partir de hasta cinco fragmentos de busqueda.
-- Citado numerado obligatorio: cada afirmacion debe terminar en citas numeradas o en el literal de rechazo `Not in these results`.
-- Rechazo explicito ante preguntas no respondibles segun las fuentes proporcionadas.
-- Modo de razonamiento desactivado por recomendacion del autor (etiquetas think deshabilitadas) y decodificacion greedy.
-- Soporte de inferencia en multiples runtimes: mlx-lm, llama.cpp, Webia (WebGPU via wllama) y ONNX Runtime CPU.
-- Capacidad conversacional basica (tag `conversational`), aunque el uso previsto es de un unico mensaje de usuario con el formato de entrada del repositorio.
-- No se documentan capacidades de tool calling, agentes, vision ni audio.
+- Generación de texto en inglés orientada a responder preguntas a partir de un contexto de hasta cinco snippets de búsqueda.
+- Citación numerada obligatoria: las respuestas deben terminar en citas numeradas que referencien los fragmentos proporcionados.
+- Abstención explícita: devuelve `Not in these results` cuando la respuesta no está en los fragmentos.
+- Formateo de entrada específico mediante la función `prompt` del repositorio `lvw-answer`, que construye un único mensaje de usuario con la pregunta y los resultados.
+- Modo de pensamiento desactivable: el ejemplo de despliegue pasa `{"enable_thinking":false}` al chat template; se recomienda desactivarlo y usar decodificación greedy.
+- No se documentan capacidades de tool calling, agentes, visión, audio ni razonamiento multi-paso; el alcance es estrictamente responder preguntas con citas.
+- Multilingüe: no; solo inglés.
 
 ## Casos de uso
 
-- Respuesta con citas en un motor de busqueda interno: el modelo recibe las cinco mejores snippets de un indice local y devuelve una respuesta con citas numeradas, lo que permite mostrar al usuario la procedencia de cada afirmacion. Es adecuado porque su formato de salida esta entrenado especificamente para ese patron, aunque la precision de citas (62,20 %) obliga a verificacion posterior.
-- Filtro de no respondibilidad en pipelines RAG: antes de generar, el modelo puede decidir si las fuentes recuperadas contienen la respuesta (80 % de rechazos correctos en el conjunto de evaluacion). Util como primera capa para evitar respuestas inventadas cuando la recuperacion falla.
-- Asistente de consulta documental en navegador: los GGUF Q4_K_M (529 MB) y Q8_0 (812 MB) permiten ejecucion en WebGPU con Webia, con un throughput medido de 37,05 tokens/s en un Apple M4 (13,46 tokens/s compartiendo GPU con un baseline de 2B). Apto para demos y prototipos sin servidor.
-- Extraccion de respuestas en tareas de control de calidad sobre articulos de Wikipedia: el modelo cita el fragmento exacto que respalda cada dato, lo que facilita la revision humana en flujos de anotacion.
-- Evaluacion comparativa de tecnicas de LoRA y cuantizacion: el repositorio publica paridad exacta de texto entre formatos (3/3 coincidencias en smoke tests greedy para mlx, Q4_K_M, Q8_0, fp16 e int8), lo que lo convierte en un banco de pruebas util para estudiar el impacto de la cuantizacion en modelos pequenos.
-- Prototipado de asistentes de busqueda multi-salto: pese a las limitaciones documentadas en HotpotQA, sirve para iterar sobre prompts y formatos de entrada en entornos de investigacion con presupuesto de computo minimo.
-- Clasificacion de respondibilidad en conjuntos de datos: el split de entrenamiento incluye 162 ejemplos no respondibles, por lo que el modelo puede usarse como clasificador binario de respondibilidad en tareas de curación de datasets.
+- Búsqueda web con respuestas citadas: el modelo recibe la pregunta y hasta cinco snippets de un motor como SearXNG y devuelve una respuesta corta con citas numeradas, lo que permite mostrar al usuario la fuente exacta de cada afirmación.
+- Asistentes de documentación interna: integrado en un pipeline RAG sobre documentación propia, el modelo responde consultas concretas y se abstiene cuando la documentación no cubre la pregunta, reduciendo respuestas inventadas.
+- Verificación de afirmaciones (fact-checking): dado un conjunto de fragmentos de referencia, el modelo produce la respuesta con soporte explícito por snippet, útil como primer filtro en revisiones editoriales.
+- Prototipos en el navegador o en local: con el GGUF Q4_K_M (529 MB) y Webia/llama.cpp puede ejecutarse en un portátil con GPU integrada o en el navegador vía WebGPU, lo que sirve para demos de RAG sin infraestructura.
+- Evaluación de técnicas de grounding: el modelo y su conjunto de evaluación congelado (300 búsquedas reales de SearXNG con preguntas de NQ-open dev) sirven como banco de pruebas para medir precisión de citas y tasas de abstención.
+- Filtro previo de respondibilidad: antes de invocar un modelo mayor, este modelo pequeño puede decidir si los fragmentos recuperados contienen o no la respuesta, ahorrando llamadas costosas.
+- Educación e investigación sobre LoRA: el repositorio documenta el proceso completo (datos, hiperparámetros, evaluación, formatos) y es un ejemplo reproducible de adaptación de un modelo de 0,8B con LoRA en MLX.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre un conjunto congelado local de 300 busquedas reales en SearXNG con preguntas de NQ-open dev; el juez marco 130 como respondibles. Ambas columnas usan MLX con el mismo prompt. Los valores de "LoRA" corresponden al adaptador; el GGUF de release puede producir texto distinto.
+Evaluación sobre un conjunto congelado local de 300 búsquedas reales de SearXNG con preguntas de NQ-open dev; el juez marcó 130 como respondibles y la precisión mide la concordancia con las referencias en ese subconjunto. Ambas columnas usan MLX con el mismo prompt.
 
-| Metrica | Qwen3.5-0.8B | LoRA | Objetivo |
+| Métrica | Qwen3.5-0.8B | LoRA | Objetivo |
 |---|---:|---:|---:|
-| Precision de citas | 38,14 % | 62,20 % | >=90 % |
-| Rechazo correcto | 0,00 % | 80,00 % | >=80 % |
-| Falso rechazo | 0,00 % | 63,08 % | <=10 % |
-| Precision de respuesta | 59,23 % | 22,31 % | +15 puntos porcentuales |
+| Precisión de citas | 38,14% | 62,20% | ≥90% |
+| Abstención correcta | 0,00% | 80,00% | ≥80% |
+| Abstención falsa | 0,00% | 63,08% | ≤10% |
+| Precisión (accuracy) | 59,23% | 22,31% | +15 puntos porcentuales |
 
-La precision de respuesta cae 36,92 puntos porcentuales respecto al modelo base. El autor indica que "the release failed the gate" y que el GGUF de release puede diferir del adaptador evaluado.
+La precisión cayó 36,92 puntos porcentuales respecto al modelo base, y la tasa de abstención falsa (63,08%) incumple ampliamente el objetivo (≤10%). El autor indica que el GGUF de lanzamiento puede producir texto distinto al evaluado en MLX.
 
-Paridad de texto exacto frente al adaptador (smoke test greedy):
+Rendimiento y paridad de formatos:
 
-| Formato | Bytes de pesos o grafo | Coincidencias exactas |
+| Formato | Bytes de pesos o grafo | Coincidencias exactas con el adaptador |
 |---|---:|---:|
 | mlx | 1.504.827.913 | 3/3 |
 | LvW-Answer-0.8B-Q4_K_M.gguf | 529.296.992 | 3/3 |
@@ -68,49 +68,48 @@ Paridad de texto exacto frente al adaptador (smoke test greedy):
 | fp16 | 1.506.143.417 | 3/3 |
 | int8 | 755.583.168 | 3/3 |
 
-Throughput medido: Q4_K_M genero 37,05 tokens/s en un M4 con Chromium usando Webia wllama (WebGPU), excluyendo prefill y el primer chunk; en una segunda ejecucion compartiendo GPU con el baseline de 2B se midieron 13,46 tokens/s. Objetivo de despliegue: >=15 tokens/s y <=1,5 GB para el GGUF. El gate SHA-256 es `cbb88ec678ed78a0c1754fde8a8826f5af8d7bc588657428a1d5b3ac6ebcd2fb`.
+Throughput: Q4_K_M generó 37,05 tokens/s en un M4 dentro de Chromium con Webia wllama (WebGPU), excluyendo prefill y el primer chunk; una segunda ejecución compartiendo GPU con el baseline de 2B midió 13,46 tokens/s. Webia coincidió con el texto del adaptador MLX en 10/10 prompts de benchmark en caliente. El objetivo era ≥15 tokens/s y ≤1,5 GB para el GGUF de despliegue. La puerta de calidad tiene SHA-256 `cbb88ec678ed78a0c1754fde8a8826f5af8d7bc588657428a1d5b3ac6ebcd2fb`. La paridad es una prueba de humo greedy pequeña; la cuantización, las diferencias de coma flotante y las plantillas de runtime pueden cambiar la respuesta.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,5 GB con Q4_K_M (529 MB de pesos), 0,8 GB con Q8_0 (812 MB), 0,76 GB con int8 y 1,5 GB con fp16 o MLX. El objetivo declarado para el GGUF de despliegue es <=1,5 GB.
-- GPU recomendadas: no se especifican modelos concretos; el autor midio en Apple M4 con WebGPU y en ONNX Runtime CPU.
-- Cabe en GPU de consumo: si, en cualquier GPU con >=2 GB de VRAM para las cuantizaciones Q4_K_M y Q8_0; fp16 requiere alrededor de 2 GB.
-- Opciones de despliegue: mlx-lm (directorio `mlx/`), llama.cpp y Webia (GGUF), ONNX Runtime CPU (decoder ONNX con archivo de datos externo asociado). No se mencionan vLLM, Ollama ni TGI.
-- Latencia y throughput: 37,05 tokens/s en M4 con Webia wllama (WebGPU) para Q4_K_M; 13,46 tokens/s en ejecucion compartida con un baseline de 2B. No hay datos de latencia en otras plataformas.
+- VRAM estimada para inferencia: el GGUF Q4_K_M ocupa 529.296.992 bytes (~0,53 GB) en disco; el Q8_0 ocupa 811.843.168 bytes (~0,81 GB); fp16 ocupa 1.506.143.417 bytes (~1,51 GB); int8 ocupa 755.583.168 bytes (~0,76 GB). La VRAM real depende del runtime y de la longitud de contexto.
+- GPU recomendadas: no se especifican GPU de datacenter en la información disponible; el autor probó en un Mac con chip M4 usando WebGPU (Webia wllama).
+- Cabe en GPU de consumo: sí; con Q4_K_M o Q8_0 debería caber en cualquier GPU de consumo moderna, aunque no se publican mediciones de VRAM pico.
+- Opciones de despliegue: llama.cpp (`llama-server` con `--jinja` y `--chat-template-kwargs '{"enable_thinking":false}'`), Webia (GGUF en navegador con WebGPU), mlx-lm (directorio `mlx/`), ONNX Runtime CPU (decodificador que ejecuta un token por llamada y necesita el archivo de datos externo correspondiente). No se mencionan vLLM, TGI ni Ollama.
+- Latencia y throughput: 37,05 tokens/s en M4 con Webia (excluyendo prefill y primer chunk); 13,46 tokens/s cuando la GPU se comparte con el baseline de 2B. Objetivo declarado: ≥15 tokens/s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Enfoque | Rendimiento documentado |
 |---|---|---|---|---|---|
-| LvW-Answer-0.8B | 0.8B (LoRA sobre Qwen3.5-0.8B) | no disponible | RAG con citas y rechazo | Apache-2.0 / CC BY-SA 4.0 | Hugging Face, formatos MLX/GGUF/ONNX/safetensors |
-| Qwen3.5-0.8B (base) | 0.8B | no disponible | Modelo generalista | Apache-2.0 | Hugging Face |
-| Qwen3.5-9B | 9B | no disponible | Modelo generalista (usado como profesor) | Apache-2.0 | Hugging Face |
+| LvW-Answer-0.8B | ~0,8B | no disponible (ejemplo con 4096) | Apache-2.0 (modelo) / CC BY-SA 4.0 (adaptación) | QA con citas sobre snippets | Precisión de citas 62,20%; abstención correcta 80,00%; accuracy 22,31% |
+| Qwen/Qwen3.5-0.8B (base) | ~0,8B | no disponible | Apache-2.0 | Generación de texto general | Precisión de citas 38,14%; abstención correcta 0,00%; accuracy 59,23% |
+| Qwen3.5-9B (4-bit, usado como profesor) | ~9B | no disponible | Apache-2.0 | Generación de texto general | no disponible (solo se usa como generador de etiquetas y juez) |
 
-El modelo base Qwen3.5-0.8B obtiene mejor precision de respuesta (59,23 % frente a 22,31 %) pero ninguna capacidad de rechazo (0,00 %) y menor precision de citas (38,14 % frente a 62,20 %). El modelo de 9B se uso unicamente como profesor en la generacion de etiquetas, no como alternativa de despliegue. No se dispone de comparativas frente a otros modelos especializados en RAG con citas.
+No se dispone de datos de otros modelos comparables de la misma categoría (QA extractivo con citas) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El autor declara que el release no supero el gate de calidad: precision de citas del 62,20 % frente al objetivo de >=90 %, falsos rechazos del 63,08 % frente al maximo del 10 % y caida de precision de respuesta de 36,92 puntos porcentuales respecto al base.
-- Riesgo elevado de alucinacion en citas: el 37,8 % de las respuestas no tienen todas sus citas respaldadas por los snippets.
-- Sesgo hacia el rechazo: con un 63,08 % de falsos rechazos, el modelo responde `Not in these results` aunque la informacion este presente.
-- Las etiquetas de entrenamiento son automaticas (generadas por un profesor de 4 bits) y pueden ser erroneas, especialmente en preguntas multi-salto.
-- Solo soporta ingles; no hay evaluacion multilingue.
-- La longitud de contexto no esta documentada, lo que impide planificar cargas con mas de cinco snippets o documentos largos.
-- Licencia mixta: el modelo base y el adaptador se declaran Apache-2.0, pero la seccion de entrenamiento indica que la adaptacion se publica bajo CC BY-SA 4.0. Los datos de entrenamiento tienen terminos separados (CC BY-SA 3.0 y CC BY-SA 4.0). Verificar antes de uso comercial.
-- Los tests de paridad entre formatos son smoke tests greedy de 3 prompts; diferencias de cuantizacion, punto flotante y plantillas de runtime pueden alterar la salida.
-- El recuento de parametros no esta verificado y no debe inferirse tamano de pesos ni VRAM a partir de el.
-- No apto para produccion sin verificacion humana de cada fuente citada, tal como recomienda el propio autor.
+- El lanzamiento no superó la puerta de calidad: la precisión de citas (62,20%) queda lejos del objetivo (≥90%), la abstención falsa (63,08%) supera ampliamente el límite (≤10%) y la accuracy cae 36,92 puntos respecto al modelo base.
+- Las etiquetas de entrenamiento son automáticas y pueden ser erróneas, especialmente en preguntas multi-hop (HotpotQA).
+- Riesgo de alucinación y de citas no soportadas: la propia model card advierte de que toda fuente debe verificarse; las no respuestas inválidas incurren en al menos una cita no soportada.
+- Solo inglés; no hay soporte multilingüe documentado.
+- Requiere un formateo de entrada específico (`answer.py`) y decodificación greedy con el modo de pensamiento desactivado; desviarse de ese protocolo puede degradar la salida.
+- La paridad entre formatos se verificó con una prueba de humo greedy de 3 prompts; cuantización y plantillas de runtime pueden alterar las respuestas.
+- Restricciones de licencia: el modelo base es Apache-2.0, pero la adaptación se publica bajo CC BY-SA 4.0 y los datos de entrenamiento tienen términos propios; MS MARCO se excluyó por ser solo para evaluación no comercial. Revisar la compatibilidad de licencias antes de uso comercial.
+- El ONNX ejecuta un token por llamada y necesita el archivo de datos externo correspondiente; no es adecuado para despliegues de baja latencia sin ese ajuste.
+- El recuento de parámetros del repositorio no está verificado y no debe usarse para inferir tamaño de pesos ni VRAM.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/Lucasgitguy-co/LvW-Answer-0.8B
-- Repositorio de codigo (formateador de entrada y verificador): https://github.com/Gitguy268/lvw-answer
-- Script de formateo de entrada: https://github.com/Gitguy268/lvw-answer/blob/main/answer.py
-- Script de verificacion e inicializacion de estado: https://github.com/Gitguy268/lvw-answer/blob/main/verify.py
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Modelo en Hugging Face: https://huggingface.co/Lucasgitguy-co/LvW-Answer-0.8B
+- Repositorio de código: https://github.com/Gitguy268/lvw-answer
+- Script de formateo de entrada (`answer.py`): https://github.com/Gitguy268/lvw-answer/blob/main/answer.py
+- Script de verificación de estado (`verify.py`): https://github.com/Gitguy268/lvw-answer/blob/main/verify.py
 - Dataset de entrenamiento: https://huggingface.co/datasets/Lucasgitguy-co/LvW-Answer
-- Dataset auxiliar wiki-model-facts: https://huggingface.co/datasets/Lucasgitguy-co/wiki-model-facts
+- Dataset wiki-model-facts: https://huggingface.co/datasets/Lucasgitguy-co/wiki-model-facts
 - NQ-open: https://huggingface.co/datasets/google-research-datasets/nq_open
 - HotpotQA: https://hotpotqa.github.io/
-- Aviso de licencia de MS MARCO: https://microsoft.github.io/msmarco/Notice.html
+- Aviso de MS MARCO: https://microsoft.github.io/msmarco/Notice.html
 - Licencia CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B

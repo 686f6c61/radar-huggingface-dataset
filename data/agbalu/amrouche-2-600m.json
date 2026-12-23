@@ -132,16 +132,5 @@
       "value": 7.22
     }
   ],
-  "sources": [
-    {
-      "title": "README.md · agbalu/Amrouche-1.3B at main - Hugging Face",
-      "url": "https://huggingface.co/agbalu/Amrouche-1.3B/blob/main/README.md",
-      "snippet": "Amrouche-1.3B A machine translation model for Kabyle (Taqbaylit, kab), fine-tuned from NLLB-200-distilled-1.3B on 544,729 human-authored pairs — everything in the AƔBALU parallel corpus that NLLB did not mine itself. It beats its own base model in all four directions, and by the widest margin where it matters most: into Kabyle."
-    },
-    {
-      "title": "agbalu (AƔBALU — Kabyle (Taqbaylit) NLP) - Hugging Face",
-      "url": "https://huggingface.co/agbalu/models",
-      "snippet": "Org profile for AƔBALU — Kabyle (Taqbaylit) NLP on Hugging Face, the AI community building the future."
-    }
-  ]
+  "sources": []
 }

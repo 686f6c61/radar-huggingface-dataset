@@ -2,91 +2,98 @@
 
 ## Resumen
 
-Marai Sovereign v3 es un modelo de generación de texto presentado por Marailabs como una arquitectura de razonamiento soberana y neuromórfica, orientada a la auditabilidad. Su propuesta central no es un transformer convencional entrenado de forma monolítica, sino un ensamblaje de 16 capas INT8 destiladas a partir de fragmentos de cinco modelos existentes (DeepSeek-R1 1.5B, Qwen2.5-Coder 1.5B, Llama 3.2 1B, Qwen2.5 0.5B y SmolLM 135M), combinadas con un kernel propio denominado Scribe APU y una memoria de trazas causales en forma de DAG.
+Marai Sovereign 176M es un modelo de lenguaje de tipo `LlamaForCausalLM` entrenado desde cero (sin pesos base de terceros) por Marai Labs, con autoría de Berwick "BJ" Smith Jr. Emplea una arquitectura transformer estándar de 176,2 millones de parámetros con atención GQA (12 cabezas de atención, 4 cabezas KV), 24 capas y un vocabulario BPE propio de 16.384 tokens. Su ventana de contexto es de 2.048 tokens y está orientado a despliegue en hardware de borde con 4 GB de RAM.
 
-El modelo se distribuye como un repositorio de 0.0 GB con código personalizado (`trust_remote_code=True`), lo que indica que los pesos no se empaquetan en safetensors estándar sino en un formato propietario `.octo`. La dimensión interna declarada es muy reducida (`d_model=128`, 4 cabezas, `d_mlp=512`), lo que sitúa el coste computacional por token muy por debajo del de los modelos de origen, a costa de una capacidad de representación limitada.
+El modelo se presenta como base permanente de la "capa 3" del Marai Adaptive Runtime y está diseñado para ejecutarse sobre arquitecturas de memoria unificada (buffers OpenCL compartidos entre CPU e iGPU, paginación de shards con `mmap`) en GPUs integradas Intel UHD o AMD RDNA, sin necesidad de VRAM discreta ni CUDA. En cuantización de 4 bits ocupa 106 MB. Su relevancia radica en ser una alternativa de pesos abiertos entrenada íntegramente desde cero para entornos de borde y experimentación en aprendizaje continuo.
 
-La relevancia del proyecto reside en su enfoque de procedencia verificable: cada paso de inferencia genera un hash SHA-256 encadenado con el paso anterior y un reloj vectorial, lo que permite reconstruir la traza completa de una respuesta. Sin embargo, el repositorio no incluye pesos en formato estándar, no publica métricas de benchmarks convencionales y declara únicamente inglés como idioma soportado.
+Los resultados publicados en ARC-Challenge (23,55% en `acc_norm` y 19,37% en `acc`) sitúan los pesos base en la banda de modelos clásicos de 125M-160M como Pythia-160M u OPT-125M, según declara el propio autor. El modelo está pensado para experimentación en borde y sistemas federados, no como sustituto de modelos de 7B o superiores.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Ensamblaje de 16 capas transformer INT8 destiladas (SwiGLU + RoPE + QuantumSpinorGate) con kernel Scribe APU y memoria DAG causal |
-| Parametros totales | No disponible (los 5.43B corresponden a la suma de los modelos de origen, no al modelo resultante) |
-| Parametros activos | No disponible (enrutado de 8x3 shards, sin cifra de parametros activos publicada) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | INT8 (capas del stack `.octo`) |
-| Idiomas soportados | Ingles |
-| Licencia | MIT |
-| Formato de pesos | `.octo` propietario (carga via `trust_remote_code=True`); no se distribuyen safetensors ni GGUF |
+| Arquitectura | `LlamaForCausalLM` (transformers estándar, sin `auto_map`) |
+| Parametros totales | 176.198.400 (176,2M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 2.048 tokens |
+| Tipos de cuantizacion | FP16 (SafeTensors); cuantización 4-bit documentada (106 MB); GGUF incluido en el repo |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | `marai-sovereign-1.0` (licencia personalizada "other") |
+| Formato de pesos | SafeTensors (FP16, 4 shards, 352,40 MB, 219 tensores) y GGUF |
+
+Dimensiones adicionales: `hidden_size = 768`, `num_hidden_layers = 24`, `intermediate_size = 2048`, `head_dim = 64`, `RoPE theta = 10000.0`, vocabulario BPE propio de 16.384 tokens con plantilla ChatML. Tamaño total del repositorio: 4,0 GB.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura declarada combina tres piezas. Primero, un stack de 16 capas transformer cuantizadas a INT8 con `d_model=128`, `n_heads=4` y `d_mlp=512`, usando SwiGLU, RoPE y una puerta denominada QuantumSpinorGate. Estas capas no se entrenan desde cero: se seleccionan capas concretas (L0, L1, L10, L20) de cinco modelos preexistentes y se apilan en un orden fijo. Segundo, un kernel de cómputo llamado Scribe APU que implementa un embedding octodimensional de ángulo dorado, atención cruzada multi-frase, resonancia trigonométrica discreta en 8 sectores y enrutado entre tres shards expertos (`meta-llama-3.1-logic-shard`, `deepseek-r1-reasoning-shard`, `mistral-creative-shard`). Tercero, un motor de procedencia que sella cada paso con un hash SHA-256 encadenado, un reloj vectorial, el conteo de operaciones MAC y una estimación energética.
+El modelo sigue una arquitectura transformer decoder-only convencional de tipo Llama, con atención por grupos de consultas (GQA) de 12 cabezas de atención y 4 cabezas KV, 24 capas y dimensión oculta de 768. No utiliza código personalizado (`trust_remote_code=False`) ni módulos de atención lineal, SSM ni arquitecturas híbridas. El tokenizador es un BPE propio de 16.384 tokens implementado con `PreTrainedTokenizerFast`, que incluye una plantilla de chat estilo ChatML.
 
-No se documenta el volumen de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO. El proyecto incluye una base de conocimiento local con 13.582 entradas indexadas mediante FTS5 (ciencia, enciclopedia y derivaciones matemáticas) y un grafo de transiciones (`world_model_weights.db`) que actúa como soporte de recuperación durante la generación. La innovación técnica principal es, por tanto, el mecanismo de trazabilidad criptográfica del razonamiento, no una mejora en la calidad del modelado del lenguaje.
+El entrenamiento se realizó íntegramente desde cero, sin pesos base de terceros. La model card no detalla el número de tokens de entrenamiento ni la composición del dataset, aunque indica que los pesos base se entrenaron con un presupuesto de tokens inferior al 0,3% del utilizado por las líneas base clásicas de 125M-160M (Pythia-160M con 300B tokens, OPT-125M con 180B tokens). No se documenta el uso de RLHF, DPO ni otras técnicas de alineación. La innovación destacada no reside en la arquitectura del modelo en sí, sino en el runtime asociado (Marai Adaptive Runtime), que incluye memoria asociativa dispersa sub-milisegundo, fusión PMI ponderada por margen con doble cerebro y sincronización por malla binaria entre zonas.
 
 ## Capacidades
 
-- Generación de texto en inglés orientada a preguntas de opción múltiple y problemas aritméticos de varios pasos.
-- Razonamiento simbólico-matemático con anotaciones de fundamentación (`[Scribe Grounding]`) que citan la entrada de la base de conocimiento utilizada.
-- Enrutado entre shards expertos con lógica, razonamiento y creatividad como perfiles declarados.
-- Trazabilidad de inferencia: cada paso devuelve `scribe_allele_hash`, `scribe_expert` y reloj vectorial.
-- Servidor compatible con la API de OpenAI (`openai_server.py`) para integrarse en harnesses de evaluación existentes.
-- Carga mediante `AutoModelForCausalLM` de Transformers con `trust_remote_code=True`.
-- No se declara soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo de pensamiento explícito.
+- Generación de texto autoregresiva en inglés con decodificación codiciosa o por muestreo.
+- Razonamiento básico de preguntas de opción múltiple (evaluado en ARC-Challenge).
+- Plantilla de chat ChatML incluida en el tokenizador, apta para conversaciones de un solo turno o multi-turno corto dentro de la ventana de 2.048 tokens.
+- Ejecución nativa en hardware de borde con memoria unificada (CPU + iGPU) mediante buffers OpenCL y paginación de shards con `mmap`.
+- Compatibilidad con `transformers`, `text-generation-inference` y endpoints compatibles (según los tags del repositorio).
+- Pesos disponibles también en formato GGUF para inferencia con llama.cpp y derivados.
+- Capacidad de actuar como tronco base ("capa 3") dentro del Marai Adaptive Runtime, con escalado a modos de calibración PMI y fusión de doble cerebro.
+- No se documentan capacidades de visión, audio, tool calling, function calling ni razonamiento agéntico multi-paso.
 
 ## Casos de uso
 
-- Evaluación de pipelines de razonamiento auditable: el modelo permite reconstruir la cadena completa de pasos de una respuesta mediante hashes encadenados, lo que resulta útil en entornos donde se exige justificar cada decisión del sistema.
-- Investigación en procedencia de modelos: el DAG causal y los relojes vectoriales sirven como banco de pruebas para estudiar mecanismos de atribución y reproducibilidad en sistemas generativos.
-- Preguntas de opción múltiple con fundamentación: la integración con la base FTS5 permite devolver la entrada de conocimiento que respalda la respuesta, adecuado para prototipos de tutoría o cuestionarios científicos.
-- Aritmética elemental paso a paso: el modelo documenta resoluciones de problemas tipo GSM8K con desglose intermedio, útil para generar explicaciones didácticas de operaciones básicas.
-- Despliegue local ligero: al operar con capas de dimensión 128 y cuantización INT8, el coste de inferencia es bajo y cabe en hardware modesto, lo que facilita pruebas en portátiles o entornos sin GPU dedicada.
-- Integración en harnesses de benchmark: el servidor compatible con OpenAI permite conectarlo a LM-Eval-Harness o Inspect AI sin adaptadores adicionales, útil para comparativas internas de metodologías de evaluación.
-- Prototipos de sistemas soberanos de datos: la combinación de vault local y trazas verificables encaja en escenarios con requisitos de residencia de datos y auditoría.
+- Experimentación en hardware de borde: el modelo ocupa 106 MB en cuantización 4-bit y está diseñado para ejecutarse en dispositivos x86-64 o ARM64 con 4 GB de RAM, lo que permite probar pipelines de generación de texto en placas integradas, mini-PCs o dispositivos IoT sin GPU discreta.
+- Investigación en aprendizaje continuo y sistemas federados: el modelo se ofrece como tronco base permanente del Marai Adaptive Runtime, de modo que equipos de investigación pueden montarlo como capa 3 y experimentar con calibración PMI, fusión de doble cerebro y sincronización entre zonas.
+- Evaluación de técnicas de cuantización y memoria unificada: al estar disponible en FP16, 4-bit y GGUF, sirve como banco de pruebas para medir latencia, consumo de memoria y precisión en GPUs integradas Intel UHD o AMD RDNA con buffers OpenCL compartidos.
+- Docencia y prototipado de transformers: su arquitectura Llama estándar con `trust_remote_code=False` y 176M de parámetros permite estudiar el ciclo completo de carga, tokenización y generación en `transformers` sin requerir infraestructura de gran escala.
+- Generación de respuestas de opción múltiple en dominios acotados: con una ventana de 2.048 tokens y plantilla ChatML, puede utilizarse para preguntas y respuestas cortas en inglés dentro de aplicaciones de borde donde no se requiere precisión de modelos de 7B o superiores.
+- Integración en pipelines de inferencia con vLLM o TGI: los tags del repositorio indican compatibilidad con `text-generation-inference` y endpoints compatibles, lo que permite desplegarlo como servicio HTTP ligero en entornos de desarrollo y pruebas.
+- Evaluación comparativa de modelos pequeños: sirve como referencia de línea base entrenada desde cero para comparar con Pythia-160M u OPT-125M en tareas de razonamiento elemental como ARC-Challenge.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye únicamente trazas de ejecución sobre ítems concretos de `ai2_arc_challenge`, `allenai_sciq` y `openai_gsm8k` con marcas de acierto por ítem, pero no agregados de precisión, y no se aportan comparaciones con otros modelos.
+Resultados declarados por el autor en el `model-index` de la model card (evaluación independiente de WeightForge / True Performance Network con `lm-eval 0.4.12`, `vLLM` y `transformers 5.10.4` sobre 1× NVIDIA H100 80GB HBM3, 34,687 s, 365,07 MB de pesos medidos en vLLM):
+
+| Benchmark | Metrica | Valor | N |
+|---|---|---|---|
+| AI2 ARC (Challenge, test) | acc_norm | 23,55% ± 1,24% | 1.172 |
+| AI2 ARC (Challenge, test) | acc | 19,37% ± 1,15% | 1.172 |
+
+Notas del autor: los pesos base aislados (sin runtime, sin escalado de doble cerebro y sin código personalizado) se sitúan en la banda publicada de Pythia-160M (22-24% con 300B tokens) y OPT-125M (22-23% con 180B tokens), con menos del 0,3% del presupuesto de tokens de esas líneas base. Al montar los mismos pesos en el Marai Rust Runtime sobre ARC-Challenge validación (N = 50), el autor reporta una subida de 20,0% en NLL bruto a 32,0% con PMI calibrado y 44,0% con fusión PMI ponderada por margen de doble cerebro (+20,5 puntos sobre `acc_norm` aislado). No se han publicado resultados de otros benchmarks (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión; el repositorio ocupa 0.0 GB y las capas declaradas son de dimensión 128 en INT8, por lo que la huella debería ser muy inferior a 1 GB, pero el formato `.octo` y el código personalizado impiden dar una cifra fiable.
-- GPU recomendadas: no disponible. Por el tamaño declarado, cualquier GPU consumer reciente (RTX 3060 en adelante) debería ser suficiente, aunque no hay validación publicada.
-- Cabe en GPU consumer: previsiblemente sí, dado el tamaño del repositorio y la cuantización INT8, si bien no se documentan pruebas.
-- Opciones de despliegue: Transformers con `trust_remote_code=True` y servidor propio compatible con OpenAI (`openai_server.py`). No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: 352,40 MB en FP16 (SafeTensors, 4 shards); 106 MB en cuantización 4-bit; 365,07 MB medidos en vLLM durante la evaluación oficial.
+- GPU recomendadas: el modelo está diseñado para GPUs integradas Intel UHD y AMD RDNA con memoria unificada y buffers OpenCL compartidos, sin VRAM discreta ni dependencia de CUDA. En la evaluación oficial se ejecutó en 1× NVIDIA H100 80GB HBM3, aunque ese hardware no es representativo de su caso de uso previsto.
+- Cabe en GPU de consumo: sí, en cualquier GPU con al menos 1 GB de memoria disponible, y también en iGPU con 4 GB de RAM compartida.
+- Opciones de despliegue: `transformers` (con `trust_remote_code=False`), vLLM, `text-generation-inference`, llama.cpp y derivados mediante los pesos GGUF incluidos en el repositorio. El runtime propietario Marai Adaptive Runtime es una opción adicional documentada por el autor.
+- Latencia y throughput: no disponibles en la información proporcionada, salvo el dato de que la evaluación completa de 1.172 ítems de ARC-Challenge en H100 tardó 34,687 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | ARC-Challenge (acc_norm) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Marai Sovereign v3 | No disponible (stack de 16 capas, `d_model=128`) | No disponible | MIT | `.octo` con código custom | Trazabilidad SHA-256 y DAG causal; solo inglés |
-| DeepSeek-R1-Distill-Qwen-1.5B | 1.5B | 32K (tipico en la familia) | MIT | safetensors, GGUF | Modelo de razonamiento destilado con benchmarks publicados |
-| Qwen2.5-Coder-1.5B | 1.5B | 32K (tipico en la familia) | Apache 2.0 | safetensors, GGUF | Especializado en código, ampliamente soportado en vLLM y llama.cpp |
-| Llama 3.2 1B | 1.2B | 128K | Llama 3.2 Community License | safetensors, GGUF | Multilingüe, con restricciones de uso comercial |
+| Marai Sovereign 176M | 176,2M | 2.048 | 23,55% (declarado por el autor) | `marai-sovereign-1.0` (personalizada) | Hugging Face (SafeTensors + GGUF) |
+| Pythia-160M | 160M | 2.048 | 22-24% (según el autor, 300B tokens) | Apache 2.0 | Hugging Face |
+| OPT-125M | 125M | 2.048 | 22-23% (según el autor, 180B tokens) | OPT-175B (uso no comercial en algunos casos) | Hugging Face |
 
-La comparación es estructuralmente desigual: Marai Sovereign no publica parámetros efectivos ni métricas, y su formato propietario limita la portabilidad frente a alternativas con safetensors y GGUF. Su diferenciador es la capa de procedencia, no el rendimiento lingüístico.
+La comparativa se limita a los datos que el propio autor cita en la model card; no se dispone de evaluaciones independientes adicionales para otros modelos en esta ficha.
 
 ## Limitaciones y advertencias
 
-- No se publican pesos en safetensors ni GGUF; la carga requiere `trust_remote_code=True`, lo que implica ejecutar código arbitrario del autor y auditar `scribe_apu.py` y `scribe_engine.py` antes de usarlo en producción.
-- El repositorio tiene 0.0 GB y 0 descargas, sin validación externa conocida; la ausencia de métricas agregadas impide verificar las capacidades declaradas.
-- El modelo solo declara inglés; no hay soporte multilingüe documentado.
-- La longitud de contexto no se especifica, lo que impide planificar aplicaciones de contexto largo.
-- La dimensión interna (`d_model=128`) es muy reducida frente a los modelos de origen, lo que sugiere una capacidad limitada para tareas que exijan representaciones ricas, más allá de preguntas cerradas y aritmética simple.
-- Riesgo de alucinación no cuantificado; las anotaciones `[Scribe Grounding]` no garantizan corrección, solo citan una entrada del vault.
-- El enrutado entre shards expertos y las etiquetas de los mismos (`logic`, `reasoning`, `creative`) no van acompañados de evaluación de calidad por shard.
-- La licencia MIT permite uso comercial, pero conviene verificar la procedencia de las capas destiladas de Llama 3.2 1B, cuya licencia original impone restricciones adicionales que podrían afectar a la redistribución.
-- Las afirmaciones sobre estimación energética y operaciones MAC no están contrastadas con mediciones independientes.
+- Capacidad limitada por tamaño: con 176M de parámetros, los pesos base no son un sustituto de modelos de 7B o superiores; el autor los destina a experimentación en borde, aprendizaje continuo y sistemas federados de doble cerebro.
+- Riesgo de alucinación: al ser un modelo pequeño entrenado con un presupuesto de tokens muy reducido, la generación de hechos puede ser poco fiable; el autor recomienda puertas de verificación deterministas, grounding por recuperación y controles de rollback en cargas críticas (industrial, SCADA, factual).
+- Idioma: solo inglés (`en`); no hay soporte documentado para castellano ni otros idiomas.
+- Contexto corto: 2.048 tokens, insuficiente para documentos largos, conversaciones extensas o tareas que requieran razonamiento multi-paso con mucho historial.
+- Licencia: `marai-sovereign-1.0` es una licencia personalizada ("other"); no se detallan en la información disponible los términos de uso comercial, por lo que debe revisarse el archivo `LICENSE` antes de cualquier despliegue en producción.
+- Sin soporte documentado de tool calling, function calling, visión, audio ni modo de razonamiento extendido.
+- Los resultados de benchmarks son declarados por el autor e incluyen una evaluación de terceros (WeightForge / True Performance Network) con recibo de verificación, pero no se han contrastado con evaluaciones independientes adicionales en esta ficha.
+- Las ganancias reportadas con el Marai Adaptive Runtime (32% y 44% en ARC-Challenge validación con N = 50) corresponden a un conjunto de validación pequeño y a un runtime propietario no incluido en los pesos publicados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Marailabs/marai-sovereign
-- Traza DAG en Markdown: `SCRIBE_DAG_TRACE.md` (referenciada en la model card del repositorio)
-- Traza DAG en JSON: `data/scribe_causal_dag_trace.json` (referenciada en la model card del repositorio)
-- Kernel Scribe APU: `marai/scribe/scribe_apu.py` (referenciado en la model card)
-- Motor de procedencia: `marai/scribe/scribe_engine.py` (referenciado en la model card)
-- Servidor compatible con OpenAI: `openai_server.py` (referenciado en la model card)
+- Informe técnico (DOI): https://doi.org/10.5281/zenodo.25542014
+- ORCID del autor: https://orcid.org/0009-0006-0566-6217
+- Recibo de verificación de ARC-Challenge: `weightforge_arc_challenge_receipt.json` (incluido en el repositorio de Hugging Face)
+- Licencia: archivo `LICENSE` en el repositorio de Hugging Face

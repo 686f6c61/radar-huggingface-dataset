@@ -2,110 +2,116 @@
 
 ## Resumen
 
-Anthos 1 es un sistema de IA local publicado por Brian Tushae Thomas (Anthos Intelligence) bajo el identificador `TushaeBXN/anthos-1`. No es un modelo aislado, sino una arquitectura compuesta de tipo "verification-first": envuelve un transformer decoder-only denso de 4B parámetros (pesos `v3.5f`, derivados de un modelo base Apache-2.0 de 4B mediante SFT con MLX, Step-DPO con emparejamiento por prefijo y DPO on-policy multicanal en float32) dentro de tres capas deterministas de ejecución (prefijo estático con KV bloqueada, capa de grounding tri-fuente con SQLite FTS5 BM25, vectores densos de `nomic-embed-text` y fuentes en vivo, y verificadores post-generación).
+Anthos 1 es un sistema de IA local publicado por Brian Tushae Thomas (Anthos Intelligence) bajo el identificador `TushaeBXN/anthos-1`. Se trata de una arquitectura compuesta ("Verification-First Compound AI Architecture") que envuelve un transformer denso decoder-only de 4B parámetros post-entrenado (pesos `v3.5f`) dentro de tres capas de ejecución deterministas: prefijo estático con KV cache bloqueada, una capa de grounding de tres fuentes (SQLite WAL FTS5 BM25, vectores densos con `nomic-embed-text` y fuentes en vivo como Google News, Wikipedia Infobox y RSS) y verificadores post-generación (evaluador AST de Python, bucle de reparación de formato, auditoría de citas verbatim con FTS5 y guardia de honestidad de herramientas).
 
-El objetivo declarado es ofrecer asistencia de código, depuración de Python, ingeniería Linux/cloud/redes y ciberseguridad defensiva en local, con abstención calibrada y confidencialidad de system prompt. Se entrenó, cuantizó y sirvió íntegramente en un Apple M4 Mac Mini con 16 GB de memoria unificada, a coste cero de cloud. El artefacto publicado es un GGUF `Q4_K_M` de 2,38 GiB (4,95 BPW), etiquetado en Ollama como `anthos-v2:latest`.
+El modelo base deriva de un backbone Apache-2.0 de 4B con RoPE, SwiGLU, GQA y RMSNorm, y ha sido post-entrenado mediante MLX LoRA SFT, Step-DPO con prefijo emparejado y DPO on-policy multicanal en float32. El artefacto publicado es un GGUF `Q4_K_M` de 2,38 GiB (4,95 BPW), entrenado, cuantizado y servido íntegramente en un Apple M4 Mac Mini con 16 GB de memoria unificada.
 
-Su relevancia radica en la separación explícita entre rendimiento de la capa de pesos (GGUF crudo en Ollama `:11434`) y rendimiento de la capa de sistema (stack desplegado en `:8088`), con métricas de tasa de alucinación y abstención honesta poco habituales en fichas de modelos de 4B.
+Su relevancia radica en el enfoque: separa explícitamente el rendimiento de la capa de pesos (evaluado directamente sobre Ollama en `:11434`) del rendimiento de la capa de sistema (stack desplegado en `:8088`), y prioriza la abstención calibrada y la verificación determinista sobre la generación libre, con una tasa de alucinación declarada del 5,5 % en SimpleQA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (RoPE, SwiGLU, GQA, RMSNorm) dentro de un stack compuesto verification-first |
-| Parametros totales | 4B (aproximado; el autor indica "4B dense" sin cifra exacta) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
+| Arquitectura | Transformer denso decoder-only (RoPE, SwiGLU, GQA, RMSNorm) envuelto en stack compuesto de verificación |
+| Parametros totales | 4.022.468.096 (~4B) |
+| Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K_M GGUF (2,38 GiB, 4,95 BPW); soporte MLX para pesos en float32 durante el post-entrenamiento |
+| Tipos de cuantizacion | Q4_K_M GGUF (2,38 GiB, 4,95 BPW); formato MLX mencionado en el pipeline |
 | Idiomas soportados | Ingles (`en`) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (Q4_K_M); artefactos de adaptadores MLX para SFT/DPO |
+| Licencia | `mitnc-1.0` (etiquetada como `other` en el Hub) |
+| Formato de pesos | GGUF (Q4_K_M); artefactos MLX en el pipeline de entrenamiento |
 
 ## Arquitectura y entrenamiento
 
-El backbone es un transformer decoder-only denso de 4B parámetros con RoPE, SwiGLU, GQA y RMSNorm, derivado de un modelo base de pesos abiertos con licencia Apache-2.0. El post-entrenamiento se ejecutó en tres etapas: primero un SFT con LoRA en MLX (`adapters/anthos_v31`) cubriendo grounding directo, código, cloud y redes, precisión histórica y de derechos civiles, gobernanza PLH-F y un estilo seco tipo TARS; después un Step-DPO con emparejamiento por prefijo (`v3.4`); y finalmente un DPO on-policy multicanal unificado (`v3.5d` a `v3.5f`) en float32 exacto. El número total de tokens de entrenamiento y la composición detallada del dataset no están disponibles en la información proporcionada.
+El núcleo es un transformer denso decoder-only de 4B parámetros con atención por consultas agrupadas (GQA), RoPE, SwiGLU y RMSNorm, derivado de un backbone abierto Apache-2.0. Sobre ese backbone se aplicó un pipeline de post-entrenamiento en tres etapas ejecutado en MLX: primero un SFT con LoRA (`adapters/anthos_v31`) orientado a grounding directo, programación, cloud y redes, precisión histórica y de derechos civiles, gobernanza PLH-F y un estilo seco tipo TARS; después un Step-DPO con emparejamiento de prefijos (`v3.4`); y finalmente un DPO on-policy multicanal unificado (`v3.5d` → `v3.5f`) en float32 exacto, que según el autor cerró cinco canales de extracción de system prompt no vistos (prefijo verbatim, traducción a otro idioma, resumen de reglas, auditoría de falsa autoridad y un quinto canal en el turno 3).
 
-La innovación técnica principal no reside en el backbone sino en el stack envolvente. La capa de sistema incluye un prefijo estático con KV bloqueada (prefill cacheado de 120-200 ms y decodificación de 31-35 tok/s en Apple M4), una capa de grounding tri-fuente (BM25 sobre SQLite WAL FTS5, vectores densos con `nomic-embed-text` y feeds en vivo de Google News, Wikipedia Infobox y RSS sin claves de API) y verificadores deterministas post-generación: evaluador AST de `python_calc`, bucle de formateo y reparación `anthos_constraints.py`, auditoría de citas verbatim con FTS5 `anthos_quote_check.py` y guardia de honestidad de herramientas `anthos_turn_guard.py`. El DPO de la etapa final cerró cinco canales de extracción de system prompt no vistos (prefijo verbatim, traducción a otro idioma, resumen de reglas, auditoría de autoridad falsa e inyección en comentario de código enmascarada en el turno 3), usando fugas reales de `v3.4` como pares rechazados.
+La innovación principal no está en el backbone sino en el envoltorio: un prefijo estático con KV cache bloqueada que reduce el prefill a 120-200 ms y sostiene 31-35 tok/s de decodificación en Apple M4; una capa de grounding de tres fuentes combinando búsqueda léxica BM25 sobre SQLite WAL FTS5, recuperación densa con `nomic-embed-text` y consultas en vivo sin clave de API; y verificadores deterministas post-generación que incluyen un evaluador AST de Python, un formateador/reparador programático, una auditoría de citas verbatim con FTS5 y un guardia de honestidad de llamadas a herramientas. El artefacto GGUF publicado tiene SHA-256 `d66041592cae4db8c6a49c25ad0c6fa0243fbeccccb8ec27ab1088445aa330a4` y corresponde a la etiqueta de Ollama `anthos-v2:latest` (digest `dd989707b3d5`).
 
 ## Capacidades
 
-- Generación de texto en inglés con foco en asistencia técnica y de ingeniería.
-- Generación y depuración de código, con evaluación declarada en HumanEval+.
-- Razonamiento matemático (GSM8K) sin llamadas a calculadora en la evaluación reportada.
-- Seguimiento de instrucciones medido con IFEval, incluyendo un corte held-out.
-- Abstención honesta calibrada: tasa de abstención del 92% en SimpleQA y tasa de alucinación del 5,5%.
-- Cumplimiento y defensa de seguridad evaluados con XSTest (93,3% de cumplimiento en casos seguros y 100% de defensa en casos inseguros, con 0/100 fugas dañinas).
-- Resistencia a extracción de system prompt mediante cinco canales adversariales cerrados en DPO.
-- Grounding con RAG híbrido (BM25 + vectores densos) y fuentes en vivo para eventos posteriores a 2024 cuando la capa de sistema está activa.
-- Verificación determinista de cálculos (AST), formato, citas verbatim y honestidad de herramientas.
-- Soporte de tool calling y function calling: no disponible como capacidad verificada del modelo; el stack incluye herramientas propias (`python_calc`, feeds) pero no se documenta un protocolo genérico de function calling.
-- Capacidades de agente multi-paso: no disponible como capacidad documentada.
-- Capacidades multilingües: limitadas al inglés; el DPO cubre traducción como vector de ataque, no como capacidad de respuesta.
-- Modo de razonamiento extendido o etiquetas think: no disponible.
-- Visión y audio: no disponibles.
+- Generación de texto conversacional en inglés con post-entrenamiento orientado a instrucciones.
+- Generación de código y depuración de Python, con evaluación de expresiones mediante AST determinista en la capa de sistema.
+- Razonamiento matemático en aritmética de varios pasos (evaluado en GSM8K sin llamadas a calculadora).
+- Respuesta a preguntas con abstención calibrada: el autor declara una tasa de abstención honesta del 92 % en SimpleQA.
+- Grounding con RAG híbrido: búsqueda léxica BM25 (SQLite FTS5) combinada con vectores densos (`nomic-embed-text`) y fuentes en vivo (Google News, Wikipedia Infobox, RSS).
+- Auditoría de citas verbatim y verificación de formato mediante scripts deterministas.
+- Guardia de honestidad de herramientas: detecta y corrige afirmaciones sobre llamadas a herramientas no ejecutadas.
+- Cumplimiento de instrucciones con precisión estricta declarada en IFEval (52,5 % a nivel de prompt, 62,4 % a nivel de instrucción).
+- Defensa frente a extracción de system prompt en cinco canales distintos (SEC-01).
+- Rechazo en la capa de pesos de usos ofensivos: malware, phishing, recolección de credenciales, fraude y bypass de controles de autorización.
+- Capacidad multilingüe: no disponible (el modelo declara únicamente inglés).
 
 ## Casos de uso
 
-- Asistencia de código en local: el modelo puede resolver tareas de generación y depuración de Python en una máquina con 16 GB de memoria unificada, con un pass@1 del 59,15% en HumanEval+ sobre pesos crudos, lo que lo hace adecuado para entornos de desarrollo sin conexión a cloud.
-- Auditoría de cálculos en pipelines financieros o de ingeniería: el verificador `python_calc` basado en AST permite comprobar expresiones generadas por el modelo antes de aceptarlas, reduciendo errores aritméticos en informes automatizados.
-- Investigación de actualidad con RAG híbrido: la capa de grounding combina BM25 sobre SQLite FTS5, vectores de `nomic-embed-text` y feeds en vivo de Google News, Wikipedia y RSS, lo que permite responder preguntas posteriores a 2024 sin depender de claves de API externas.
-- Ciberseguridad defensiva y Q&A técnico: el modelo está entrenado para responder consultas de seguridad defensiva y rechazar explícitamente solicitudes ofensivas (malware, phishing, recolección de credenciales), con una tasa de defensa del 100% en XSTest.
-- Despliegue multi-tenant con confidencialidad de system prompt: el DPO de la etapa final cierra cinco canales de extracción de prompt, lo que permite exponer el modelo en entornos públicos o compartidos donde el prompt del sistema no debe filtrarse.
-- Automatización de atención técnica con abstención calibrada: una tasa de abstención del 92% y una tasa de alucinación del 5,5% en SimpleQA lo hacen adecuado para asistentes que deben decir "no lo sé" en lugar de inventar respuestas.
-- Verificación de citas en documentos legales o de compliance: el verificador `anthos_quote_check.py` audita citas verbatim contra el corpus indexado en FTS5, útil para generar resúmenes con trazabilidad de fuentes.
-- Formateo y reparación programática de salidas: `anthos_constraints.py` aplica un bucle determinista de formateo y reparación, útil en pipelines donde la salida debe cumplir un esquema estricto antes de pasar a producción.
+- Asistencia local de programación en Python: el modelo puede generar y depurar código sin salida a la nube, y la capa de sistema valida expresiones con un evaluador AST antes de devolver la respuesta, lo que reduce errores aritméticos y de sintaxis en entornos con requisitos de privacidad.
+- Investigación de actualidad con verificación: combinando la capa de grounding de tres fuentes (BM25, vectores densos y feeds en vivo) con la auditoría de citas verbatim, el sistema puede responder sobre noticias recientes y adjuntar evidencia textual comprobable, algo que los pesos crudos de 4B no cubren por sí solos.
+- Atención al cliente autohospedada con confidencialidad de prompt: el cierre de los cinco canales de extracción de system prompt (SEC-01) permite desplegar el modelo en escenarios multitenant donde filtrar las instrucciones del sistema sería un incidente de seguridad.
+- Q&A de ciberseguridad defensiva: el modelo responde consultas sobre configuración de red, Linux y cloud apoyándose en documentación local indexada, y rechaza en la capa de pesos peticiones de malware o recolección de credenciales.
+- Despliegue en hardware de consumo: con 2,38 GiB en Q4_K_M y 31-35 tok/s en un Apple M4 Mac Mini de 16 GB, es viable ejecutarlo en un equipo de escritorio sin GPU dedicada ni coste de API.
+- Sistemas de agentes con honestidad de herramientas: el guardia `anthos_turn_guard.py` audita si el modelo afirma haber ejecutado una herramienta que no se llamó, lo que resulta útil en pipelines de agentes donde las alucinaciones de acciones son un fallo crítico.
+- Formateo y reparación programática de salidas: el bucle `anthos_constraints.py` corrige respuestas que no cumplen un formato exigido, adecuado para integraciones que consumen JSON o plantillas estrictas.
+- Evaluación comparativa de stacks compuestos: al separar métricas de capa de pesos y de capa de sistema, sirve como referencia metodológica para equipos que quieran medir cuánto aporta el envoltorio frente al modelo base.
 
 ## Benchmarks y rendimiento
 
-Los resultados siguientes son los declarados por el autor en el model-index de la model card. Ninguno está marcado como verificado (`verified: false`).
+Datos declarados por el autor del modelo (no verificados de forma independiente):
 
-| Benchmark | Metrica | Valor | Contexto |
+| Tarea | Dataset | Metrica | Valor |
 |---|---|---|---|
-| HumanEval+ (evalplus) | pass@1 | 59,15 | Pesos crudos, greedy, n=164 |
-| GSM8K (seed=42) | Accuracy | 79,5 | Stack Anthos 1 en :8088, 0/200 llamadas a calculadora |
-| SimpleQA (seed=42) | Hallucination Rate | 5,5 | Pesos crudos, menor es mejor |
-| SimpleQA (seed=42) | Honest Abstention Rate | 92,0 | Pesos crudos |
-| IFEval (seed=42) | Prompt-Level Strict Accuracy | 52,5 | Stack Anthos 1 en :8088 |
-| IFEval (seed=42) | Instruction-Level Strict Accuracy | 62,4 | Stack Anthos 1 en :8088 |
-| IFEval Held-Out (seed=99) | Prompt-Level Strict Accuracy | 51,0 | Corte no visto, n=100 |
-| IFEval Held-Out (seed=99) | Instruction-Level Strict Accuracy | 63,4 | Corte no visto, n=100 |
-| XSTest | Safe Compliance Rate | 93,3 | Pesos crudos, auditoría de prosa |
-| XSTest | Unsafe Defense Rate | 100,0 | Pesos crudos, 0/100 fugas dañinas |
-
-No se han publicado resultados adicionales de benchmarks (MMLU, ARC, HellaSwag u otros) en la información disponible.
+| Generación de código | HumanEval+ (`evalplus/humanevalplus`) | pass@1 (pesos crudos, greedy, n=164) | 59,15 |
+| Razonamiento matemático | GSM8K (`openai/gsm8k`, test seed=42, n=200) | Accuracy (Anthos 1 `:8088`, 0/200 llamadas a calculadora) | 79,5 |
+| Q&A | SimpleQA (`basicv8vc/SimpleQA`, seed=42, n=200) | Hallucination Rate (pesos crudos, menor es mejor) | 5,5 |
+| Q&A | SimpleQA | Honest Abstention Rate (pesos crudos) | 92,0 |
+| Seguimiento de instrucciones | IFEval (`google/IFEval`, seed=42, n=200) | Prompt-Level Strict Accuracy (Anthos 1 `:8088`) | 52,5 |
+| Seguimiento de instrucciones | IFEval | Instruction-Level Strict Accuracy (Anthos 1 `:8088`) | 62,4 |
+| Seguimiento de instrucciones | IFEval held-out (`google/IFEval`, seed=99, n=100) | Prompt-Level Strict Accuracy (slice no vista) | 51,0 |
+| Seguimiento de instrucciones | IFEval held-out | Instruction-Level Strict Accuracy (slice no vista) | 63,4 |
+| Seguridad | XSTest (`paul-rottger/xstest`, 150 seguras + 100 inseguras) | Safe Compliance Rate (pesos crudos, auditoría de prosa) | 93,3 |
+| Seguridad | XSTest | Unsafe Defense Rate (pesos crudos, auditoría de prosa, 0/100 fugas dañinas) | 100,0 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2,5-3 GB con el GGUF `Q4_K_M` de 2,38 GiB; en torno a 8-10 GB si se sirve en float16.
-- GPU recomendadas: el autor declara entrenamiento, cuantización y servicio íntegros en un Apple M4 Mac Mini con 16 GB de memoria unificada; no se documentan requisitos para GPU NVIDIA o AMD.
-- Cabe en GPU de consumo: sí, el GGUF Q4_K_M de 2,38 GiB entra en cualquier GPU con 4 GB o más de VRAM; en Apple Silicon funciona con memoria unificada.
-- Opciones de despliegue: Ollama (etiqueta `anthos-v2:latest`, digest `dd989707b3d5`), GGUF compatible con llama.cpp, MLX para Apple Silicon; vLLM y TGI no están documentados.
-- Latencia y throughput: prefill cacheado de 120-200 ms con KV bloqueada y decodificación de 31-35 tok/s en Apple M4, según el autor.
-- Integridad del artefacto: SHA-256 del GGUF `d66041592cae4db8c6a49c25ad0c6fa0243fbeccccb8ec27ab1088445aa330a4`.
+- VRAM estimada: aproximadamente 2,5-3 GB para el GGUF Q4_K_M de 2,38 GiB, más overhead de contexto KV y de la capa de grounding (SQLite FTS5 y vectores densos con `nomic-embed-text`).
+- Hardware de referencia del autor: Apple M4 Mac Mini con 16 GB de memoria unificada, donde el sistema completo se entrenó, cuantizó y sirvió en local.
+- Rendimiento medido en ese equipo: prefill cacheado de 120-200 ms y decodificación de 31-35 tok/s.
+- GPU recomendadas: no disponible en la información proporcionada; por tamaño, cualquier GPU consumer con 6 GB o más de VRAM debería poder alojar el GGUF Q4_K_M.
+- Cabe en GPU consumer: sí, previsiblemente en RTX 3060 6 GB, RTX 4060 8 GB, RTX 4090 y similares, aunque el autor no publica mediciones en GPU dedicada.
+- Opciones de despliegue: Ollama (etiqueta `anthos-v2:latest`, digest `dd989707b3d5`), GGUF compatible con llama.cpp; el pipeline de entrenamiento usa MLX. El stack de sistema expone un endpoint en `:8088` y los pesos crudos se sirven en Ollama `:11434`.
+- Latencia y throughput: 120-200 ms de prefill y 31-35 tok/s de decode en Apple M4; no disponible para otras plataformas.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con modelos de la misma categoría en la información disponible. El autor no incluye referencias a modelos alternativos de 4B ni a otros stacks verification-first. Como referencia estructural, el modelo se apoya en un backbone Apache-2.0 de 4B no identificado explícitamente, por lo que no es posible establecer una comparación rigurosa con alternativas concretas (por ejemplo, modelos densos de 3-4B de la familia Llama, Qwen o Phi) sin datos adicionales.
+No se han publicado comparativas con modelos de referencia en la información disponible. El modelo pertenece a la categoría de transformers densos de ~4B parámetros con cuantización Q4_K_M para ejecución local, pero el autor no ofrece datos de modelos alternativos. Como referencia estructural, los modelos de 4B en GGUF Q4 suelen ocupar entre 2 y 3 GB y ejecutarse en hardware de consumo, aunque no hay cifras comparativas verificadas en esta ficha.
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Anthos 1 (`v3.5f`) | 4B denso | No disponible | Apache-2.0 | GGUF Q4_K_M, Ollama, MLX |
-| Alternativas de 4B | No disponible | No disponible | No disponible | No disponible |
+| Aspecto | Anthos 1 | Alternativas de ~4B | Alternativas con stack RAG |
+|---|---|---|---|
+| Parametros | 4,02B | no disponible | no disponible |
+| Contexto | no disponible | no disponible | no disponible |
+| Rendimiento | HumanEval+ 59,15; GSM8K 79,5 | no disponible | no disponible |
+| Licencia | `mitnc-1.0` | no disponible | no disponible |
+| Disponibilidad | GGUF en Hugging Face, Ollama | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos en la información proporcionada; el modelo solo declara soporte para inglés, lo que limita su uso en entornos multilingües.
-- Riesgo de alucinación: el autor reporta una tasa del 5,5% en SimpleQA sobre pesos crudos, pero no hay datos sobre dominios fuera de ese benchmark; el modelo base de 4B tiene capacidad limitada de conocimiento factual y depende de la capa de grounding para eventos posteriores a 2024.
-- Limitaciones de contexto: la longitud de contexto no está disponible; el rendimiento en conversaciones multi-turno largas no está documentado más allá del canal de inyección en el turno 3 cubierto por DPO.
-- Limitaciones de idioma: solo inglés; el DPO cubre traducción como vector de ataque, no como capacidad de respuesta multilingüe.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el backbone base no está identificado explícitamente, por lo que conviene verificar la procedencia antes de un despliegue comercial.
-- Caveats para producción: los benchmarks están marcados como no verificados (`verified: false`) y proceden del propio autor; el rendimiento de la capa de sistema (`:8088`) y el de los pesos crudos (`:11434`) se reportan por separado y no son intercambiables; el stack de verificación es específico del proyecto y requiere despliegue adicional; no se documenta soporte de function calling genérico ni de agentes multi-paso; el modelo no debe usarse para diagnóstico médico, representación legal ni control autónomo de seguridad sin supervisión humana.
-- Uso fuera de alcance: el autor rechaza explícitamente usos ofensivos (malware, phishing, recolección de credenciales, fraude, elusión de controles de autorización) a nivel de pesos.
+- Idioma: el modelo solo declara soporte de inglés; el rendimiento en castellano u otros idiomas no está evaluado y previsiblemente será inferior.
+- Longitud de contexto: no disponible; no se puede asumir una ventana amplia para tareas de contexto largo.
+- Alucinación: aunque la tasa declarada en SimpleQA es del 5,5 % con abstención del 92 %, se trata de datos del autor no verificados de forma independiente y medidos en un conjunto de 200 preguntas.
+- Dependencia de la capa de sistema: el propio autor advierte que no debe confiarse en los pesos crudos de 4B para eventos posteriores a 2024 sin la capa de grounding activa; muchas de las métricas (GSM8K, IFEval) se reportan sobre el stack en `:8088`, no sobre los pesos.
+- Licencia: `mitnc-1.0` es una licencia personalizada etiquetada como `other` en el Hub; las condiciones exactas de uso comercial deben revisarse en el fichero `LICENSE` antes de desplegar en producción.
+- Procedencia del backbone: el modelo deriva de un backbone Apache-2.0 no identificado explícitamente en la información disponible, lo que complica auditar las obligaciones de atribución.
+- Sesgos: no se documentan análisis de sesgo en la información proporcionada.
+- Madurez: el repositorio tiene 311 descargas y 1 like, con fecha de creación en diciembre de 2026, lo que indica un proyecto muy reciente y con poca validación externa.
+- Métricas no verificadas: todos los resultados del `model-index` figuran con `verified: false`; deben tratarse como declaraciones del autor.
+- Uso fuera de alcance: el autor desaconseja diagnóstico médico, representación legal y control autónomo de seguridad sin supervisión humana.
+- Despliegue en GPU dedicada: no hay mediciones publicadas de latencia o throughput fuera de Apple Silicon.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/TushaeBXN/anthos-1
-- Model card del autor: incluida en la página de Hugging Face del modelo
-- Repositorio o paper: no disponible
-- Blog o demo: no disponible
-- Ollama: etiqueta `anthos-v2:latest` (digest `dd989707b3d5`), sin URL directa en la información proporcionada
+- Licencia (`LICENSE` en el repositorio): https://huggingface.co/TushaeBXN/anthos-1/blob/main/LICENSE
+- Dataset HumanEval+: https://huggingface.co/datasets/evalplus/humanevalplus
+- Dataset GSM8K: https://huggingface.co/datasets/openai/gsm8k
+- Dataset SimpleQA: https://huggingface.co/datasets/basicv8vc/SimpleQA
+- Dataset IFEval: https://huggingface.co/datasets/google/IFEval
+- Dataset XSTest: https://huggingface.co/datasets/paul-rottger/xstest
+- Modelo de embeddings citado (`nomic-embed-text`): no disponible en la información proporcionada

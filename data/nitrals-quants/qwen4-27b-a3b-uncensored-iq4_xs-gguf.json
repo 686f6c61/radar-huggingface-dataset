@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "Nitrals-Quants/Qwen4-27B-A3B-Uncensored-IQ4_XS-GGUF",
+  "slug": "nitrals-quants-qwen4-27b-a3b-uncensored-iq4_xs-gguf",
+  "author": "Nitrals-Quants",
+  "url": "https://huggingface.co/Nitrals-Quants/Qwen4-27B-A3B-Uncensored-IQ4_XS-GGUF",
+  "created_at": "2026-12-17T17:08:00.000Z",
+  "updated_at": "2026-12-22T23:37:15.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "en",
+    "base_model:Nitral-AI/Qwen4-27B-A3B-Uncensored",
+    "base_model:quantized:Nitral-AI/Qwen4-27B-A3B-Uncensored",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "imatrix",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 680,
+  "trending_score": 0,
+  "parameters": 48116926336,
+  "parameters_human": "48.12B",
+  "storage_bytes": 27471306688,
+  "storage_human": "27.5 GB",
+  "context_length": 1048576,
+  "base_model": "Nitral-AI/Qwen4-27B-A3B-Uncensored",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

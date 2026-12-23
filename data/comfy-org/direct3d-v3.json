@@ -5,7 +5,7 @@
   "author": "Comfy-Org",
   "url": "https://huggingface.co/Comfy-Org/Direct3D-v3",
   "created_at": "2026-12-03T16:38:36.000Z",
-  "updated_at": "2026-12-12T11:23:30.000Z",
+  "updated_at": "2026-12-22T10:16:29.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-to-3d",
@@ -22,7 +22,7 @@
   ],
   "likes": 426,
   "downloads_30d": 102446,
-  "trending_score": 17,
+  "trending_score": 15,
   "parameters": null,
   "parameters_human": null,
   "storage_bytes": 27070844204,
@@ -43,7 +43,7 @@
     {
       "title": "GitHub - Comfy-Org/ComfyUI: The most powerful and modular …",
       "url": "https://github.com/Comfy-Org/ComfyUI",
-      "snippet": "Use --offline to disable the optional paid Comfy API nodes and force all built-in functionality to stay offline, or --disable-partner-nodes …"
+      "snippet": "Use --offline to disable the optional paid Comfy API nodes and force all built-in functionality to stay offline, or --disable-partner-nodes …Read more"
     }
   ]
 }

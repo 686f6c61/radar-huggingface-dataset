@@ -2,93 +2,94 @@
 
 ## Resumen
 
-Swin UNETR en formato MLX es un checkpoint de segmentación de órganos abdominales en TC 3D, empaquetado por MedMLX a partir del bundle `swin_unetr_btcv_segmentation` del consorcio MONAI. El método original, Swin UNETR (Tang et al., 2021), combina un encoder Swin Transformer con un decoder en forma de U para segmentación volumétrica de imágenes médicas. Esta variante traslada los pesos a MLX para ejecución nativa en Apple Silicon vía Metal.
+SwinUNETR MLX es un repositorio de inferencia para segmentación de órganos abdominales en TC 3D, que empaqueta el checkpoint `swin_unetr_btcv_segmentation` del consorcio MONAI para su ejecución nativa en Apple Silicon mediante la librería MLX. No es un modelo de lenguaje ni un modelo generativo: es una red de segmentación semántica 3D basada en Swin Transformer con arquitectura en U (Swin UNETR), desarrollada originalmente por Yucheng Tang y coautores (arXiv:2111.14791) y publicada como bundle en el model zoo de MONAI.
 
-El modelo recibe volúmenes TC abdominales en formato NIfTI y produce 13 etiquetas de órganos más fondo. Su relevancia actual radica en que permite ejecutar segmentación 3D en un portátil o Mac de escritorio sin GPU dedicada, algo útil para investigación, prototipado y educación en imagen médica. El repositorio ocupa 0,3 GB y la licencia es Apache-2.0.
+El modelo toma volúmenes de TC abdominal en formato NIfTI y produce una máscara con 13 etiquetas de órganos más fondo. La aportación de este repositorio, mantenido por MedMLX, no es el entrenamiento del modelo sino su repaquetado para MLX, con pesos descargables desde Hugging Face y una CLI y servidor MCP asociados, de modo que la inferencia se ejecuta en GPU integrada de Apple (Metal) sin dependencias de CUDA.
+
+Su relevancia radica en que permite ejecutar segmentación médica 3D en equipos de sobremesa y portátiles Mac, un escenario históricamente limitado a estaciones con GPU NVIDIA. El tamaño del repositorio es de 0,3 GB, lo que refleja unos pesos de escala moderada compatibles con memoria unificada de consumo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Swin UNETR (encoder Swin Transformer + decoder U-Net) |
+| Arquitectura | Swin UNETR (encoder Swin Transformer jerárquico con decoder en U y conexiones de salto) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de segmentación de imagen) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (etiquetas y documentación) |
+| Longitud de contexto | no aplica (modelo de segmentación de imagen, no de texto) |
+| Tipos de cuantizacion | no disponible (se distribuyen pesos en el formato nativo de MLX; no se documentan variantes cuantizadas) |
+| Idiomas soportados | en (etiqueta declarada; el modelo no procesa texto) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | MLX (repo de 0,3 GB) |
+| Formato de pesos | pesos MLX (repositorio de 0,3 GB); entrada y salida en NIfTI |
 
 ## Arquitectura y entrenamiento
 
-Swin UNETR es un transformer jerárquico con ventanas desplazadas (Swin Transformer) usado como encoder, conectado mediante conexiones de salto a un decoder convolucional en forma de U que reconstruye la máscara de segmentación a resolución completa. El método original emplea preentrenamiento autosupervisado sobre volúmenes médicos 3D antes del ajuste fino en la tarea de segmentación. El checkpoint aquí distribuido corresponde al bundle BTCV de MONAI, entrenado para segmentar 13 órganos abdominales en TC.
+Swin UNETR combina un encoder de Swin Transformer, que procesa el volumen 3D mediante ventanas desplazadas y atención jerárquica, con un decoder convolucional en forma de U que reconstruye la resolución espacial mediante conexiones de salto. El método original se describe en "Self-Supervised Pre-Training of Swin Transformers for 3D Medical Image Analysis" (Tang et al., 2021), donde el preentrenamiento auto-supervisado sobre volúmenes médicos 3D precede al ajuste fino para segmentación.
 
-Esta ficha no dispone de detalles sobre el número exacto de tokens de entrenamiento, la composición del dataset BTCV ni si se aplicaron técnicas de ajuste adicionales. La innovación relevante de este repositorio no es arquitectónica sino de despliegue: reempaqueta los pesos originales para MLX, lo que permite inferencia nativa en Apple Silicon con Metal y Python 3.13.
+El checkpoint empaquetado aquí es el bundle `swin_unetr_btcv_segmentation` de MONAI, entrenado sobre el dataset BTCV (Beyond the Cranial Vault) para segmentación abdominal multi-órgano. No se documentan en la información disponible el número de tokens o volúmenes de entrenamiento, la composición exacta del dataset, ni si se aplicaron técnicas de refuerzo o preferencia (RLHF/DPO), algo por otra parte poco habitual en modelos de segmentación. La innovación técnica relevante en este repositorio es la portabilidad: los pesos se ejecutan con MLX sobre Metal en Apple Silicon, con descarga fijada a una revisión concreta del repositorio.
 
 ## Capacidades
 
-- Segmentación semántica 3D de TC abdominal en 13 clases de órganos más fondo.
-- Entrada en formato NIfTI (`.nii.gz`) y salida de máscara volumétrica.
-- Ejecución nativa en Apple Silicon mediante MLX y Metal.
-- Integración con la CLI de MedMLX y un servidor MCP.
-- Uso como librería Python (`swin_unetr_mlx.run`).
-- No soporta generación de texto, tool calling, agentes ni razonamiento multi-paso; es un modelo exclusivamente de segmentación de imagen.
+- Segmentación semántica 3D de TC abdominal: genera máscaras con 13 etiquetas de órganos más la clase de fondo.
+- Procesamiento de volúmenes en formato NIfTI como entrada y salida de máscara segmentada.
+- Ejecución nativa en Apple Silicon mediante MLX y Metal, sin CUDA.
+- Integración con CLI (`medmlx run`) y con servidor MCP para orquestación desde agentes o herramientas.
+- Uso como paquete Python independiente (`swin_unetr_mlx.run`) con API programática.
+- No soporta generación de texto, razonamiento, código, tool calling genérico ni capacidades multilingües: es exclusivamente un modelo de imagen.
 
 ## Casos de uso
 
-- Investigación en imagen médica: segmentar órganos abdominales en cohortes de TC para cuantificar volúmenes y comparar entre sujetos, aprovechando que el checkpoint BTCV está validado en la literatura.
-- Prototipado en Mac: desarrollar y depurar pipelines de segmentación 3D en un portátil Apple Silicon sin depender de un servidor con GPU.
-- Educación y demostraciones: generar visualizaciones de etiquetas de órganos en 3D para docencia, usando la CLI de MedMLX y el servidor MCP.
-- Preprocesado para otros modelos: obtener máscaras de órganos como paso previo a pipelines de registro, radiómica o análisis morfológico.
-- Integración en herramientas de anotación: servir el modelo vía MCP para asistir a anotadores con máscaras iniciales que luego se revisan manualmente.
-- Evaluación comparativa de métodos: usar el checkpoint como línea base reproducible frente a otros segmentadores 3D en experimentos académicos.
-- Automatización de flujos de investigación: ejecutar lotes de volúmenes NIfTI con la API Python y almacenar máscaras para análisis posterior.
+- Investigación en imagen médica: ejecución reproducible de un baseline publicado (Swin UNETR sobre BTCV) en un Mac para experimentos de segmentación abdominal sin depender de infraestructura CUDA.
+- Docencia y formación: demostración en aula o laboratorio de segmentación 3D de órganos con volúmenes públicos, usando la CLI y la visualización incluida en la model card.
+- Prototipado de pipelines de radiómica: extracción de máscaras de órganos como paso previo al cálculo de características cuantitativas en estudios de investigación.
+- Validación de preprocesado: comprobar que la cadena de carga NIfTI, reorientación y remuestreo produce máscaras coherentes antes de escalar a un clúster.
+- Integración en herramientas asistidas por agentes: el servidor MCP permite exponer la segmentación como herramienta invocable desde un asistente local que organice flujos de análisis de imágenes.
+- Benchmarking de portabilidad: comparar tiempos de inferencia en Apple Silicon frente a la implementación original de MONAI en GPU NVIDIA para evaluar el coste de la traducción a MLX.
+- Desarrollo de aplicaciones de escritorio: incorporar segmentación abdominal en una app local para Mac dirigida a investigadores, con pesos descargados bajo demanda desde Hugging Face.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas (Dice, Hausdorff, etc.) del checkpoint empaquetado ni comparativas de latencia en Apple Silicon.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; el repo de pesos ocupa 0,3 GB, lo que sugiere un requisito de memoria moderado, pero no se especifica.
-- GPU recomendadas: Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra) con Metal, según la model card.
-- Cabe en consumer GPU: sí, en equipos Apple Silicon; no se indica compatibilidad con GPU NVIDIA.
-- Opciones de despliegue: MLX nativo, CLI de MedMLX (`medmlx run swin-unetr ...`), paquete `swin-unetr-mlx>=0.5.0` y servidor MCP de MedMLX.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio de pesos ocupa 0,3 GB, por lo que la huella de memoria es moderada y compatible con memoria unificada de equipos Apple Silicon de gama media.
+- GPU recomendadas: Apple Silicon con soporte Metal (serie M). No se documentan requisitos para GPU NVIDIA porque el paquete es específico de MLX.
+- Cabe en GPU de consumo: sí, en equipos Apple Silicon; no aplica a GPU de consumo NVIDIA en esta implementación.
+- Opciones de despliegue: paquete `swin-unetr-mlx` (Python 3.13), CLI de MedMLX con extra `segment,mcp`, servidor MCP, y descarga de pesos con `huggingface-hub`. No se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MedMLX/swin-unetr-mlx | no disponible | no aplica | no disponible | Apache-2.0 | Hugging Face (MLX) |
-| MONAI/swin_unetr_btcv_segmentation | no disponible | no aplica | no disponible | Apache-2.0 | Hugging Face (PyTorch/MONAI) |
-| Otros segmentadores 3D (p. ej. nnU-Net) | no disponible | no aplica | no disponible | variable | múltiples |
+| SwinUNETR MLX (este) | Segmentación 3D TC abdominal, port MLX | no disponible | no aplica | Apache-2.0 | Hugging Face (MedMLX), pesos MLX |
+| MONAI `swin_unetr_btcv_segmentation` | Segmentación 3D TC abdominal, original | no disponible | no aplica | Apache-2.0 | Hugging Face (MONAI), pesos PyTorch |
+| Otros segmentadores 3D de MONAI (p. ej. nnU-Net, SegResNet) | Segmentación 3D médica | no disponible | no aplica | según bundle | model zoo de MONAI |
 
-La comparativa se limita al modelo base original de MONAI, del que este repositorio es un reempaquetado para MLX; no se dispone de datos de rendimiento para comparar numéricamente con alternativas.
+La diferencia principal frente al checkpoint original de MONAI es el runtime: este repositorio ejecuta en MLX/Apple Silicon, mientras que el original está orientado a PyTorch y GPU NVIDIA. No se dispone de datos comparativos de precisión o velocidad entre ambos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No validado para uso clínico; la model card lo restringe a investigación y educación.
-- Entrenado para TC abdominal con 13 órganos; no cubre otras modalidades ni regiones anatómicas.
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinación: no aplica en el sentido de texto, pero sí existe riesgo de segmentaciones erróneas en casos fuera de distribución.
-- Limitaciones de idioma: solo inglés en documentación y etiquetas.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el aviso de "no validado para uso clínico" debe respetarse.
-- Dependencia de Apple Silicon y Metal; no hay soporte indicado para CUDA.
-- Requiere Python 3.13 según la model card.
+- No validado para uso clínico: la propia model card indica que es para investigación y educación. No debe emplearse en diagnóstico ni en decisiones médicas.
+- Dominio restringido: entrenado para TC abdominal con las 13 etiquetas de BTCV; su comportamiento fuera de ese dominio (otras modalidades, regiones anatómicas o protocolos de adquisición) no está garantizado.
+- Riesgo de alucinación en el sentido de falsos positivos o negativos en la segmentación: no se documentan métricas de error ni curvas de rendimiento por órgano.
+- Dependencia de plataforma: requiere Apple Silicon con Metal y Python 3.13; no es ejecutable en Linux/Windows con GPU NVIDIA en esta implementación.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero la advertencia de no validación clínica limita su uso en productos sanitarios regulados.
+- Los pesos se descargan fijados a una revisión concreta; conviene verificar la integridad y la revisión al desplegar.
+- No se documentan sesgos específicos del dataset BTCV en la información disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/MedMLX/swin-unetr-mlx
-- Página del modelo: https://medmlx.org/models/swin-unetr-mlx/
-- GitHub: https://github.com/MedMLX/swin-unetr-mlx
-- Archivos: https://huggingface.co/MedMLX/swin-unetr-mlx/tree/main
+- Repositorio en Hugging Face: https://huggingface.co/MedMLX/swin-unetr-mlx
+- Página del modelo en MedMLX: https://medmlx.org/models/swin-unetr-mlx/
+- Guía de inicio de MedMLX: https://medmlx.org/get-started/
+- GitHub del paquete: https://github.com/MedMLX/swin-unetr-mlx
+- GitHub de la CLI y servidor MCP: https://github.com/MedMLX/medmlx
+- Archivos del repositorio: https://huggingface.co/MedMLX/swin-unetr-mlx/tree/main
 - Paper de MedMLX: https://doi.org/10.64898/2026.10.28.26366762
-- Repositorio original MONAI model-zoo: https://github.com/Project-MONAI/model-zoo
-- Paper original Swin UNETR: https://arxiv.org/abs/2111.14791
-- Pesos originales: https://huggingface.co/MONAI/swin_unetr_btcv_segmentation/tree/e3e994c2b1438f84f431162a6b319f2819500c65
-- Documentación de ejecución: https://github.com/MedMLX/swin-unetr-mlx/blob/main/README.md#run
-- CLI MedMLX: https://github.com/MedMLX/medmlx
+- Paper original de Swin UNETR: https://arxiv.org/abs/2111.14791
+- Repositorio original de MONAI model zoo: https://github.com/Project-MONAI/model-zoo
+- Pesos originales de MONAI: https://huggingface.co/MONAI/swin_unetr_btcv_segmentation/tree/e3e994c2b1438f84f431162a6b319f2819500c65
+- Dataset AMOS22 citado en la visualización: https://doi.org/10.5281/zenodo.7262581
 - Licencia: https://huggingface.co/MedMLX/swin-unetr-mlx/blob/main/LICENSE
-- Notices: https://huggingface.co/MedMLX/swin-unetr-mlx/blob/main/NOTICE
-- Dataset AMOS22 (imagen de ejemplo): https://doi.org/10.5281/zenodo.7262581
+- Avisos legales: https://huggingface.co/MedMLX/swin-unetr-mlx/blob/main/NOTICE

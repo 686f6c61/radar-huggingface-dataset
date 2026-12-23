@@ -2,100 +2,93 @@
 
 ## Resumen
 
-SZL-Paper-Reader-1.7B es un adaptador LoRA (QLoRA con rsLoRA) publicado por SZLHOLDINGS sobre el modelo base Qwen/Qwen3-1.7B. No se trata de un modelo completo, sino de un conjunto de pesos de adaptación (formato PEFT, librería `peft`) pensado para tareas de lectura y respuesta sobre artículos académicos. El autor lo enmarca en su "campaña de resurrección W28T9" y le asigna el nombre de presentación Ñawiriq Paper-Reader-1.7B, aunque el identificador del repositorio no cambia.
+SZL-Paper-Reader-1.7B (nombre de visualización Ñawiriq Paper-Reader-1.7B) es un adaptador QLoRA publicado por SZLHOLDINGS sobre el modelo base Qwen/Qwen3-1.7B. Se trata de un ajuste fino ligero, no de un modelo completo: el repositorio contiene únicamente pesos PEFT (rsLoRA de rango 8) que deben cargarse sobre el modelo base en precisión de 4 bits. El objetivo declarado es la lectura y el análisis de artículos académicos, entrenado con el conjunto de datos SZLHOLDINGS/papers-sft-v1.
 
-El modelo hereda la arquitectura transformer densa de Qwen3-1.7B, con aproximadamente 1.700 millones de parámetros y una ventana de contexto que no se explicita en la información disponible. El entrenamiento se realizó con QLoRA (carga del base en 4 bits) y rsLoRA con rango 8 y alpha 16, aplicado sobre las proyecciones q/k/v/o y gate/up/down, durante 120 pasos sobre un conjunto de datos propio de 34 filas (`SZLHOLDINGS/papers-sft-v1`), con una única GPU RTX A6000 y un tiempo de ejecución de 102,6 segundos.
+El adaptador se entrenó con 34 filas y 120 pasos (24 épocas efectivas), con una pérdida de entrenamiento medida de 1,5558 y un tiempo de ejecución de 102,65 segundos sobre una NVIDIA RTX A6000. El autor marca explícitamente el estado como "MEASURED" y "NOT DEPLOYED": los receipts verifican que el entrenamiento se ejecutó, pero no que el modelo esté listo para producción. La evaluación disponible es una batería de 6 sondas (3 respondibles y 3 no respondibles) con un resultado de 3/6.
 
-La relevancia de esta ficha es doble: por un lado, documenta un adaptador de nicho para lectura de papers; por otro, sirve como ejemplo de las prácticas de publicación del ecosistema (receipts de entrenamiento, auditoría de claims, estado "MEASURED" frente a "NOT DEPLOYED"). El autor declara explícitamente que el modelo no está desplegado y que la finalización del entrenamiento no equivale a aprobación para producción. La puntuación medida en la batería de evaluación del propio autor es de 3 sobre 6.
+Su relevancia práctica es limitada pero ilustrativa: sirve como ejemplo de adaptador de bajo coste para tareas de lectura de papers sobre un modelo de 1,7B parámetros, y como caso de estudio de trazabilidad de entrenamiento mediante receipts. No se han publicado especificaciones detalladas de arquitectura, idiomas ni benchmarks estándar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (heredada de Qwen/Qwen3-1.7B); adaptador PEFT LoRA sobre el base |
-| Parametros totales | ~1.700 millones (modelo base); el adaptador LoRA añade un conjunto reducido de pesos (rango 8) |
+| Arquitectura | Transformer (heredada de Qwen/Qwen3-1.7B); adaptador PEFT rsLoRA r=8, alpha=16 sobre q/k/v/o y gate/up/down |
+| Parametros totales | 1,7B en el modelo base; el adaptador no declara recuento propio |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la información proporcionada (el entrenamiento usó max_seq 1536) |
-| Tipos de cuantizacion | Base cargado en 4 bits durante el entrenamiento (QLoRA); cuantizaciones de inferencia no especificadas |
+| Longitud de contexto | no disponible (la longitud máxima de secuencia en entrenamiento fue 1536) |
+| Tipos de cuantizacion | QLoRA (carga del base en 4 bits durante el entrenamiento); cuantizaciones de inferencia no disponibles |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
 | Formato de pesos | safetensors (adaptador PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye sobre Qwen3-1.7B, un transformer denso de la familia Qwen3. La adaptación emplea QLoRA: el modelo base se carga cuantizado en 4 bits y se entrenan únicamente los pesos LoRA, con la variante rsLoRA (rank-stabilized LoRA) de rango 8 y alpha 16, aplicada a las proyecciones de atención q/k/v/o y a las proyecciones del feed-forward gate/up/down. La semilla de entrenamiento es 20260721.
+El adaptador se aplica sobre Qwen/Qwen3-1.7B, un transformer de 1,7B parámetros. La técnica de ajuste es QLoRA con rsLoRA (r=8, alpha=16) sobre las proyecciones de atención (q, k, v, o) y las proyecciones del MLP (gate, up, down), con semilla 20260721. El modelo base se cargó en 4 bits durante el entrenamiento.
 
-El currículo de entrenamiento es `SZLHOLDINGS/papers-sft-v1` (fichero `train.jsonl`), un conjunto de 34 filas. El schedule consistió en 120 pasos, tasa de aprendizaje 1e-4, batch efectivo de 2x4 y longitud máxima de secuencia de 1536 tokens. El entrenamiento se ejecutó en una RTX A6000 (Massed Compute, nodo 0a63cb475677) con una pérdida final de entrenamiento de 1,5558 y un tiempo de 102,65 segundos, lo que corresponde a 24 épocas sobre el conjunto de datos. No se documentan fases de RLHF, DPO ni ajuste por preferencias; tampoco se detalla la composición del dataset más allá de su nombre y número de filas.
-
-Cabe señalar que 34 filas y 120 pasos configuran un ajuste muy ligero, orientado a especializar el estilo de respuesta más que a inyectar conocimiento nuevo. El autor mantiene un registro de "receipts" (recibos) con hashes sha256 de los ficheros de evaluación y entrenamiento, así como una auditoría de claims que verifica los estados "MEASURED" y "PASS".
+El entrenamiento utilizó el conjunto SZLHOLDINGS/papers-sft-v1 (train.jsonl, sha256 fec771e22d22d9a9...), con 34 filas, 120 pasos, learning rate 1e-4, batch 2x4 y longitud máxima de secuencia 1536. Se ejecutó en una NVIDIA RTX A6000 (Massed Compute, nodo 0a63cb475677) durante 102,6487 segundos, con 24 épocas efectivas y pérdida de entrenamiento de 1,5557704130808512. No se menciona RLHF, DPO ni innovaciones técnicas adicionales más allá del uso de rsLoRA y QLoRA.
 
 ## Capacidades
 
-- Generación de texto conversacional en el pipeline `text-generation`, orientada a la lectura y respuesta sobre artículos académicos.
-- Especialización declarada en tareas de "paper reading": extracción y síntesis de contenido a partir de papers, según el nombre y el dataset de entrenamiento.
-- Herencia de las capacidades del modelo base Qwen3-1.7B (generación, razonamiento básico y multilingüismo), aunque el adaptador no documenta explícitamente qué capacidades preserva o degrada.
-- Soporte de tool calling / function calling: no documentado en la información disponible.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingües: no disponibles (el campo de idiomas aparece vacío).
-- Capacidades especiales (modo thinking, visión, audio): no documentadas para este adaptador.
+- Generación de texto conversacional (pipeline `text-generation`, etiqueta `conversational`).
+- Lectura y análisis de artículos académicos, presumiblemente orientada al dominio del dataset papers-sft-v1.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidades multilingües: no disponible.
+- No se documentan capacidades especiales (modo thinking, visión, audio) más allá de las heredadas del modelo base Qwen3-1.7B, que no se detallan en la ficha.
 
 ## Casos de uso
 
-- Lectura asistida de artículos científicos: el adaptador se entrenó sobre un dataset de papers (`papers-sft-v1`), por lo que su uso natural es resumir, extraer contribuciones y responder preguntas sobre el contenido de un artículo cargado en el contexto.
-- Extracción de metadatos de papers: identificar autores, metodología, dataset y métricas a partir del texto, como paso previo a la ingesta en un gestor de referencias o base de conocimiento.
-- Generación de resúmenes estructurados para revisiones bibliográficas: producir resúmenes con secciones fijas (problema, método, resultados) sobre lotes de artículos, dado el bajo coste de inferencia de un modelo de 1,7B.
-- Prototipado rápido en local: al ser un adaptador sobre un modelo pequeño, puede ejecutarse en GPU de consumo para experimentar con flujos de lectura de papers antes de escalar a modelos mayores.
-- Filtrado y triaje de literatura: clasificar o descartar artículos irrelevantes en un pipeline de revisión sistemática, usando el modelo como primer filtro barato.
-- Base para fine-tuning posterior: al ser un adaptador PEFT con licencia Apache 2.0, puede servir como punto de partida para ajustes adicionales sobre dominios científicos específicos.
-- Demostraciones educativas de QLoRA/rsLoRA: los receipts de entrenamiento (34 filas, 120 pasos, 102 s en A6000) lo convierten en un ejemplo reproducible de ajuste ligero.
+- Lectura asistida de papers: el adaptador está entrenado específicamente sobre un conjunto de artículos académicos (papers-sft-v1), por lo que puede emplearse para resumir o responder preguntas sobre textos científicos en un entorno de bajo coste.
+- Prototipado de asistentes de revisión bibliográfica: al ser un adaptador pequeño sobre 1,7B, permite iterar rápidamente sobre preguntas y respuestas sobre papers antes de escalar a modelos mayores.
+- Experimentación con QLoRA y rsLoRA: sirve como referencia reproducible de un ajuste fino de bajo coste con receipts de entrenamiento verificables.
+- Evaluación de trazabilidad de modelos: los receipts (training_receipt.json, estate-battery-6probe.json) permiten auditar el proceso de entrenamiento y la evaluación, útil en entornos que exigen documentación de origen.
+- Integración en pipelines de experimentación: al cargarse como adaptador PEFT sobre Qwen3-1.7B, puede combinarse con el modelo base en flujos de generación de texto con requisitos moderados de recursos.
+- Base para ajustes adicionales: el adaptador puede servir como punto de partida para continuar el ajuste con más datos del mismo dominio.
 
 ## Benchmarks y rendimiento
 
-El autor publica una única evaluación propia, la "estate battery" de 6 sondas (3 respondibles y 3 no respondibles), ejecutada en una RTX A6000:
-
-| Prueba | Puntuacion | Perdida | Filas | Tiempo de ejecucion |
+| Conjunto de sondas | Puntuación | Pérdida (MEASURED) | Filas | Tiempo de ejecución |
 |---|---|---|---|---|
-| Estate battery (3 respondibles + 3 no respondibles) | 3/6 | 1,5557704130808512 | 34 | 102,6487 s |
+| Estate battery: 3 respondibles + 3 no respondibles | 3/6 | no disponible | 6 | no disponible |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. La puntuación de 3 sobre 6 en la batería propia indica un rendimiento parcial: el modelo acierta la mitad de las sondas, incluyendo presumiblemente las no respondibles, lo que sugiere cautela sobre su fiabilidad.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al ser un adaptador sobre Qwen3-1.7B, los requisitos son los del modelo base. En fp16, aproximadamente 3,4 GB de pesos más overhead de activaciones y KV cache; en cuantización de 4 bits (GGUF Q4), alrededor de 1-1,5 GB.
-- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para fp16 con contexto moderado; el entrenamiento se realizó en una NVIDIA RTX A6000 (48 GB), aunque el uso de QLoRA permitiría GPUs menores.
-- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060 (12 GB), RTX 4060 Ti (16 GB), RTX 4070/4080/4090, e incluso en GPUs de 8 GB con cuantización de 4 bits.
-- Opciones de despliegue: el adaptador es PEFT, por lo que se carga con `peft` + `transformers`; para servir en producción puede fusionarse con el base y exportarse a GGUF para llama.cpp u Ollama, o servirse con vLLM/TGI tras la fusión. No se documentan configuraciones específicas de despliegue.
-- Latencia y throughput estimados: no disponibles. El único dato temporal es el del entrenamiento (102,65 s para 120 pasos), no de inferencia.
+- VRAM estimada para inferencia: no disponible de forma explícita; al tratarse de un adaptador sobre Qwen3-1.7B, la carga del modelo base en 4 bits requiere aproximadamente 1-2 GB de VRAM, y en fp16 en torno a 3,5-4 GB, aunque estos valores no están confirmados en la ficha.
+- GPU recomendadas: no disponible; el entrenamiento se realizó en una NVIDIA RTX A6000 (49.140 MiB).
+- Cabe en GPU de consumo: probablemente sí en tarjetas con 6-8 GB o más al usar cuantización de 4 bits, aunque no está documentado.
+- Opciones de despliegue: no disponibles; el repositorio usa la librería `peft`, por lo que el despliegue requiere cargar el adaptador sobre Qwen/Qwen3-1.7B.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SZL-Paper-Reader-1.7B | ~1,7B (base) + adaptador LoRA | no disponible | Apache 2.0 | safetensors (PEFT) | Adaptador de nicho, evaluación propia 3/6, no desplegado |
-| Qwen/Qwen3-1.7B | ~1,7B | no disponible en esta ficha | Apache 2.0 | safetensors, GGUF | Modelo base completo; capacidades generales, sin especialización en papers |
-| Adaptadores PEFT comparables sobre Qwen3-1.7B | variable | variable | variable | safetensors (PEFT) | No se dispone de datos de modelos comparables específicos en la información proporcionada |
+| SZL-Paper-Reader-1.7B | 1,7B (base) + adaptador | no disponible | 3/6 en batería de 6 sondas | apache-2.0 | Hugging Face (156 descargas) |
+| Qwen/Qwen3-1.7B | 1,7B | no disponible | no disponible | no disponible | Hugging Face |
+| Adaptadores QLoRA similares sobre modelos 1-2B | variable | no disponible | no disponible | variable | Hugging Face |
 
-No se dispone de información sobre benchmarks comparativos con alternativas de la misma categoría (lectura de papers o adaptadores sobre Qwen3-1.7B). La comparación con el modelo base es la más directa: el adaptador añade especialización a cambio de un ajuste muy ligero (34 filas) que puede degradar capacidades generales sin garantizar mejoras medibles.
+No se dispone de datos comparativos adicionales en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El autor declara explícitamente el estado "NOT DEPLOYED": el modelo no ha sido aprobado para producción y la finalización del entrenamiento no constituye dicha aprobación.
-- Entrenamiento extremadamente ligero (34 filas, 120 pasos, 24 épocas): alto riesgo de sobreajuste al dataset y de degradación de las capacidades generales del base.
-- Puntuación de 3/6 en la única evaluación publicada: rendimiento parcial, insuficiente para inferir fiabilidad en tareas reales.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad factual ni de calibración; en tareas de lectura de papers, la generación de citas o resultados inexistentes es un riesgo plausible.
-- Idiomas soportados no documentados: no hay garantía de comportamiento multilingüe más allá del que herede del base.
-- Longitud de contexto no documentada en la ficha; el entrenamiento usó secuencias de 1536 tokens, lo que puede limitar la calidad en documentos largos.
-- Licencia Apache 2.0: permite uso comercial, pero el adaptador hereda las condiciones del modelo base Qwen3-1.7B, que conviene verificar por separado.
-- Ausencia de documentación sobre tool calling, agentes o modo thinking: no debe asumirse su disponibilidad.
-- El repositorio tiene 0 "likes" y un volumen de descargas bajo (109), sin señales de validación por parte de la comunidad.
+- El autor indica explícitamente "NOT DEPLOYED": el entrenamiento completado no equivale a aprobación para despliegue.
+- El conjunto de entrenamiento es muy pequeño (34 filas, 120 pasos), lo que limita la generalización y aumenta el riesgo de sobreajuste.
+- La evaluación es una batería de 6 sondas con resultado 3/6, insuficiente para caracterizar el rendimiento.
+- No se documentan sesgos conocidos ni comportamiento multilingüe.
+- Riesgo de alucinación no evaluado.
+- La licencia apache-2.0 se aplica al adaptador; deben respetarse además las condiciones del modelo base Qwen/Qwen3-1.7B.
+- No se especifican requisitos de hardware ni formatos de cuantización para inferencia.
+- El repositorio tiene un tamaño de 0,0 GB, coherente con un adaptador ligero; no contiene pesos completos del modelo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/SZLHOLDINGS/SZL-Paper-Reader-1.7B
+- Repositorio en Hugging Face: https://huggingface.co/SZLHOLDINGS/SZL-Paper-Reader-1.7B
 - Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
 - Dataset de entrenamiento: https://huggingface.co/datasets/SZLHOLDINGS/papers-sft-v1
-- Organización en Hugging Face: https://huggingface.co/SZLHOLDINGS
-- Repositorio GitHub del autor: https://github.com/szl-holdings
+- Organización: https://huggingface.co/SZLHOLDINGS
 - Receipt de evaluación: https://huggingface.co/SZLHOLDINGS/SZL-Paper-Reader-1.7B/blob/78f8236eb58922ccdc808b4a5d0e7d0df6de453e/evaluations/estate-battery-6probe.json
 - Receipt de entrenamiento: https://huggingface.co/SZLHOLDINGS/SZL-Paper-Reader-1.7B/blob/78f8236eb58922ccdc808b4a5d0e7d0df6de453e/training_receipt.json
 - Receipt de entrenamiento (unsloth): https://huggingface.co/SZLHOLDINGS/SZL-Paper-Reader-1.7B/blob/78f8236eb58922ccdc808b4a5d0e7d0df6de453e/training_receipt.unsloth.json
+- GitHub de la organización: https://github.com/szl-holdings

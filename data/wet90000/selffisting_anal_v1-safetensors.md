@@ -2,48 +2,48 @@
 
 ## Resumen
 
-SelfFisting_Anal_v1.safetensors es un adaptador LoRA de generación de imagen a partir de texto (text-to-image), publicado por el usuario wet90000 en Hugging Face. Se distribuye como archivo safetensors y se carga mediante la librería diffusers, siguiendo la plantilla `template:diffusion-lora`. El modelo base sobre el que se aplica es `black-forest-labs/FLUX.2-klein-9B`, un modelo de difusión de la familia FLUX.2 en su variante klein de 9B parámetros.
+SelfFisting_Anal_v1.safetensors es un LoRA (Low-Rank Adaptation) de generacion text-to-image publicado por el usuario wet90000 en Hugging Face, disenado para adaptar el modelo base FLUX.2-klein-9B de Black Forest Labs a un estilo y tematica concretos de contenido para adultos. El repositorio ocupa 0,2 GB y se distribuye en formato safetensors compatible con la libreria diffusers, con la etiqueta de plantilla diffusion-lora.
 
-El repositorio está etiquetado como `not-for-all-audiences` y su contenido es de carácter sexual explícito, según indican el nombre del archivo y el prompt de ejemplo de la model card. No se trata de un modelo fundacional, sino de un ajuste fino ligero (LoRA) que modifica el comportamiento del modelo base para un dominio concreto. En el momento de la consulta el repositorio registra 0 descargas y 0 likes, y fue creado y actualizado el 18 de diciembre de 2026.
+El modelo es un espejo de "Self Fisting - Anal | For Flux Klein 9B" del autor mrweaz, publicado originalmente en Civitai (modelo 2440638), y se distribuye bajo licencia "other" con restriccion explicita a uso personal. No es un modelo fundacional: requiere cargar FLUX.2-klein-9B como base y aplicar el adaptador LoRA sobre el pipeline de difusion.
 
-La relevancia técnica de esta ficha es limitada: no hay información sobre datos de entrenamiento, hiperparámetros del LoRA, rango, alpha ni evaluación cuantitativa. Se documenta lo disponible y se marcan explícitamente los huecos.
+Su relevancia es limitada y de nicho: se trata de un adaptador de bajo rango para un caso de uso muy especifico, con 53 descargas y 0 likes en el momento de la consulta, y marcado como not-for-all-audiences. No aporta innovaciones tecnicas documentadas ni datos de entrenamiento publicados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusión FLUX.2-klein-9B |
-| Parametros totales | no disponible (depende del rango del LoRA; no declarado) |
+| Arquitectura | LoRA sobre modelo de difusion FLUX.2-klein-9B (text-to-image) |
+| Parametros totales | no disponible (adaptador de bajo rango; el modelo base FLUX.2-klein-9B tiene 9B) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo text-to-image; no aplica ventana de contexto de texto) |
+| Longitud de contexto | no disponible (no aplica a modelos de difusion) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (los prompts de texto dependen del codificador del modelo base) |
-| Licencia | other (con archivo LICENSE en el repositorio) |
-| Formato de pesos | safetensors (LoRA para diffusers) |
+| Idiomas soportados | no disponible |
+| Licencia | other (uso personal segun la model card; todos los derechos al autor original) |
+| Formato de pesos | safetensors (adaptador LoRA para diffusers) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un LoRA, es decir, un conjunto de matrices de bajo rango que se inyectan en las capas del modelo base `black-forest-labs/FLUX.2-klein-9B` durante la inferencia. No se especifica el rango (rank), el alpha, las capas objetivo ni la tasa de aprendizaje empleada. Tampoco se indica el número de pasos de entrenamiento, el tamaño del dataset de imágenes ni si se usó regularización o captions automáticos.
+El artefacto es un adaptador LoRA de bajo rango que se aplica sobre el modelo base black-forest-labs/FLUX.2-klein-9B, un modelo de difusion text-to-image de 9.000 millones de parametros. La arquitectura subyacente corresponde a la familia FLUX.2 de Black Forest Labs, pero la model card no documenta detalles del entrenamiento del adaptador: no se indica el numero de pasos, el dataset, el rango del LoRA, la tasa de aprendizaje ni si se emplearon tecnicas como DreamBooth o fine-tuning con captions especificos.
 
-La model card no incluye información sobre el proceso de entrenamiento, la composición del dataset ni técnicas de ajuste (por ejemplo, DreamBooth, fine-tuning con captions o entrenamiento con LoRA estándar de diffusers). El campo `instance_prompt` aparece como `null`, lo que sugiere que no se definió un token de activación explícito, aunque no se puede confirmar el método exacto. No hay innovaciones técnicas declaradas más allá del propio uso de LoRA sobre FLUX.2-klein-9B.
+El campo instance_prompt aparece como null, por lo que no se proporciona una palabra de activacion documentada. Tampoco hay informacion sobre el proceso de curacion del dataset ni sobre validaciones cualitativas mas alla de un widget de ejemplo. La unica innovacion tecnica implicita es el uso de LoRA para adaptar un modelo de difusion grande con un fichero de 0,2 GB, lo que reduce los requisitos de almacenamiento frente a un fine-tuning completo.
 
 ## Capacidades
 
-- Generación de imágenes a partir de texto (text-to-image) mediante el modelo base FLUX.2-klein-9B con el adaptador LoRA aplicado.
-- Especialización en contenido sexual explícito de carácter fetichista, según el nombre del repositorio y el prompt de ejemplo de la model card.
-- No se documentan capacidades de edición de imagen, inpainting, control por pose o condicionamiento adicional.
-- No se documenta soporte de tool calling, agentes ni razonamiento multi-paso (no aplica a un modelo de difusión).
-- Capacidades multilingües: no disponibles; dependen del codificador de texto del modelo base.
-- No se declara modo de pensamiento ni capacidades de audio o vídeo.
+- Generacion de imagenes text-to-image condicionada por el adaptador LoRA sobre FLUX.2-klein-9B.
+- Especializacion en una tematica concreta de contenido para adultos, segun el nombre del repositorio y la model card.
+- Compatible con el ecosistema diffusers mediante la plantilla diffusion-lora.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni modo thinking (no aplica a un modelo de difusion).
+- Capacidades multilingues: no disponibles; los prompts dependen del codificador de texto del modelo base.
+- No se documentan capacidades de vision, audio ni generacion de video.
 
 ## Casos de uso
 
-- Generación de imágenes para proyectos creativos de contenido para adultos: el LoRA se aplica sobre FLUX.2-klein-9B para producir imágenes en el dominio específico del adaptador, siempre que el usuario cumpla la licencia y las políticas de la plataforma de despliegue.
-- Investigación sobre ajuste fino con LoRA en modelos de difusión: el repositorio sirve como ejemplo de artefacto LoRA para diffusers con modelo base FLUX.2-klein-9B, útil para estudiar la estructura de metadatos y carga.
-- Evaluación de seguridad y moderación de contenido: el modelo puede emplearse en entornos controlados para probar clasificadores de contenido NSFW y sistemas de filtrado en pipelines de generación de imagen.
-- Pruebas de reproducibilidad de adaptadores LoRA: permite verificar la carga de safetensors con la plantilla `template:diffusion-lora` en versiones concretas de diffusers.
-- Benchmarking de inferencia con adaptadores: útil para medir el coste adicional de cargar un LoRA sobre FLUX.2-klein-9B en distintas GPU y cuantizaciones del modelo base.
-- Docencia sobre licencias y etiquetado de contenido sensible: el repositorio ilustra el uso de etiquetas `not-for-all-audiences` y licencia `other` con archivo LICENSE adjunto.
+- Generacion de imagenes para proyectos creativos personales: el LoRA se aplica sobre FLUX.2-klein-9B en un pipeline de diffusers para producir imagenes dentro de la tematica entrenada, con la restriccion de uso personal que impone la licencia.
+- Experimentacion con tecnicas LoRA en difusion: sirve como ejemplo practico de adaptador de bajo rango de 0,2 GB para estudiar como se integra un LoRA en diffusers y como afecta al modelo base.
+- Investigacion sobre sesgos y contenido para adultos en modelos generativos: el artefacto puede emplearse en estudios academicos sobre filtrado, moderacion y riesgos de modelos de difusion, siempre respetando la licencia.
+- Evaluacion de pipelines de moderacion de contenido: permite probar sistemas de clasificacion y bloqueo de prompts e imagenes en entornos controlados.
+- Comparacion de adaptadores LoRA sobre un mismo modelo base: util para medir diferencias de calidad, fidelidad al concepto y estabilidad entre distintos LoRAs entrenados sobre FLUX.2-klein-9B.
+- Pruebas de despliegue de LoRAs en infraestructura de inferencia: permite validar la carga dinamica de adaptadores en servidores con diffusers o ComfyUI antes de pasar a produccion con otros LoRAs.
 
 ## Benchmarks y rendimiento
 
@@ -51,36 +51,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para el LoRA en sí; depende del modelo base FLUX.2-klein-9B (9B parámetros) y de su cuantización. Un modelo de difusión de 9B suele requerir del orden de 16-24 GB de VRAM en precisión reducida, pero no hay datos confirmados en la información proporcionada.
-- GPU recomendadas: no disponibles en la información proporcionada; el modelo base FLUX.2-klein-9B no detalla requisitos en este repositorio.
-- Compatibilidad con GPU de consumo: no confirmada; depende de la cuantización y de las optimizaciones del pipeline de diffusers para el modelo base.
-- Opciones de despliegue: diffusers (librería declarada en los tags); no se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de difusión.
+- VRAM estimada para inferencia: no disponible de forma especifica; depende del modelo base FLUX.2-klein-9B (9B parametros) y de la precision empleada. El adaptador LoRA anade una sobrecarga minima (0,2 GB en disco).
+- GPU recomendadas: no disponibles en la documentacion; para un modelo de difusion de 9B se requiere habitualmente una GPU con VRAM suficiente para el modelo base, como A100, H100 o RTX 4090, aunque no hay datos confirmados para este LoRA.
+- Cabe en consumer GPU: no disponible; depende del modelo base y de la cuantizacion aplicada.
+- Opciones de despliegue: diffusers (libreria declarada en los metadatos); no se documentan otras opciones como ComfyUI, Automatic1111 o vLLM (este ultimo no aplica a difusion).
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| wet90000/SelfFisting_Anal_v1.safetensors | LoRA sobre FLUX.2-klein-9B | no disponible (LoRA) | no aplica | other | Hugging Face, 0 descargas |
-| black-forest-labs/FLUX.2-klein-9B | Modelo base de difusión | 9B | no aplica | no disponible en esta ficha | Hugging Face (referenciado como base) |
-| Otros LoRA de diffusers sobre FLUX.2 | LoRA | no disponible | no aplica | variable | Hugging Face |
+| SelfFisting_Anal_v1.safetensors | LoRA sobre FLUX.2-klein-9B | Adaptador de bajo rango (base 9B) | no aplica | other (uso personal) | Hugging Face, 53 descargas |
+| FLUX.2-klein-9B (base) | Modelo de difusion text-to-image | 9B | no aplica | segun Black Forest Labs | Hugging Face |
+| Otros LoRAs sobre FLUX.2-klein-9B | Adaptadores LoRA | no disponible | no aplica | variable | Hugging Face / Civitai |
 
-No se dispone de datos de rendimiento ni de benchmarks para establecer una comparación cuantitativa con alternativas. La comparación se limita a tipo de artefacto, modelo base y licencia.
+No se dispone de datos de rendimiento comparativo entre este LoRA y alternativas de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Contenido sexual explícito: el repositorio está etiquetado como `not-for-all-audiences` y su dominio es contenido para adultos. No es apto para entornos laborales, educativos ni plataformas con políticas restrictivas.
-- Licencia `other`: existe un archivo LICENSE en el repositorio, pero sus términos no se detallan en la información proporcionada. Es imprescindible revisarlo antes de cualquier uso comercial o redistribución.
-- Riesgo de alucinación visual: como todo modelo de difusión, puede generar anatomías incorrectas, artefactos y contenidos no solicitados; no hay evaluación publicada de calidad.
-- Sin datos de entrenamiento: no se conoce el dataset, el número de pasos ni el rango del LoRA, lo que impide evaluar sesgos, sobreajuste o generalización.
-- Sin benchmarks ni métricas: no hay FID, CLIP score ni evaluaciones humanas publicadas.
-- Repositorio sin tracción: 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso comunitario ni de mantenimiento.
-- Dependencia del modelo base: el comportamiento final depende de FLUX.2-klein-9B y de la versión de diffusers; cambios en el pipeline pueden alterar los resultados.
-- Idiomas no declarados: la calidad de los prompts en castellano no está verificada.
+- Contenido para adultos: el repositorio esta marcado como not-for-all-audiences y la tematica es explicita; no es apto para entornos generalistas ni para usuarios no advertidos.
+- Licencia restrictiva: la licencia "other" remite a un fichero LICENSE y la model card indica uso personal, con todos los derechos reservados al autor original (mrweaz). No se permite uso comercial sin autorizacion expresa.
+- Es un espejo: el modelo original procede de Civitai (modelo 2440638) y este repositorio es una copia; la trazabilidad y el soporte dependen del autor original.
+- Sin datos de entrenamiento: no se documentan dataset, pasos, rango ni hiperparametros, lo que dificulta reproducir o auditar el adaptador.
+- Sin palabra de activacion documentada: instance_prompt es null, por lo que el comportamiento del LoRA depende de los prompts y del modelo base.
+- Riesgo de alucinacion y sesgos: no evaluado en la informacion disponible; los modelos de difusion pueden reproducir sesgos del dataset de entrenamiento del modelo base.
+- Dependencia del modelo base: el LoRA no funciona de forma autonoma; requiere FLUX.2-klein-9B y su licencia correspondiente.
+- Sin benchmarks ni evaluaciones cualitativas publicadas mas alla del widget de ejemplo.
+- Advertencia de produccion: no se recomienda su despliegue en servicios publicos sin moderacion de contenido y sin revisar la licencia con el autor original.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/wet90000/SelfFisting_Anal_v1.safetensors
-- Archivos del repositorio: https://huggingface.co/wet90000/SelfFisting_Anal_v1.safetensors/tree/main
-- Modelo base referenciado: https://huggingface.co/black-forest-labs/FLUX.2-klein-9B
-- Licencia (archivo LICENSE del repositorio): https://huggingface.co/wet90000/SelfFisting_Anal_v1.safetensors/blob/main/LICENSE
+- Hugging Face: https://huggingface.co/wet90000/SelfFisting_Anal_v1.safetensors
+- Modelo base: https://huggingface.co/black-forest-labs/FLUX.2-klein-9B
+- Civitai (modelo original de mrweaz, ID 2440638): https://civitai.com/models/2440638
+- Licencia: https://huggingface.co/wet90000/SelfFisting_Anal_v1.safetensors/blob/main/LICENSE
+- Libreria diffusers: https://github.com/huggingface/diffusers

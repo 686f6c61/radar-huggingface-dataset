@@ -1,96 +1,108 @@
 # gizai/Qwen3.5-9B-Gizlang-Q4
 
 ## Resumen
-Qwen3.5-9B-Gizlang-Q4 es una cuantización de 4 bits del modelo multimodal Qwen3.5-9B de Qwen, empaquetada en el formato propietario gizstack por el autor gizai. El modelo base combina 24 capas de atención lineal Gated DeltaNet con 8 capas de atención completa, una cabeza de predicción multi-token (MTP) para decodificación especulativa y una torre de visión nativa, lo que permite procesar entradas de imagen y texto.
 
-La relevancia de esta versión radica en que reduce el checkpoint BF16 original de unos 19 GB a un paquete de 7,43 GB (2,6× de compresión) mediante cuantización Q4 con codebooks y Hadamard, más una cabeza LM de 6 bits, de modo que pesos y caché KV de 4 bits (hasta 122,5K posiciones) caben en una GPU de consumo de 8 GB. El paquete incluye decodificación especulativa MTP integrada y se sirve mediante el motor `@giz/llm` de GizStack con APIs compatibles con OpenAI, Anthropic y MCP.
+Qwen3.5-9B-Gizlang-Q4 es una cuantización de 4 bits en formato codebook de Qwen/Qwen3.5-9B, un modelo multimodal (visión y texto) de la familia Qwen 3.5 con arquitectura híbrida de 24 capas Gated DeltaNet y 8 capas de atención completa. Lo distribuye el usuario gizai bajo el formato propietario Vok (etiqueta `gizstack`), que reduce el checkpoint original en BF16 de unos 19 GB a 7,43 GB, permitiendo ejecutar pesos y una caché KV de 4 bits con más de 120.000 posiciones dentro de una GPU de consumo de 8 GB.
 
-Es importante señalar que no se trata de un checkpoint estándar NVFP4, FP8 ni GGUF: vLLM, Transformers y llama.cpp no pueden cargarlo, y el motor de inferencia es un binario cerrado gratuito bajo la GizStack Inference Free License, aunque el compilador, runtime y CLI son de código abierto (Apache-2.0).
+La relevancia del paquete radica en la combinación de tres elementos: cuantización Hadamard 4-bit codebook (`cb4`) en las capas lineales con cabeza LM de 6 bits, una cabeza nativa de Multi-Token Prediction (MTP) que actúa como borrador de decodificación especulativa, y soporte multimodal mediante una torre de visión (`visual.safetensors`, 912 MB) cargada bajo demanda. El modelo base tiene 9B de parámetros nominales, aunque los metadatos del Hub reportan 5.425.826.960 parámetros en pesos completos.
+
+El punto crítico es la compatibilidad: el formato Vok no es cargable directamente por `transformers`, `vLLM`, `SGLang` ni `llama.cpp`; requiere el runtime `vok >= 0.4.6` (Apache-2.0). Esto limita su adopción fuera del ecosistema Vok, pero ofrece un caso de uso claro para despliegue local en hardware modesto con API compatible con OpenAI, Anthropic y MCP.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida transformer: 24 capas Gated DeltaNet (atención lineal) + 8 capas de atención completa + 1 capa MTP; torre de visión nativa (Qwen3_5ForConditionalGeneration) |
-| Parametros totales | 5.425.826.960 (metadatos del Hub) |
+| Arquitectura | Híbrida: 24 capas Gated DeltaNet + 8 capas de atención completa + 1 capa MTP (Multi-Token Prediction) + torre de visión, bajo `Qwen3_5ForConditionalGeneration` |
+| Parametros totales | 5.425.826.960 (metadatos del Hub); 6.510.158.272 bytes en `model.safetensors` + 912.053.704 bytes en `visual.safetensors` |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | Hasta 131.072 tokens configurable; 122.500 posiciones de caché KV en 4 bits dentro de 8 GB de VRAM |
-| Tipos de cuantizacion | Q4 con codebook y Hadamard en lineales, cabeza LM en 6 bits, caché KV de 4 bits (opción `--kv 2` de 2 bits disponible) |
+| Longitud de contexto | 65.536 tokens en perfil de 8 GB VRAM; 131.072 tokens en perfil de 12–24 GB VRAM; 32.768 tokens en ROCm/Metal |
+| Tipos de cuantizacion | Hadamard 4-bit codebook (`cb4`) en capas lineales, cabeza LM de 6 bits, KV cache de 4 bits o 8 bits |
 | Idiomas soportados | en, zh, ko, ja, multilingual |
-| Licencia | apache-2.0 |
-| Formato de pesos | gizstack (ramas por formato, p. ej. `cb4`); safetensors de 6,51 GB (`model.safetensors`) + 912 MB (`visual.safetensors`); no compatible con GGUF, NVFP4 ni FP8 estándar |
+| Licencia | Apache-2.0 (pesos, toolchain y `@vok/llm`) |
+| Formato de pesos | safetensors con layout Vok (`quant_method: gizstack` en `config.json`); no cargable por transformers, vLLM, SGLang ni llama.cpp |
 
 ## Arquitectura y entrenamiento
-El modelo base Qwen3.5-9B emplea una arquitectura híbrida de 32 capas: 24 capas de Gated DeltaNet, un mecanismo de atención lineal con estado recurrente que reduce el coste de contexto largo, y 8 capas de atención completa estándar. Incluye además una cabeza Multi-Token Prediction (MTP) para decodificación especulativa y una torre de visión que habilita el pipeline image-text-to-text.
 
-Esta versión Gizlang-Q4 no reentrena el modelo: es una conversión del checkpoint BF16 de Qwen/Qwen3.5-9B a formato gizstack con cuantización de 4 bits mediante codebooks y transformadas de Hadamard en las capas lineales, cabeza LM en 6 bits y pesos de embeddings y visión organizados en niveles. El paquete pesa 7,43 GB en el repositorio (6,51 GB de lineales GPU-residentes más 912 MB de visión). No se dispone de información sobre el dataset de entrenamiento, número de tokens, composición ni si hubo RLHF o DPO en el modelo original.
+El modelo base Qwen3.5-9B emplea una arquitectura híbrida que combina 24 capas Gated DeltaNet (una forma de atención lineal con estado recurrente) con 8 capas de atención softmax completa. Esta mezcla busca reducir el coste de atención en contextos largos manteniendo capacidad de recuperación precisa en las capas de atención completa. Adicionalmente incorpora una cabeza nativa de Multi-Token Prediction (MTP) que actúa como borrador de decodificación especulativa, habilitada por defecto y desactivable con `--drafts 0`.
+
+El paquete Gizlang-Q4 aplica cuantización Hadamard 4-bit codebook a las capas lineales y 6 bits a la cabeza LM, logrando una reducción de aproximadamente 2,6× respecto al BF16 original. No se han publicado datos sobre el dataset de entrenamiento del modelo base, número de tokens, ni si hubo fases de RLHF o DPO. Tampoco se ha publicado divergencia KL, perplejidad ni delta de MMLU frente al BF16 de referencia. El runtime ofrece un modo `--exact` para acumulación en FP32.
+
+La torre de visión se distribuye en un archivo separado (`visual.safetensors`) que se carga bajo demanda; con `--no-vision` el modelo opera solo en modo texto.
 
 ## Capacidades
-- Generación de texto y razonamiento conversacional multi-turno.
-- Comprensión de imagen y texto (pipeline image-text-to-text) con torre de visión nativa; soporte de entradas de vídeo añadido en la versión v0.2.2.
-- Generación de código y matemáticas (capacidades heredadas del modelo base; sin benchmarks publicados en la información disponible).
-- Tool calling / function calling, con reporte de capacidades vía `/v1/models` (`vision`, `video`, `tool_calling`, `reasoning`).
-- Soporte de agentes mediante MCP (Model Context Protocol) y APIs compatibles con OpenAI y Anthropic.
-- Decodificación especulativa MTP integrada (hasta 3,8× de aceleración según el autor).
-- Capacidades multilingües en inglés, chino, coreano, japonés y otros idiomas.
-- Modo de razonamiento (etiquetas think) reportado en las capacidades del servidor.
-- Inferencia en CPU y GPU; caché KV cuantizada de 2 y 4 bits; `--script-guard` para bloquear fugas entre escrituras.
+
+- Generación de texto y razonamiento en contextos largos (hasta 131.072 tokens en configuraciones de 12–24 GB VRAM).
+- Comprensión de imágenes y texto (pipeline `image-text-to-text`), con torre de visión cargable bajo demanda.
+- Decodificación especulativa nativa mediante cabeza MTP, con control de aceptación de tokens dependiente del fine-tune.
+- Soporte multilingüe: inglés, chino, coreano, japonés y cobertura multilingüe general.
+- API compatible con OpenAI (`/v1/chat/completions`, `/v1/responses`, `/v1/completions`), Anthropic (`/v1/messages`, con `vok connect claude`) y MCP (`/mcp`).
+- Endpoints de gestión de VRAM: `POST /v1/sleep` y `/v1/wake` en Linux CUDA, `/api/models/unload` en cualquier sistema operativo.
+- Endpoint local `/monitor` para supervisión.
+- Restricción conocida: las opciones de modelado de logits (`response_format`, penalizaciones, `logit_bias`, `logprobs`) se ejecutan sin borradores especulativos.
 
 ## Casos de uso
-- Asistente multimodal local en portátil con GPU de 8 GB: el paquete cabe completo en VRAM (4,4 GB de lineales más caché KV de 4 bits) y permite conversaciones con imágenes sin conexión a la nube, con latencia de ~193 tok/s en RTX 4060 Laptop.
-- Atención al cliente automatizada: la ventana de hasta 131.072 tokens y 122,5K posiciones de caché KV permiten gestionar conversaciones multi-turno con historial extenso y adjuntos de imagen.
-- Agentes con tool calling en pipelines MCP: la compatibilidad con OpenAI, Anthropic y MCP permite integrar el modelo como backend de agentes que invocan herramientas externas en flujos multi-paso.
-- Análisis de documentos con imágenes: al soportar image-text-to-text, se puede usar para extraer información de capturas, gráficos o documentos escaneados combinados con texto.
-- Generación de código asistida en local: el modelo puede servir como copiloto en entornos sin acceso a internet, con decodificación especulativa MTP para reducir latencia en prompts de código.
-- Procesamiento de vídeo en flujos de inspección o monitorización: el soporte de entradas de vídeo (v0.2.2) permite analizar secuencias en aplicaciones de vigilancia o control de calidad, con cancelación instantánea de conexiones.
-- Despliegue en hardware AMD (Strix Halo) o Apple Silicon: el motor soporta ROCm/HIP y Metal, con ~48 tok/s en Radeon 8060S y contexto completo en memoria unificada.
+
+- Despliegue local en GPU de 8 GB: el paquete cabe en una RTX 4060, 3060 Ti o 4070M con `--slots 4 --context 65536 --kv 4 --rows 512`, dejando unos 1,4 GB de VRAM libre para el compositor de escritorio. Adecuado para asistentes personales o prototipos sin coste de nube.
+- Atención al cliente multi-turno: con 65.536 tokens de contexto en 8 GB o 131.072 en 12–24 GB, el modelo puede mantener conversaciones largas con historial extenso; la API compatible con OpenAI facilita integrarlo en backends existentes sin reescribir clientes.
+- Procesamiento de documentos con imágenes: al ser un modelo visión-texto, puede extraer información de capturas, formularios o diagramas y responder preguntas sobre ellos; la torre de visión se carga solo cuando se necesita.
+- Integración con agentes vía MCP: el endpoint `/mcp` permite conectar herramientas externas y ejecutar flujos multi-paso; la API compatible con Anthropic facilita el uso desde Claude Code con `vok connect claude`.
+- Generación de código asistida en local: el soporte de tool calling y la API compatible con OpenAI permiten integrarlo en editores o pipelines de CI/CD que consuman un endpoint local, con la ventaja de no enviar código a servicios externos.
+- Servicio multiusuario en estación de trabajo: con 12–24 GB de VRAM se pueden configurar `--slots 16 --context 131072 --kv 8`, ofreciendo concurrencia y caché KV de 8 bits para equipos pequeños.
+- Evaluación de cuantización: el paquete sirve como banco de pruebas para medir el impacto de `cb4` frente a BF16 en tareas concretas, ejecutando `vokbench run --url http://127.0.0.1:8000 --suite full --concs 1,2,4`.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor sí publica métricas de rendimiento de inferencia:
 
-| Hardware | Configuración | Decodificación (1 stream) | Multi-stream / Prefill | Capacidad KV |
-|---|---|---|---|---|
-| RTX 4060 Laptop (8 GB, sm_89) | `--slots 4 --context 65536 --kv 4` | ~193 tok/s (MTP 56% aceptación; 51 tok/s sin draft) | 359 tok/s (c2); 1.532 tok/s (prefill 1K) | 118K–122,5K posiciones (1,47 GB VRAM libre) |
-| AMD Radeon 8060S (Strix Halo, gfx1151) | `--slots 4 --context 32768 --kv 4` | ~48 tok/s (greedy) | 886–895 tok/s (prefill 1K) | Contexto completo en UMA |
+El autor indica explícitamente que no se han publicado ejecuciones end-to-end de throughput para Qwen3.5-9B-Vok-Q4. Las cifras siguientes provienen de un modelo de referencia con formas de tensor idénticas (`vok-sh/Ornith-1.5-9B-Vok-Q4`), por lo que son orientativas para dimensionar hardware, no mediciones directas:
 
-Nota metodológica del autor: las formas de tensor son idénticas a las de Ornith-1.5-9B-Gizlang-Q4 (24 capas DeltaNet + 8 de atención + 1 MTP), por lo que los tiempos de prefill y paso son equivalentes; los tok/s efectivos con MTP varían según la tasa de aceptación por dominio.
+| Hardware (referencia con formas idénticas, no medido en Qwen3.5-9B) | Configuración | Decode sin borrador (`--drafts 0`) | Prefill 1K | Capacidad KV en VRAM |
+|---|---|---:|---:|---:|
+| NVIDIA RTX 4060 Laptop 8 GB (`sm_89`) | `--slots 4 --context 65536 --kv 4` | 51 tok/s | 1.532 tok/s | 118K–122,5K posiciones (1,47 GB VRAM libre) |
+| AMD Radeon 8060S (Strix Halo `gfx1151`) | `--slots 4 --context 32768 --kv 4` | ~48 tok/s | 886–895 tok/s | Contexto UMA completo |
+
+La velocidad efectiva con decodificación especulativa MTP depende de la tasa de aceptación de tokens del propio Qwen3.5-9B y no puede extrapolarse desde otro fine-tune sin medirla.
 
 ## Requisitos de hardware
-- VRAM estimada: 4,4 GB de lineales GPU-residentes más embeddings y visión en niveles; el paquete completo ocupa 7,43 GB en disco y cabe en 8 GB de VRAM con 1,47 GB libres para caché KV de 4 bits.
-- GPU recomendadas: RTX 4060 Laptop, RTX 3060 Ti, RTX 4070 Laptop (8 GB); para mayor concurrencia y caché KV de 8 bits, GPUs de 12–24 GB o superiores.
-- GPU de consumo: sí, cabe en GPUs consumer de 8 GB; también soporta AMD ROCm/HIP (Radeon 8060S) y Apple Silicon (Metal).
-- Opciones de despliegue: exclusivamente el motor `@giz/llm` de GizStack mediante `giz serve` (instalación vía `npm install -g @gizai/cli` o binario directo). No es compatible con vLLM, Transformers, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: ~193 tok/s en RTX 4060 Laptop con MTP (56% de aceptación) frente a 51 tok/s sin draft; prefill de 1K a 1.532 tok/s; ~48 tok/s en Radeon 8060S; prefill de 886–895 tok/s en esa misma GPU.
-- Requisitos de sistema: sin Python, PyTorch ni CUDA toolkit; binario compilado único con plugins firmados; soporte de Linux, macOS y Windows.
+
+- VRAM mínima: 8 GB (unos 4,4 GB de capas lineales residentes más caché KV de 4 bits para 118K–122,5K posiciones).
+- VRAM recomendada: 12–24 GB o más para caché KV de 8 bits y mayor concurrencia (`--slots 16 --context 131072 --kv 8`).
+- GPU de consumo compatibles: RTX 4060, RTX 3060 Ti, RTX 4070M (8 GB) con `--kv 4 --rows 512`; GPUs de 12–24 GB sin restricción de filas.
+- Aceleradores profesionales: no se han publicado cifras específicas para A100, H100 ni RTX 4090 en la información disponible.
+- Plataformas verificadas o en preview: Linux CUDA (x86-64, ARM64) y ROCm/HIP; Apple Silicon (Metal) e Intel macOS con preset de memoria unificada; Windows x64 con PowerShell.
+- Runtime obligatorio: `vok >= 0.4.6` (Apache-2.0). Instalación vía `curl -fsSL https://vok.sh/install | sh -s -- --profile ai` en Linux/macOS y script PowerShell en Windows. Archivos offline verificados con SHA-256 en GitHub Releases y vok.sh/packages.
+- Despliegue: `vok serve vok-sh/Qwen3.5-9B-Vok-Q4 --port 8000 ...`; `vok pull` para descarga previa; `vok chat` para CLI interactiva.
+- No compatible con vLLM, SGLang, llama.cpp, Ollama ni TGI en el formato actual.
+- Throughput orientativo: 51 tok/s de decode sin borrador y 1.532 tok/s de prefill en RTX 4060 Laptop (cifras de referencia con formas idénticas, no mediciones directas).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Modalidad | Licencia | Runtime / formato |
 |---|---|---|---|---|---|
-| Qwen3.5-9B-Gizlang-Q4 (este) | 5,43B (Q4) | Hasta 131K; 122,5K KV en 8 GB | ~193 tok/s en RTX 4060 Laptop (MTP) | Apache-2.0 (pesos); motor cerrado | Solo GizStack (`giz serve`) |
-| Qwen/Qwen3.5-9B (BF16 original) | ~9B (BF16, ~19 GB) | No disponible en la información | No disponible | Apache-2.0 | Hugging Face; carga en vLLM/Transformers |
-| Ornith-1.5-9B-Gizlang-Q4 | Misma forma de tensor (24 DeltaNet + 8 atención + 1 MTP) | 122,5K KV en 8 GB (según nota del autor) | Idéntico en prefill y paso; MTP variable | No disponible en la información | GizStack |
-
-No se dispone de datos de benchmarks comparativos ni de otros modelos de la misma categoría en la información proporcionada.
+| Qwen3.5-9B-Gizlang-Q4 (este) | 5.425.826.960 en pesos; 9B nominales | 65.536–131.072 tokens según VRAM | Visión + texto | Apache-2.0 | Vok (`gizstack`), `vok >= 0.4.6` |
+| Qwen/Qwen3.5-9B (BF16 original) | ~19 GB en BF16 | no disponible en la información | Visión + texto | Apache-2.0 | safetensors estándar, transformers/vLLM/SGLang |
+| vok-sh/Ornith-1.5-9B-Vok-Q4 | Mismas formas de tensor (24 DeltaNet + 8 Attention + 1 MTP) | 65.536–131.072 tokens | Visión + texto | no disponible en la información | Vok (`gizstack`) |
 
 ## Limitaciones y advertencias
-- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; al heredar el modelo base, es previsible que arrastre los sesgos de Qwen3.5-9B.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad; como todo modelo generativo, puede producir contenido incorrecto, especialmente en tareas de razonamiento o visión sin verificación.
-- Limitaciones de contexto e idioma: los idiomas declarados son en, zh, ko, ja y multilingual; el rendimiento en castellano no está verificado. La ventana máxima práctica depende de la VRAM disponible (118K–122,5K posiciones en 8 GB con KV de 4 bits).
-- Restricciones de licencia: los pesos son Apache-2.0, pero el motor de inferencia `@giz/llm` es un binario cerrado gratuito bajo la GizStack Inference Free License; el uso comercial del motor está sujeto a esa licencia, no a Apache-2.0.
-- Caveat de portabilidad: el formato gizstack no es compatible con vLLM, Transformers, llama.cpp, Ollama ni TGI; el despliegue queda atado al ecosistema GizStack.
-- Caveat de cuantización: la cuantización Q4 con codebooks y Hadamard puede degradar la precisión respecto al BF16 original; no se publican evaluaciones de calidad que lo cuantifiquen.
-- Métricas del autor: los tok/s y la aceleración de 3,8× provienen de mediciones del propio autor y no han sido verificadas de forma independiente.
-- Repositorio con 166 descargas y 0 likes en el momento de la consulta; comunidad reducida y poca validación externa.
+
+- No cargable por `transformers`, `vLLM`, `SGLang`, `llama.cpp`, Ollama ni TGI; requiere el runtime Vok, lo que limita la portabilidad y la integración en stacks estándar.
+- No se ha publicado divergencia KL, perplejidad ni delta de MMLU frente al BF16 original; el impacto de la cuantización `cb4` en calidad no está cuantificado.
+- Las cifras de rendimiento publicadas provienen de un modelo de referencia con formas idénticas, no de mediciones directas sobre este checkpoint.
+- En GPU de 8 GB compartida con compositor de escritorio, hay que usar `--kv 4 --rows 512` para conservar unos 1,4 GB de VRAM libre; de lo contrario puede haber fallos de asignación.
+- Las opciones de modelado de logits (`response_format`, penalizaciones, `logit_bias`, `logprobs`) desactivan la decodificación especulativa, reduciendo el throughput.
+- La torre de visión se carga bajo demanda; con `--no-vision` se pierde la capacidad multimodal.
+- El modelo base no documenta en la información disponible el dataset de entrenamiento, número de tokens ni fases de alineación (RLHF/DPO), por lo que no se pueden evaluar sesgos conocidos ni riesgos de alucinación específicos.
+- Los idiomas declarados son en, zh, ko, ja y multilingüe; no se declara soporte explícito de español, por lo que la calidad en castellano no está garantizada.
+- Aunque la licencia es Apache-2.0, el uso comercial está sujeto a las condiciones del runtime Vok y a la licencia del modelo base Qwen3.5-9B, que no se detalla en la información disponible.
+- El formato `gizstack`/Vok es propietario del ecosistema vok-sh; la continuidad del proyecto y la compatibilidad futura del formato no están garantizadas en la información disponible.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/gizai/Qwen3.5-9B-Gizlang-Q4
+
+- Hugging Face: https://huggingface.co/gizai/Qwen3.5-9B-Gizlang-Q4
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Rama de formato cb4: https://huggingface.co/gizai/Qwen3.5-9B-Gizlang-Q4/tree/cb4
-- Documentación de formatos GizStack: https://gizstack.com/docs/platform/llm-formats#gizstack-the-gizstack-weights-format
-- Licencia del motor de inferencia: https://gizstack.com/license#gizstack-inference
-- Repositorio gizlang: https://github.com/gizai/gizlang
-- Changelog: https://gizstack.com/changelog
-- GizBench: https://bench.gizstack.com
-- Modelo MoE relacionado: https://huggingface.co/gizai/Qwen4-35B-A3B-Gizlang-NV4
-- Plataforma giz.ai: https://giz.ai
+- Rama `cb4`: https://huggingface.co/vok-sh/Qwen3.5-9B-Vok-Q4/tree/cb4
+- Documentación del formato Vok: https://vok.sh/docs/platform/llm-formats#the-vok-weights-format
+- Instalador Vok: https://vok.sh/install
+- Paquetes Vok: https://vok.sh/packages
+- GitHub Releases de Vok: https://github.com/vok-sh/vok/releases/latest
+- Modelo de referencia con formas idénticas: https://huggingface.co/vok-sh/Ornith-1.5-9B-Vok-Q4
+- GizAI (sitio del autor): https://www.giz.ai/ai-video-generator/
+- GIZAI.COM: https://www.gizai.com/

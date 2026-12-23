@@ -2,92 +2,91 @@
 
 ## Resumen
 
-`sanggusti/gsm8k-su-s01c_language_medium-qwen35-2b-discopop-r4` es un adaptador LoRA de ajuste fino por preferencias sobre el modelo base `Qwen/Qwen3.5-2B`, desarrollado por el usuario `sanggusti` como parte de un estudio de investigación sobre ajuste fino con preferencias nativas en idiomas de bajos recursos. El checkpoint está entrenado especificamente para tareas de razonamiento matemático en idioma sundanés (`su`), utilizando el conjunto de datos `sanggusti/gsm8k-su-rft-pairs` derivado de GSM8K.
+El modelo `sanggusti/gsm8k-su-s01c_language_medium-qwen35-2b-discopop-r4` es un checkpoint ajustado por preferencias (fine-tuning con LoRA) sobre el modelo base `Qwen/Qwen3.5-2B`, desarrollado por el usuario de Hugging Face sanggusti como artefacto de investigación. Pertenece a un estudio sobre ajuste por preferencias nativo en idiomas de bajos recursos, en concreto el idioma sundanés (`su`), y se ha entrenado con el método DiscOpop, que combina DPO con una pérdida de SFT sobre la respuesta elegida.
 
-El método de entrenamiento es DiscOpop, una variante de DPO que combina la pérdida de preferencias con una pérdida SFT sobre la respuesta elegida (`loss_types: ['discopop', 'sft']`, pesos `[1.0, 1.0]`), con un parámetro `discopop_tau` de 0.05 y `beta` de 0.1. El adaptador se entrena con LoRA de rango 16 sobre todos los módulos lineales del transformer, con una longitud máxima de secuencia de 3072 tokens.
+El modelo aborda un problema concreto: mejorar el rendimiento en razonamiento matemático (evaluado sobre GSM8K) en sundanés sin degradar el rendimiento en inglés. El entrenamiento se realizó con un conjunto de 345 pares de preferencia del dataset `sanggusti/gsm8k-su-rft-pairs` y LoRA configurado con rango 16 sobre todos los módulos lineales. Su relevancia radica en que documenta de forma reproducible una receta de ajuste por preferencias para un idioma con pocos recursos, incluyendo métricas de regresión en inglés.
 
-Es relevante como artefacto de investigación reproducible: documenta pines de revisión de dataset, hiperparámetros completos, y una evaluación con intervalos de confianza de Wilson al 95% tanto en inglés (regresión) como en sundanés (rendimiento nativo), lo que permite evaluar el compromiso entre capacidad multilingüe y especialización en un idioma de bajos recursos.
+El checkpoint tiene un tamaño de repositorio de 3,9 GB y está etiquetado como artefacto de investigación, sin garantías de uso en producción. La licencia es MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen3.5 text), adaptador LoRA sobre `Qwen/Qwen3.5-2B` |
-| Parametros totales | No disponible (pesos base ~2B según nombre del modelo; el recuento no está verificado) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 3072 tokens (longitud máxima de entrenamiento; contexto nativo del modelo base no disponible) |
+| Arquitectura | Transformer (derivada de Qwen/Qwen3.5-2B, tipo `qwen3_5_text`) |
+| Parametros totales | No disponible (recuento sin verificar; no inferir del tamaño del repo) |
+| Parametros activos | No disponible (no es un MoE según la información disponible) |
+| Longitud de contexto | No disponible (longitud máxima de entrenamiento: 3072 tokens) |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | `su` (sundanés) entrenado; inglés evaluado como regresión |
+| Idiomas soportados | Sundanés (`su`) como idioma de entrenamiento; inglés evaluado para regresión |
 | Licencia | MIT |
-| Formato de pesos | safetensors (librería `transformers`) |
+| Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA (r=16, alpha=32, dropout=0.05) aplicado sobre todos los módulos lineales del transformer base `Qwen/Qwen3.5-2B`, incluyendo proyecciones de atención y MLP (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`, `in_proj_qkv`, `in_proj_z`, `in_proj_a`, `in_proj_b`, `out_proj`). El entrenamiento emplea el método DiscOpop, que combina DPO (`beta=0.1`, `discopop_tau=0.05`) con una pérdida SFT sobre la respuesta elegida, ambas con peso 1.0.
+El modelo parte de `Qwen/Qwen3.5-2B`, un transformer de la familia Qwen 3.5 con arquitectura de texto (`qwen3_5_text`). El ajuste se realizó mediante LoRA con rango 16, alpha 32, dropout 0,05 y módulos entrenables de tipo all-linear (incluyendo `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`, `in_proj_qkv`, `in_proj_z`, `in_proj_b`, `in_proj_a` y `out_proj`).
 
-Los datos de entrenamiento provienen de `sanggusti/gsm8k-su-rft-pairs` (revisión `3dd765e...`), con 345 filas y cobertura 0.345. Se entrenó durante 3 épocas con learning rate 5e-6, scheduler coseno con `min_lr_ratio=0.0`, warmup ratio 0.03, batch efectivo 4 (per_device 1 × gradient_accumulation 4), `max_length=3072`, `truncation_mode=keep_end` y `train_on_inputs=True`. Semilla 44.
+El método de entrenamiento es DiscOpop, una variante que combina DPO (con beta 0,1 y tau 0,05) y una pérdida de SFT sobre la respuesta elegida, con pesos [1,0, 1,0]. Se entrenó durante 3 épocas con learning rate 5e-6, scheduler coseno, warmup ratio 0,03, batch efectivo de 16 (batch_size 4 con acumulación de gradientes 4), max_length 3072, truncation_mode `keep_end` y semilla 44. El dataset de entrenamiento es `sanggusti/gsm8k-su-rft-pairs` (revisión `3dd765e0`), con 345 filas y cobertura 0,345. No se dispone de información sobre el número total de tokens de entrenamiento ni sobre la composición completa del dataset.
 
 ## Capacidades
 
-- Generación de texto y razonamiento matemático en sundanés (`su`), orientado a problemas tipo GSM8K.
-- Razonamiento numérico evaluado con el scorer `numeric_match_locale`.
-- Ajuste por preferencias para alinear respuestas en el idioma objetivo.
-- Capacidad multilingüe residual en inglés (evaluada como regresión).
-- No se documentan capacidades de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido (etiquetas think).
+- Generación de texto en sundanés e inglés, orientada a tareas de razonamiento matemático (GSM8K).
+- Razonamiento matemático de varios pasos, evaluado con el scorer `numeric_match_locale`.
+- Ajuste por preferencias para alinear respuestas en un idioma de bajos recursos.
+- Capacidad conversacional (etiqueta `conversational`).
+- Compatible con endpoints (etiqueta `endpoints_compatible`).
+- No se documentan capacidades de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito (etiquetas think) en la información disponible.
 
 ## Casos de uso
 
-- Investigación sobre ajuste fino por preferencias en idiomas de bajos recursos: el checkpoint sirve como punto de comparación reproducible dentro del estudio DiscOpop, con hiperparámetros y pines de dataset documentados.
-- Evaluación de regresión multilingüe: permite medir cuánto se degrada el rendimiento en inglés (delta de -0.30 puntos) al especializar el modelo en sundanés, útil para diseñar estrategias de ajuste que preserven capacidades previas.
-- Educación matemática en sundanés: generación de soluciones paso a paso a problemas aritméticos de nivel escolar, aprovechando el entrenamiento sobre pares derivados de GSM8K.
-- Prototipado de asistentes conversacionales en sundanés: el modelo base y el adaptador pueden integrarse en pipelines de `transformers` para generar respuestas en ese idioma.
-- Benchmarking de métodos de preferencia: comparar DiscOpop frente a DPO estándar o SFT puro usando las métricas publicadas (accuracy en `su` e `en` con intervalos de Wilson).
-- Base para experimentos de destilación o fusión de adaptadores: al ser un LoRA de rango 16 sobre módulos lineales, se puede combinar o extrapolar con otros adaptadores del mismo estudio.
-- Validación de pipelines de evaluación numérica localizada: el scorer `numeric_match_locale` y los exports de evaluación documentados sirven como referencia para construir evaluaciones reproducibles.
+- Investigación en ajuste por preferencias para idiomas de bajos recursos: el checkpoint sirve como referencia reproducible para comparar métodos DPO/SFT en sundanés con métricas de regresión en inglés.
+- Evaluación de razonamiento matemático en sundanés: permite medir la precisión de modelos de 2B parámetros sobre GSM8K traducido al sundanés usando el scorer `numeric_match_locale`.
+- Estudio de regresión multilingüe: útil para analizar cuánto se degrada el rendimiento en inglés (delta de -0,30 puntos en la evaluación reportada) al ajustar en otro idioma.
+- Base para experimentos de destilación o ajuste adicional: al ser un adaptador LoRA sobre Qwen3.5-2B, puede combinarse o compararse con otros checkpoints de la misma serie (`s01c_language_medium`).
+- Prototipado de asistentes educativos en sundanés: aunque el rendimiento es bajo (26,6 % de precisión), puede usarse como punto de partida para iterar con más datos.
+- Reproducción de experimentos: la model card documenta hiperparámetros, revisiones de dataset y configuración de la serie, lo que facilita replicar el entrenamiento.
 
 ## Benchmarks y rendimiento
 
-Evaluación con scorer `numeric_match_locale`, temperatura de decodificación 0.0, máximo 2048 tokens. Intervalos de confianza de Wilson al 95%. Delta en puntos de accuracy respecto al modelo base evaluado en el mismo split.
+Evaluación con scorer `numeric_match_locale`, temperatura de decodificación 0,0, máximo 2048 tokens e intervalos de confianza Wilson al 95 %.
 
-| Eval | Condición | Accuracy | n | Base | Delta | Dataset |
+| Eval | Condicion | Precision | n | Base | Delta | Datos de evaluacion |
 |---|---|---|---|---|---|---|
-| en | Regresión en inglés, checkpoint DiscOpop | 0.7877 [0.765, 0.809] | 1319 | 0.7908 | -0.30 | `sanggusti/gsm8k-en@7b1298ef` |
-| su | Checkpoint nativo DiscOpop | 0.2661 [0.243, 0.291] | 1319 | 0.2441 | +2.20 | `sanggusti/gsm8k-su@f1708e79` |
+| en | Regresion en ingles, checkpoint DiscOpop | 0,7877 [0,765, 0,809] | 1319 | 0,7908 | -0,30 | `sanggusti/gsm8k-en@675872dd` |
+| su | Checkpoint DiscOpop nativo | 0,2661 [0,243, 0,291] | 1319 | 0,2441 | +2,20 | `sanggusti/gsm8k-su@f1708e79` |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. El tamaño del repositorio es de 3.9 GB, pero el recuento de parámetros no está verificado y no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. El tamaño del repositorio es de 3,9 GB, pero el recuento de parámetros no está verificado y no debe inferirse de ese dato.
 - GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: `transformers` (librería declarada); el tag `endpoints_compatible` sugiere compatibilidad con Hugging Face Inference Endpoints. No se documentan opciones como vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- Opciones de despliegue: el modelo usa la librería `transformers` y está etiquetado como `endpoints_compatible`; no se documentan otras opciones (vLLM, llama.cpp, Ollama, TGI).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento GSM8K su | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `sanggusti/gsm8k-su-s01c_language_medium-qwen35-2b-discopop-r4` | No disponible (base ~2B sin verificar) | 3072 (entrenamiento) | su: 0.2661; en: 0.7877 | MIT | Hugging Face |
-| `Qwen/Qwen3.5-2B` (modelo base) | No disponible | No disponible | su: 0.2441; en: 0.7908 | No disponible | Hugging Face |
-| Otros checkpoints del mismo estudio (p. ej. variantes de método/seed) | No disponible | No disponible | No disponible | MIT (según este repo) | No disponible |
+| gsm8k-su-s01c_language_medium-qwen35-2b-discopop-r4 | No disponible | No disponible | 0,2661 (DiscOpop) | MIT | Hugging Face |
+| Qwen/Qwen3.5-2B (base) | No disponible | No disponible | 0,2441 (referencia base) | No disponible | Hugging Face |
+| Otros checkpoints de la serie `s01c_language_medium` | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de información sobre modelos comparables externos al estudio en la documentación proporcionada.
+No se dispone de información sobre modelos alternativos comparables en la misma categoría (ajuste por preferencias en sundanés sobre modelos de 2B parámetros).
 
 ## Limitaciones y advertencias
 
-- Artefacto de investigación: la model card indica explícitamente "Research artifact; see the study reports for scope", por lo que no está pensado para producción sin validación adicional.
-- Rendimiento absoluto bajo en sundanés: accuracy de 0.2661 sobre GSM8K-su, muy inferior al 0.7877 en inglés, lo que limita su uso directo en aplicaciones reales.
-- Regresión en inglés: el ajuste degrada ligeramente el rendimiento en inglés (-0.30 puntos), un compromiso a tener en cuenta si se necesita un modelo multilingüe equilibrado.
-- Cobertura de datos limitada: solo 345 filas de entrenamiento con cobertura 0.345, lo que restringe la generalización.
-- Riesgo de alucinación en razonamiento matemático: no se documentan mecanismos de verificación ni modo de razonamiento extendido.
-- Licencia MIT: permite uso comercial, pero el modelo base `Qwen/Qwen3.5-2B` puede tener sus propios términos que deben verificarse por separado.
-- Idiomas soportados no disponibles en los metadatos de Hugging Face (la model card declara `language: [su]`).
-- No se documentan sesgos conocidos ni evaluaciones de seguridad.
+- Artefacto de investigación: la model card indica explícitamente "Research artifact; see the study reports for scope", sin garantías de uso en producción.
+- Rendimiento bajo en sundanés: precisión de 0,2661 en GSM8K su, aunque con una mejora de +2,20 puntos sobre la base.
+- Ligera regresión en inglés: -0,30 puntos respecto al modelo base en GSM8K en.
+- Tamaño del dataset de entrenamiento reducido: 345 filas con cobertura 0,345.
+- Riesgo de alucinación inherente a modelos de 2B parámetros en tareas matemáticas, no cuantificado en la información disponible.
+- Sesgos conocidos: no disponibles.
+- Restricciones de licencia: MIT, permite uso comercial, pero el modelo base Qwen3.5-2B puede tener sus propias condiciones que deben verificarse.
+- No se documentan limitaciones específicas de contexto o idioma más allá de las métricas reportadas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/sanggusti/gsm8k-su-s01c_language_medium-qwen35-2b-discopop-r4
+- Modelo en Hugging Face: https://huggingface.co/sanggusti/gsm8k-su-s01c_language_medium-qwen35-2b-discopop-r4
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
 - Dataset de entrenamiento: https://huggingface.co/datasets/sanggusti/gsm8k-su-rft-pairs
-- Dataset de evaluación (su): https://huggingface.co/datasets/sanggusti/gsm8k-su
-- Dataset de evaluación (en): https://huggingface.co/datasets/sanggusti/gsm8k-en
-- No se han encontrado en la información disponible enlaces a papers, blogs, repositorios de código o demos adicionales.
+- Dataset de evaluación en inglés: https://huggingface.co/datasets/sanggusti/gsm8k-en
+- Dataset de evaluación en sundanés: https://huggingface.co/datasets/sanggusti/gsm8k-su

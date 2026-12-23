@@ -1,84 +1,83 @@
 # ZeYoru/TMC-2.3-1B
 
 ## Resumen
+TMC-2.3-1B es un modelo de lenguaje de 1,7 mil millones de parametros desarrollado por ZeYoru como un full finetune (todos los pesos, sin LoRA ni adaptadores) del modelo base LiquidAI/LFM3-1.7B de Liquid AI. Es un modelo decoder de tipo chat/instruct enfocado en cinco areas concretas que suelen flaquear en modelos pequenos: honestidad (admitir desconocimiento en lugar de alucinar), razonamiento paso a paso, tool calling con salida JSON estructurada, conocimiento general y asistencia de codigo. Su idioma principal es el aleman, con soporte de ingles.
 
-TMC-2.3-1B es un ajuste fino (fine-tune) del modelo base LiquidAI/LFM3-1.7B, publicado por el usuario ZeYoru en Hugging Face. Se distribuye exclusivamente en formato GGUF, con tres variantes de cuantizacion (fp16, q8_0 y q4_k_m), orientadas a su uso en herramientas de inferencia local como LM Studio, llama.cpp y Ollama. El modelo esta etiquetado para generacion de texto y conversacion, y declara soporte para aleman e ingles.
+El modelo se entrena mediante SFT supervisado sobre aproximadamente 25.000 ejemplos de instrucciones, chat, razonamiento, tool calling y codigo, usando 2x NVIDIA T4 en Kaggle. La arquitectura subyacente es la del LFM3 de Liquid AI, un modelo decoder de 1.728.801.600 parametros de pesos completos segun los metadatos del Hub. El repositorio ocupa 12,8 GB e incluye pesos en safetensors y conversiones GGUF, lo que facilita su despliegue en entornos locales y hardware modesto.
 
-El modelo hereda la arquitectura del LFM3-1.7B de LiquidAI, aunque la model card no detalla caracteristicas tecnicas propias mas alla de la referencia al modelo base. A pesar de la denominacion "1B" en el nombre, el modelo base tiene 1.7B parametros, por lo que el tamano real de parametros no esta claramente especificado en la informacion disponible.
-
-Su relevancia es limitada en el momento de la publicacion: el repositorio registra 0 descargas y 0 likes, no incluye resultados de benchmarks ni documentacion tecnica detallada sobre el proceso de ajuste, y la licencia figura como "other" sin especificar terminos concretos. Es un modelo de nicho, probablemente experimental o de uso personal, cuya evaluacion requiere consultar directamente el modelo base y la licencia asociada.
+Su relevancia actual radica en que demuestra que un modelo de menos de 2.000 millones de parametros puede cubrir razonamiento, tool calling y honestidad en aleman con un finetune completo realizado por un solo desarrollador en hardware de consumo/cloud gratuito, ofreciendo una alternativa ligera para asistentes en edge y agentes simples.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (heredada de LiquidAI/LFM3-1.7B) |
-| Parametros totales | No disponible (el nombre indica 1B; el modelo base declara 1.7B) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | fp16, q8_0, q4_k_m (formato GGUF) |
-| Idiomas soportados | Aleman (de), ingles (en) |
-| Licencia | other (terminos no especificados en la model card) |
-| Formato de pesos | GGUF |
+| Arquitectura | Decoder transformer (basado en LiquidAI/LFM3-1.7B) |
+| Parametros totales | 1.728.801.600 (aprox. 1,7 mil millones) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF (el repo incluye formato gguf; niveles concretos no disponibles) |
+| Idiomas soportados | aleman (principal), ingles |
+| Licencia | lfm-open-license (license: other) |
+| Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
+TMC-2.3-1B parte del modelo LiquidAI/LFM3-1.7B de Liquid AI, un decoder de aproximadamente 1,7 mil millones de parametros. Sobre esa base se aplica un full finetuning supervisado (SFT) de todos los parametros, no un ajuste con LoRA ni adaptadores, lo que implica que el modelo resultante es una nueva version completa de los pesos. El entrenamiento se realizo con PyTorch y Transformers sobre 2x NVIDIA T4 en Kaggle.
 
-La model card no proporciona informacion sobre la arquitectura interna del modelo, los datos de entrenamiento utilizados en el ajuste fino, el numero de tokens empleados ni si se aplicaron tecnicas de alineacion como RLHF o DPO. El unico dato disponible es que se trata de un fine-tune de LiquidAI/LFM3-1.7B, un modelo base de LiquidAI. Cualquier detalle sobre la arquitectura (transformer, SSM, hibrida, etc.) debe consultarse en la documentacion del modelo base.
-
-Tampoco se describe el dataset de ajuste, la composicion linguistica del entrenamiento ni innovaciones tecnicas especificas. La informacion disponible se limita a la existencia de tres archivos GGUF con distintas cuantizaciones y a la compatibilidad declarada con LM Studio, llama.cpp y Ollama.
+El conjunto de entrenamiento consta de unos 25.000 ejemplos orientados a instrucciones, chat, razonamiento, tool calling y codigo, con enfasis en honestidad, aleman, conocimiento general y asistencia de codigo. La model card deja constancia de que faltan por documentar el nombre exacto de los datasets, sus fuentes y licencias, el numero de epocas, la tasa de aprendizaje, el tamano de batch, la longitud de secuencia y la precision (fp16/bf16) empleada. No se menciona el uso de RLHF ni DPO; el metodo indicado es exclusivamente SFT.
 
 ## Capacidades
-
-- Generacion de texto en aleman e ingles, segun los idiomas declarados en la model card.
-- Uso conversacional (etiqueta "conversational" en los metadatos del repositorio).
-- Inferencia local mediante llama.cpp, LM Studio y Ollama gracias al formato GGUF.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento.
-- No se documentan capacidades de codigo o matematicas mas alla de lo que pueda heredar del modelo base.
+- Generacion de texto conversacional en aleman e ingles, con formato chat/instruct.
+- Razonamiento paso a paso en tareas de logica, matematicas y problemas de pensamiento antes de emitir la respuesta final.
+- Tool calling y function calling: selecciona funciones adecuadas y genera los argumentos en JSON; si ningun tool encaja, responde de forma normal en lugar de inventar una llamada.
+- Honestidad entrenada: admite desconocimiento o incertidumbre, evita inventar fuentes, citas o enlaces, y reconoce sus limites como modelo pequeno (sin acceso a internet ni conocimiento de eventos actuales).
+- Asistencia de codigo: escritura, explicacion y depuracion.
+- Conocimiento general razonable para su tamano.
+- Capacidad multilingue limitada a aleman e ingles.
+- No se documentan capacidades de vision, audio ni modo thinking con etiquetas think explicitas.
 
 ## Casos de uso
-
-- Asistente conversacional local en aleman: el modelo puede desplegarse con Ollama o LM Studio en equipos de sobremesa para mantener conversaciones en aleman sin conexion a servicios en la nube, aprovechando el formato GGUF y las cuantizaciones ligeras.
-- Prototipado rapido de chatbots: al ser un modelo pequeno en GGUF, permite iterar sobre prompts y flujos conversacionales en local antes de escalar a modelos mayores.
-- Generacion de texto en entornos con recursos limitados: la variante q4_k_m reduce el peso del modelo para ejecutarse en GPU de consumo o incluso en CPU, adecuada para pruebas de concepto.
-- Traduccion o asistencia bilingue aleman-ingles: aunque no se documenta calidad, el soporte declarado de ambos idiomas permite experimentar con tareas de generacion y reescritura entre esos idiomas.
-- Educacion y experimentacion con fine-tunes: sirve como ejemplo practico de ajuste fino sobre un modelo base de LiquidAI y de publicacion en formato GGUF.
-- Integracion en pipelines de generacion de texto offline: mediante llama.cpp se puede incrustar en aplicaciones de escritorio o servidores locales que requieran privacidad de datos.
-- Evaluacion comparativa de cuantizaciones: las tres variantes (fp16, q8_0, q4_k_m) permiten medir el impacto de la cuantizacion en calidad y velocidad sobre un mismo fine-tune.
+- Asistente de chat en aleman sobre hardware modesto: el modelo puede mantener conversaciones multi-turno en aleman con un consumo de VRAM reducido, adecuado para despliegues locales u offline en portatiles o equipos con GPU de gama media.
+- Agente simple con tool calling: en aplicaciones donde el modelo debe decidir que funcion invocar y construir los argumentos en JSON (por ejemplo, consultar el clima o recuperar datos de una API interna), el modelo emite la llamada estructurada y la aplicacion se encarga de ejecutarla y devolver el resultado.
+- Soporte y FAQ en aleman: para respuestas a preguntas frecuentes donde la honestidad entrenada reduce el riesgo de inventar politicas o cifras, el modelo tiende a indicar cuando no dispone de la informacion.
+- Asistencia de codigo ligera: ayuda a explicar fragmentos de codigo, sugerir correcciones o depurar errores sencillos en un IDE o pipeline de desarrollo, con temperatura baja para mantener la sintaxis limpia.
+- Prototipado de agentes multi-paso: al combinar razonamiento paso a paso con tool calling, puede encadenar una llamada a herramienta con una reflexion posterior antes de dar la respuesta final en flujos de investigacion o experimentacion.
+- Educacion y tutoria en aleman: explicaciones paso a paso de conceptos de matematicas o logica, aprovechando el modo de razonamiento para tareas escolares o de autoaprendizaje.
+- Experimentacion academica con modelos pequenos: como base para estudiar tecnicas de SFT completo, evaluacion de honestidad o comparativas de modelos sub-2B en aleman.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa basada en el tamano del repositorio (6.8 GB para las tres variantes), la variante fp16 de un modelo de ~1.7B parametros rondaria los 3-4 GB, q8_0 en torno a 2 GB y q4_k_m aproximadamente 1-1.5 GB; son estimaciones, no datos publicados.
-- GPU recomendadas: no disponible. Por tamano, el modelo cabe en GPU de consumo como RTX 3060, RTX 4060 o superiores, y tambien en CPU con llama.cpp.
-- Cabe en GPU de consumo: si, previsiblemente en cualquier GPU con 4 GB o mas de VRAM para las cuantizaciones bajas.
-- Opciones de despliegue: llama.cpp, LM Studio y Ollama (declaradas en la model card). No se mencionan vLLM ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: en bf16/fp16, alrededor de 3,5 GB solo para pesos (1,7B parametros), mas overhead de activaciones y cache KV; en cuantizacion GGUF de 4 bits, aproximadamente 1-1,5 GB.
+- GPU recomendadas: el modelo se entreno en 2x NVIDIA T4, por lo que una T4 individual es suficiente para inferencia; tambien funciona en A100, H100, L4 o RTX 4090 sin problemas.
+- Cabe en GPU de consumo: si, en tarjetas con 4 GB o mas en fp16 y en tarjetas con 2-4 GB usando GGUF cuantizado (por ejemplo, RTX 3050, RTX 3060, GTX 1660 con cuantizacion).
+- Opciones de despliegue: Transformers (AutoModelForCausalLM), llama.cpp y Ollama mediante los ficheros GGUF del repositorio, y servidores compatibles con la API de endpoints (el modelo esta marcado como endpoints_compatible).
+- Nota de precision: en T4, bfloat16 no esta soportado de forma nativa; la model card recomienda usar torch.float16 en esas GPU.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| TMC-2.3-1B | No disponible (base 1.7B) | No disponible | other | GGUF | Hugging Face (0 descargas) |
-| LiquidAI/LFM3-1.7B (modelo base) | 1.7B (segun nombre) | No disponible | No disponible | No disponible | Hugging Face |
-| Modelos GGUF de ~1-2B (p. ej. variantes de Llama o Qwen en GGUF) | ~1-2B | Variable | Variable | GGUF | Hugging Face |
-
-La comparativa detallada con alternativas concretas no esta disponible en la informacion proporcionada. El referente mas directo es el propio modelo base LiquidAI/LFM3-1.7B, del que este fine-tune hereda arquitectura y capacidades.
+| TMC-2.3-1B | 1,7B | no disponible | de, en | lfm-open-license | Full finetune de LFM3-1.7B, enfocado en honestidad, tool calling y aleman |
+| LiquidAI/LFM3-1.7B | 1,7B | no disponible | no disponible | lfm-open-license | Modelo base del que deriva TMC-2.3-1B |
+| TMC-1.5-12B (mismo autor) | 12B | no disponible | no disponible | no disponible | Linea anterior basada en otros modelos base; no es comparable en tamano |
+| Modelos sub-2B de proposito general | 1-2B | variable | variable | variable | No se dispone de datos verificados en la informacion proporcionada |
 
 ## Limitaciones y advertencias
-
-- La model card es minima: no hay informacion sobre datos de entrenamiento, sesgos, evaluaciones ni calidad del ajuste.
-- Riesgo de alucinacion: no evaluado; al ser un fine-tune sin benchmarks publicados, no hay evidencia de su fiabilidad.
-- Limitaciones de idioma: solo se declaran aleman e ingles; no hay soporte documentado para castellano.
-- Licencia "other": los terminos no estan especificados en la model card, por lo que el uso comercial requiere consultar la licencia del modelo base LiquidAI/LFM3-1.7B y cualquier restriccion adicional del autor.
-- Repositorio sin traccion (0 descargas, 0 likes) y creado en 2026: no hay evidencia de mantenimiento, soporte ni comunidad.
-- El nombre "1B" no coincide con el tamano declarado del modelo base (1.7B), lo que genera ambiguedad sobre el tamano real.
-- No se documenta soporte de tool calling, agentes ni contexto largo, lo que limita su uso en produccion para tareas complejas.
-- Al ser un fine-tune de un modelo base de terceros, pueden heredarse sesgos y limitaciones del modelo original no documentadas aqui.
+- Con 1,7 mil millones de parametros, el conocimiento es limitado y el riesgo de alucinacion es real, especialmente en hechos poco frecuentes, cifras y nombres.
+- El razonamiento y el codigo son correctos para su tamano, pero insuficientes para tareas complejas o de produccion critica.
+- La honestidad esta entrenada pero no garantizada: el modelo puede seguir cometiendo errores.
+- No es adecuado para decisiones medicas, legales o financieras, ni para aplicaciones criticas de seguridad.
+- No debe ejecutarse codigo generado ni llamadas a herramientas sin revision humana; el modelo no ejecuta funciones por si mismo.
+- No es fiable para tareas que exijan conocimiento factual actualizado; no tiene acceso a internet.
+- La licencia lfm-open-license impone condiciones especificas (license: other); es necesario revisar los terminos antes de uso comercial.
+- Faltan datos de entrenamiento documentados (datasets, epocas, hiperparametros), lo que dificulta la reproducibilidad.
+- El soporte multilingue se limita a aleman e ingles; otros idiomas no estan garantizados.
+- La longitud de contexto no esta documentada en la informacion disponible.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/ZeYoru/TMC-2.3-1B
+- Modelo en Hugging Face: https://huggingface.co/ZeYoru/TMC-2.3-1B
+- Perfil del autor: https://huggingface.co/ZeYoru
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B
+- Licencia (referencia Liquid AI): https://huggingface.co/LiquidAI

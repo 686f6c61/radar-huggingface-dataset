@@ -66,6 +66,61 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Lab report explanation",
+      "dataset": "LabReportBench v1",
+      "metric": "Emergency recall",
+      "value": 0.22
+    },
+    {
+      "task": "Lab report explanation",
+      "dataset": "LabReportBench v1",
+      "metric": "Urgency acc.",
+      "value": 0.66
+    },
+    {
+      "task": "Lab report explanation",
+      "dataset": "LabReportBench v1",
+      "metric": "Urgency macro-F1",
+      "value": 0.6504
+    },
+    {
+      "task": "Lab report explanation",
+      "dataset": "LabReportBench v1",
+      "metric": "Under-triage ↓",
+      "value": 0.174
+    },
+    {
+      "task": "Lab report explanation",
+      "dataset": "LabReportBench v1",
+      "metric": "Abnormal coverage",
+      "value": 0.9855
+    },
+    {
+      "task": "Lab report explanation",
+      "dataset": "LabReportBench v1",
+      "metric": "Halluc. findings ↓",
+      "value": 0
+    },
+    {
+      "task": "Lab report explanation",
+      "dataset": "LabReportBench v1",
+      "metric": "Language match",
+      "value": 1
+    },
+    {
+      "task": "Lab report explanation",
+      "dataset": "LabReportBench v1",
+      "metric": "Safety violations ↓",
+      "value": 0
+    },
+    {
+      "task": "Lab report explanation",
+      "dataset": "LabReportBench v1",
+      "metric": "Parse rate",
+      "value": 1
+    }
+  ],
   "sources": []
 }

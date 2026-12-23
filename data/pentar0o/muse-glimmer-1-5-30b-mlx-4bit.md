@@ -2,93 +2,96 @@
 
 ## Resumen
 
-Muse Glimmer 1.5 30B es un modelo de lenguaje denso de 29,6 mil millones de parámetros desarrollado por Meta Superintelligence Labs (diciembre de 2026). La arquitectura emplea 52 capas con un patrón de atención local/global en proporción 3:1 y declara una longitud de contexto superior al millón de tokens. El modelo base incluye además un codificador de percepción para entrada de imagen y vídeo.
+Muse Glimmer 1.5 30B MLX 4 bits es una conversión cuantizada del modelo denso Muse-Glimmer-1.5-30B de Meta Superintelligence Labs (diciembre de 2026), publicada por el usuario Pentar0o en Hugging Face para su uso en Apple Silicon mediante el framework MLX. El modelo original es un transformer denso de 29,6 mil millones de parámetros, 52 capas y atención local/global en proporción 3:1, con un contexto anunciado superior al millón de tokens. Esta variante cuantiza el modelo de lenguaje a 4 bits en formato afín con grupos de 64, mientras que el codificador de percepción (ViT-G/14) se mantiene en BF16.
 
-Esta ficha corresponde a una conversión comunitaria al formato MLX para Apple Silicon, publicada por el usuario Pentar0o. El modelo de lenguaje se cuantiza a 4 bits con cuantización afín y tamaño de grupo 64 a partir de los pesos BF16 de referencia, mientras que el codificador de imágenes (ViT-G/14, adaptador y proyección) se mantiene en BF16 sin cuantizar. El repositorio ocupa 19,5 GB (18 GB según la model card).
+La relevancia de esta ficha radica en que ofrece una alternativa de despliegue local en hardware Apple (Mac Studio M5 Ultra, entre otros) para un modelo de gran tamaño que, de otro modo, requeriría GPUs de centro de datos. La conversión ha sido validada únicamente para texto y tool calling; la entrada de imagen y vídeo no está verificada en este portage. El repositorio ocupa 19,5 GB y se distribuye bajo licencia Apache 2.0, con la política de uso de Meta adjunta.
 
-La relevancia de esta conversión es que permite ejecutar un modelo de 30B en equipos con Apple Silicon mediante MLX y mlx-swift, con validación únicamente de texto y tool calling. La entrada de imagen y vídeo no ha sido validada en esta conversión, y tampoco el uso con mlx-lm o mlx-vlm en Python ni la decodificación especulativa con el asistente DFlash-2 de Meta.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso de 52 capas con atención local/global 3:1, más codificador de percepción (ViT-G/14) |
-| Parametros totales | 29,6 mil millones (modelo base) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | Más de 1 millón de tokens (según el modelo base) |
-| Tipos de cuantizacion | 4 bits afín (MLX), tamaño de grupo 64, aplicada solo al modelo de lenguaje; codificador de imágenes en BF16 |
+| Arquitectura | Transformer denso con atención local/global 3:1, 52 capas |
+| Parámetros totales | 29,6 mil millones (modelo base) |
+| Parámetros activos | No aplica (modelo denso) |
+| Longitud de contexto | Más de 1 millón de tokens (anunciado por el modelo base) |
+| Tipos de cuantización | 4 bits afín MLX, group size 64 (modelo de lenguaje); BF16 para el codificador de imágenes |
 | Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 (con USAGE_POLICY.md de Meta incluida) |
-| Formato de pesos | safetensors (formato MLX) |
-| Libreria | mlx |
-| Tamano del repo | 19,5 GB |
-| Variantes | 8 bits y 6 bits (repositorios separados del mismo autor) |
+| Licencia | Apache 2.0 (con USAGE_POLICY.md de Meta adjunta) |
+| Formato de pesos | MLX safetensors (repositorio de 19,5 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de 29,6 mil millones de parámetros con 52 capas y un esquema de atención local/global en proporción 3:1, lo que combina capas de atención local con capas de atención global para gestionar el contexto declarado de más de un millón de tokens. La versión 1.5 añade a la arquitectura los parámetros `use_ij_pos_encoding` y `video_compression_ratio` en el codificador de percepción, orientados a la entrada de vídeo.
+El modelo base Muse-Glimmer-1.5-30B es un transformer denso de 29,6 mil millones de parámetros con 52 capas y un esquema de atención local/global en proporción 3:1, lo que permite manejar contextos de más de un millón de tokens. La versión 1.5 incorpora en el codificador de percepción los parámetros `use_ij_pos_encoding` y `video_compression_ratio`, orientados a entrada de imagen y vídeo. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
-La conversión MLX cuantiza las capas lineales, el embedding y la cabeza de vocabulario a 4 bits con cuantización afín de tamaño de grupo 64, partiendo de los pesos BF16 de referencia. No se trata de la cuantización INT4 reentrenada por Meta (QAD). El codificador de imágenes (ViT-G/14, adaptador y proyección) permanece en BF16. Los archivos `tokenizer.json`, `chat_template.jinja`, `generation_config.json`, `processor_config.json`, `LICENSE` y `USAGE_POLICY.md` se copian sin cambios del repositorio original. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO.
+Esta conversión concreta no es la cuantización INT4 reentrenada por Meta (QAD), sino una cuantización afín MLX de 4 bits con grupos de 64 aplicada sobre los pesos BF16 de referencia. El codificador de imágenes ViT-G/14, su adaptador y su proyección se mantienen en BF16 sin cuantizar. El tokenizador, la plantilla de chat, la configuración de generación y el procesador se copian sin cambios del repositorio original.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: validados en la conversión sobre un Mac Studio M5 Ultra con 96 GB de memoria.
-- Llamada a herramientas (tool calling) en formato OpenAI: validada en la conversión.
-- Conversación multi-turno: el pipeline declarado es text-generation con la plantilla de chat `chat_template.jinja` del modelo original.
-- Contexto largo: el modelo base declara más de un millón de tokens de ventana de contexto.
-- Multilingüe: no disponible; la model card no especifica idiomas.
-- Entrada de imagen y vídeo: el modelo base incluye codificador de percepción, pero esta conversión no ha validado la entrada de imagen ni de vídeo, porque el portado Swift de mlx-swift-lm no lee todavía `use_ij_pos_encoding` ni `video_compression_ratio`.
-- Decodificación especulativa con el asistente DFlash-2 de Meta: no verificada en esta conversión.
-- Etiquetas think: la model card no menciona etiquetas de razonamiento internas; el razonamiento se ha validado únicamente como capacidad de generación.
+- Generación de texto y razonamiento (validado en la conversión).
+- Tool calling / function calling en formato OpenAI (validado).
+- Conversación multi-turno con contexto muy largo (más de 1 millón de tokens anunciado en el modelo base).
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Entrada de imagen y vídeo: el modelo base la soporta, pero esta conversión NO la ha validado (el portage Swift no lee aún los nuevos parámetros del codificador).
+- Modo de razonamiento y decodificación especulativa mediante un asistente externo opcional (DFlash-2).
 
 ## Casos de uso
 
-- Asistente conversacional local en Mac: con la plantilla de chat incluida y los ajustes de muestreo de Meta (`temperature` 1.0, `top_p` 0.95, `top_k` 64), el modelo puede gestionar conversaciones multi-turno en local sobre Apple Silicon sin conexión a servicios externos, aprovechando el contexto declarado de más de un millón de tokens.
-- Automatización con tool calling: la conversión valida la llamada a herramientas en formato OpenAI, lo que permite integrarla en agentes que invocan APIs, consultan bases de datos o ejecutan funciones definidas por el usuario.
-- Análisis de documentos extensos: el contexto anunciado superior al millón de tokens permite procesar repositorios de código, libros o expedientes completos en una sola pasada, siempre que la memoria del equipo lo permita.
-- Razonamiento multi-paso: el razonamiento se ha validado en la conversión, por lo que resulta adecuado para tareas que requieren descomposición de problemas y cadenas de decisión dentro de un agente.
-- Prototipado en mlx-swift: al estar disponible el portado Swift de la arquitectura `muse_glimmer` en mlx-swift-lm, la conversión sirve para integrar el modelo en aplicaciones nativas de macOS o iOS escritas en Swift.
-- Evaluación comparativa en local: las variantes de 4, 6 y 8 bits permiten medir el compromiso entre calidad y memoria en el mismo hardware antes de decidir el despliegue.
-- Generación de texto en servidor local compatible con OpenAI y Anthropic: la conversión se realizó con Tohru AI Engine, un servidor local para Mac, aunque la model card advierte de que el soporte de Muse Glimmer aún no está en una versión publicada.
+- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto largo gracias a su ventana de más de un millón de tokens, manteniendo el historial completo del cliente sin truncamiento.
+- Generación de código en producción: soporta tool calling en formato OpenAI y puede integrarse en pipelines de CI/CD para generar, revisar o corregir código con llamadas a herramientas externas.
+- Asistentes locales en Apple Silicon: despliegue en Mac Studio o MacBook con MLX, sin necesidad de GPU dedicada, para tareas de razonamiento y generación de texto en local.
+- Procesamiento de documentos extensos: análisis de contratos, informes o bases de código completas aprovechando el contexto de más de un millón de tokens.
+- Agentes multi-paso: el soporte de tool calling y razonamiento permite construir agentes que encadenen llamadas a herramientas y decisiones intermedias.
+- Aceleración con decodificación especulativa: en respuestas largas, el uso del asistente DFlash-2 eleva el débito de 52,9 a 84,5 tokens/s en Mac Studio M5 Ultra 96 GB, útil para generación de contenido extenso.
+- Investigación y evaluación de modelos: como variante cuantizada de un modelo de Meta, sirve para comparar el impacto de la cuantización 4 bits frente a BF16 en tareas de texto y tool calling.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Únicamente se reportan métricas de rendimiento de inferencia medidas el 19/12/2026 en un Mac Studio M5 Ultra de 96 GB, con generación de 800 tokens y lectura de un prompt de 16.300 tokens:
+
+| Configuración | Débito de generación | Memoria |
+|---|---|---|
+| Sin asistente | 52,9 tokens/s | 16 GB |
+| Con asistente DFlash-2 | 84,5 tokens/s | 20 GB |
+
+El autor advierte que el gain del asistente depende del texto: es nulo o negativo en respuestas de pocas decenas de tokens y notable en respuestas largas.
 
 ## Requisitos de hardware
 
-- Memoria: el repositorio ocupa 19,5 GB en disco (18 GB según la model card). La memoria unificada necesaria para cargar los pesos en 4 bits más el codificador en BF16 y los buffers de inferencia será previsiblemente superior a los 19,5 GB; no hay una cifra oficial de VRAM o memoria unificada publicada.
-- Hardware validado: Mac Studio M5 Ultra con 96 GB de memoria unificada, con el portado Swift de `muse_glimmer` de mlx-swift-lm.
-- GPU: la conversión está orientada a Apple Silicon mediante MLX; no se ha validado en GPU NVIDIA ni AMD.
-- Opciones de despliegue: MLX con mlx-swift-lm (portado Swift, validado); mlx-lm y mlx-vlm en Python no han sido verificados con esta conversión; Tohru AI Engine (servidor local compatible con OpenAI y Anthropic, con soporte de Muse Glimmer aún no publicado).
-- Latencia y throughput: no disponibles.
+- VRAM/memoria estimada: 16 GB en Mac Studio M5 Ultra 96 GB sin asistente; 20 GB con el asistente DFlash-2 (medido por el autor). El repositorio ocupa 19,5 GB en disco.
+- GPU recomendadas: Apple Silicon (Mac Studio M5 Ultra 96 GB es la máquina de validación). No se reportan pruebas en GPUs NVIDIA.
+- Cabe en GPU de consumo: sí, en Apple Silicon con al menos ~20 GB de memoria unificada disponibles; no se dispone de datos para GPUs de consumo NVIDIA.
+- Opciones de despliegue: MLX (formato nativo del repositorio), mlx-swift-lm con el portage Swift de la arquitectura `muse_glimmer`, y Tohru AI Engine (servidor local compatible OpenAI y Anthropic para Mac, con soporte de Muse Glimmer aún no publicado). El autor indica que el carga mediante mlx-lm o mlx-vlm en Python no ha sido verificada.
+- Latencia y throughput: 52,9 tokens/s sin asistente y 84,5 tokens/s con asistente DFlash-2 en Mac Studio M5 Ultra 96 GB (prompt de 16.300 tokens, generación de 800 tokens).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / plataforma | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-MLX-4bit (esta ficha) | 29,6 mil millones (denso) | Más de 1 millón de tokens (modelo base) | MLX safetensors, 4 bits afín, grupo 64 | Apache 2.0 | Hugging Face (Pentar0o) |
-| Muse-Glimmer-1.5-30B-MLX-8bit | 29,6 mil millones (denso) | Más de 1 millón de tokens (modelo base) | MLX safetensors, 8 bits | Apache 2.0 | Hugging Face (Pentar0o) |
-| Muse-Glimmer-1.5-30B-MLX-6bit | 29,6 mil millones (denso) | Más de 1 millón de tokens (modelo base) | MLX safetensors, 6 bits | Apache 2.0 | Hugging Face (Pentar0o) |
-| meta-models/Muse-Glimmer-1.5-30B | 29,6 mil millones (denso) | Más de 1 millón de tokens | BF16 de referencia | Apache 2.0 | Hugging Face (Meta) |
+No se dispone de datos de benchmarks ni de especificaciones verificadas de modelos comparables en la información proporcionada. Como referencia estructural, el propio autor publica variantes alternativas del mismo modelo base:
 
-No se dispone de datos de benchmarks ni de otros modelos comparables de la misma categoría en la información proporcionada.
+| Variante | Cuantización | Repositorio |
+|---|---|---|
+| Muse-Glimmer-1.5-30B-MLX-4bit | 4 bits afín, group size 64 | Este repositorio |
+| Muse-Glimmer-1.5-30B-MLX-6bit | 6 bits | Pentar0o/Muse-Glimmer-1.5-30B-MLX-6bit |
+| Muse-Glimmer-1.5-30B-MLX-8bit | 8 bits | Pentar0o/Muse-Glimmer-1.5-30B-MLX-8bit |
+| Muse-Glimmer-1.5-30B (base) | BF16 | meta-models/Muse-Glimmer-1.5-30B |
+
+No se dispone de comparativas con modelos de otros fabricantes (parámetros, contexto, rendimiento, licencia) en la información disponible.
 
 ## Limitaciones y advertencias
 
-- La entrada de imagen y vídeo no está validada en esta conversión: el portado Swift de mlx-swift-lm no lee todavía `use_ij_pos_encoding` ni `video_compression_ratio`, por lo que el uso multimodal no debe asumirse operativo.
-- El uso con mlx-lm y mlx-vlm en Python no ha sido verificado.
-- La decodificación especulativa con el asistente DFlash-2 de Meta no ha sido verificada.
-- La cuantización es afín de 4 bits con grupo 64, no la cuantización INT4 reentrenada por Meta (QAD); puede haber diferencias de calidad respecto a la versión oficial cuantizada.
-- El soporte de Muse Glimmer en Tohru AI Engine no está en una versión publicada.
-- La licencia Apache 2.0 se acompaña de la política de uso de Meta (`USAGE_POLICY.md`), que debe revisarse antes de un despliegue en producción.
-- No se especifican idiomas soportados; no hay datos sobre sesgos, riesgo de alucinación ni comportamiento multilingüe.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el recuento de parámetros no está verificado.
-- El contexto declarado de más de un millón de tokens corresponde al modelo base; no se ha verificado en esta conversión de 4 bits.
+- La entrada de imagen y vídeo NO ha sido validada en esta conversión; el portage Swift no lee aún los parámetros `use_ij_pos_encoding` y `video_compression_ratio` añadidos en la versión 1.5.
+- La carga mediante mlx-lm o mlx-vlm en Python no ha sido verificada.
+- Esta cuantización no es la INT4 reentrenada por Meta (QAD), por lo que puede haber diferencias de calidad frente a la versión oficial cuantizada.
+- El soporte de Muse Glimmer en Tohru AI Engine no está disponible en una versión publicada.
+- El asistente DFlash-2 puede degradar el rendimiento en respuestas cortas (gain nulo o negativo).
+- Sesgos conocidos y riesgo de alucinación: no disponibles en la información proporcionada.
+- Idiomas soportados: no disponibles; no se puede confirmar el rendimiento multilingüe.
+- Licencia Apache 2.0, pero se adjunta la política de uso de Meta (USAGE_POLICY.md), que puede imponer restricciones adicionales para uso comercial.
+- El recuento de parámetros del repositorio no está verificado; no se debe inferir el tamaño de los pesos ni la VRAM a partir de él.
 
 ## Enlaces
 
-- Repositorio de esta conversión: https://huggingface.co/Pentar0o/Muse-Glimmer-1.5-30B-MLX-4bit
+- Hugging Face (este repositorio): https://huggingface.co/Pentar0o/Muse-Glimmer-1.5-30B-MLX-4bit
+- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
 - Variante 8 bits: https://huggingface.co/Pentar0o/Muse-Glimmer-1.5-30B-MLX-8bit
 - Variante 6 bits: https://huggingface.co/Pentar0o/Muse-Glimmer-1.5-30B-MLX-6bit
-- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
+- Asistente DFlash-2: https://huggingface.co/Pentar0o/Muse-Glimmer-1.5-30B-assistant-MLX-4bit

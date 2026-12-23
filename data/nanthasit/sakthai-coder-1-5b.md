@@ -2,50 +2,49 @@
 
 ## Resumen
 
-SakThai Coder 1.5B es un ajuste fino de Qwen2.5-Coder-1.5B-Instruct desarrollado por el usuario Nanthasit, empaquetado como un unico fichero GGUF en cuantizacion Q4_K_M y orientado a inferencia offline sobre CPU. Pertenece a la rama "coder" de la familia SakThai, una coleccion de modelos pequenos (0.5B, 1.5B y 3B) centrados en generacion de codigo y tool calling.
+SakThai Coder 1.5B es un ajuste fino de Qwen2.5-Coder-1.5B-Instruct desarrollado por el usuario Nanthasit, empaquetado exclusivamente en formato GGUF Q4_K_M para inferencia offline sobre CPU. Pertenece a la rama "coder" de la familia SakThai, un conjunto de modelos pequenos orientados a generacion de codigo y tool calling con requisitos de memoria muy bajos (por debajo de 1,2 GB).
 
-El modelo resuelve dos necesidades concretas: escribir codigo (generacion, completado, correccion de errores y refactorizaciones pequenas) y emitir llamadas a herramientas en JSON valido, todo ello sin GPU y con un consumo de memoria inferior a 1,2 GB. Con 1.777.088.000 parametros, es una opcion viable para portatiles modernos, entornos con CPU limitada y despliegues aislados.
+El modelo resuelve un problema concreto: disponer de un asistente de codigo capaz de generar JSON valido para llamadas a herramientas en entornos sin GPU, como portatiles, contenedores ligeros o sistemas air-gapped. Con 1.777 millones de parametros y una ventana de contexto operativa de 4096 tokens (segun los ejemplos de la model card), prioriza el consumo minimo de recursos sobre el rendimiento bruto.
 
-Su relevancia actual radica en la combinacion de tamano reducido, licencia Apache 2.0 y soporte nativo de llama.cpp/Ollama, lo que permite integrar asistencia de codigo y agentes sencillos en maquinas sin acelerador grafico.
+Su relevancia actual radica en la combinacion de licencia Apache 2.0, tamano reducido y soporte nativo de llama.cpp/Ollama, lo que facilita su integracion en pipelines de desarrollo locales y agentes de codigo de bajo coste. El autor declara tasas del 100% en tool call y validez JSON sobre su propio benchmark SakThai Bench v2.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base Qwen2.5-Coder-1.5B-Instruct) |
-| Parametros totales | 1.777.088.000 |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 4096 tokens (configuracion de ejemplo en la model card) |
-| Tipos de cuantizacion | GGUF Q4_K_M |
+| Arquitectura | Transformer decoder-only (derivada de Qwen2.5-Coder-1.5B-Instruct) |
+| Parametros totales | 1.777.088.000 (1,78 B) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | 4096 tokens (valor usado en los ejemplos de la model card); contexto nativo del modelo base no confirmado |
+| Tipos de cuantizacion | GGUF Q4_K_M (unica cuantizacion publicada en el repo) |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (llama.cpp / llama-cpp-python / Ollama) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen2.5-Coder-1.5B-Instruct, un transformer decoder-only denso de 1.777 millones de parametros especializado en codigo. Sobre esa base se aplico un ajuste fino supervisado orientado a instrucciones de codigo y a la generacion de llamadas a herramientas en formato JSON, utilizando los conjuntos de datos SakThai: combined-v6, combined-v7, bench-v2 e irrelevance-supplement.
+El modelo parte de Qwen2.5-Coder-1.5B-Instruct, un transformer decoder-only denso de la familia Qwen2.5, y se ajusta mediante fine-tuning supervisado sobre una mezcla de datos de instrucciones orientadas a codigo y el corpus de formato de herramientas de SakThai. Los datasets declarados en la model card son `Nanthasit/sakthai-combined-v6`, `Nanthasit/sakthai-combined-v7`, `Nanthasit/sakthai-bench-v2` y `Nanthasit/sakthai-irrelevance-supplement`; no se especifica el numero de tokens de entrenamiento ni la composicion exacta del dataset.
 
-La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO. Tampoco documenta innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal. El unico cambio destacado respecto al modelo base es la cuantizacion a GGUF Q4_K_M para reducir el consumo de memoria y habilitar la ejecucion en CPU.
+No se documenta el uso de RLHF, DPO ni tecnicas de alineacion adicionales. La innovacion principal no es arquitectonica sino de empaquetado: el modelo se distribuye como un unico archivo GGUF cuantizado a Q4_K_M, lo que reduce el peso del repositorio a 1,2 GB y permite ejecucion en CPU con llama.cpp usando `--n-gpu-layers 0`. La model card recomienda temperatura 0.2, top_p 0.9 y max_new_tokens 1024 para generacion de codigo.
 
 ## Capacidades
 
-- Generacion y completado de codigo en lenguajes habituales (Python, JavaScript, etc.), con ejemplos en la model card para funciones como palindromos o busqueda binaria.
+- Generacion y autocompletado de codigo en lenguajes habituales (Python, entre otros; la model card muestra ejemplos en Python).
 - Correccion de errores y refactorizaciones pequenas.
-- Generacion de llamadas a herramientas / function calling en JSON valido, con soporte para bloques de herramientas indicados en el prompt.
-- Razonamiento en un solo turno y conversaciones de tipo instruct.
-- Inferencia offline en CPU mediante llama.cpp, llama-server y llama-cpp-python.
-- Integracion con Ollama (etiqueta `ollama` en los tags del Hub).
-- No dispone de vision, audio ni modo de razonamiento extendido (no se mencionan etiquetas think).
+- Generacion de JSON para tool calling y function calling, con soporte de llamadas en paralelo segun la propia familia SakThai.
+- Conversacion multi-turno orientada a tareas de programacion.
+- Inferencia offline en CPU sin GPU, mediante llama.cpp, llama-cpp-python u Ollama.
+- No se declaran capacidades de vision, audio, modo thinking ni razonamiento extendido.
 
 ## Casos de uso
 
-- Asistente de codigo en portatil sin GPU: se carga el GGUF Q4_K_M con llama.cpp y se ofrecen completados o funciones a partir de prompts en lenguaje natural, con un consumo de memoria inferior a 1,2 GB.
-- Autocompletado y generacion de funciones en editores ligeros: el modelo responde a prompts como "Write a Python binary search" con codigo ejecutable, adecuado para entornos sin conexion.
-- Generacion de llamadas a herramientas en agentes locales: con un bloque `<tools>` en el prompt, el modelo emite JSON valido para function calling, util en pipelines de automatizacion que corren en CPU.
-- Correccion de errores y refactorizaciones pequenas: se le pasa un fragmento de codigo y una descripcion del fallo; el modelo propone una version corregida, apropiado por su tamano para iteraciones rapidas.
-- Prototipado de scripts en entornos aislados (air-gapped): al no requerir descargas ni GPU, encaja en maquinas de laboratorio o entornos con restricciones de red.
-- Servicio HTTP local de generacion de codigo: se levanta `llama-server` y se expone un endpoint `/completion` para integrarlo en scripts o herramientas internas.
-- Tareas de formateo y conversion de codigo a JSON estructurado: el modelo puede transformar descripciones en llamadas a herramientas o en objetos JSON, aprovechando su entrenamiento en el corpus SakThai de formato de herramientas.
+- Asistente de codigo local en portatiles sin GPU: el modelo cabe en menos de 1,2 GB de RAM y genera codigo a 8-11 tokens por segundo en 2 hilos, suficiente para autocompletado y explicaciones en un editor.
+- Generacion de llamadas a herramientas en agentes ligeros: produce JSON valido para function calling, lo que permite integrarlo en agentes que invocan APIs locales o scripts sin depender de servicios en la nube.
+- Pipelines de CI/CD en contenedores: al ejecutarse con llama.cpp y no requerir GPU, puede desplegarse en runners con recursos limitados para generar tests, parches o documentacion automatica.
+- Entornos air-gapped o con requisitos de privacidad: al ser offline y con licencia Apache 2.0, es adecuado para organizaciones que no pueden enviar codigo a APIs externas.
+- Prototipado rapido de utilidades de linea de comandos: integrado con llama-cpp-python, sirve para generar scripts y funciones pequenas durante el desarrollo.
+- Educacion y formacion en programacion: su baja latencia en CPU y su capacidad conversacional permiten usarlo como tutor local en aulas con hardware modesto.
+- Generacion de codigo en dispositivos edge: con 0,5B-1,5B de parametros y cuantizacion Q4_K_M, encaja en Raspberry Pi o mini-PC para tareas de automatizacion.
 
 ## Benchmarks y rendimiento
 
@@ -53,41 +52,42 @@ Datos declarados por el autor en el model-index de la model card:
 
 | Tarea | Dataset | Metrica | Valor | Verificado |
 |---|---|---|---|---|
-| Tool Calling (SakThai Bench v2) | Nanthasit/sakthai-bench-v2 | Tool Call Rate | 1.0 | Si |
-| Tool Calling (SakThai Bench v2) | Nanthasit/sakthai-bench-v2 | JSON Validity Rate | 1.0 | Si |
-| Code Generation (MBPP Reference) | MBPP | pass@1 (referencia del modelo base) | 71.2 | No |
+| Tool calling | SakThai Bench v2 | Tool Call Rate | 1,0 (100%) | Si |
+| Tool calling | SakThai Bench v2 | JSON Validity Rate | 1,0 (100%) | Si |
+| Generacion de codigo | MBPP | pass@1 (referencia del modelo base) | 71,2 | No |
 
-El resultado de MBPP corresponde al modelo base Qwen2.5-Coder-1.5B-Instruct, no a una evaluacion directa del ajuste fino. No se han publicado otros resultados de benchmarks en la informacion disponible.
+Nota: el valor de MBPP corresponde al modelo base de referencia, no a una evaluacion propia del ajuste. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no requiere GPU; con GGUF Q4_K_M el consumo de memoria es inferior a 1,2 GB (en RAM del sistema).
-- GPU recomendadas: no aplica; el modelo esta disenado para CPU. Puede ejecutarse en cualquier GPU consumer si se desea, pero no es el caso de uso previsto.
-- Cabe en GPU consumer: si, en cualquier GPU con al menos 2 GB de VRAM, aunque el diseno es CPU-first.
-- Opciones de despliegue: llama.cpp (`llama-server`, `llama-cpp-python`), Ollama, y cualquier runtime compatible con GGUF.
-- Rendimiento estimado: aproximadamente 8-11 tokens/s en CPU con 2 hilos, segun la model card. No se proporcionan cifras de throughput en GPU.
+- VRAM/RAM estimada: menos de 1,2 GB con GGUF Q4_K_M; ejecutable integramente en CPU.
+- GPU recomendadas: no requiere GPU; puede usar GPU opcionalmente con llama.cpp (`-ngl`), pero la model card esta optimizada para `--n-gpu-layers 0`.
+- Cabe en cualquier GPU consumer (RTX 3060, RTX 4090, etc.) y en portatiles modernos sin GPU dedicada.
+- Opciones de despliegue: llama.cpp (`llama-server`), llama-cpp-python, Ollama y cualquier runtime compatible con GGUF.
+- Rendimiento estimado: 8-11 tokens por segundo en CPU con 2 hilos, segun la model card.
+- Configuracion recomendada: contexto 4096, temperatura 0.2, top_p 0.9, max_new_tokens 1024.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tool calling | Licencia | Formato |
 |---|---|---|---|---|---|
-| SakThai Coder 1.5B | 1.777M | 4096 (config. ejemplo) | Codigo + tool calling en GGUF | Apache 2.0 | Hugging Face (GGUF) |
-| Qwen2.5-Coder-1.5B-Instruct | 1.5B | 32.768 (segun ficha del base) | Codigo instruct | Apache 2.0 | Hugging Face |
-| SakThai Context 1.5B Tools SFT v3 | 1.5B | No disponible | Tool calling (LoRA) | No disponible en la informacion | Hugging Face |
-| SakThai Context 0.5B Merged v8 | 0.5B | No disponible | Edge, tool calling | No disponible en la informacion | Hugging Face |
+| SakThai Coder 1.5B | 1,78 B | 4096 (uso recomendado) | Si (JSON validado en SakThai Bench v2) | Apache 2.0 | GGUF Q4_K_M |
+| Qwen2.5-Coder-1.5B-Instruct | 1,5 B | 32K (segun documentacion del base) | Si | Apache 2.0 | safetensors, GGUF |
+| SakThai Context 1.5B Tools SFT v7 | 1,5 B | no disponible | Si (BFCL v3 AST 65,6%) | Apache 2.0 | LoRA adapter |
+| SakThai Context 0.5B Merged v8 | 0,5 B | no disponible | Si (BFCL v3 AST 47,6%) | Apache 2.0 | Pesos completos |
 
-La model card incluye una tabla comparativa de la propia familia SakThai con puntuaciones BFCL v3 AST: 3B-merged-v3 con 74,3 %, 1.5B-tools-sft-v3 con 61,4 % y 0.5B-merged-v8 con 47,6 %. No se indica la puntuacion BFCL de este modelo concreto.
+El modelo se posiciona como la variante "coder" de la familia SakThai, mientras que las variantes "context" priorizan tool calling evaluado con BFCL v3. Frente al Qwen2.5-Coder-1.5B-Instruct original, SakThai Coder 1.5B anade ajuste sobre datos de tool calling y un empaquetado GGUF listo para CPU, a costa de una distribucion limitada a una sola cuantizacion.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no se declara soporte multilingue.
-- El contexto de ejemplo en la model card es de 4096 tokens, inferior al del modelo base, lo que limita tareas con ventanas largas.
-- El resultado de MBPP (71,2) es una referencia del modelo base, no una evaluacion del ajuste fino.
-- La tasa de exito de tool calling (1.0) se midio sobre el benchmark propio del autor (SakThai Bench v2) y no ha sido verificada externamente.
-- Al ser un modelo de 1.5B, el riesgo de alucinacion en codigo y en JSON es mayor que en modelos de mayor tamano; conviene validar las salidas en produccion.
-- Requiere indicar explicitamente las instrucciones y el bloque `<tools>` para obtener llamadas a herramientas en JSON.
-- La licencia Apache 2.0 permite uso comercial, pero no se documentan sesgos conocidos ni restricciones adicionales.
-- No se dispone de informacion sobre el numero de tokens de entrenamiento ni sobre el proceso de alineacion, lo que dificulta evaluar su robustez.
+- Sesgos: no se documentan analisis de sesgo; al derivar de Qwen2.5-Coder hereda los sesgos del modelo base y de sus datos de entrenamiento.
+- Alucinacion: como modelo de 1,5B, el riesgo de generar APIs, funciones o dependencias inexistentes es alto; conviene validar el codigo generado.
+- Idioma: solo se declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
+- Contexto: los ejemplos usan 4096 tokens; no se confirma el contexto nativo completo del modelo base en esta distribucion.
+- Licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen2.5-Coder-1.5B-Instruct tiene su propia licencia Apache 2.0, compatible.
+- Distribucion: solo se publica GGUF Q4_K_M; no hay safetensors ni otras cuantizaciones, lo que limita el reajuste fino o la conversion a otros formatos.
+- Benchmarks: los resultados de tool calling provienen de un benchmark propio del autor (SakThai Bench v2), no de evaluaciones independientes; el dato de MBPP es una referencia del modelo base, no del ajuste.
+- Produccion: el modelo no esta pensado para tareas de razonamiento complejo ni contextos largos; su uso recomendado es generacion de codigo y tool calling en entornos ligeros.
 
 ## Enlaces
 
@@ -97,9 +97,3 @@ La model card incluye una tabla comparativa de la propia familia SakThai con pun
 - Leaderboard SakThai: https://huggingface.co/spaces/Nanthasit/sakthai-leaderboard
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct
 - Dataset SakThai Bench v2: https://huggingface.co/datasets/Nanthasit/sakthai-bench-v2
-- Dataset SakThai Combined v6: https://huggingface.co/datasets/Nanthasit/sakthai-combined-v6
-- Dataset SakThai Combined v7: https://huggingface.co/datasets/Nanthasit/sakthai-combined-v7
-- Dataset SakThai Irrelevance Supplement: https://huggingface.co/datasets/Nanthasit/sakthai-irrelevance-supplement
-- Modelo hermano 3B: https://huggingface.co/Nanthasit/sakthai-context-3b-merged-v3
-- Modelo hermano 1.5B tools: https://huggingface.co/Nanthasit/sakthai-context-1.5b-tools-sft-v3
-- Modelo hermano 0.5B: https://huggingface.co/Nanthasit/sakthai-context-0.5b-merged-v8

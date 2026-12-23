@@ -1,131 +1,112 @@
 # AlgoDriveAI/Inferno-Exp-1.8
 
 ## Resumen
+Inferno-Exp-1.8 (publicado en la model card como Inferno-Exp-1.9-GSM8K) es un transformer decoder-only de 796 millones de parámetros desarrollado por AlgoDriveAI, entrenado desde cero y ajustado específicamente para resolver problemas matemáticos de primaria del estilo GSM8K. Emplea atención con query grouping (GQA), RMSNorm con QK-norm sin parámetros, RoPE y embeddings atados, con una ventana de contexto de 2.048 tokens y tokenizador de Mistral-7B-v0.1.
 
-Inferno-Exp-1.8 es un modelo de lenguaje de 796 millones de parámetros desarrollado por AlgoDriveAI, entrenado desde cero y especializado en problemas matemáticos de primaria del estilo GSM8K. Se trata de un transformer decoder-only con atención de consultas agrupadas (GQA) que razona en lenguaje natural dentro de un bloque de etiquetas think y entrega la respuesta final en formato `\boxed{}`.
+Su relevancia reside en el experimento controlado que documenta: el mismo checkpoint preentrenado fue ajustado dos veces con idéntico presupuesto (3 épocas, unas 700 actualizaciones de optimizador, unos 5 minutos en una GPU), variando únicamente los objetivos de entrenamiento. Pasar de soluciones de referencia de GSM8K a trazas de razonamiento más largas con etiquetas think añadió 23,5 puntos de precisión estricta (de 44,35 % a 67,85 %), sin RL ni verificadores.
 
-Su relevancia radica en el experimento controlado que documenta: partiendo del mismo checkpoint preentrenado y con el mismo presupuesto de fine-tuning (3 épocas, unos 700 pasos de optimizador), el uso de trazas de razonamiento más largas escritas por un profesor frente a las soluciones de referencia de GSM8K añadió 23,5 puntos porcentuales de precisión (de 44,35 % a 67,85 %). Es una publicación de investigación, no un asistente general: funciona bien en problemas GSM8K con su formato de prompt y es débil en casi todo lo demás.
+Es un lanzamiento de investigación, no un asistente general: rinde bien en problemas GSM8K con su formato de prompt y es débil en casi todo lo demás. Su interés es servir de base pequeña e inspeccionable para estudiar el efecto del SFT sobre trazas de razonamiento y como punto de partida para experimentos de RL en problemas matemáticos.
 
-El modelo tiene una ventana de contexto de 2.048 tokens, licencia Apache 2.0 y está disponible en formato safetensors con código personalizado para transformers.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con grouped-query attention (inferno_v1_gqa) |
-| Parámetros totales | 796.099.840 |
-| Parámetros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer decoder-only con grouped-query attention (GQA) |
+| Parametros totales | 796.099.840 |
+| Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | 2.048 tokens |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | inglés (en) |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 3,2 GB) |
+| Formato de pesos | safetensors (libreria transformers, custom_code) |
 
 ## Arquitectura y entrenamiento
+El modelo tiene 32 capas de 1.280 dimensiones, con 20 cabezas de consulta y 4 cabezas KV (agrupación 5:1) y dimensión de cabeza de 64. La capa feed-forward usa SwiGLU con tamaño interno de 5.120. La normalización es RMSNorm en configuración pre-norm, con QK-norm sin parámetros aplicada después de RoPE. Las posiciones usan RoPE con base 10.000 en convención intercalada par/impar. Los embeddings de entrada y la cabeza LM están atados. El tokenizador es el SentencePiece de Mistral-7B-v0.1, rellenado a 32.064 tokens, con token de fin de documento `<|endoftext|>` (id 32000).
 
-El modelo es un transformer decoder-only de 32 capas y anchura 1.280, con atención de consultas agrupadas: 20 cabezas de consulta y 4 cabezas KV (agrupación 5:1), dimensión de cabeza 64. La capa feed-forward usa SwiGLU con tamaño interno de 5.120. La normalización es RMSNorm pre-norm con QK-norm sin parámetros aplicada después de RoPE (base 10.000, convención intercalada par/impar). Los embeddings de entrada y la cabeza LM están atados. El tokenizador es el SentencePiece de Mistral-7B-v0.1, ampliado a 32.064 tokens, con token de fin de documento `<|endoftext|>` (id 32000).
-
-El linaje del modelo se remonta a *The Mathematician V1 (GQA)*, entrenado originalmente desde cero y liberado dentro de la línea experimental Inferno. El fine-tuning de razonamiento se realizó con unas 7.200 trazas de razonamiento, sin RL ni verificadores externos. La comparación clave del autor muestra que el mismo checkpoint base, fine-tuneado con soluciones de referencia de GSM8K, alcanza 44,35 %, mientras que con trazas de razonamiento con etiquetas think llega a 67,85 %.
+El linaje indica que se entrenó originalmente como *The Mathematician V1 (GQA)* y se publicó como Inferno-Exp-1.9-GSM8K dentro de la línea experimental Inferno. El ajuste fino comparado usó 3 épocas y unas 700 actualizaciones de optimizador (aproximadamente 5 minutos en una GPU) sobre unas 7.200 trazas de razonamiento, sin RL ni verificadores. El modelo razona en lenguaje natural dentro de un bloque con etiquetas think y escribe la respuesta final en `\boxed{}`; no dispone de intérprete de código, calculadora, verificador ni votación por mayoría.
 
 ## Capacidades
-
-- Generación de texto en inglés con razonamiento paso a paso en lenguaje natural dentro de un bloque de etiquetas think.
-- Resolución de problemas matemáticos de primaria del estilo GSM8K, con respuesta final en `\boxed{}`.
-- Razonamiento zero-shot sin ejemplos few-shot en el prompt.
+- Generación de texto en inglés con razonamiento paso a paso en lenguaje natural dentro de etiquetas think.
+- Resolución de problemas matemáticos de primaria del estilo GSM8K, con respuesta final en formato `\boxed{}`.
+- Razonamiento chain-of-thought zero-shot (sin ejemplos few-shot en el prompt).
 - Decodificación greedy con una única respuesta por problema.
-- No dispone de intérprete de código, calculadora, verificador ni votación por mayoría.
-- No soporta tool calling ni function calling.
-- No está diseñado para agentes ni razonamiento multi-paso fuera del dominio matemático.
-- Capacidades multilingües limitadas al inglés.
-- No dispone de visión, audio ni modo de pensamiento configurable más allá del bloque think.
+- No soporta tool calling ni function calling (no documentado en la información proporcionada).
+- No soporta agentes ni razonamiento multi-paso fuera del dominio matemático.
+- Capacidades multilingües: solo inglés.
+- No dispone de visión, audio ni modo thinking configurable más allá del bloque de razonamiento entrenado.
 
 ## Casos de uso
-
-- Investigación sobre razonamiento en modelos pequeños: sirve como base controlada para estudiar el efecto de las trazas de razonamiento frente al SFT solo con respuestas, gracias a la comparación documentada con el mismo presupuesto de entrenamiento.
-- Punto de partida para experimentos de RL en problemas matemáticos: el modelo ya razona en lenguaje natural y entrega respuestas parseables en `\boxed{}`, lo que facilita definir recompensas sobre la respuesta final.
-- Baseline inspeccionable para GSM8K: con 796M de parámetros y código abierto, permite reproducir y auditar el pipeline completo de evaluación zero-shot greedy.
-- Evaluación de formatos de prompt matemático: útil para comparar protocolos de extracción de respuesta (estricto con `\boxed{}`, flexible con último número, extractor propio de GSM8K).
-- Estudio de fallos por longitud: el modelo documenta 57 salidas sin respuesta estricta, todas por alcanzar el límite de generación, lo que lo convierte en un caso de estudio sobre presupuestos de decodificación.
-- Docencia e investigación académica: adecuado para analizar cómo un modelo pequeño especializado se comporta frente a modelos generalistas de tamaño similar en una tarea acotada.
+- Investigación sobre razonamiento en modelos pequeños: permite reproducir y analizar el efecto de entrenar con trazas de razonamiento frente a soluciones de referencia, gracias a que ambos ajustes comparten base y presupuesto y están documentados con intervalos de confianza del 95 %.
+- Punto de partida para experimentos de RL en problemas matemáticos: el modelo ofrece una línea base GSM8K de 67,85 % sin RL, útil para medir la ganancia de técnicas posteriores como GRPO.
+- Evaluación comparativa de SFT: sirve como baseline pequeño e inspeccionable para estudiar cómo cambia la precisión estricta, la tasa de respuestas sin formato y los cierres incompletos de las etiquetas think.
+- Análisis de fallos de generación: la model card documenta que 57 de las respuestas no parseadas agotaron el límite de longitud y 41 seguían dentro del bloque de razonamiento, lo que permite estudiar presupuestos de tokens de pensamiento.
+- Docencia e investigación académica sobre tokenización y arquitecturas GQA: al usar el tokenizador de Mistral-7B-v0.1 y una arquitectura estándar de 32 capas, es fácil de inspeccionar y adaptar.
+- Prototipado de evaluaciones GSM8K zero-shot: con 796M de parámetros y licencia Apache 2.0, puede desplegarse en hardware modesto para validar pipelines de evaluación antes de escalar a modelos mayores.
+- No es adecuado para chat general, preguntas factuales, programación, tutoría a estudiantes reales sin revisión de su trabajo ni para decisiones que importen.
 
 ## Benchmarks y rendimiento
+Resultados declarados por el autor sobre el conjunto de test completo de GSM8K (1.319 problemas), zero-shot y decodificación greedy:
 
-Resultados declarados por el autor en el model-index (no verificados):
-
-| Métrica | Valor |
-|---|---|
-| GSM8K test, accuracy zero-shot greedy estricta (`\boxed{}`) | 67,85 % (895 / 1.319) |
-| Intervalo de confianza al 95 % | 65,3–70,4 % |
-
-Comparación interna del autor con el mismo checkpoint base y presupuesto:
-
-| Fine-tune (misma base, mismo presupuesto) | GSM8K test, greedy, estricto | IC 95 % |
+| Metrica | SFT con soluciones de referencia | SFT con trazas de razonamiento (este modelo) |
 |---|---|---|
-| Soluciones de referencia de GSM8K | 44,35 % (585 / 1.319) | 41,7–47,0 % |
-| Trazas de razonamiento con etiquetas think (este modelo) | 67,85 % (895 / 1.319) | 65,3–70,4 % |
-
-Diagnósticos adicionales del autor:
-
-| Métrica | SFT con soluciones de referencia | SFT con razonamiento (este modelo) |
-|---|---|---|
-| Precisión estricta | 44,35 % | 67,85 % |
-| Flexible (último número de la salida) | 44,35 % | 68,23 % |
-| `extract_answer` propio de GSM8K | 43,44 % | 68,08 % |
+| Precision estricta (ultimo `\boxed{}` tras el cierre de think) | 44,35 % | 67,85 % (895/1.319), IC 95 % 65,3-70,4 % |
+| Flexible (ultimo numero de la salida, diagnostico) | 44,35 % | 68,23 % |
+| `extract_answer` propio de GSM8K (diagnostico) | 43,44 % | 68,08 % |
 | Sin respuesta estricta encontrada | 4 | 57 |
-| Alcanzó el límite de longitud de generación | 4 | 57 |
-| Nunca cerró el bloque think | n/a | 41 |
+| Alcanzo el limite de longitud de generacion | 4 | 57 |
+| No cerro nunca el bloque think | no disponible | 41 |
 
-Contexto comparativo publicado por el autor (protocolos distintos, no es un leaderboard):
+Comparativa de contexto publicada en la model card (protocolos distintos; leer como referencia, no como leaderboard):
 
-| Modelo | Parámetros | GSM8K | Configuración |
+| Modelo | Parametros | GSM8K | Ajuste |
 |---|---|---|---|
 | Inferno-Exp-1.5-GSM8K | 76M | 8,87 % | zero-shot, greedy, razonamiento en lenguaje natural, RL ligero |
 | MobileLLM-R1-140M-base | 140M | 16,3 % | modelo base (paper MobileLLM-R1) |
-| Qwen3-0.6B fine-tuneado en GSM8K (SFT comunitario) | 0,6B | 46,3 % | SFT en GSM8K; la base puntuó 21,0 % en el mismo setup |
-| Qwen3-0.6B, thinking off | 0,6B | 47,5 % | 10-shot, greedy (evaluación comunitaria) |
+| Qwen3-0.6B ajustado en GSM8K (SFT comunitario) | 0,6B | 46,3 % | SFT en GSM8K; base 21,0 % en el mismo setup |
+| Qwen3-0.6B, thinking off | 0,6B | 47,5 % | 10-shot, greedy (evaluacion comunitaria) |
 | Qwen3-0.6B-base | 0,6B | 60,9 % | modelo base (paper MobileLLM-R1) |
 | MobileLLM-R1-950M-base | 950M | 61,6 % | modelo base (paper MobileLLM-R1) |
-| Phi-GSM 125M (TinyGSM) | 125M | 63,1 % | soluciones en Python ejecutadas por intérprete; fine-tune con 12,3M problemas sintéticos (1,8B tokens) |
-| Inferno-Exp-1.8 | 796M | 67,85 % | zero-shot, greedy, razonamiento con etiquetas think en lenguaje natural; ~7,2K trazas, sin RL |
-| Phi-1.5 1.3B fine-tuneado en TinyGSM | 1,3B | 68,2 % | soluciones en Python ejecutadas por intérprete, sin verificador |
+| Phi-GSM 125M (TinyGSM) | 125M | 63,1 % | soluciones en Python ejecutadas por interprete; ajuste con 12,3M de problemas sinteticos (1,8B tokens) |
+| Inferno-Exp-1.9-GSM8K | 796M | 67,85 % | zero-shot, greedy, razonamiento con etiquetas think en lenguaje natural; ~7,2K trazas, sin RL |
+| Phi-1.5 1.3B ajustado en TinyGSM | 1,3B | 68,2 % | soluciones en Python ejecutadas por interprete, sin verificador |
 | Qwen3-0.6B + GRPO en GSM8K (comunitario) | 0,6B | 70,9 % | 10-shot, greedy, tras RL contra el scorer de GSM8K |
 | Phi-GSM 1.3B + verificador 1.3B | 2,6B total | 81,5 % | soluciones en Python; un verificador elige la mejor de 48 muestras |
-| Qwen2.5-Math-1.5B-Instruct | 1,5B | 84,8 % | modelo matemático dedicado, pre y post-entrenamiento matemático a gran escala |
+| Qwen2.5-Math-1.5B-Instruct | 1,5B | 84,8 % | modelo matematico dedicado, pre y post-entrenamiento a gran escala |
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: el repo pesa 3,2 GB en safetensors, lo que corresponde a unos 3,2 GB de pesos en fp32; en bf16/fp16 serían aproximadamente 1,6 GB y en cuantizaciones de 8 o 4 bits, menos de 1 GB. El autor no publica cifras de VRAM.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Cabe en GPU de consumo: por tamaño (796M de parámetros), sí es compatible con GPUs de consumo, aunque el autor no especifica modelos concretos.
-- Opciones de despliegue: transformers con código personalizado (`custom_code`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible. El autor solo indica que el fine-tuning de 3 épocas y unos 700 pasos de optimizador tardó unos 5 minutos en una GPU.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 1,6 GB solo de pesos (796M parámetros), más overhead de activaciones y caché KV; el repositorio ocupa 3,2 GB.
+- En cuantización de 8 bits, los pesos rondarían los 0,8 GB; en 4 bits, unos 0,4 GB (estimación a partir del número de parámetros; no hay cuantizaciones publicadas en la información disponible).
+- Cabe en GPU de consumo: cualquier GPU con 4 GB o más de VRAM debería ser suficiente en FP16, y modelos como RTX 3060, RTX 4070 o RTX 4090 lo ejecutan con holgura.
+- GPU recomendadas para entrenamiento o ajuste fino: una única GPU de gama alta (A100, H100 o RTX 4090) es suficiente; la model card indica que el ajuste fino comparado tardó unos 5 minutos en una GPU.
+- Opciones de despliegue: transformers con `trust_remote_code=True` (requiere custom_code); no se documentan soportes para vLLM, llama.cpp, Ollama o TGI en la información proporcionada.
+- Latencia y throughput: no disponibles en la información proporcionada. El contexto de 2.048 tokens y el tamaño reducido sugieren latencias bajas en GPU de consumo, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | GSM8K | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | GSM8K | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Inferno-Exp-1.8 | 796M | 2.048 | 67,85 % (zero-shot, greedy, estricto) | Apache 2.0 | Hugging Face, transformers |
-| MobileLLM-R1-950M-base | 950M | no disponible | 61,6 % (modelo base) | no disponible | no disponible |
-| Qwen3-0.6B-base | 0,6B | no disponible | 60,9 % (modelo base) | no disponible | no disponible |
-| Phi-GSM 125M (TinyGSM) | 125M | no disponible | 63,1 % (con intérprete de Python) | no disponible | no disponible |
-| Qwen2.5-Math-1.5B-Instruct | 1,5B | no disponible | 84,8 % | no disponible | no disponible |
+| Inferno-Exp-1.9-GSM8K | 796M | 2.048 | 67,85 % (zero-shot, greedy, sin RL) | Apache 2.0 | Hugging Face, transformers con custom_code |
+| Qwen3-0.6B-base | 0,6B | no disponible | 60,9 % (modelo base) | no disponible en la informacion proporcionada | Hugging Face |
+| MobileLLM-R1-950M-base | 950M | no disponible | 61,6 % (modelo base) | no disponible en la informacion proporcionada | Hugging Face |
+| Qwen2.5-Math-1.5B-Instruct | 1,5B | no disponible | 84,8 % | no disponible en la informacion proporcionada | Hugging Face |
+| Phi-GSM 125M (TinyGSM) | 125M | no disponible | 63,1 % (con interprete de Python) | no disponible en la informacion proporcionada | Hugging Face |
 
-El autor advierte que los modelos Qwen y MobileLLM son generalistas entrenados con billones de tokens, mientras que Inferno está especializado en GSM8K, por lo que igualarlos en esta tarea no implica igualarlos en el resto. Phi-GSM muestra el techo de un fine-tune sintético grande con ejecución de código; Inferno hace todos los pasos en lenguaje natural dentro del modelo, a partir de unas 7.200 trazas de entrenamiento.
+Nota: Qwen y MobileLLM son modelos de propósito general entrenados con billones de tokens, mientras que Inferno-Exp-1.9-GSM8K está especializado en GSM8K; igualar su puntuación en esta tarea no implica igualarlos en capacidades generales. Phi-GSM muestra lo que se alcanza con un ajuste sintético masivo y ejecución de código; Inferno-Exp-1.9-GSM8K hace todos los pasos en lenguaje natural.
 
 ## Limitaciones y advertencias
-
-- Modelo de investigación, no un asistente general: es débil en casi todo lo que no sea GSM8K en su formato de prompt.
-- No apto para chat general, preguntas factuales, programación ni tutoría de estudiantes reales sin revisar su trabajo.
-- Riesgo de alucinación en dominios fuera de las matemáticas de primaria.
-- Limitación de contexto: 2.048 tokens; 57 de las salidas evaluadas alcanzaron el límite de generación y 41 seguían dentro del bloque think sin cerrarlo.
-- Solo inglés; sin soporte multilingüe.
-- Requiere el formato de prompt específico del modelo para rendir según lo publicado.
-- Sin RL, verificador ni votación por mayoría: la precisión depende únicamente del razonamiento en lenguaje natural.
-- Los resultados de GSM8K están declarados por el autor y marcados como no verificados (`verified: false`).
-- Licencia Apache 2.0, permisiva para uso comercial, pero el propio autor desaconseja su uso en decisiones que importen.
-- Sesgos conocidos: no disponible en la información proporcionada.
+- Modelo de investigación: no es un asistente general; es débil en casi todo lo que no sea GSM8K con su formato de prompt.
+- Riesgo de alucinación: no dispone de verificador, calculadora ni intérprete de código, por lo que los pasos intermedios y las respuestas finales pueden ser incorrectos sin detección automática.
+- Formato frágil: 57 de 1.319 respuestas no produjeron respuesta estricta, todas por agotar el límite de longitud, y 41 de ellas seguían dentro del bloque de razonamiento sin cerrar las etiquetas think.
+- Ventana de contexto limitada a 2.048 tokens, lo que restringe problemas largos y conversaciones multi-turno.
+- Solo inglés; no hay soporte multilingüe.
+- Sin tool calling ni capacidad de agente.
+- No debe usarse para tutoría de estudiantes reales sin revisión del trabajo ni para decisiones que importen.
+- La licencia Apache 2.0 permite uso comercial, pero la naturaleza experimental y las limitaciones descritas desaconsejan su uso en producción.
+- Requiere `trust_remote_code=True` por el uso de código personalizado (`inferno_v1_gqa`), lo que implica ejecutar código del autor.
+- Los resultados de GSM8K son declarados por el autor y no están verificados (`verified: false`).
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/AlgoDriveAI/Inferno-Exp-1.8
-- Dataset citado: https://huggingface.co/datasets/openai/gsm8k
+- Modelo en Hugging Face: https://huggingface.co/AlgoDriveAI/Inferno-Exp-1.8
+- Dataset GSM8K: https://huggingface.co/datasets/openai/gsm8k
+- Tokenizador de referencia Mistral-7B-v0.1: https://huggingface.co/mistralai/Mistral-7B-v0.1
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.

@@ -2,104 +2,103 @@
 
 ## Resumen
 
-medgemma-2-E4B-it-QC es una cuantizacion de google/medgemma-2-E4B-it, un modelo de lenguaje orientado al dominio medico, publicada por Xylolabs. El artefacto no es un modelo nuevo en sentido estricto: son binarios de contexto QNN (Qualcomm Neural Network) compilados para ejecutarse en la NPU Hexagon de Qualcomm, con cuantizacion W4A16 en el decodificador de texto y PLE en INT8. El decodificador de texto tiene 42 capas y la torre de vision del modelo base se ha omitido, por lo que el resultado es un modelo solo de texto.
+medgemma-2-E4B-it-QC es una cuantización de google/medgemma-2-E4B-it publicada por Xylolabs, distribuida como binarios de contexto QNN (Qualcomm Neural Network) para ejecutarse en la NPU Hexagon de Qualcomm. El modelo base es un modelo de lenguaje orientado al dominio médico, y esta variante se ha convertido a ONNX Runtime con el backend onnxruntime-qnn para su despliegue en hardware Qualcomm.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo medico de la familia Gemma 2 en hardware edge con NPU Qualcomm (por ejemplo, la plataforma QCS6490 DragonWing), con un consumo de memoria de alrededor de 667 MB y binarios de 2,08-2,72 GB. La ventana de contexto se limita a 1024 tokens, muy por debajo del modelo base, lo que condiciona fuertemente los casos de uso.
+La ficha técnica de la model card indica que se trata de un decodificador de texto de 42 capas cuantizado en W4A16 (pesos de 4 bits, activaciones de 16 bits) con PLE (per-layer embedding) en INT8 y una longitud de contexto de 1024 tokens. El repositorio ocupa 9,1 GB y se distribuye bajo la licencia Health AI Developer Foundations Terms of Use de Google, con restricciones de uso descritas en la sección 3.2 de dichos términos.
 
-La licencia es Health AI Developer Foundations de Google, no una licencia open source estandar, y el proyecto es una iniciativa comunitaria independiente sin afiliacion con Qualcomm.
+Su relevancia radica en que permite ejecutar un modelo médico en NPU de bajo consumo (el benchmark se ha medido en un QCS6490 DragonWing, un SoC de gama IoT/edge), con un consumo de memoria residente de 667 MB y temperaturas de 50,4 °C bajo carga. Es una alternativa para inferencia local en dispositivos edge con aceleración Hexagon, no para servidores GPU.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (42 capas en el decodificador de texto), cuantizado para QNN |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | 1024 tokens (`ctx_len=1024`) |
-| Tipos de cuantizacion | W4A16 (pesos 4 bits, activaciones 16 bits) + PLE en INT8 |
-| Idiomas soportados | en, ko |
-| Licencia | health-ai-developer-foundations (Google) |
-| Formato de pesos | Binarios de contexto QNN (ONNX Runtime QNN / Hexagon HTP) |
-| Tamano del repositorio | 9,1 GB |
-| Binarios de inferencia | 2,72 GB (AR=1) / 2,08 GB (AR=64) |
-| Torre de vision | Omitida (modelo solo texto) |
-| Libreria | onnxruntime / onnxruntime-qnn |
+| Arquitectura | Transformer decodificador de 42 capas (detalle de atención y capas no disponible en la información proporcionada) |
+| Parámetros totales | no disponible (el nombre indica E4B, no se detalla el desglose) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | 1024 tokens (ctx_len=1024) |
+| Tipos de cuantización | W4A16 (pesos 4 bits, activaciones 16 bits) con PLE en INT8 |
+| Idiomas soportados | inglés (en) y coreano (ko) |
+| Licencia | Health AI Developer Foundations (license: other), con restricciones de la sección 3.2 y Prohibited Use Policy |
+| Formato de pesos | Binarios de contexto QNN para ONNX Runtime (onnxruntime-qnn); no se indica safetensors ni GGUF |
+| Librería | onnxruntime |
+| Tamaño del repositorio | 9,1 GB |
+| Modelo base | google/medgemma-2-E4B-it (commit 394ee9f08c07) |
+| Hardware objetivo | NPU Qualcomm Hexagon (HTP v68 en el benchmark) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es google/medgemma-2-E4B-it, de la familia MedGemma 2 de Google, orientado a tareas medicas. La version QC conserva unicamente el decodificador de texto de 42 capas, cuantizado a W4A16 con PLE (per-layer embeddings) en INT8, y lo compila como binarios de contexto QNN para la NPU Hexagon (HTP v68 en el hardware de referencia). La torre de vision del modelo base se elimina, de modo que no hay capacidad multimodal en este artefacto.
+La información disponible describe el modelo como un decodificador de texto de 42 capas, cuantizado en W4A16 con PLE en INT8 y contexto de 1024 tokens. No se detallan en la información proporcionada el tipo de atención, el número de cabezas, la dimensión del modelo ni si emplea técnicas como atención lineal o decodificación especulativa. Tampoco se especifican los datos de entrenamiento del modelo base (número de tokens, composición del dataset, si hubo RLHF o DPO).
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base empleo RLHF o DPO. Tampoco se documentan innovaciones de decodificacion especulativa ni mecanismos de atencion lineal en esta cuantizacion. El unico dato tecnico de entrenamiento/compilacion disponible es el modo de ejecucion `burst` en Hexagon HTP y la configuracion de contexto de 1024 tokens.
+La innovación técnica destacable de esta variante es la conversión a binarios de contexto QNN para la NPU Hexagon, lo que permite ejecutar el modelo con aceleración específica de hardware en SoC Qualcomm. La cuantización W4A16 reduce el peso de los pesos a 4 bits manteniendo las activaciones en 16 bits, y el PLE en INT8 reduce el coste de las capas de embedding. El benchmark publicado se ha medido en modo `burst` con `ctx_len=1024` sobre un QCS6490 DragonWing.
 
 ## Capacidades
 
-- Generacion de texto en dominio medico (preguntas y respuestas clinicas, explicaciones de conceptos).
-- Razonamiento textual de un solo turno o de varios turnos cortos, limitado por la ventana de 1024 tokens.
-- Soporte multilingue limitado a ingles y coreano.
-- Ejecucion en NPU Qualcomm Hexagon mediante ONNX Runtime QNN.
-- Capacidad de ejecucion en modo autoregresivo con dos variantes de binario (AR=1 y AR=64).
-- No incluye vision, audio ni capacidades multimodales (torre de vision omitida).
-- No se documenta soporte de tool calling, function calling ni modo de razonamiento extendido (etiquetas think).
-- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Generación de texto en inglés y coreano.
+- Dominio médico: el modelo base está orientado a aplicaciones de salud, aunque la model card no enumera capacidades clínicas concretas.
+- No se documenta soporte de tool calling ni function calling en la información proporcionada.
+- No se documenta soporte de agentes ni razonamiento multi-paso en la información proporcionada.
+- No se documenta modo de razonamiento (thinking) ni etiquetas think en la información proporcionada.
+- No se documenta capacidad de visión, audio ni multimodalidad en la información proporcionada.
+- Inferencia en NPU Qualcomm Hexagon mediante ONNX Runtime con el backend onnxruntime-qnn.
 
 ## Casos de uso
 
-- Asistente clinico en dispositivos edge: el modelo puede responder preguntas medicas basicas en un dispositivo con NPU Qualcomm, con un consumo de memoria de 667 MB, adecuado para terminales o equipos portatiles sin GPU dedicada.
-- Triaje y orientacion preliminar en entornos con conectividad limitada: al ejecutarse localmente en hardware QCS6490, permite generar respuestas de orientacion sin depender de la nube, siempre que la consulta quepa en 1024 tokens.
-- Educacion medica y material de repaso: generacion de explicaciones breves sobre enfermedades, tratamientos o terminologia clinica en ingles o coreano.
-- Prototipado de aplicaciones de salud en movilidad: integracion en aplicaciones Android o embebidas que aprovechen la NPU Hexagon mediante onnxruntime-qnn.
-- Evaluacion de cuantizacion W4A16 en dominio medico: util para investigadores que quieran medir la degradacion de calidad frente al modelo base google/medgemma-2-E4B-it en tareas clinicas.
-- Generacion de resumenes cortos de notas clinicas: con contexto de 1024 tokens, puede resumir fragmentos breves de historiales o informes, aunque no documentos largos.
-- Despliegue en entornos con requisitos de privacidad: al no requerir conexion externa, facilita el procesamiento local de datos sensibles de salud, sujeto a la licencia Health AI Developer Foundations.
+- Asistencia médica en dispositivos edge: el modelo puede ejecutarse en un SoC Qualcomm con NPU Hexagon (por ejemplo, QCS6490) para responder consultas médicas básicas en local, sin conexión a la nube, con 667 MB de RSS y 50,4 °C bajo carga según el benchmark publicado.
+- Triaje o preguntas frecuentes en entornos clínicos con conectividad limitada: con 1024 tokens de contexto, es adecuado para interacciones cortas de una o pocas preguntas, como las del ejemplo de la model card sobre tipos de diabetes mellitus.
+- Integración en dispositivos médicos portátiles o wearables con SoC Qualcomm: al estar empaquetado como binarios QNN, se puede desplegar en el mismo stack de inferencia que otros modelos QNN del dispositivo.
+- Evaluación de modelos médicos en hardware de bajo consumo: el repositorio incluye benchmarks y un script de ejecución (`run_gemma4_qc.py`) que permite reproducir mediciones de `pp128` y `tg32` en NPU.
+- Prototipado de asistentes clínicos en coreano o inglés: el modelo soporta ambos idiomas según la model card, lo que permite probar flujos bilingües en entornos de investigación.
+- Investigación en cuantización y despliegue en NPU: la combinación W4A16 + INT8 PLE y los binarios de contexto QNN sirven como referencia para estudiar el impacto de la cuantización en modelos médicos sobre hardware Hexagon.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados corresponden a rendimiento de inferencia en hardware QCS6490 DragonWing (Hexagon HTP v68, modo `burst`, `ctx_len=1024`):
+Los únicos datos publicados en la información proporcionada se han medido en un QCS6490 DragonWing (Hexagon HTP v68, modo `burst`, `ctx_len=1024`):
 
-| Hardware | Precision | Binario (AR=1 / AR=64) | pp128 (tokens/s) | tg32 (tokens/s) | RSS / Temp |
+| Hardware | Precisión | Binario (AR=1 / AR=64) | pp128 (tokens/s) | tg32 (tokens/s) | RSS / Temp |
 |---|---|---|---|---|---|
 | QCS6490 DragonWing | W4A16 + INT8 PLE | 2,72 GB / 2,08 GB | 71,83 | 3,35 | 667 MB / 50,4 °C |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. No se dispone de comparativas de precision frente al modelo base.
+No se han publicado en la información disponible resultados de benchmarks estándar de lenguaje (MMLU, HumanEval, GSM8K u otros) ni comparativas con modelos similares.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: aproximadamente 667 MB de RSS en el hardware de referencia; los binarios ocupan 2,08-2,72 GB en disco.
-- GPU recomendadas: no aplica; el artefacto esta compilado para NPU Qualcomm Hexagon (HTP v68), no para GPU NVIDIA o AMD.
-- Hardware objetivo: plataformas Qualcomm con NPU Hexagon, como QCS6490 DragonWing.
-- No cabe en GPU consumer estandar porque los binarios QNN no son ejecutables en CUDA ni en ROCm.
-- Opciones de despliegue: onnxruntime con el proveedor onnxruntime-qnn; el repositorio incluye el script `run_gemma4_qc.py`.
-- Latencia y throughput: 71,83 tokens/s en prefill (pp128) y 3,35 tokens/s en generacion (tg32) en QCS6490 con AR=1/AR=64.
-- Temperatura de operacion medida: 50,4 °C en el hardware de referencia.
+- Hardware objetivo: NPU Qualcomm Hexagon (HTP v68 en el benchmark publicado); requiere el backend onnxruntime-qnn.
+- VRAM/memoria: no aplica VRAM de GPU; el benchmark reporta 667 MB de RSS en el dispositivo QCS6490.
+- Tamaño de binarios: 2,72 GB (AR=1) y 2,08 GB (AR=64) según la tabla de benchmarks.
+- GPU recomendadas: no disponible; el modelo está empaquetado para NPU Qualcomm, no para GPU.
+- ¿Cabe en GPU consumer? No es el formato de despliegue previsto; no se documenta.
+- Opciones de despliegue: ONNX Runtime con onnxruntime-qnn, script `run_gemma4_qc.py` incluido en el repositorio; instalación vía `pip install onnxruntime onnxruntime-qnn numpy "tokenizers<1" huggingface-hub`.
+- Latencia y throughput: 71,83 tokens/s en prefill de 128 tokens (`pp128`) y 3,35 tokens/s en generación de 32 tokens (`tg32`) en QCS6490 DragonWing.
+- No se documenta despliegue con vLLM, llama.cpp, Ollama ni TGI en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Hardware objetivo | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Formato / hardware | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| medgemma-2-E4B-it-QC (este) | no disponible | 1024 | NPU Qualcomm Hexagon | health-ai-developer-foundations | Hugging Face (Xylolabs) |
-| google/medgemma-2-E4B-it | no disponible | no disponible | GPU/CPU generica | health-ai-developer-foundations | Hugging Face (Google) |
-| Modelos medicos cuantizados en GGUF | no disponible | no disponible | CPU/GPU consumer | variable | no disponible |
+| medgemma-2-E4B-it-QC (este) | no disponible (nombre E4B) | 1024 | Binarios QNN para NPU Hexagon | Health AI Developer Foundations | Hugging Face, 76 descargas |
+| google/medgemma-2-E4B-it (base) | no disponible en la información | no disponible en la información | Pesos del modelo base (formato no especificado) | Health AI Developer Foundations | Hugging Face |
+| Otras alternativas de modelos médicos | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos suficientes para comparar parametros, rendimiento ni contexto con alternativas concretas. La comparativa mas relevante es frente al modelo base google/medgemma-2-E4B-it, del que esta version difiere por la cuantizacion W4A16, la omision de la torre de vision, la reduccion de contexto a 1024 tokens y el formato QNN especifico para NPU Qualcomm.
+No se dispone en la información proporcionada de datos de rendimiento de modelos comparables para establecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Contexto muy reducido (1024 tokens), lo que impide tareas que requieran documentos largos o conversaciones extensas.
-- Torre de vision omitida: no hay capacidad multimodal, a diferencia del modelo base.
-- Solo ingles y coreano; no hay soporte documentado de castellano.
-- Riesgo de alucinacion inherente a modelos de lenguaje, especialmente critico en dominio medico; no debe usarse como sustituto de diagnostico o consejo clinico profesional.
-- Licencia Health AI Developer Foundations con terminos especificos de Google; es necesario revisar las condiciones antes de cualquier uso comercial o clinico.
-- Artefacto comunitario independiente, no afiliado ni respaldado por Qualcomm ni por Google; sin garantias de soporte.
-- Dependencia de hardware Qualcomm Hexagon: no es portable a GPU NVIDIA, AMD ni a CPU generica sin recompilacion.
-- Cuantizacion W4A16: puede degradar la precision respecto al modelo base; no se han publicado evaluaciones de calidad que lo cuantifiquen.
-- Sin datos publicados sobre sesgos, datos de entrenamiento ni evaluaciones de seguridad clinica.
+- Contexto limitado a 1024 tokens, insuficiente para documentos clínicos largos o conversaciones multi-turno extensas.
+- Solo soporta inglés y coreano; no se documenta soporte de español.
+- Licencia Health AI Developer Foundations con restricciones de uso en la sección 3.2 y Prohibited Use Policy; es obligatorio revisar los términos antes de cualquier uso comercial o redistribución.
+- El modelo está orientado al dominio médico; no se documentan evaluaciones clínicas ni garantías de precisión diagnóstica.
+- Riesgo de alucinación no cuantificado en la información proporcionada; en dominio médico debe tratarse como advertencia crítica.
+- Formato específico para NPU Qualcomm Hexagon; no es directamente portable a GPU o CPU sin reconversión.
+- Proyecto comunitario independiente: no está afiliado, respaldado ni patrocinado por Qualcomm Incorporated; Qualcomm, Dragonwing y Hexagon son marcas de Qualcomm.
+- El modelo base fue modificado por Jiyong Youn (hletrd), Xylolabs Inc.; consultar el archivo NOTICE.
+- No se documentan sesgos conocidos en la información proporcionada.
+- El repositorio tiene 76 descargas y 0 likes en el momento de la consulta; ecosistema de uso muy reducido.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/medgemma-2-E4B-it-QC
-- Modelo base: https://huggingface.co/google/medgemma-2-E4B-it
-- Revision del modelo base referenciada: https://huggingface.co/google/medgemma-2-E4B-it/tree/394ee9f08c07a240872abc64a7b63e0bb8cbc13b
-- Terminos de licencia Health AI Developer Foundations: https://developers.google.com/health-ai-developer-foundations/terms
-- Repositorio de herramientas de cuantizacion de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Documentacion de benchmarks (BENCHMARKS.md): https://huggingface.co/Xylolabs/medgemma-2-E4B-it-QC/blob/main/BENCHMARKS.md
-- Aviso legal (NOTICE): https://huggingface.co/Xylolabs/medgemma-2-E4B-it-QC/blob/main/NOTICE
+- Hugging Face: https://huggingface.co/Xylolabs/medgemma-2-E4B-it-QC
+- Modelo base: https://huggingface.co/google/medgemma-2-E4B-it/tree/394ee9f08c07a240872abc64a7b63e0bb8cbc13b
+- Guía de ejecución en Model Zoo: https://modelzoo.xylolabs.com/m/medgemma-2-e4b-it-qc/
+- Benchmarks NPU: https://github.com/XylolabsInc/npu-benchmarks
+- Repositorio de cuantización: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Términos de licencia: https://developers.google.com/health-ai-developer-foundations/terms

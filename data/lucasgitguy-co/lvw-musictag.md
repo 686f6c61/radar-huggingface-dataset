@@ -2,92 +2,98 @@
 
 ## Resumen
 
-LvW-MusicTag es un modelo de clasificación de audio de tipo CNN, desarrollado por el usuario de Hugging Face Lucasgitguy-co (repositorio de código en GitHub bajo Gitguy268), que analiza una canción y devuelve su tempo (BPM), tonalidad, etiquetas de estado de ánimo/tema y género musical. Con 2,26 millones de parámetros y un artefacto ONNX de 9,25 MB, está diseñado para ejecutarse localmente en aplicaciones de música: reproductores de terminal, catalogación de colecciones de discos o herramientas de edición de vídeo con ajuste de ritmo.
+LvW-MusicTag es un modelo de clasificación de audio especializado en etiquetado musical, desarrollado por Lucasgitguy-co. Se trata de una CNN pequeña (2,26 M de parámetros, 9,25 MB en ONNX FP32) que, a partir de cuatro fragmentos de 10,24 segundos de un espectrograma logarítmico de frecuencia a 16 kHz, predice tempo (BPM), tonalidad (key), estado de ánimo y temática (mood/theme) y género. Está destilado a partir del modelo base laion/clap2-large-audioxl-s1B.
 
-El modelo parte de `laion/clap2-large-audioxl-s1B` como profesor de destilación para las etiquetas de estado de ánimo y tema, y emplea profesores DSP para tempo y tonalidad, además de 12.000 clips sintéticos con clave y tempo exactos. Procesa cuatro recortes de 10,24 segundos de un espectrograma logarítmico de 16 kHz y promedia las predicciones. Es relevante por su enfoque de destilación hacia un modelo muy pequeño y desplegable en navegador, aunque el propio autor documenta que no superó su puerta de calidad en tonalidad y estado de ánimo.
+El modelo está diseñado para aplicaciones musicales que necesitan inferencia local: reproductores de terminal, catálogos de discos o editores de vídeo que requieren ajuste al beat. Su relevancia radica en su tamaño reducido (por debajo de 10 MB) y en la disponibilidad de múltiples formatos de despliegue (ONNX, OpenVINO, MLX, GGUF, safetensors y un binario para un port en Go), lo que permite ejecutarlo en navegador, en Apple Silicon o en dispositivos con recursos muy limitados.
 
-La ficha se basa en la model card publicada; no se dispone de información adicional fuera de ella.
+El autor declara explícitamente que el modelo no superó su propia puerta de calidad en dos de las tres tareas evaluadas (key y mood), por lo que debe considerarse un modelo experimental con rendimiento desigual según la tarea.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN sobre espectrograma logarítmico de 16 kHz (entrada `spec` de forma [n, 1, 160, 256]) |
-| Parametros totales | 2,26 millones |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de audio); procesa 4 recortes de 10,24 s por canción |
-| Tipos de cuantizacion | FP32, FP16, INT8 estático (calibrado con recortes de entrenamiento), OpenVINO IR con pesos FP16 comprimidos |
-| Idiomas soportados | No disponible (modelo de audio, no de texto) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | ONNX, OpenVINO IR, MLX safetensors, GGUF (solo como contenedor de pesos), PyTorch safetensors, binario FP16 con batch norm plegado |
+| Arquitectura | CNN (red neuronal convolucional) con ramas de salida para tempo, key, mood, genre y embedding |
+| Parametros totales | 2,26 M |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (entrada: 4 fragmentos de 10,24 s de espectrograma a 16 kHz, tensor `spec` [n, 1, 160, 256]) |
+| Tipos de cuantizacion | FP32, FP16, INT8 estatico (calibrado con fragmentos de entrenamiento) |
+| Idiomas soportados | no disponible (modelo de audio, no de texto) |
+| Licencia | apache-2.0 |
+| Formato de pesos | ONNX (FP32, FP16, INT8), OpenVINO IR, MLX safetensors, GGUF (solo como contenedor de pesos), PyTorch safetensors, binario FP16 con batch norm plegado |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una red convolucional pequeña (2,26 millones de parámetros) que toma cuatro recortes de 10,24 segundos de un espectrograma de frecuencia logarítmica a 16 kHz, extrae características y produce cinco salidas: `tempo` (256 clases, BPM de 30 a 285), `key` (24 clases), `mood` (56 etiquetas), `genre` (16 etiquetas) y un `embedding` de 960 dimensiones. Las predicciones de los cuatro recortes se promedian.
+LvW-MusicTag es una CNN que procesa cuatro fragmentos de 10,24 segundos de un espectrograma logarítmico de frecuencia a 16 kHz y promedia las salidas. Produce cinco cabeceras: `tempo` [n, 256] (rango de BPM de 30 a 285), `key` [n, 24], `mood` [n, 56], `genre` [n, 16] y `embedding` [n, 960]. El modelo está destilado del modelo base laion/clap2-large-audioxl-s1B, cuyos embeddings se emplearon como profesor para las etiquetas de mood.
 
-El entrenamiento se realizó con 7.282 canciones de Free Music Archive con licencia CC BY o CC0 (unas 499 horas), divididas por artista en 6.512 de entrenamiento y 630 de validación. Las etiquetas de tempo y tonalidad provienen de profesores DSP aplicados solo a canciones donde sus propias comprobaciones coinciden, más 12.000 clips sintéticos con clave y tempo exactos. Las etiquetas de estado de ánimo/tema se destilaron a partir de los embeddings de audio de CLAP2-large (Apache-2.0), usando una matriz fija de embeddings de texto de CLAP2 para las 56 etiquetas. El género proviene de las etiquetas de FMA (16 géneros principales). El entrenamiento se ejecutó en un MacBook Air M4 con 30.000 pasos, lote de 64, unas 1,5 horas en GPU tras varias horas de cálculo de embeddings del profesor CLAP2.
+El entrenamiento se realizó con 7.282 canciones de la Free Music Archive con licencia CC BY o CC0 (aproximadamente 499 horas), excluyendo pistas con licencias SA, ND o NC. El conjunto se dividió en 6.512 pistas de entrenamiento y 630 de validación. El entrenamiento se ejecutó en un M4 MacBook Air con 30.000 pasos, batch 64 y aproximadamente 1,5 horas en GPU, tras varias horas de cálculo de embeddings del profesor CLAP2. La versión 2 (22 de diciembre de 2026) solo modifica la rama de key: se reetiquetaron las canciones de entrenamiento promediando 16 fragmentos y cinco transposiciones, y se retuvo la mitad de mayor confianza; la rama de key se reentrenó durante 10.000 pasos (unos 6 minutos más el reetiquetado). Tempo, mood, genre y el embedding son idénticos bit a bit a la versión 1 en el archivo ONNX FP32.
 
 ## Capacidades
 
-- Predicción de tempo (BPM) en el rango de 30 a 285.
-- Detección de tonalidad (24 clases).
-- Clasificación de estado de ánimo y tema en 56 etiquetas (scores en z-score frente a las canciones de entrenamiento; por encima de ~1 indica etiqueta clara).
-- Clasificación de género en 16 categorías.
-- Generación de un embedding de audio de 960 dimensiones reutilizable para otras tareas.
-- Inferencia local en Python (ONNX Runtime), navegador (onnxruntime-web), Apple silicon (MLX) y OpenVINO.
-- No dispone de tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (es un modelo de audio, no de texto).
+- Predicción de tempo (BPM) en el rango de 30 a 285 BPM, con salida de 256 clases y decodificación por argmax sobre la media de los cuatro fragmentos.
+- Detección de tonalidad (key) con 24 clases de salida.
+- Etiquetado de estado de ánimo y temática (mood/theme) con 56 etiquetas; las puntuaciones son z-scores frente a las canciones de entrenamiento (por encima de aproximadamente 1 indica una etiqueta clara).
+- Clasificación de género con 16 clases.
+- Generación de un embedding de 960 dimensiones por pista, útil para búsqueda por similitud o recuperación musical.
+- Inferencia local en múltiples entornos: Python (onnxruntime), navegador (onnxruntime-web), Apple Silicon (MLX), OpenVINO y un port en Go.
+- No dispone de tool calling, capacidades de agente, razonamiento multi-paso ni procesamiento de texto o visión.
 
 ## Casos de uso
 
-- Reproductor de música local: el modelo analiza cada canción al cargarla y muestra BPM, tonalidad y etiquetas de estado de ánimo en la interfaz, con inferencia de unos 90 ms por canción de 3 minutos en Node (onnxruntime-web, 1 hilo).
-- Catalogación de colecciones de discos: etiquetado automático de género y estado de ánimo para organizar bibliotecas musicales, aprovechando las 56 etiquetas de estado de ánimo y las 16 de género.
-- Ajuste de ritmo en edición de vídeo: el tempo predicho permite alinear cortes y transiciones con el pulso de la música; el autor lo menciona explícitamente como caso de uso ("beat snap").
-- Aplicaciones web sin servidor: el modelo ONNX de 9,25 MB y la integración con onnxruntime-web permiten analizar audio directamente en el navegador, con verificación de hash SHA-256 del archivo de modelo.
-- Preprocesado para sistemas de recomendación musical: el embedding de 960 dimensiones sirve como característica de audio para indexar o agrupar canciones por similitud.
-- Herramientas de DJ asistido: la predicción de tonalidad puede orientar la mezcla armónica, aunque el propio autor advierte que la precisión es de aproximadamente el 65 % en música electrónica de baile y debe verificarse antes de confiar en ella.
-- Clasificación de audio en dispositivos con recursos limitados: al ser un CNN de 2,26 millones de parámetros, puede desplegarse en móviles o equipos sin GPU mediante OpenVINO o ONNX INT8.
+- Reproductores de música locales: el modelo puede analizar una pista en unos 90 ms en Node (onnxruntime-web, 1 hilo) y mostrar BPM, tonalidad y etiquetas de mood en la interfaz sin depender de servicios en la nube, gracias a su tamaño de 9,25 MB.
+- Edición de vídeo con ajuste al beat: la salida de tempo (256 clases entre 30 y 285 BPM) permite alinear cortes y transiciones al ritmo de la pista; la precisión declarada (Acc1 de 0,691 dentro del 4 %) es adecuada para un ajuste aproximado que el editor puede refinar manualmente.
+- Catalogación y organización de bibliotecas musicales: las etiquetas de mood/theme y género permiten clasificar automáticamente colecciones grandes; el embedding de 960 dimensiones habilita búsqueda por similitud entre pistas.
+- Aplicaciones web en el navegador: con onnxruntime-web y la verificación de hash SHA-256 incluida en el código de ejemplo, se puede analizar audio directamente en el cliente sin subir archivos a un servidor.
+- Herramientas de DJ y mezcla armónica: la detección de tonalidad (MIREX de 0,686) sirve como primera aproximación para sugerir mezclas compatibles, aunque el autor advierte que no alcanza la puerta de 0,70 fijada.
+- Ports a lenguajes de sistemas: el binario FP16 con batch norm plegado (`lvw-musictag.bin`) está pensado para un port en Go, lo que facilita integrar el etiquetado musical en herramientas de línea de comandos o servidores ligeros.
+- Análisis de audio en Apple Silicon: la versión MLX permite ejecutar el modelo de forma nativa en Macs, aprovechando la GPU del chip M4 empleado en el entrenamiento.
 
 ## Benchmarks y rendimiento
 
-| Comprobación | Resultado | Puerta | Estado |
-|---|---|---|---|
-| Tempo, GiantSteps v2, Acc1 (dentro del 4 %) | 0,691 (n=664) | 0,463 (librosa `beat_track` 0,363 + 0,10) | superada |
-| Tonalidad, GiantSteps key, puntuación MIREX | 0,651 (n=604) | 0,70 | no superada |
-| Estado de ánimo/tema, MTG-Jamendo split-0 test, macro ROC-AUC sobre 56 etiquetas | 0,706 (n=4.231) | 0,75 | no superada |
-| Tamaño del modelo | 9,25 MB | 10 MB | superada |
-| Una canción de 3 minutos en navegador | unos 90 ms en Node (onnxruntime-web, 1 hilo); no medido en navegador | 1 s | no medido |
+Resultados declarados por el autor en la model card (no verificados):
 
-Datos adicionales: Tempo Acc2 (con errores de octava permitidos) es 0,875 en v2; con las anotaciones originales v1, Acc1 es 0,618 y Acc2 0,810. En las puntuaciones por etiqueta de estado de ánimo, las mejores son heavy (0,91), children (0,88) y fun (0,87); holiday, movie y melodic están por debajo de 0,5. El autor atribuye los fallos de tonalidad y estado de ánimo a los profesores: el profesor DSP de tonalidad obtuvo unos 0,57 en validación y el profesor CLAP2-large de estado de ánimo unos 0,75.
+| Tarea | Conjunto de datos | Metrica | Resultado | Puerta | Estado |
+|---|---|---|---|---|---|
+| Tempo | GiantSteps tempo v2 (664 pistas, test) | Acc1, dentro del 4 % | 0,691 | 0,463 (librosa `beat_track` 0,363 + 0,10) | superada |
+| Key | GiantSteps key (604 pistas, test) | MIREX score | 0,686 | 0,70 | no superada |
+| Mood and theme | MTG-Jamendo mood/theme split 0 (4.231 pistas, test) | Macro ROC-AUC sobre 56 etiquetas | 0,706 | 0,75 | no superada |
+| Tamano del modelo | - | MB | 9,25 | 10 | superada |
+| Una cancion de 3 minutos en navegador | - | ms | ~90 ms en Node (onnxruntime-web, 1 hilo); no medido en navegador | 1 s | no medido |
+
+Datos adicionales aportados por el autor: el Acc2 de tempo (permitiendo errores de octava) es de 0,875 en la versión 2; con las anotaciones originales de la versión 1, el Acc1 es de 0,618 y el Acc2 de 0,810. En mood, las mejores etiquetas son heavy (0,91), children (0,88) y fun (0,87); holiday, movie y melodic quedan por debajo de 0,5. En el conjunto de desarrollo de key (GiantSteps MTG key, 1.159 pistas), la puntuación pasó de 0,620 a 0,656 con la versión 2, con un intervalo de confianza del 95 % para la mejora de +0,019 a +0,054.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la model card; por el tamaño (2,26 M de parámetros, 9,25 MB en FP32), el requisito es mínimo y cabe en cualquier dispositivo.
-- GPU recomendadas: no se especifican; el entrenamiento se realizó en un MacBook Air M4. La inferencia está pensada para CPU, navegador y Apple silicon (MLX).
-- Cabe en GPU de consumo: sí, con margen amplio; el modelo es de 9,25 MB en FP32 y menor en FP16/INT8.
-- Opciones de despliegue: ONNX Runtime (Python y onnxruntime-web 1.31.1 en navegador), OpenVINO IR, MLX en Apple silicon, y GGUF solo como contenedor de pesos (llama.cpp no tiene grafo para esta CNN; se carga con `mlx_musictag.load_gguf`).
-- Latencia y throughput estimados: unos 90 ms por canción de 3 minutos en Node con onnxruntime-web y 1 hilo; no medido en navegador.
-- Nota de despliegue: en Apple silicon, OpenVINO debe compilarse con `INFERENCE_PRECISION_HINT=f32`, porque la aritmética FP16 por defecto desborda y produce puntuaciones de estado de ánimo incorrectas.
+- VRAM estimada para inferencia: el modelo pesa 9,25 MB en ONNX FP32, por lo que cabe holgadamente en cualquier GPU consumer y en CPU; no se dispone de cifras específicas de VRAM.
+- GPU recomendadas: no se especifican; el entrenamiento se realizó en la GPU de un Apple M4 MacBook Air y la inferencia se ha probado en Node con onnxruntime-web (1 hilo).
+- Cabe en GPU consumer: sí, en cualquier GPU consumer y también en CPU.
+- Opciones de despliegue: onnxruntime (Python), onnxruntime-web (navegador), OpenVINO IR (con `INFERENCE_PRECISION_HINT=f32` en Apple Silicon, ya que el cálculo FP16 por defecto desborda y produce puntuaciones de mood incorrectas), MLX para Apple Silicon, GGUF como contenedor de pesos cargado con `mlx_musictag.load_gguf` (llama.cpp no tiene grafo para esta CNN), PyTorch (`model.py`) y un binario FP16 para el port en Go.
+- Latencia y throughput estimados: aproximadamente 90 ms por canción de 3 minutos en Node con onnxruntime-web a 1 hilo (no medido en navegador); no hay más datos de latencia o throughput.
 
 ## Comparativa con modelos similares
 
-No se dispone de una comparativa con modelos similares en la información proporcionada. La model card solo menciona `librosa beat_track` como referencia de tempo (0,363 frente a 0,691 del modelo) y `laion/clap2-large-audioxl-s1B` como modelo base y profesor de destilación, pero no ofrece una comparativa de parámetros, contexto, rendimiento y licencia con alternativas de la misma categoría.
+| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| LvW-MusicTag | 2,26 M | 4 fragmentos de 10,24 s (espectrograma 16 kHz) | Tempo Acc1 0,691; key MIREX 0,686; mood ROC-AUC 0,706 | apache-2.0 | Hugging Face, múltiples formatos |
+| laion/clap2-large-audioxl-s1B (modelo base) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| librosa `beat_track` (referencia del autor) | no aplica (algoritmo) | señal de audio | Tempo Acc1 0,363 | no disponible | librería Python |
+
+No se dispone de datos comparativos de otros modelos de etiquetado musical en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El autor declara que el modelo no superó su puerta de calidad: falla en tonalidad (0,651 frente a 0,70) y en estado de ánimo/tema (0,706 frente a 0,75).
-- La tonalidad es correcta (ponderación MIREX) aproximadamente el 65 % de las veces en música electrónica de baile; debe comprobarse antes de usarla para mezcla de DJ.
-- Las etiquetas de estado de ánimo son aproximadas; algunas están cerca del azar (holiday, movie, melodic por debajo de 0,5).
-- El tempo es el punto fuerte, pero siguen produciéndose errores de mitad y doble tempo (Acc1 0,69 frente a Acc2 0,88).
-- Los conjuntos de prueba son música electrónica de baile (GiantSteps) y canciones de Jamendo; otros géneros pueden obtener resultados distintos.
-- El split de validación de MTG-Jamendo se usó para elegir los subtítulos por etiqueta, por lo que no es limpio para este modelo; no se usó audio ni etiquetas de MTG-Jamendo en el entrenamiento.
-- Riesgo de alucinación: no aplica en el sentido de generación de texto; el riesgo equivalente es la asignación de etiquetas de estado de ánimo o tonalidad incorrectas.
-- Licencia: código y pesos Apache-2.0. Las canciones de entrenamiento son CC BY o CC0 y sus artistas están acreditados en `CREDITS.csv`. MTG-Jamendo (CC BY-NC-SA 4.0, solo investigación) y GiantSteps se usaron solo para evaluación y elección de subtítulos y no se redistribuyen.
-- En Apple silicon con OpenVINO, la configuración FP16 por defecto produce puntuaciones de estado de ánimo incorrectas; hay que forzar FP32.
-- El GGUF no es ejecutable directamente en llama.cpp; solo sirve como contenedor de pesos.
+- El autor declara que el modelo no superó su puerta de calidad en key (0,686 frente a 0,70) ni en mood (0,706 frente a 0,75); debe tratarse como un modelo experimental con rendimiento desigual según la tarea.
+- Los fallos provienen en gran medida de los profesores: el profesor de mood CLAP2-large obtuvo aproximadamente 0,75 en validación, por lo que el estudiante difícilmente puede superar ese techo con estos datos.
+- En mood, las etiquetas holiday, movie y melodic obtienen puntuaciones por debajo de 0,5; las puntuaciones son z-scores y requieren interpretación relativa (por encima de ~1 indica etiqueta clara).
+- El entrenamiento usó solo canciones de la Free Music Archive con licencia CC BY o CC0, lo que puede introducir sesgos hacia el estilo y la distribución de ese corpus.
+- Los resultados de benchmarks son declarados por el autor y no están verificados.
+- En OpenVINO sobre Apple Silicon es obligatorio compilar con `INFERENCE_PRECISION_HINT=f32`; el cálculo FP16 por defecto desborda y produce puntuaciones de mood incorrectas.
+- El archivo GGUF es solo un contenedor de pesos: llama.cpp no tiene grafo para esta CNN y debe cargarse con `mlx_musictag.load_gguf`.
+- La latencia en navegador no se ha medido (solo en Node).
+- La licencia apache-2.0 permite uso comercial, pero el modelo base laion/clap2-large-audioxl-s1B tiene condiciones propias que deben revisarse.
+- No se dispone de información sobre idiomas ni sobre sesgos específicos más allá de la composición del corpus de entrenamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Lucasgitguy-co/LvW-MusicTag
-- Repositorio de código: https://github.com/Gitguy268/lvw-musictag
-- Modelo base y profesor: https://huggingface.co/laion/clap2-large-audioxl-s1B
-- FMA (dataset de entrenamiento): Defferrard, Benzi, Vandergheynst y Bresson, "FMA: A Dataset for Music Analysis", ISMIR 2017 (no se proporciona URL en la información disponible)
+- Repositorio GitHub del proyecto: https://github.com/Gitguy268/lvw-musictag
+- Modelo base: https://huggingface.co/laion/clap2-large-audioxl-s1B

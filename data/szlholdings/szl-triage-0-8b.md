@@ -2,95 +2,97 @@
 
 ## Resumen
 
-SZL-Triage-0.8B es un adaptador LoRA (QLoRA con rsLoRA) publicado por SZLHOLDINGS sobre el modelo base `unsloth/Qwen3.5-0.8B`, un transformer denso de aproximadamente 800 millones de parámetros. No se trata de un modelo entrenado desde cero, sino de un ajuste fino ligero pensado para tareas de triaje y clasificación dentro de la campaña interna "W28T9 resurrection lane" de la organización. El repositorio contiene únicamente los pesos del adaptador en formato PEFT/safetensors, no los pesos completos del modelo base.
+SZL-Triage-0.8B (nombre de visualización T'aqaq Triage-0.8B) es un adaptador LoRA/rsLoRA de tipo PEFT publicado por SZLHOLDINGS sobre el modelo base unsloth/Qwen3.5-0.8B, orientado a generación de texto conversacional dentro de la campaña interna W28T9 resurrection. No es un modelo completo: el repositorio contiene únicamente los pesos del adaptador, que deben cargarse sobre el modelo base Qwen3.5-0.8B para su uso.
 
-El modelo se entrenó sobre el dataset propietario `SZLHOLDINGS/szl-1-doctrine-sft` (41 filas, 120 pasos, 20 épocas, pérdida final de entrenamiento de 0,5816) en una única GPU NVIDIA RTX A6000 con 48 GB de VRAM. La model card incluye recibos de entrenamiento y evaluación verificables, lo que aporta trazabilidad poco habitual en adaptadores de este tamaño, aunque el alcance del ajuste es muy limitado: 41 ejemplos no permiten un aprendizaje generalizable.
+El adaptador se entrenó con QLoRA (carga del base en 4 bits) y rsLoRA con rango r=8 y alpha=16 aplicado a las proyecciones q/k/v/o y gate/up/down, sobre el conjunto de datos SZLHOLDINGS/szl-1-doctrine-sft (41 filas, 120 pasos, 20 épocas, max_seq 1536, learning rate 1e-4). Su relevancia actual es limitada: se trata de un artefacto experimental de trazabilidad interna, con estado declarado MEASURED y explícitamente no desplegado, más que de un modelo listo para producción.
 
-Su relevancia es acotada. Se trata de un artefacto de investigación interna con métricas declaradas de 3 aciertos sobre 6 sondas de evaluación, publicado bajo licencia Apache 2.0. Resulta útil como ejemplo de flujo QLoRA reproducible y de gobernanza de artefactos, pero no como modelo de propósito general para producción.
+La escala nominal de 0.8B corresponde al modelo base; el adaptador añade una fracción mínima de parámetros. La ficha debe interpretarse como documentación de un adaptador de nicho, no como un modelo generalista.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (modelo base Qwen3.5-0.8B) con adaptador LoRA sobre atención y MLP |
-| Parametros totales | Aproximadamente 0,8B en el modelo base; el adaptador LoRA añade un número reducido de parámetros (r=8) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (el entrenamiento usó max_seq 1536; el contexto del base no se detalla en la información) |
-| Tipos de cuantizacion | Carga del base en 4 bits durante el entrenamiento (QLoRA); el adaptador se distribuye en safetensors sin cuantizar |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT); requiere el modelo base `unsloth/Qwen3.5-0.8B` |
+| Arquitectura | Adaptador LoRA/rsLoRA (PEFT) sobre transformer Qwen3.5-0.8B; rango r=8, alpha=16, en q/k/v/o y gate/up/down |
+| Parámetros totales | No disponible (0.8B corresponde al modelo base; el adaptador añade una fracción mínima) |
+| Parámetros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible en la información proporcionada (max_seq de entrenamiento: 1536) |
+| Tipos de cuantización | No disponible (entrenado con carga base en 4 bits; el adaptador se distribuye en safetensors) |
+| Idiomas soportados | No disponibles |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica mediante rsLoRA con rango 8 y alpha 16 sobre las proyecciones de atención (q, k, v, o) y las capas MLP (gate, up, down) del transformer Qwen3.5-0.8B. El modelo base se cargó en cuantización de 4 bits, técnica estándar de QLoRA para reducir el consumo de memoria durante el ajuste. La semilla de entrenamiento fue 20260721.
+El artefacto es un adaptador PEFT de bajo rango (rsLoRA, r=8, alpha=16) montado sobre el modelo base unsloth/Qwen3.5-0.8B, cargado en 4 bits durante el entrenamiento (QLoRA). Las matrices adaptadoras se insertan en las proyecciones de atención q/k/v/o y en las proyecciones del bloque MLP gate/up/down, con semilla 20260721. No se modifica la arquitectura del transformer subyacente; el adaptador solo ajusta un subconjunto de pesos.
 
-El entrenamiento consistió en 120 pasos con tasa de aprendizaje 1e-4, batch efectivo de 8 (2 × 4) y longitud máxima de secuencia de 1536 tokens, sobre 41 filas del dataset `szl-1-doctrine-sft` (sha256 `ddc5594bfb1c7844...`). Se completaron 20 épocas en 79,33 segundos en una RTX A6000. No se documenta uso de RLHF, DPO ni ninguna técnica de alineación adicional; el ajuste es puramente supervisado y de volumen muy reducido, por lo que el riesgo de sobreajuste a las 41 muestras es alto.
+El entrenamiento se realizó sobre el dataset SZLHOLDINGS/szl-1-doctrine-sft (41 filas, sha256 del archivo szl_dataset.jsonl registrado), con una planificación de 120 pasos, learning rate 1e-4, batch 2x4, longitud máxima de secuencia 1536 y 20 épocas, en una GPU NVIDIA RTX A6000 (Massed Compute, nodo 0a63cb475677). La pérdida de entrenamiento final registrada es 0.5816 y el tiempo de ejecución 79.3 segundos. El autor declara estado MEASURED y "NOT DEPLOYED": la finalización del entrenamiento no implica aprobación de despliegue. No se documentan fases de RLHF, DPO ni innovaciones técnicas adicionales.
 
 ## Capacidades
 
-- Generación de texto conversacional heredada del modelo base Qwen3.5-0.8B.
-- Triaje y clasificación de entradas según la doctrina interna del dataset de ajuste.
-- Formato de chat conversacional (tag `conversational` en el repositorio).
-- Soporte de tool calling: no disponible en la información proporcionada.
-- Razonamiento multi-paso y uso como agente: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Capacidades especiales (modo thinking, visión, audio): no disponible en la información proporcionada.
+- Generación de texto conversacional (pipeline text-generation, tags conversational).
+- Ajuste especializado de dominio sobre el modelo base Qwen3.5-0.8B mediante adaptador LoRA/rsLoRA.
+- Capacidad de razonamiento, código o matemáticas: no disponible de forma específica; hereda lo que ofrezca el modelo base, sin documentación adicional en la información proporcionada.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponibles (idiomas no declarados).
+- Capacidades especiales (modo thinking, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Evaluación de flujos QLoRA reproducibles: el repositorio incluye recibos de entrenamiento con hiperparámetros, semilla, hardware y tiempos, lo que permite replicar el pipeline en una GPU de 48 GB para estudiar la técnica rsLoRA con rango 8.
-- Prototipado de triaje interno: el adaptador puede clasificar entradas cortas según la doctrina del dataset de 41 ejemplos, siempre como prueba de concepto y no como sistema en producción.
-- Auditoría de gobernanza de artefactos: sirve como ejemplo de model card con recibos verificables (estado MEASURED, hashes sha256, comprobación de afirmaciones) para equipos que diseñan sus propias políticas de publicación.
-- Experimentación con adaptadores pequeños sobre modelos de 0,8B: útil para medir el impacto de un ajuste mínimo en tareas acotadas antes de escalar a datasets mayores.
-- Docencia y formación: caso práctico de entrenamiento QLoRA con Unsloth en una sola GPU, con métricas de pérdida y tiempo documentadas.
-- Base para comparativas de sobreajuste: con 41 filas y 20 épocas, permite estudiar empíricamente el comportamiento de modelos pequeños ante datasets minúsculos.
+- Evaluación interna de adaptadores LoRA: el repositorio sirve como referencia reproducible de un pipeline QLoRA/rsLoRA con recibos de entrenamiento y auditoría, útil para validar metodologías de ajuste fino en equipos de investigación.
+- Clasificación o triaje de textos de dominio acotado: dado el nombre "Triage" y el entrenamiento sobre un dataset de doctrina interna de 41 filas, el adaptador está pensado para tareas de separación o clasificación dentro de un flujo interno muy específico, no para uso general.
+- Reproducción de experimentos: los recibos (training_receipt.json, evaluations/estate-battery-6probe.json) permiten reproducir el entrenamiento en hardware equivalente (RTX A6000) y verificar la pérdida y el tiempo de ejecución.
+- Prototipado de asistentes conversacionales ligeros: al montar sobre un base de 0.8B, puede ejecutarse en GPU de consumo para pruebas de concepto de chat de bajo coste, siempre que el dominio coincida con el dataset de ajuste.
+- Auditoría de trazabilidad de modelos: los campos de auditoría (szl-audit:2026-12-21, claim check VERIFIED) lo convierten en un ejemplo de documentación con recibos verificables para equipos de gobernanza de IA.
+- Integración como adaptador intercambiable: al ser PEFT, puede cargarse y descargarse dinámicamente sobre el mismo base Qwen3.5-0.8B para comparar variantes de ajuste sin duplicar pesos completos.
 
 ## Benchmarks y rendimiento
 
-| Conjunto de evaluación | Resultado | Filas | Runtime |
-|---|---|---|---|
-| Estate battery (6 sondas) | 3/6 aciertos (3 PASS) | 6 | No disponible |
+| Prueba | Resultado | Fuente |
+|---|---|---|
+| estate-battery-6probe | 3/6 (pass=3, n=6) | evaluations/estate-battery-6probe.json |
+| Pérdida de entrenamiento | 0.5816 | training_receipt.json |
+| Tiempo de entrenamiento | 79.3 s (120 pasos, 20 épocas) | training_receipt.json |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La única métrica de rendimiento es la batería interna de 6 sondas, con 3 aciertos y 3 fallos, insuficiente para extraer conclusiones generales.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La única evaluación registrada es una batería interna de 6 sondas con 3 aciertos, sin comparativa con modelos de referencia.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base de 0,8B en 4 bits ocupa aproximadamente 0,5-0,7 GB; en FP16, alrededor de 1,6 GB. El adaptador añade una cantidad marginal.
-- GPU recomendadas: cualquier GPU consumer con 4 GB o más de VRAM es suficiente; el entrenamiento se realizó en una NVIDIA RTX A6000 (48 GB), pero el modelo cabe holgadamente en tarjetas mucho menores.
-- Cabe en GPU consumer: sí, en RTX 3060, RTX 4060, RTX 4090 y similares.
-- Opciones de despliegue: PEFT con Transformers, vLLM, llama.cpp (tras conversión a GGUF), Ollama y TGI, siempre cargando primero el modelo base y aplicando el adaptador.
-- Latencia y throughput estimados: no disponible en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explícita; al tratarse de un adaptador sobre un base de 0.8B, la huella es la del base más el adaptador (del orden de pocos GB en cuantización de 4 bits, estimación orientativa no confirmada en la documentación).
+- GPU recomendadas: el entrenamiento se realizó en NVIDIA RTX A6000 (49 GB); para inferencia de un base de 0.8B son suficientes GPU de consumo, aunque no hay datos oficiales.
+- Cabe en GPU de consumo: previsiblemente sí (base de 0.8B), sin cifras confirmadas.
+- Opciones de despliegue: PEFT (carga del adaptador sobre el base); no se documentan vLLM, llama.cpp, Ollama ni TGI para este artefacto.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SZL-Triage-0.8B | ~0,8B (base) + adaptador LoRA | No disponible | Apache 2.0 | safetensors (PEFT) | Adaptador sobre Qwen3.5-0.8B, dataset de 41 filas |
-| Qwen3.5-0.8B (base) | ~0,8B | No disponible | Según el modelo base | safetensors | Modelo completo sin ajuste; capacidades generales |
-| Adaptadores LoRA genéricos de 0,5-1B | Variable | Variable | Variable | safetensors (PEFT) | Requieren modelo base; calidad dependiente del dataset |
+| SZL-Triage-0.8B (adaptador sobre Qwen3.5-0.8B) | 0.8B base + adaptador r=8 | No disponible | 3/6 en batería interna de 6 sondas | apache-2.0 | Hugging Face (164 descargas) |
+| unsloth/Qwen3.5-0.8B (modelo base) | 0.8B | No disponible | No disponible | No disponible en la información proporcionada | Hugging Face |
+| Otros adaptadores LoRA de 0.8B | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de benchmarks comparativos en la información proporcionada para establecer una comparación cuantitativa con alternativas.
+No se dispone de datos suficientes para una comparativa rigurosa con alternativas de la misma categoría; el único comparable directo identificable es el modelo base sobre el que se monta.
 
 ## Limitaciones y advertencias
 
-- Dataset de entrenamiento de solo 41 filas con 20 épocas: riesgo elevado de sobreajuste y de generalización muy limitada fuera de la doctrina interna.
-- Evaluación con 6 sondas y 3 aciertos: muestra demasiado pequeña para inferir capacidades reales.
-- El modelo se declara explícitamente como "no desplegado"; la finalización del entrenamiento no constituye aprobación para producción.
-- Sesgos conocidos: no documentados en la información disponible; al heredar el modelo base, puede reproducir sesgos de Qwen3.5-0.8B.
-- Riesgo de alucinación: alto en tareas fuera del dominio de ajuste, dado el tamaño del modelo y la escasez de datos.
-- Idiomas soportados no documentados; el comportamiento multilingüe es incierto.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero debe respetarse la licencia del modelo base `unsloth/Qwen3.5-0.8B`.
-- El adaptador no funciona de forma autónoma: requiere descargar y cargar el modelo base, lo que añade dependencia externa.
-- Nomenclatura y estructura de la model card (nombre en quechua, campaña interna, recibos) dificultan la interpretación por parte de usuarios externos.
+- Es un adaptador, no un modelo autónomo: requiere cargar unsloth/Qwen3.5-0.8B y aplicar los pesos PEFT; no funciona de forma independiente.
+- Entrenado con solo 41 filas y 120 pasos: riesgo alto de sobreajuste y de generalización muy limitada fuera del dominio del dataset szl-1-doctrine-sft.
+- Estado declarado "NOT DEPLOYED": el propio autor advierte de que la finalización del entrenamiento no implica aprobación para despliegue en producción.
+- Evaluación mínima: 3/6 en una batería interna de 6 sondas; no hay benchmarks estándar que permitan estimar calidad general.
+- Idiomas no declarados: no se puede asumir soporte multilingüe más allá de lo que herede el modelo base.
+- Riesgo de alucinación: no cuantificado; en modelos de 0.8B y con ajuste sobre datos escasos, el riesgo es elevado.
+- Sesgos conocidos: no documentados.
+- Licencia apache-2.0 en el adaptador; deben verificarse las condiciones del modelo base Qwen3.5-0.8B antes de uso comercial.
+- Artefacto de trazabilidad interna (campaña W28T9, auditoría 2026-12-21): su propósito principal es experimental y de auditoría, no de uso general.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/SZLHOLDINGS/SZL-Triage-0.8B
-- Organización en Hugging Face: https://huggingface.co/SZLHOLDINGS
 - Modelo base: https://huggingface.co/unsloth/Qwen3.5-0.8B
-- Dataset de ajuste: https://huggingface.co/datasets/SZLHOLDINGS/szl-1-doctrine-sft
+- Dataset de entrenamiento: https://huggingface.co/datasets/SZLHOLDINGS/szl-1-doctrine-sft
+- Organización: https://huggingface.co/SZLHOLDINGS
+- GitHub de la organización: https://github.com/szl-holdings
 - Recibo de evaluación: https://huggingface.co/SZLHOLDINGS/SZL-Triage-0.8B/blob/22ad21c933e54436da9aff951f5a3cb4a927b816/evaluations/estate-battery-6probe.json
 - Recibo de entrenamiento: https://huggingface.co/SZLHOLDINGS/SZL-Triage-0.8B/blob/22ad21c933e54436da9aff951f5a3cb4a927b816/training_receipt.json
-- Recibo de entrenamiento (Unsloth): https://huggingface.co/SZLHOLDINGS/SZL-Triage-0.8B/blob/22ad21c933e54436da9aff951f5a3cb4a927b816/training_receipt.unsloth.json
-- GitHub de la organización: https://github.com/szl-holdings
+- Recibo de entrenamiento (unsloth): https://huggingface.co/SZLHOLDINGS/SZL-Triage-0.8B/blob/22ad21c933e54436da9aff951f5a3cb4a927b816/training_receipt.unsloth.json

@@ -5,7 +5,7 @@
   "author": "Lucasgitguy-co",
   "url": "https://huggingface.co/Lucasgitguy-co/wiki-model-GGUF",
   "created_at": "2026-11-16T11:18:52.000Z",
-  "updated_at": "2026-12-06T09:08:59.000Z",
+  "updated_at": "2026-12-22T09:07:58.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -20,6 +20,9 @@
     "facts",
     "text-generation",
     "en",
+    "dataset:Lucasgitguy-co/wiki-model-facts",
+    "dataset:wikimedia/structured-wikipedia",
+    "dataset:Bulutthecat/FactfulDataset",
     "base_model:Lucasgitguy-co/wiki-model",
     "base_model:quantized:Lucasgitguy-co/wiki-model",
     "license:apache-2.0",
@@ -28,7 +31,7 @@
     "imatrix"
   ],
   "likes": 0,
-  "downloads_30d": 1447,
+  "downloads_30d": 1451,
   "trending_score": 0,
   "parameters": 134515008,
   "parameters_human": "134.5M",
@@ -48,11 +51,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Lophostemon confertus - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Lophostemon_confertus",
-      "snippet": "Common names include brush box, Queensland box, Brisbane box, pink box, box scrub, and vinegartree. [3] Its natural range in …Read more"
-    }
-  ]
+  "sources": []
 }

@@ -2,102 +2,82 @@
 
 ## Resumen
 
-`btmanfo/400M_model` es un checkpoint experimental de un modelo de lenguaje causal de 392.487.936 parámetros, desarrollado por el usuario btmanfo con código propio de PyTorch. Se trata de un modelo base (no instruido ni conversacional) entrenado sobre un corpus educativo en inglés compuesto por FineWeb-Edu (70%) y English FinePDFs-Edu (30%), con una ventana de contexto de 512 tokens y un vocabulario de 16.000 tokens.
+400M Chat v2 es un modelo de generacion de texto en ingles de 392 millones de parametros, entrenado desde cero por el usuario btmanfo y publicado en Hugging Face bajo el identificador `btmanfo/400M_model`. Se trata de un checkpoint de la version v2, concretamente el paso 2250, ajustado posteriormente para conversacion (chat) con una ventana de contexto de 512 tokens. El modelo esta orientado a tareas de generacion de texto y chat en ingles, con mejoras declaradas en tareas de JSON y codigo corto.
 
-El modelo emplea una arquitectura transformer estándar con 28 capas, dimensión oculta de 1024, 16 cabezas de atención, RMSNorm, posiciones rotatorias, bloques SwiGLU y atención causal. Su relevancia es fundamentalmente didáctica y de investigación: sirve como ejemplo reproducible de pipeline completo de preentrenamiento, exportación y evaluación de un LLM pequeño, no como asistente fiable.
-
-El autor advierte explícitamente de que el checkpoint produce con frecuencia errores factuales, contradicciones, derivas temáticas y repeticiones, incluso en preguntas elementales. No se ha especificado licencia para los pesos del modelo.
+El modelo no utiliza la libreria Transformers de Hugging Face para su carga: requiere codigo PyTorch personalizado incluido en el repositorio (`chat.py`, `model.pt`, `tokenizer.json`). El repositorio ocupa 9,4 GB, un tamano desproporcionado para un modelo de 392M de parametros, lo que sugiere la inclusion de checkpoints de entrenamiento u otros artefactos auxiliares. Su relevancia es limitada: se trata de un experimento de entrenamiento desde cero de un modelo pequeno, con solo 96 descargas y 1 like, sin licencia declarada y con limitaciones reconocidas por el autor en hechos y aritmetica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal (28 capas, hidden 1024, 16 cabezas, FFN 2816, RMSNorm, RoPE, SwiGLU) |
-| Parametros totales | 392.487.936 |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer (no se especifica variante; codigo PyTorch personalizado) |
+| Parametros totales | 392M |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 512 tokens |
-| Tipos de cuantizacion | No disponible (pesos exportados en float32; no se documentan cuantizaciones) |
-| Idiomas soportados | Inglés (el autor indica que el dominio de francés no está establecido) |
-| Licencia | No especificada para los pesos del modelo |
-| Formato de pesos | PyTorch nativo (`model.pt`), sin soporte de `AutoModel` de Transformers ni GGUF |
+| Tipos de cuantizacion | no disponible (pesos en `model.pt`, formato PyTorch) |
+| Idiomas soportados | Ingles (segun model card y tag `en`) |
+| Licencia | no disponible (el manifiesto de datos incluye SciQ CC-BY-NC-3.0) |
+| Formato de pesos | PyTorch (`model.pt`) con tokenizador `tokenizer.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer causal de 28 capas con dimensión oculta 1024, 16 cabezas de atención, dimensión feed-forward 2816, normalización RMSNorm, embeddings posicionales rotatorios (RoPE) y bloques SwiGLU. El vocabulario tiene 16.000 tokens y el contexto de entrenamiento es de 512 tokens. Los pesos se exportan en float32 y el paquete es PyTorch nativo: requiere usar `model.py` y `generate.py` proporcionados, ya que no implementa carga vía `AutoModel` de Transformers ni plantilla de chat.
+La model card indica que se trata de un modelo de 392M de parametros entrenado desde cero y posteriormente ajustado para chat. No se detalla la arquitectura interna (tipo de transformer, numero de capas, dimensiones, atencion, etc.), por lo que esos datos no estan disponibles. El checkpoint publicado corresponde al paso 2250 de la version v2, con contexto de 512 tokens.
 
-El checkpoint corresponde al paso 809.000, tras procesar 6.627.328.000 tokens en la ejecución actual de preentrenamiento (inicializado desde un checkpoint anterior cuya ascendencia exacta no se puede reconstruir). El corpus actual comprende 10.000 millones de tokens de entrenamiento y 20 millones de validación: 70% FineWeb-Edu y 30% English FinePDFs-Edu, medidos con el tokenizador local. Se deduplicaron documentos normalizados exactos, pero no se realizó eliminación de casi-duplicados ni descontaminación de benchmarks. El entrenamiento usa 8192 tokens por actualización de optimizador, AdamW, learning rate pico de 5e-5 y planificación warmup-stable-decay.
+El autor menciona que las fuentes de entrenamiento y sus licencias estan en `training_data_manifest.json`, e incluye SciQ bajo licencia CC-BY-NC-3.0. No se especifica el numero total de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal. Los detalles del checkpoint y la exportacion se registran en `training_info.json`.
 
 ## Capacidades
 
-- Generación de texto por completado (text-completion) en inglés, sin modo conversacional ni plantilla de chat.
-- Razonamiento básico y respuesta a preguntas elementales, aunque con fiabilidad factual no establecida y errores frecuentes documentados por el autor.
-- Capacidad limitada de seguir el hilo de una narrativa corta; el autor documenta fallos al retener información (por ejemplo, la ubicación de una manzana en un relato simple).
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- Capacidades multilingües no establecidas; solo inglés documentado.
-- Sin modo de razonamiento (thinking), visión ni audio.
-- Inferencia en CPU o CUDA mediante el script `generate.py`, con muestreo configurable (temperatura, top-k, top-p, repetition penalty, semilla).
+- Generacion de texto y conversacion multi-turno en ingles (con comandos `/reset` y `/quit` en el script de chat).
+- Mejoras declaradas en tareas de generacion de JSON y codigo corto.
+- Ajuste para chat tras el entrenamiento base.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta modo de razonamiento (thinking) ni capacidades de vision o audio.
+- Capacidad multilingue no disponible: el modelo esta orientado a ingles.
 
 ## Casos de uso
 
-- Investigación educativa sobre pipelines de preentrenamiento: el paquete incluye `model.py`, `training_info.json` y `training_data_manifest.json`, lo que permite reproducir y estudiar el flujo completo de entrenamiento y exportación de un LLM pequeño.
-- Experimentos de fine-tuning sobre modelos pequeños: al ser un base model de 392M parámetros con contexto de 512 tokens, sirve como punto de partida para probar técnicas de ajuste (SFT, LoRA) en entornos con recursos limitados.
-- Estudio de métricas de repetición y decodificación: el autor publica una suite de 29 prompts en inglés con tres semillas y estadísticas de repetición de 4-gramas para distintas configuraciones de muestreo, útil para analizar el efecto de temperatura, top-k, top-p y repetition penalty.
-- Evaluación de calibración y perplejidad: con pérdida de validación de 2,880607 y perplejidad de 17,825 (200 lotes con semilla, contexto 512), sirve para comparar metodologías de validación en modelos con tokenizadores propios.
-- Pruebas de integración de inferencia nativa en PyTorch: permite validar scripts de generación, manejo de tokens EOS y selección de dispositivo (CPU/CUDA) sin depender de librerías de alto nivel.
-- Docencia sobre limitaciones de los LLM base: los fallos documentados (explicaciones incorrectas tras un inicio correcto, propiedades erróneas de triángulos, pérdida de contexto narrativo) son ejemplos concretos para ilustrar por qué un base model no es un asistente fiable.
+- Prototipado de chat en ingles: el script `chat.py` permite lanzar conversaciones interactivas con temperatura configurable, util para experimentar con modelos pequenos en entornos de investigacion.
+- Generacion de JSON estructurado en tareas simples: el autor reporta mejoras en tareas JSON, por lo que puede emplearse para producir respuestas con formato en prototipos de baja exigencia.
+- Generacion de fragmentos de codigo corto: adecuado para autocompletado o ejemplos minimos en entornos de prueba, no para produccion.
+- Experimentos academicos de entrenamiento desde cero: el repositorio incluye manifiestos de datos y metadatos de entrenamiento, util para estudiar el proceso de entrenamiento de modelos pequenos.
+- Evaluacion comparativa de modelos de ~400M: sirve como linea base en benchmarks de generacion de texto en ingles.
+- Despliegue en CPU para pruebas: el script admite `--device cpu`, lo que permite ejecutar el modelo sin GPU en entornos de desarrollo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor solo reporta métricas internas de validación y repetición:
-
-| Metrica | Valor |
-|---|---|
-| Pérdida de validación | 2,880607 |
-| Perplejidad | 17,825 (200 lotes con semilla, contexto 512) |
-| Repetición de 4-gramas (T=0,7, top-k 40) | 11,2% |
-| Repetición de 4-gramas (T=0,9, top-k 40) | 2,0% |
-| Repetición de 4-gramas (T=0,7, top-p 0,9, top-k desactivado) | 16,9% |
-| Repetición de 4-gramas (T=0,7, top-k 40, repetition penalty 1,15) | 1,3% |
-
-La suite fija de completado usó 29 prompts en inglés, tres semillas, CUDA y un máximo de 80 tokens nuevos por muestra (87 salidas por configuración). El autor subraya que estas cifras miden repetición, no precisión factual, y que la pérdida/perplejidad no es comparable entre tokenizadores, datasets o contextos distintos.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor solo indica cualitativamente que las tareas de JSON y codigo corto mejoraron, y que los hechos y la aritmetica siguen siendo poco fiables.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos en float32 ocupan aproximadamente 392,5 M × 4 bytes ≈ 1,57 GB; con el estado de activaciones y buffers de inferencia, el consumo real es de unos 2-3 GB en GPU, y es ejecutable en CPU.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente; no requiere A100 ni H100. Funciona en RTX 4090, RTX 3090, RTX 3060 y GPUs de gama de entrada.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna con 4 GB o más de VRAM; también en CPU.
-- Opciones de despliegue: el paquete es PyTorch nativo y solo proporciona `generate.py` como CLI de inferencia. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, ni conversión a GGUF.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma oficial; por tamano (392M de parametros), en precision FP32 rondaria ~1,6 GB de pesos y en FP16 ~0,8 GB, mas overhead de activaciones y contexto.
+- GPU recomendadas: no especificadas por el autor; el script acepta `--device cuda`.
+- Cabe en GPU de consumo: previsiblemente si, en GPUs con al menos 2-4 GB de VRAM (por ejemplo, GTX 1650, RTX 3050 o superiores), aunque no hay datos oficiales.
+- Opciones de despliegue: solo el script PyTorch personalizado `chat.py` incluido en el repositorio; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks comparables ni de evaluaciones cruzadas con otros modelos en la información proporcionada. Como referencia estructural, se comparan características técnicas con alternativas de tamaño similar:
-
-| Modelo | Parametros | Contexto | Licencia | Formato / carga |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| btmanfo/400M_model | 392,5 M | 512 | No especificada | PyTorch nativo (`model.pt`) |
-| GPT-2 small | 124 M | 1024 | MIT (código y pesos publicados por OpenAI) | Transformers, safetensors, GGUF |
-| GPT-2 medium | 355 M | 1024 | MIT (código y pesos publicados por OpenAI) | Transformers, safetensors, GGUF |
-| Pythia-410M | 410 M | 2048 | Apache 2.0 | Transformers, safetensors |
+| 400M Chat v2 (btmanfo) | 392M | 512 | no disponible | Hugging Face, codigo PyTorch propio |
+| GPT-2 (OpenAI) | 124M-1.5B | 1024 | MIT | Transformers, ampliamente soportado |
+| SmolLM-360M (HuggingFace) | 360M | 2048 | Apache 2.0 | Transformers, vLLM, llama.cpp |
+| Qwen2.5-0.5B | 494M | 32768 | Apache 2.0 | Transformers, amplio ecosistema |
 
-La comparativa de rendimiento real no está disponible: no hay benchmarks publicados del modelo de btmanfo frente a estas alternativas.
+Los modelos comparables de la misma categoria (~400M) ofrecen contextos mucho mayores, licencias claras y soporte en el ecosistema estandar de Transformers, ventajas que 400M Chat v2 no presenta segun la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- El autor declara explícitamente que el modelo produce con frecuencia hechos incorrectos, contradicciones, derivas temáticas y repeticiones, incluso en preguntas elementales; no debe presentarse como asistente fiable.
-- Es un modelo base sin ajuste conversacional ni plantilla de chat; no está diseñado para diálogo multi-turno.
-- Contexto muy corto (512 tokens), lo que limita tareas que requieran memoria extensa o documentos largos.
-- Corpus de entrenamiento educativo (FineWeb-Edu y FinePDFs-Edu) no verificado factualmente; puede contener sesgos propios de los datos de origen.
-- No se realizó eliminación de casi-duplicados ni descontaminación de benchmarks, lo que puede inflar métricas de validación y afectar a la generalización.
-- Licencia de los pesos no especificada: no se aclara el uso comercial. Los documentos fuente pueden tener sus propios derechos.
-- Sin soporte de `AutoModel` de Transformers ni formatos GGUF; la integración en ecosistemas estándar requiere trabajo adicional.
-- El autor indica que el archivo antiguo `400m_chat_best.pt`, si sigue presente en el repositorio remoto, pertenece a un experimento anterior y no es el modelo descrito en la model card.
-- El dominio de francés y las conversaciones largas no están establecidos.
+- El autor reconoce que los hechos y la aritmetica son poco fiables: alto riesgo de alucinacion en preguntas factuales y calculos.
+- Contexto muy limitado (512 tokens), insuficiente para documentos largos o conversaciones extensas.
+- Solo ingles; no hay soporte multilingue documentado.
+- Licencia no disponible: no se puede confirmar el uso comercial. El manifiesto de datos incluye SciQ bajo CC-BY-NC-3.0, lo que puede restringir usos comerciales.
+- Requiere codigo PyTorch personalizado y no es compatible con `AutoModel` de Transformers, lo que complica su integracion en pipelines estandar.
+- Repositorio de 9,4 GB para un modelo de 392M: posible inclusion de artefactos de entrenamiento no necesarios para inferencia.
+- Sin benchmarks publicados ni datos de sesgos conocidos.
+- Proyecto con muy baja adopcion (96 descargas, 1 like): sin mantenimiento ni soporte comunitario documentado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/btmanfo/400M_model
-- Repositorio de código de entrenamiento: https://github.com/btmanfo/local_LLM
-- Dataset FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
-- Dataset English FinePDFs-Edu: https://huggingface.co/datasets/HuggingFaceFW/finepdfs-edu

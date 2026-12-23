@@ -2,98 +2,131 @@
 
 ## Resumen
 
-Qwen3.8-27B-GSQ-RCO-GGUF es una familia de cuantizaciones GGUF no uniformes del modelo denso multimodal Qwen3.8-27B, desarrollada por el Deep Algorithms and Systems Lab (DASLab) del Institute of Science and Technology Austria (ISTA). El repositorio combina dos técnicas de compresión post-entrenamiento: GSQ (Gumbel-Softmax Quantization) para cuantización escalar de baja precisión por tensor, y RCO (Riemannian Constrained Optimization) para asignar automáticamente el tipo de cuantización óptimo a cada tensor bajo un presupuesto de tamaño total. El resultado son archivos GGUF estándar que se ejecutan sin modificaciones en llama.cpp, Ollama y LM Studio, con una calidad que, según los autores, iguala al modelo BF16 en tareas de razonamiento a un quinto del tamaño.
+Este repositorio publica cuantizaciones GGUF no uniformes de Qwen3.8-27B, un modelo multimodal de tipo image-text-to-text con 26.895.998.464 parámetros, desarrollado por ISTA-DASLab (Deep Algorithms and Systems Lab, Institute of Science and Technology Austria). El problema que resuelve es el de comprimir un modelo de 27B a entre 2,50 y 3,50 bits por peso sin degradar las capacidades de razonamiento, manteniendo la compatibilidad con el ecosistema GGUF estándar (`llama.cpp`, Ollama, LM Studio).
 
-El modelo base Qwen3.8-27B es un transformer denso de 26.895 millones de parámetros lanzado por el equipo Qwen de Alibaba, con capacidades nativas multimodales (texto e imagen), razonamiento, codificación y soporte para agentes. Esta versión cuantizada conserva esas capacidades, incluyendo un proyector de visión (mmproj) en BF16 para uso multimodal. Se ofrecen tres niveles de compresión: IQ2_XS (2.50 bpw, 8.4 GB), IQ2_S (2.75 bpw, 9.3 GB) e IQ3_XXS (3.00 bpw, 10.1 GB), siendo este último el punto recomendado por los autores por ser "task-lossless" respecto al modelo original.
+La aproximación técnica combina dos métodos propios: GSQ (Gumbel-Softmax Quantization), que aprende de forma conjunta las asignaciones de rejilla por coordenada y las escalas por grupo mediante una relajación de Gumbel-Softmax, y RCO (Riemannian Constrained Optimization), que asigna un tipo de cuantización distinto a cada uno de los tensores bajo una restricción de presupuesto total de tamaño, reformulada como una variedad riemanniana suave en el espacio de logits.
 
-La relevancia de este lanzamiento radica en que demuestra que la cuantización no uniforme por tensor, guiada por sensibilidad, puede superar a las cuantizaciones uniformes tradicionales en la misma tasa de bits, permitiendo ejecutar un modelo de 27B en hardware de consumo con pérdida mínima de rendimiento. Los métodos están publicados en arXiv (2604.18556 y 2605.00649) y el código es de código abierto.
+Su relevancia actual radica en que la variante IQ3_S (3,50 bpw, 11,8 GB) iguala exactamente al modelo base BF16 en AIME25 (100,00) y LiveCodeBench v6 (85,71), y queda a 0,51 puntos en GPQA-Diamond, con algo más de una quinta parte del tamaño del BF16. Se distribuye además un proyector de visión (`mmproj`) en BF16 y builds opcionales con la cabeza de Multi-Token Prediction para decodificación especulativa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3.8-27B) con cuantizacion no uniforme GSQ-RCO |
-| Parametros totales | 26.895.998.464 |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible (el modelo base soporta contexto largo, segun fuentes) |
-| Tipos de cuantizacion | IQ2_XS (2.50 bpw), IQ2_S (2.75 bpw), IQ3_XXS (3.00 bpw), mmproj BF16 (16 bpw) |
-| Idiomas soportados | No disponible |
+| Arquitectura | no disponible (modelo base Qwen3.8-27B; cuantizaciones GGUF con asignación de tipo por tensor) |
+| Parametros totales | 26.895.998.464 (según metadatos del Hub) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | IQ2_XS (2,50 bpw), IQ2_S (2,75 bpw), IQ3_XXS (3,00 bpw), IQ3_S (3,50 bpw); proyector de visión en BF16 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors para el modelo base original) |
+| Formato de pesos | GGUF (safetensors no disponible para esta release) |
+
+Archivos publicados:
+
+| Archivo | bpw | Tamano | Notas |
+|---|---|---|---|
+| `Qwen3.8-27B-GSQ-RCO-IQ2_XS.gguf` | 2,50 | 8,4 GB | El más pequeño; zero-shot por encima del baseline BF16 |
+| `Qwen3.8-27B-GSQ-RCO-IQ2_S.gguf` | 2,75 | 9,3 GB | Iguala al modelo base en AIME25 |
+| `Qwen3.8-27B-GSQ-RCO-IQ3_XXS.gguf` | 3,00 | 10,1 GB | Punto de operación sólido en general |
+| `Qwen3.8-27B-GSQ-RCO-IQ3_S.gguf` | 3,50 | 11,8 GB | Recomendado; task-lossless |
+| `mmproj-Qwen3.8-27B-BF16.gguf` | 16 | 0,9 GB | Codificador de visión y proyector, para uso multimodal |
+
+Cada cuantización dispone además de una build opcional `-mtp` (unos 0,35 GB más grande) que incluye la cabeza de Multi-Token Prediction del modelo para decodificación especulativa en `llama.cpp`. Los pesos son idénticos en lo demás, por lo que la calidad no cambia.
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-27B es un transformer denso de 26.895 millones de parametros, de naturaleza multimodal nativa (texto e imagen), desarrollado por Alibaba. No se dispone de detalles sobre su arquitectura interna (numero de capas, dimensiones de atencion, etc.) en la informacion proporcionada. Segun la busqueda web, el modelo base destaca en codificacion, flujos de trabajo agente y automatizacion de oficina, y soporta contexto largo.
+El repositorio no describe la arquitectura interna del modelo base Qwen3.8-27B, sino el procedimiento de cuantización aplicado. En lugar de la cuantización uniforme, que aplica un único tipo a todos los tensores de pesos, cada fichero asigna un tipo de cuantización distinto a cada tensor. La asignación se obtiene mediante una búsqueda basada en gradientes que reparte la precisión según la sensibilidad por tensor, sujeta a un presupuesto total de tamaño.
 
-La cuantizacion GSQ-RCO es un proceso post-entrenamiento que no modifica los pesos del modelo original, sino que los comprime. GSQ (Gumbel-Softmax Quantization) aprende conjuntamente las asignaciones de grid por coordenada y las escalas por grupo mediante una relajacion Gumbel-Softmax, cerrando la mayor parte de la brecha entre cuantizacion escalar y vectorial en rangos de 2 a 3 bits, manteniendo compatibilidad con formatos escalares estandar como GGUF. RCO (Riemannian Constrained Optimization) asigna uno de K tipos de cuantizacion a cada uno de los N tensores bajo un presupuesto de tamano total, reformulando la restriccion como una variedad riemanniana suave en el espacio de logits, lo que permite optimizacion basada en gradientes directamente sobre la funcion de perdida de la tarea sin ajuste de hiperparametros especificos de la restriccion.
+Los dos componentes del método son:
 
-El resultado es un archivo GGUF donde cada tensor puede tener un tipo de cuantizacion distinto, elegido segun su sensibilidad a la perdida de precision. No se han publicado detalles sobre el dataset de calibracion utilizado para la busqueda de sensibilidad.
+- **GSQ (Gumbel-Softmax Quantization)**: cuantización escalar de post-entrenamiento que aprende conjuntamente las asignaciones de rejilla por coordenada y las escalas por grupo mediante una relajación de Gumbel-Softmax. Según la model card, cierra la mayor parte de la brecha entre cuantización escalar y vectorial a 2-3 bits, manteniéndose desplegable en formatos escalares estándar como GGUF.
+- **RCO (Riemannian Constrained Optimization)**: asigna uno de K tipos de cuantización a cada uno de los N tensores bajo un presupuesto total de tamaño. La restricción de presupuesto se reformula como una variedad riemanniana suave en el espacio de logits, lo que permite optimizar directamente sobre la pérdida de la tarea con gradientes, imponiendo el presupuesto de forma exacta y sin hiperparámetros específicos de la restricción.
+
+No se proporcionan datos sobre el número de tokens de entrenamiento del modelo base, la composición del dataset ni si hubo RLHF o DPO. Sí se menciona el uso de `imatrix` (según los tags del Hub) y la existencia de una cabeza MTP para decodificación especulativa. Los ficheros resultantes son GGUF estándar y funcionan sin modificaciones en `llama.cpp`, Ollama y LM Studio.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: el modelo base Qwen3.8-27B esta disenado para tareas de razonamiento complejo, incluyendo matematicas (AIME25) y preguntas cientificas (GPQA-Diamond).
-- Generacion de codigo: evaluado en LiveCodeBench v6, muestra competencia en tareas de programacion.
-- Capacidades multimodales: el repositorio incluye un proyector de vision (mmproj) en BF16 que permite al modelo procesar imagenes junto con texto, aunque el archivo GGUF principal es solo de texto.
-- Soporte para agentes y tool calling: segun la descripcion del modelo base, soporta flujos de trabajo agente y automatizacion de oficina.
-- Multilingue: el modelo base es multilingue, aunque no se especifican los idiomas concretos en la informacion disponible.
-- Contexto largo: el modelo base soporta contexto largo, aunque no se indica la longitud exacta en esta ficha.
-- Compatibilidad con ecosistemas GGUF: se ejecuta sin modificaciones en llama.cpp, Ollama y LM Studio.
+- Generación de texto conversacional (tag `conversational`).
+- Procesamiento multimodal de imagen y texto (`image-text-to-text`), mediante el proyector de visión `mmproj-Qwen3.8-27B-BF16.gguf`.
+- Razonamiento matemático: la variante IQ3_S iguala al BF16 en AIME25 con 100,00.
+- Generación de código: LiveCodeBench v6 con 85,71 en IQ3_S, idéntico al BF16.
+- Razonamiento científico: GPQA-Diamond a 0,51 puntos del BF16 en IQ3_S.
+- Decodificación especulativa mediante la cabeza Multi-Token Prediction en las builds `-mtp`.
+- Compatibilidad con endpoints (`endpoints_compatible` en los tags del Hub).
+- Capacidades multilingües: no disponible.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue local en hardware de consumo: con el archivo IQ3_XXS de 10.1 GB, un modelo de 27B puede ejecutarse en una GPU de 12 GB (por ejemplo, RTX 3060 o RTX 4070) usando llama.cpp u Ollama, lo que permite tener un asistente de razonamiento potente sin conexion a internet.
-- Razonamiento matematico y cientifico: el modelo mantiene un rendimiento cercano al BF16 en AIME25 y GPQA-Diamond, por lo que es adecuado para aplicaciones de tutoria, resolucion de problemas de matematicas o analisis de articulos cientificos en entornos con recursos limitados.
-- Generacion de codigo en produccion: con soporte para tool calling y evaluacion en LiveCodeBench, puede integrarse en pipelines de CI/CD para autocompletar codigo, generar tests o documentar funciones, siempre que se acepte una pequena perdida de calidad respecto al modelo sin cuantizar.
-- Automatizacion de oficina: el modelo base destaca en tareas de automatizacion de oficina (generacion de informes, resumen de documentos, redaccion de correos), y la version cuantizada permite ejecutarlo en estaciones de trabajo con GPU modesta.
-- Aplicaciones multimodales locales: combinando el archivo GGUF con el mmproj, se pueden construir asistentes que analicen imagenes (capturas de pantalla, diagramas, fotografias) junto con texto, por ejemplo para descripcion de imagenes o extraccion de informacion de documentos escaneados.
-- Investigacion en compresion de modelos: al ser un ejemplo de cuantizacion no uniforme por tensor, sirve como referencia para estudiar el impacto de la asignacion de precision por sensibilidad en modelos grandes, y para comparar con cuantizaciones uniformes.
+- **Despliegue multimodal en hardware de gama media**: cargando `Qwen3.8-27B-GSQ-RCO-IQ3_S.gguf` (11,8 GB) junto con `mmproj-Qwen3.8-27B-BF16.gguf` (0,9 GB) en `llama.cpp` u Ollama, se obtiene un asistente imagen-texto con calidad prácticamente idéntica al BF16 en un equipo con 16 GB de VRAM.
+- **Razonamiento matemático en producción con presupuesto de memoria ajustado**: la variante IQ3_S mantiene AIME25 en 100,00, por lo que es adecuada para pipelines de resolución de problemas matemáticos donde el BF16 no cabe en la GPU disponible.
+- **Generación y revisión de código en CI/CD**: con LiveCodeBench v6 en 85,71 (idéntico al BF16), el modelo puede integrarse en pipelines de revisión automática de parches o generación de tests sin renunciar a la calidad del modelo completo.
+- **Servidor de inferencia local con decodificación especulativa**: usando las builds `-mtp`, la cabeza Multi-Token Prediction permite acelerar la generación en `llama.cpp` manteniendo pesos idénticos y, por tanto, la misma calidad.
+- **Evaluación de modelos en entornos con memoria limitada**: la variante IQ2_XS (8,4 GB) supera el baseline BF16 en el promedio zero-shot, lo que la hace útil para prototipado rápido y experimentación en máquinas de consumo.
+- **Asistentes de documentación técnica con imágenes**: el pipeline `image-text-to-text` permite alimentar capturas de pantalla, diagramas o figuras de documentación junto con preguntas en texto para generar explicaciones.
+- **Cuantización como referencia metodológica**: investigadores que necesiten reproducir o comparar GSQ y RCO pueden usar estos ficheros como punto de partida frente a las cuantizaciones Unsloth Dynamic (UD) del mismo modelo base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados numericos de benchmarks en la informacion disponible. La model card incluye graficas que comparan el rendimiento en funcion del ancho de bits medio, pero no se proporcionan los valores exactos. Segun la descripcion cualitativa:
+La model card indica que todos los modelos se evalúan frente al modelo base BF16 y frente a las cuantizaciones Unsloth Dynamic (UD) del mismo modelo base, reportando perplejidad en wikitext2, C4 y FineWeb-Edu, el promedio de cinco tareas zero-shot (arc_easy, arc_challenge, hellaswag, winogrande, piqa), la recuperación (promedio zero-shot relativo al BF16) y tres benchmarks de razonamiento y generación: AIME25, GPQA-Diamond y LiveCodeBench v6.
 
-- El archivo IQ3_XXS (3.00 bpw) "iguala al modelo base en AIME25 y se mantiene dentro de aproximadamente un punto de diferencia en GPQA-Diamond y LiveCodeBench v6", a un quinto del tamano BF16.
-- El archivo IQ2_S (2.75 bpw) "iguala al modelo base en AIME25".
-- El archivo IQ2_XS (2.50 bpw) "supera al baseline BF16 en promedio de tareas zero-shot", aunque no se especifica en que tareas.
+Los únicos valores numéricos concretos presentes en la información proporcionada son los siguientes:
 
-Se evaluaron las siguientes metricas: perplejidad en wikitext2, C4 y FineWeb-Edu; promedio de cinco tareas zero-shot (arc_easy, arc_challenge, hellaswag, winogrande, piqa); recuperacion (promedio zero-shot relativo al BF16); y tres benchmarks de razonamiento y generacion: AIME25, GPQA-Diamond y LiveCodeBench v6. Los resultados se compararon contra el modelo BF16 y contra las cuantizaciones Unsloth Dynamic (UD) del mismo modelo base.
+| Metrica | IQ3_S (3,50 bpw) | BF16 (base) |
+|---|---|---|
+| AIME25 | 100,00 | 100,00 |
+| LiveCodeBench v6 | 85,71 | 85,71 |
+| GPQA-Diamond | dentro de 0,51 puntos del BF16 | referencia |
+
+Para IQ2_S se indica que iguala al modelo base en AIME25, y para IQ2_XS que supera el baseline BF16 en el promedio zero-shot. La tabla completa de resultados (perplejidades, promedio zero-shot, recuperación y comparación con UD) no está incluida en la información disponible; la model card remite a las gráficas `task_avg_vs_avg_bit_width` y `mtp_speculative_decoding` del repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo IQ3_XXS ocupa 10.1 GB, por lo que se necesita al menos 12 GB de VRAM para cargarlo completo (considerando overhead de contexto y buffers). El IQ2_XS (8.4 GB) cabe en GPUs de 10-12 GB, y el IQ2_S (9.3 GB) en GPUs de 12 GB.
-- GPUs recomendadas: RTX 3060 12GB, RTX 4070, RTX 4080, RTX 4090, o GPUs de datacenter como A10, A100, H100. Para el IQ3_XXS, una GPU de 12 GB es suficiente; para el IQ2_XS, una de 10 GB podria funcionar.
-- Si cabe en consumer GPU: si, las tres variantes caben en GPUs de consumo de 12 GB o menos, lo que las hace accesibles para uso local.
-- Opciones de despliegue: llama.cpp (con soporte nativo para GGUF), Ollama, LM Studio, y tambien vLLM (aunque el repositorio de safetensors del mismo laboratorio es la via recomendada para vLLM, el GGUF tambien es compatible).
-- Latencia y throughput: no se han publicado datos especificos. En una GPU de 12 GB, se puede esperar una velocidad de generacion de entre 10 y 30 tokens por segundo para un modelo de 27B cuantizado a 3 bits, dependiendo de la implementacion y el hardware.
+- **VRAM estimada para inferencia** (solo pesos, sin contar caché KV ni overhead):
+  - IQ2_XS: 8,4 GB
+  - IQ2_S: 9,3 GB
+  - IQ3_XXS: 10,1 GB
+  - IQ3_S: 11,8 GB
+  - Proyector de visión BF16: 0,9 GB adicionales si se usa multimodal
+  - Builds `-mtp`: unos 0,35 GB adicionales
+- **GPU recomendadas**: no disponible en la información proporcionada (no se listan modelos concretos como A100, H100 o RTX 4090).
+- **Cabe en GPU de consumo**: sí, las cuatro cuantizaciones caben en GPUs de consumo con 12-16 GB de VRAM; IQ2_XS e IQ2_S caben en tarjetas de 8-10 GB. La cifra exacta de VRAM necesaria con caché KV depende de la longitud de contexto, que no está disponible.
+- **Opciones de despliegue**: `llama.cpp`, Ollama y LM Studio, sin modificaciones, al ser GGUF estándar. La decodificación especulativa con la cabeza MTP requiere `llama.cpp`.
+- **Latencia y throughput**: no disponible. La model card incluye una gráfica de decodificación especulativa con la cabeza MTP, pero no se proporcionan cifras de tokens por segundo en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Formato |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen3.8-27B (BF16) | 26.9B | No disponible | BF16 | Apache 2.0 | Safetensors |
-| Qwen3.8-27B-GSQ-RCO (IQ3_XXS) | 26.9B | No disponible | 3.00 bpw no uniforme | Apache 2.0 | GGUF |
-| Qwen3.8-27B-3Bit-GSQ (safetensors) | 26.9B | No disponible | 3 bits GSQ | Apache 2.0 | Safetensors |
-| Unsloth Dynamic (UD) del mismo base | 26.9B | No disponible | Cuantizacion uniforme dinamica | Apache 2.0 | GGUF |
+| Qwen3.8-27B GSQ-RCO (este repo) | 26,9B | no disponible | GGUF (2,50-3,50 bpw) | Apache 2.0 | Cuantización no uniforme con asignación por tensor vía GSQ + RCO; incluye `mmproj` y builds MTP |
+| Qwen3.8-27B BF16 (base) | 26,9B | no disponible | BF16 | Apache 2.0 | Referencia de calidad; tamaño completo, no cabe en GPU de consumo |
+| Qwen3.8-27B Unsloth Dynamic (UD) | 26,9B | no disponible | GGUF | Apache 2.0 | Cuantizaciones dinámicas del mismo base; usadas como comparación en la evaluación, sin cifras disponibles aquí |
 
-La comparativa se limita a variantes del mismo modelo base, ya que no se dispone de datos de otros modelos de tamano similar en la informacion proporcionada. La principal diferencia entre las cuantizaciones GSQ-RCO y las uniformes (como Unsloth Dynamic) es que las primeras asignan precision por tensor segun sensibilidad, lo que segun los autores produce mejor rendimiento a igual tasa de bits. El modelo base BF16 es el punto de referencia de maxima calidad, pero requiere aproximadamente 54 GB en memoria (26.9B parametros x 2 bytes), frente a los 10.1 GB del IQ3_XXS.
+No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa entre ellos.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 2-3 bits puede degradar el rendimiento en tareas que requieren precision numerica alta, como calculos matematicos extensos o generacion de codigo muy complejo, aunque los autores reportan perdidas minimas en los benchmarks evaluados.
-- No se han publicado datos sobre sesgos del modelo base ni de la version cuantizada. Como cualquier LLM, puede generar contenido sesgado o incorrecto.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje, y la cuantizacion agresiva podria aumentar la frecuencia de errores factuales en algunos casos.
-- El archivo GGUF principal es solo de texto; para uso multimodal es necesario cargar tambien el mmproj (0.9 GB adicionales), lo que incrementa los requisitos de VRAM.
-- La longitud de contexto exacta no se ha confirmado en la informacion disponible; se recomienda verificar la documentacion del modelo base Qwen3.8-27B antes de usarlo en aplicaciones que requieran ventanas de contexto muy largas.
-- La licencia Apache 2.0 permite uso comercial sin restricciones, pero se debe atribuir correctamente y no se ofrece garantia.
-- Para produccion, se recomienda validar el rendimiento del modelo cuantizado en las tareas especificas de la aplicacion, ya que los benchmarks publicados cubren un conjunto limitado de escenarios.
+- **Sesgos conocidos**: no disponible; la información proporcionada no describe sesgos del modelo base ni de las cuantizaciones.
+- **Riesgo de alucinación**: no se reporta una evaluación específica de alucinación. Como todo modelo generativo, existe riesgo, y las cuantizaciones de 2 bits (IQ2_XS, IQ2_S) son las más expuestas a degradación en tareas no cubiertas por los benchmarks reportados.
+- **Limitaciones de contexto e idioma**: la longitud de contexto y los idiomas soportados no están disponibles en la información proporcionada, lo que impide evaluar su idoneidad para casos de uso con ventanas largas o requisitos multilingües.
+- **Restricciones de licencia**: Apache 2.0, lo que permite uso comercial con las obligaciones habituales de atribución y aviso de licencia. No se indican restricciones adicionales específicas del modelo base en la información disponible.
+- **Caveats para producción**:
+  - La cuantización no uniforme asigna tipos distintos por tensor; el rendimiento real depende de que el runtime GGUF respete esa asignación (los ficheros son GGUF estándar y funcionan en `llama.cpp`, Ollama y LM Studio, pero no se garantiza compatibilidad con otros backends no mencionados).
+  - La cabeza MTP solo está presente en las builds `-mtp`; sin ellas no hay decodificación especulativa.
+  - El uso multimodal requiere cargar además el `mmproj` en BF16 (0,9 GB), que no está cuantizado.
+  - La cuantización IQ3_S se describe como task-lossless en los benchmarks reportados (AIME25, LiveCodeBench v6, GPQA-Diamond), pero no se aportan datos de perplejidad ni de tareas zero-shot en la información disponible para verificar el resto de capacidades.
+  - El repositorio tiene un tamaño total de 81,5 GB, por lo que la descarga completa de todas las variantes es considerable.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/ISTA-DASLab/Qwen3.8-27B-GSQ-RCO-GGUF
-- Paper GSQ (arXiv 2604.18556): https://arxiv.org/abs/2604.18556
-- Paper RCO (arXiv 2605.00649): https://arxiv.org/abs/2605.00649
-- Codigo GSQ: https://github.com/IST-DASLab/GSQ
-- Codigo RCO: https://github.com/IST-DASLab/RCO
-- Laboratorio DASLab: https://github.com/IST-DASLab
-- Repositorio del modelo base Qwen3.8-27B: https://github.com/AlibabaCloud-Official/Qwen3.8-27B
-- Repositorio de la version safetensors (3-bit GSQ): https://huggingface.co/ISTA-DASLab/Qwen3.8-27B-3Bit-GSQ
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Paper GSQ (arXiv:2604.18556): https://arxiv.org/abs/2604.18556
+- Paper RCO (arXiv:2605.00649): https://arxiv.org/abs/2605.00649
+- Código GSQ: https://github.com/IST-DASLab/GSQ
+- Código RCO: https://github.com/IST-DASLab/RCO
+- Organización DASLab: https://github.com/IST-DASLab
+- Banner del repositorio: https://huggingface.co/ISTA-DASLab/Qwen3.8-27B-GSQ-RCO-GGUF/resolve/main/assets/banner.png
+- Gráfica task average vs bit-width: https://huggingface.co/ISTA-DASLab/Qwen3.8-27B-GSQ-RCO-GGUF/resolve/main/assets/plots/Qwen3.8-27B-task_avg_vs_avg_bit_width.png
+- Gráfica de decodificación especulativa con la cabeza MTP: https://huggingface.co/ISTA-DASLab/Qwen3.8-27B-GSQ-RCO-GGUF/resolve/main/assets/plots/Qwen3.8-27B-mtp_speculative_decoding.png

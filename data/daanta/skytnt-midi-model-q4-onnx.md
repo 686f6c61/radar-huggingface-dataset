@@ -2,90 +2,98 @@
 
 ## Resumen
 
-`Daanta/skytnt-midi-model-q4-onnx` es una derivada cuantizada a 4 bits del modelo `skytnt/midi-model` de SkyTNT, un transformer de eventos MIDI disenado para generacion de musica simbolica. El repositorio no entrena ni modifica la arquitectura original: redistribuye los grafos ONNX en FP32 del modelo base convertidos a pesos de 4 bits mediante `com.microsoft::MatMulNBits`, reduciendo el peso total de 892,9 MiB a 142,9 MiB (un 84,0 % menos) y acelerando la inferencia en CPU.
+`Daanta/skytnt-midi-model-q4-onnx` es una derivada cuantizada a 4 bits en formato ONNX del modelo `skytnt/midi-model`, un transformer de eventos MIDI para generacion de musica simbolica creado originalmente por SkyTNT. No es un modelo de lenguaje: su dominio es la generacion de archivos MIDI multi-pista, y esta version redistribuye unicamente los pesos cuantizados con el operador `com.microsoft::MatMulNBits` para reducir el peso del repositorio un 84 % (de 892,9 MiB en FP32 a 142,9 MiB) y acelerar la inferencia en CPU.
 
-El modelo original fue entrenado por SkyTNT sobre el `projectlosangeles/Los-Angeles-MIDI-Dataset` y utiliza un tokenizador v1 con `vocab_size=3239`. La derivada mantiene identicos los nombres y formas de los tensores de entrada/salida, el layout de la KV-cache y el `config.json`, por lo que funciona como sustituto directo en el runner ONNX oficial (`app_onnx.py`) y en pipelines de `onnxruntime` / `onnxruntime-web`.
+La relevancia practica de esta ficha radica en que permite ejecutar generacion de MIDI 100 % en cliente, tanto en Python con `onnxruntime` como en navegador con `onnxruntime-web` (WebGPU/WASM), sin subir datos a un servidor. El autor original disena la arquitectura, el tokenizador y el entrenamiento; Daanta solo aplica cuantizacion post-entrenamiento sin reentrenamiento ni cambios estructurales.
 
-Su relevancia actual radica en que permite ejecutar generacion de MIDI en CPU y, potencialmente, en navegador (WASM/WebGPU) con un consumo de disco y memoria muy reducido, algo relevante para demos interactivas y aplicaciones de musica generativa en el cliente.
+El modelo base se entrena sobre el dataset `projectlosangeles/Los-Angeles-MIDI-Dataset` y se distribuye bajo licencia Apache-2.0. El repositorio tiene 54 descargas y 0 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de eventos MIDI (dos grafos ONNX: `model_base` y `model_token`) |
-| Parametros totales | no disponible (no se indica el recuento; el repo pesa 0,1 GB) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit weight-only, block-wise (`MatMulNBits`, `block_size=128`, `is_symmetric=True`, `accuracy_level=4`) |
-| Idiomas soportados | no disponible (modelo de musica simbolica, sin texto natural) |
+| Arquitectura | Transformer de eventos MIDI en dos grafos ONNX (`model_base.onnx` y `model_token.onnx`); 12 capas en el grafo base y 3 en el grafo de token |
+| Parametros totales | No disponible de forma explicita; el repo pesa 142,9 MiB en Q4 frente a 892,9 MiB en FP32 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible; el grafo base usa `past_key_values` con 12 capas y `past_seq` variable, y el grafo de token con 3 capas |
+| Tipos de cuantizacion | 4 bits weight-only block-wise (`com.microsoft::MatMulNBits`), `block_size=128`, `is_symmetric=True`, `accuracy_level=4`; embeddings, LayerNorms, activaciones y KV-cache permanecen en FP32 |
+| Idiomas soportados | No disponible (modelo de musica simbolica, no de texto) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (un unico fichero por grafo, `use_external_data_format=False`) |
+| Formato de pesos | ONNX (grafos autocontenidos, `use_external_data_format=False`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de eventos MIDI para generacion de musica simbolica, con un tokenizador v1 de `vocab_size=3239`. La derivada ONNX expone dos grafos: `onnx/model_base.onnx`, que procesa la secuencia de eventos MIDI (`x: int64 [batch, mid_seq, token_seq]`) con 12 capas de atencion (KV-cache `past_key_values.{0..11}` de forma `[batch, 16, past_seq, 64]`) y produce `hidden: float32 [batch, mid_seq, 1024]`; y `onnx/model_token.onnx`, que procesa la secuencia de tokens con 3 capas (KV-cache `[batch, 4, past_seq, 256]`) y devuelve logits `y: float32 [batch, token_seq1, 3239]`.
+El modelo es un transformer de eventos MIDI que opera sobre una secuencia de eventos simbolicos con un vocabulario de `vocab_size=3239` (tokenizador v1). La inferencia se divide en dos grafos ONNX: `model_base.onnx`, que procesa la secuencia de eventos MIDI con 12 capas de atencion (KV-cache de forma `[batch, 16, past_seq, 64]` y salida `hidden` de dimension 1024), y `model_token.onnx`, que procesa la secuencia de tokens con 3 capas (KV-cache `[batch, 4, past_seq, 256]`) y produce logits de dimension 3239. El grafo base consume `x: int64 [batch, mid_seq, token_seq]` y el grafo de token consume `hidden: float32 [batch, states, 1024]` junto con `x: int64 [batch, token_seq]`.
 
-El entrenamiento original lo realizo SkyTNT sobre el `projectlosangeles/Los-Angeles-MIDI-Dataset`. Esta derivada no incluye reentrenamiento, fine-tuning ni cambios de arquitectura o tokenizador: solo aplica cuantizacion de pesos a 4 bits con `onnxruntime.quantization.matmul_nbits_quantizer.MatMulNBitsQuantizer` (onnxruntime 1.32.0). Embeddings, LayerNorms, activaciones y KV-cache permanecen en FP32. No se dispone de datos sobre numero de tokens de entrenamiento, composicion del dataset ni uso de RLHF/DPO.
+El entrenamiento original se realizo sobre el `Los-Angeles-MIDI-Dataset` de Project Los Angeles. No se dispone de informacion sobre el numero de tokens, la composicion exacta del dataset ni si hubo etapas de RLHF o DPO; el autor de esta derivada no realizo reentrenamiento ni fine-tuning, solo cuantizacion post-entrenamiento con `MatMulNBitsQuantizer` de `onnxruntime 1.32.0`. La innovacion tecnica de esta version es precisamente la cuantizacion 4-bit weight-only con `block_size=128` y `accuracy_level=4`, que reduce el peso de `model_base.onnx` de 783,0 MiB a 116,8 MiB (-85,1 %) y el de `model_token.onnx` de 110,0 MiB a 26,1 MiB (-76,3 %), manteniendo identicos los nombres y formas de tensores, el layout de KV-cache y el `config.json`.
 
 ## Capacidades
 
-- Generacion de musica simbolica en formato MIDI a partir de eventos de contexto.
-- Generacion multi-pista (multi-track MIDI), segun la comprobacion informal del autor.
-- Inferencia en CPU con `onnxruntime` (`CPUExecutionProvider`).
-- Compatibilidad con `onnxruntime-web >= 1.18` por el uso de `com.microsoft::MatMulNBits` (no verificado en navegador por el autor).
-- Sustituto directo de los ficheros ONNX FP32 del modelo base en el runner oficial `app_onnx.py`.
-- No dispone de capacidades de texto natural, vision, audio, tool calling ni agentes.
+- Generacion de musica simbolica en formato MIDI multi-pista.
+- Control de instrumentos y BPM mediante presets o parametros de entrada.
+- Generacion de eventos MIDI con estructura multi-track (verificado en smoke test con 512 eventos por generacion).
+- Ejecucion en navegador 100 % en cliente con `onnxruntime-web` (WebGPU y WASM).
+- Ejecucion en Python con `onnxruntime` en `CPUExecutionProvider`.
+- Compatibilidad drop-in con el runner ONNX upstream (`app_onnx.py` de `SkyTNT/midi-model`).
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues de texto, al no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Composicion asistida en el navegador: el modelo puede cargarse con `onnxruntime-web` (WASM/WebGPU) para generar MIDI en el cliente sin servidor, gracias a los 142,9 MiB totales de pesos cuantizados.
-- Demo interactiva de generacion musical: integrable en una web de tipo `skytnt/midi-composer` para producir secuencias MIDI a partir de un prompt simbolico con latencia aceptable en CPU.
-- Prototipado de herramientas musicales en Python: carga directa con `onnxruntime.InferenceSession` sobre `model_base.onnx` y `model_token.onnx` para experimentar con generacion de eventos MIDI.
-- Integracion en pipelines de datos musicales: generacion por lotes de MIDI en entornos sin GPU, aprovechando la reduccion de huella de disco y el uso de `CPUExecutionProvider`.
-- Educacion y demostraciones offline: el tamano reducido permite distribuir el modelo en entornos con poco ancho de banda o almacenamiento limitado.
-- Sustitucion directa en despliegues existentes: al mantener rutas, firmas de E/S y `config.json` identicos al modelo base, se puede reemplazar el FP32 por el Q4 en el runner `app_onnx.py` sin cambios de codigo.
+- Generador de MIDI en navegador: integrar los dos grafos ONNX en una web con `onnxruntime-web` para que el usuario genere archivos `.mid` sin enviar datos al servidor; el modelo pesa 142,9 MiB y se cachea en el almacenamiento del navegador.
+- Herramienta de composicion asistida offline: cargar los grafos en una aplicacion de escritorio con Python y `onnxruntime` para generar bocetos musicales multi-pista a partir de presets de instrumentos y BPM.
+- Prototipado musical en entornos sin GPU: la cuantizacion 4-bit reduce el coste de CPU y permite generar 512 eventos en torno a 9,1 s en un equipo Windows x64, adecuado para iteracion rapida en portatiles.
+- Educacion musical y demos interactivas: desplegar el modelo en una pagina estatica para mostrar generacion simbolica en tiempo real sin infraestructura backend.
+- Pipeline de aumento de datos musicales: generar variaciones MIDI sinteticas para entrenar o evaluar otros modelos de musica, aprovechando la licencia Apache-2.0 y el bajo peso del repo.
+- Integracion en plugins o DAWs ligeros: sustituir los ONNX FP32 upstream por estos Q4 como drop-in en el runner `app_onnx.py` para reducir el tamano de distribucion un 84 % sin cambiar el codigo de inferencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks formales en la informacion disponible. El autor reporta una comprobacion informal en CPU (Windows x64, Python `onnxruntime 1.32.0`, `CPUExecutionProvider`, 512 eventos por generacion, 3 prompts):
+No se han publicado resultados de benchmarks formales en la informacion disponible. El autor reporta un smoke test local en CPU (Windows x64, `onnxruntime 1.32.0`, `CPUExecutionProvider`, 512 eventos por generacion, 3 prompts):
 
-| Metrica | FP32 | Q4 ONNX | Mejora |
+| Metrica | FP32 upstream | Q4 ONNX | Mejora |
 |---|---|---|---|
 | Tiempo de carga | ~0,93 s | ~0,30 s | ~3,1x |
 | Tiempo de generacion (512 eventos) | ~25,4 s | ~9,1 s | ~2,8x |
 | Tamano total de pesos | 892,9 MiB | 142,9 MiB | -84,0 % |
 
-La comprobacion de cordura indica que la estructura multi-pista y la generacion de notas se mantuvieron intactas en las 3 ejecuciones. No es una evaluacion musical formal ni un benchmark de calidad percibida.
+El autor indica explicitamente que se trata de una comprobacion informal de cordura y no de un benchmark de calidad musical ni de escucha humana. La estructura multi-track y la generacion de notas se mantuvieron intactas en las 3 ejecuciones.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: no disponible de forma oficial; el repo ocupa 0,1 GB y los pesos cuantizados suman 142,9 MiB, por lo que la huella en memoria es reducida.
-- GPU recomendadas: no se especifican; el autor solo ha verificado ejecucion en CPU (`CPUExecutionProvider`).
-- Cabe en GPU consumer: no verificado; el modelo esta pensado para CPU y, potencialmente, navegador.
-- Opciones de despliegue: `onnxruntime` (Python), `onnxruntime-web >= 1.18` (WASM/WebGPU, no verificado), runner oficial `SkyTNT/midi-model` (`app_onnx.py`).
-- Latencia y throughput: ~9,1 s para 512 eventos en CPU (Windows x64, onnxruntime 1.32.0); no se reportan datos de GPU ni de navegador.
+- VRAM estimada: no disponible de forma explicita; al ejecutarse en `CPUExecutionProvider` y en navegador, no requiere GPU dedicada. Los pesos Q4 ocupan 142,9 MiB y las activaciones y KV-cache permanecen en FP32.
+- GPU recomendadas: no se especifican; el autor verifico ejecucion en CPU y en navegador con WebGPU/WASM (`onnxruntime-web@1.29.0`).
+- Cabe en cualquier GPU consumer y en CPU sin GPU dedicada, dado el tamano reducido del modelo.
+- Opciones de despliegue: `onnxruntime` en Python (`CPUExecutionProvider`), `onnxruntime-web` en navegador (WebGPU/WASM), y el runner upstream `app_onnx.py` de `SkyTNT/midi-model`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: ~9,1 s para 512 eventos en CPU Windows x64 con `onnxruntime 1.32.0`; ~0,30 s de carga. No se reportan cifras para WebGPU ni para otras plataformas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros / tamano | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| `Daanta/skytnt-midi-model-q4-onnx` | no disponible | no disponible | ONNX Q4 (`MatMulNBits`) | Apache-2.0 | Derivada cuantizada, 142,9 MiB totales |
-| `skytnt/midi-model` (FP32) | no disponible | no disponible | ONNX FP32 | Apache-2.0 | Modelo base original, 892,9 MiB totales |
-| Otros modelos de generacion MIDI | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la informacion proporcionada |
+| `Daanta/skytnt-midi-model-q4-onnx` | 142,9 MiB (Q4) | No disponible (`past_seq` variable) | ONNX Q4 | Apache-2.0 | Derivada cuantizada, drop-in del upstream |
+| `skytnt/midi-model` (FP32) | 892,9 MiB | No disponible | ONNX FP32 | Apache-2.0 | Modelo original, misma arquitectura y tokenizador |
+| Otros modelos de generacion MIDI | No disponible | No disponible | No disponible | No disponible | No se dispone de datos comparables en la informacion proporcionada |
+
+La unica comparativa con datos solidos es frente al modelo base upstream: misma arquitectura, mismo tokenizador (`vocab_size=3239`), mismos nombres de tensor, pero 84 % menos peso y ~2,8x mas rapido en CPU.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 4 bits puede degradar la calidad musical respecto al FP32; el autor solo ha realizado una comprobacion informal de cordura, no una evaluacion musical formal.
-- La ejecucion en navegador (WASM/WebGPU con `onnxruntime-web >= 1.18`) no ha sido verificada en este repositorio.
-- No se dispone de datos sobre sesgos, alucinaciones o limitaciones de contexto del modelo base.
-- El modelo es de musica simbolica (MIDI); no procesa texto natural ni otros dominios.
+- La evaluacion de calidad musical es informal; no hay benchmark perceptual ni de escucha humana que valide la fidelidad tras la cuantizacion 4-bit.
+- La cuantizacion weight-only 4-bit puede introducir degradacion en la calidad de generacion respecto al FP32; el autor solo verifica que no hay colapso estructural en 3 prompts.
+- No es un modelo de lenguaje: no soporta texto, tool calling, agentes, vision ni audio.
+- No se dispone de informacion sobre sesgos del dataset de entrenamiento ni sobre sesgos musicales concretos.
+- El contexto maximo no esta documentado; la longitud de `past_seq` y `mid_seq` depende del runner y de la memoria disponible.
+- Riesgo de alucinacion en el sentido de generacion de eventos MIDI incoherentes o no musicales; no hay metrica publicada al respecto.
 - La licencia Apache-2.0 permite uso comercial, pero se recomienda citar el trabajo original de SkyTNT y conservar el aviso de licencia.
-- El autor no ofrece garantias sobre el rendimiento en produccion ni sobre la fidelidad de la generacion tras la cuantizacion.
+- El repositorio tiene muy poca traccion (54 descargas, 0 likes) y fue creado en diciembre de 2026; no hay garantia de mantenimiento.
+- El modelo depende de `onnxruntime >= 1.32.0` para el operador `MatMulNBits`; versiones anteriores pueden no cargar los grafos.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Daanta/skytnt-midi-model-q4-onnx
 - Modelo base: https://huggingface.co/skytnt/midi-model
 - Repositorio GitHub original: https://github.com/SkyTNT/midi-model
-- Demo oficial: https://huggingface.co/spaces/skytnt/midi-composer
+- Demo oficial (Space): https://huggingface.co/spaces/skytnt/midi-composer
 - Dataset de entrenamiento: https://huggingface.co/datasets/projectlosangeles/Los-Angeles-MIDI-Dataset
+- Demo en navegador (MiniTools): https://minitools.co.kr/tools/AiMidiGen
+- Perfil del autor original en GitHub: https://github.com/SkyTNT

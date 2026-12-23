@@ -2,92 +2,86 @@
 
 ## Resumen
 
-DeepSeek-OCR-2-8bit es una conversión a 8 bits del modelo DeepSeek-OCR-2, un modelo de visión-lenguaje especializado en reconocimiento óptico de caracteres (OCR) y extracción de texto desde imágenes. El repositorio lo publica el usuario goodmai y deriva del formato MLX de `mlx-community/DeepSeek-OCR-2-8bit`, que a su vez se convirtió desde `prince-canuma/DeepSeek-OCR-2` con mlx-vlm 0.3.10. La tarea declarada en el pipeline es `image-text-to-text`, con soporte multilingüe.
+DeepSeek-OCR-2-8bit es una conversion a cuantizacion de 8 bits en formato MLX del modelo DeepSeek-OCR-2, un modelo vision-language especializado en reconocimiento optico de caracteres (OCR) y extraccion de texto a partir de imagenes. El repositorio lo publica el usuario goodmai y deriva del checkpoint original de mlx-community, que a su vez parte de prince-canuma/DeepSeek-OCR-2. La licencia es Apache 2.0.
 
-El modelo cuenta con 3.389.119.360 parámetros (aproximadamente 3,39 mil millones) según los pesos en safetensors, y el repositorio ocupa 4,0 GB. Está pensado para ejecutarse en Apple Silicon mediante MLX y la aplicación Basalt, una herramienta nativa de macOS escrita en Swift. La licencia es Apache 2.0, lo que facilita su uso comercial y su integración en productos.
+El modelo resuelve el problema de convertir imagenes de documentos, capturas y contenido visual en texto estructurado, con soporte multilingue y pipeline `image-text-to-text`. Su relevancia actual radica en que ofrece una alternativa ejecutable en Apple Silicon mediante MLX y el runtime Basalt, sin necesidad de Python, lo que facilita el despliegue local de OCR de calidad en equipos macOS.
 
-Su relevancia actual radica en la demanda de soluciones de OCR ligeras y desplegables en hardware de consumo, especialmente en el ecosistema Mac. No obstante, la información pública disponible sobre arquitectura interna, datos de entrenamiento y benchmarks es muy limitada: la model card es una plantilla de conversión y no incluye detalles técnicos del modelo original.
+El repositorio ocupa 4,0 GB y utiliza `custom_code` de transformers, por lo que requiere confiar en codigo remoto al cargarlo. No se dispone de informacion detallada sobre arquitectura interna, numero de parametros ni longitud de contexto en la documentacion proporcionada.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiqueta `deepseekocr_2`, transformer de visión-lenguaje) |
-| Parámetros totales | 3.389.119.360 (~3,39 B) |
-| Parámetros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | vision-language para OCR (detalles internos no disponibles) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | 8 bits (versión publicada); el original admite otras según el repo upstream |
-| Idiomas soportados | multilingüe (sin listado detallado) |
+| Tipos de cuantizacion | 8 bits (formato MLX) |
+| Idiomas soportados | multilingue |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (conversión MLX); el original en transformers |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura interna del modelo en la documentación proporcionada. Las etiquetas indican `deepseekocr_2`, `vision-language` y `custom_code`, lo que sugiere un transformer multimodal con codificador visual y decodificador de lenguaje, pero no se especifican capas, dimensión oculta, mecanismo de atención ni estrategia de fusión multimodal. El pipeline `image-text-to-text` confirma que acepta imágenes y genera texto.
+No se ha publicado informacion detallada sobre la arquitectura interna del modelo en la documentacion disponible. Se trata de un modelo vision-language con pipeline `image-text-to-text`, orientado a tareas de OCR y extraccion de texto desde imagenes, con soporte multilingue. El checkpoint ha sido convertido a formato MLX mediante `mlx-vlm` version 0.3.10 desde el modelo `prince-canuma/DeepSeek-OCR-2`.
 
-Tampoco hay datos sobre el corpus de entrenamiento (número de tokens, composición, proporción de datos OCR frente a texto general), ni sobre si se aplicaron técnicas de alineación como RLHF o DPO. La model card únicamente documenta el proceso de conversión: se generó con mlx-vlm 0.3.10 a partir de `prince-canuma/DeepSeek-OCR-2` y se publicó también en `mlx-community`. Cualquier innovación técnica del modelo original (por ejemplo, decodificación especulativa o atención lineal) no está descrita en la información disponible.
+No hay datos disponibles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. El modelo requiere `custom_code` de transformers, lo que implica que parte de la implementacion se distribuye junto a los pesos.
 
 ## Capacidades
 
-- Extracción de texto desde imágenes (OCR) en modo image-text-to-text.
-- Generación de descripciones de imágenes ("Describe this image").
-- Procesamiento multilingüe según la etiqueta `language: multilingual`, aunque sin listado de idiomas concretos.
-- Conversación multimodal (etiqueta `conversational`).
-- Ejecución en Apple Silicon mediante MLX y la app Basalt.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades de audio o visión más allá del OCR: no disponible.
+- Reconocimiento optico de caracteres (OCR) sobre imagenes de documentos y contenido visual.
+- Generacion de texto a partir de imagenes (pipeline `image-text-to-text`).
+- Extraccion de caracteristicas visuales (`feature-extraction`).
+- Soporte multilingue en el reconocimiento de texto.
+- Modo conversacional (`conversational`).
+- Ejecucion local en Apple Silicon mediante MLX y el runtime Basalt.
+- Servidor local compatible con APIs OpenAI (`/v1/*`), Anthropic (`/v1/messages`) y MCP mediante Basalt.
+- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Digitalización de documentos en macOS: el modelo puede procesar imágenes de facturas, contratos o formularios y devolver el texto extraído, ejecutándose de forma local en Apple Silicon mediante MLX sin necesidad de enviar datos a la nube.
-- Extracción de texto en aplicaciones de escritorio: integrable en la app Basalt (`basalt serve --pipeline-ocr-model ...`) para añadir OCR a un pipeline de generación de texto existente.
-- Procesamiento de capturas de pantalla: útil para convertir capturas en texto editable en herramientas de productividad, aprovechando el formato 8 bits para reducir el uso de memoria.
-- Preprocesado de datos para pipelines de IA: extracción de texto de imágenes escaneadas antes de alimentar modelos de lenguaje o sistemas RAG.
-- Accesibilidad: lectura en voz alta de documentos impresos o imágenes con texto para usuarios con discapacidad visual, combinando el OCR con un sintetizador de voz.
-- Archivado y búsqueda documental: indexación de textos extraídos de imágenes para motores de búsqueda internos, con la ventaja de que el modelo cabe en un equipo de consumo.
-- Prototipado e investigación en visión-lenguaje: base para experimentos de OCR multilingüe en entornos con hardware limitado.
+- Digitalizacion de documentos en macOS: el modelo puede procesar imagenes de documentos y extraer el texto mediante `mlx-vlm` o Basalt, aprovechando la aceleracion en Apple Silicon sin dependencias de Python en el flujo de Basalt.
+- Extraccion de texto de capturas y facturas: integrado en un pipeline local que recibe imagenes y devuelve texto estructurado, adecuado para automatizar la entrada de datos en equipos de sobremesa.
+- OCR multilingue en aplicaciones de escritorio: su soporte multilingue permite procesar documentos en varios idiomas dentro de una app macOS nativa construida con Basalt.
+- Servicio local compatible con OpenAI: mediante `basalt serve --rest` se expone un endpoint local que permite integrar el OCR en herramientas existentes que ya hablan la API de OpenAI.
+- Procesamiento por lotes de imagenes: la CLI de `mlx-vlm` permite ejecutar generacion sobre imagenes individuales con parametros de temperatura y longitud de salida controlados, util para scripts de conversion masiva.
+- Integracion en flujos con MCP: Basalt expone el modelo via MCP (`basalt serve --mcp`), lo que permite conectarlo a agentes y asistentes que consumen herramientas mediante ese protocolo.
+- Extraccion de caracteristicas visuales: el tag `feature-extraction` indica que puede emplearse para obtener representaciones de imagenes en tareas downstream.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: con 3,39 B parámetros en 8 bits, los pesos ocupan aproximadamente 3,4 GB; el repositorio completo son 4,0 GB. La memoria efectiva de inferencia será superior por el codificador visual, el contexto y los buffers de activación (estimación orientativa, no confirmada).
-- GPU recomendadas: el formato publicado es MLX, orientado a Apple Silicon (chips M1/M2/M3/M4). Para GPU NVIDIA no se documenta una ruta de despliegue en esta versión.
-- Cabe en GPU de consumo: sí, en términos de tamaño de pesos; en Apple Silicon cabe en equipos con 8 GB o más de memoria unificada, aunque no se especifica el mínimo oficial.
-- Opciones de despliegue: mlx-vlm (`python -m mlx_vlm.generate`), Basalt v0.11.0 (macOS 27+, Swift 6.4), y transformers con `trust_remote_code` para el formato original.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio ocupa 4,0 GB en cuantizacion de 8 bits, lo que da una referencia del espacio en disco y memoria aproximado.
+- GPU recomendadas: no disponible; el modelo esta orientado a Apple Silicon mediante MLX.
+- Cabe en consumer GPU: no disponible; el formato MLX esta pensado para chips Apple Silicon (M-series), no para GPU NVIDIA.
+- Opciones de despliegue: `mlx-vlm` (CLI `python -m mlx_vlm.generate`), Basalt v0.11.0 / v0.23.0 (macOS 27+, Swift 6.4, Apple Silicon), servidor local con APIs OpenAI, Anthropic y MCP.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| goodmai/DeepSeek-OCR-2-8bit | ~3,39 B | no disponible | Apache 2.0 | safetensors (MLX) | Conversión 8 bits para Apple Silicon |
-| mlx-community/DeepSeek-OCR-2-8bit | no disponible | no disponible | Apache 2.0 | MLX | Origen directo de esta conversión |
-| prince-canuma/DeepSeek-OCR-2 | no disponible | no disponible | no disponible | transformers | Modelo original del que deriva la cadena |
-
-No se dispone de datos de rendimiento comparativo entre estas variantes ni con otros modelos OCR de la misma categoría.
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la informacion proporcionada. Como referencia de la cadena de origen, el modelo deriva de `prince-canuma/DeepSeek-OCR-2` y de `mlx-community/DeepSeek-OCR-2-8bit`, que son los checkpoints upstream de los que parte esta conversion.
 
 ## Limitaciones y advertencias
 
-- La model card es una plantilla de conversión; no documenta sesgos, tasas de error ni limitaciones específicas del modelo.
-- Riesgo de alucinación inherente a los modelos generativos: puede producir texto que no aparece en la imagen, especialmente con documentos degradados o poco legibles.
-- Cobertura idiomática declarada como "multilingual" sin listado; el rendimiento por idioma no está verificado.
-- Longitud de contexto y resolución máxima de imagen no documentadas; imágenes de alta resolución o documentos muy extensos pueden requerir troceado.
-- La versión publicada está en formato MLX y orientada a Apple Silicon; para otros entornos conviene usar el modelo original en transformers.
-- Aunque la licencia Apache 2.0 permite uso comercial, conviene revisar la licencia y condiciones del modelo original (`prince-canuma/DeepSeek-OCR-2`) y de la cadena de conversión.
-- Requiere `trust_remote_code` por el uso de `custom_code`, lo que implica ejecutar código del repositorio; auditar antes de usar en producción.
-- Sin benchmarks publicados, no es posible garantizar calidad frente a alternativas comerciales de OCR.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinacion: no cuantificado en la documentacion; en tareas OCR conviene validar la salida frente a la imagen original.
+- Limitaciones de contexto o idioma: la longitud de contexto no esta documentada; el soporte multilingue se declara pero no se detalla la lista de idiomas.
+- Requiere `custom_code` de transformers, por lo que es necesario habilitar `trust_remote_code` al cargar el modelo.
+- El formato MLX limita su ejecucion a Apple Silicon; no es directamente desplegable en GPU NVIDIA sin conversion.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero cada repositorio de Basalt puede llevar su propia licencia de pesos; conviene verificar la del checkpoint upstream.
+- El recuento de parametros no esta verificado y no debe usarse para inferir tamano de pesos ni VRAM.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/goodmai/DeepSeek-OCR-2-8bit
-- Modelo MLX de origen: https://huggingface.co/mlx-community/DeepSeek-OCR-2-8bit
+- Repositorio en Hugging Face: https://huggingface.co/goodmai/DeepSeek-OCR-2-8bit
+- Modelo upstream MLX: https://huggingface.co/mlx-community/DeepSeek-OCR-2-8bit
 - Modelo original: https://huggingface.co/prince-canuma/DeepSeek-OCR-2
-- Basalt (repositorio): https://github.com/goodmai/basalt
-- Basalt v0.11.0: https://github.com/goodmai/basalt/releases/tag/v0.11.0
+- Basalt (GitHub, v0.11.0): https://github.com/goodmai/basalt/releases/tag/v0.11.0
+- Basalt (GitHub, v0.23.0): https://github.com/goodmai/basalt/releases/tag/v0.23.0
 - Web de Basalt: https://bas-alt.vercel.app
-- Demo "Run with Basalt": https://goodmai-run-with-basalt.static.hf.space/?model=goodmai%2FDeepSeek-OCR-2-8bit&role=ocr
-- mlx-vlm: https://github.com/Blaizzy/mlx-vlm
+- Indice de agentes (llms.txt): https://bas-alt.vercel.app/llms.txt
+- Indice en ModelScope: https://www.modelscope.ai/models/goodmai/Basalt
+- Lanzador de un clic: https://goodmai-run-with-basalt.static.hf.space/

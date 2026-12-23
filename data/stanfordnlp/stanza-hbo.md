@@ -2,50 +2,50 @@
 
 ## Resumen
 
-Stanza-hbo es el paquete de modelos de análisis lingüístico de Stanza para hebreo antiguo (código ISO `hbo`), distribuido por el Stanford NLP Group. Stanza es una colección de herramientas de procesamiento del lenguaje natural que cubre desde la tokenización hasta el análisis sintáctico y el reconocimiento de entidades, y este repositorio contiene los modelos entrenados específicamente para el hebreo antiguo en su versión 1.16.0.
+Stanza-hbo es el paquete de modelos lingüísticos de la suite Stanza (Stanford NLP) para hebreo antiguo (código ISO 639-3 `hbo`). No es un modelo generativo, sino un conjunto de modelos de etiquetado de tokens y análisis sintáctico entrenados para procesar texto en hebreo antiguo: tokenización, lematización, etiquetado morfosintáctico (POS), análisis de dependencias y reconocimiento de entidades nombradas.
 
-El repositorio se publica con la etiqueta `token-classification` y la librería `stanza`, con un tamaño de 2,4 GB, lo que refleja el conjunto completo de pesos neuronales necesarios para la pipeline de análisis (tokenización, etiquetado morfosintáctico, lematización y parsing de dependencias). La licencia es Apache 2.0, lo que permite uso comercial y redistribución con atribución.
+Lo desarrolla el grupo Stanford NLP y se distribuye bajo licencia Apache 2.0 a través de Hugging Face, con la librería `stanza` como interfaz de uso. La versión empaquetada es la 1.16.0, con un repositorio de 2,7 GB que contiene los pesos de los distintos componentes del pipeline.
 
-Su relevancia radica en que el hebreo antiguo es un idioma de bajos recursos con una tradición textual muy extensa (texto bíblico, inscripciones, manuscritos), y disponer de una pipeline neural reproducible y de código abierto facilita la investigación filológica y la construcción de corpus anotados a gran escala.
+Su relevancia radica en que el hebreo antiguo es un idioma de bajos recursos con muy pocas herramientas de análisis automático disponibles; Stanza ofrece un pipeline completo y mantenido para investigación filológica, corpus históricos y proyectos de humanidades digitales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline neural de Stanza (tokenización, POS/morfológico, lematización y dependency parsing; basada en redes neuronales recurrentes/transformer según el componente) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | hebreo antiguo (`hbo`) |
+| Arquitectura | Pipeline de modelos neuronales de Stanza (tokenización, POS, lematización, dependencias y NER); arquitectura interna no detallada en la model card |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos distribuidos en el formato propio de Stanza) |
+| Idiomas soportados | Hebreo antiguo (`hbo`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | pesos de Stanza (checkpoints de la librería `stanza`, distribuidos en el repositorio de 2,4 GB) |
+| Formato de pesos | Formato de la librería Stanza (repositorio de 2,7 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo forma parte de la suite Stanza, que implementa una pipeline de análisis lingüístico en cascada: segmentación de frases y tokens, etiquetado de partes de la oración y rasgos morfológicos, lematización y análisis sintáctico de dependencias. Cada componente se entrena de forma supervisada sobre corpus anotados del idioma correspondiente; en el caso del hebreo antiguo, los datos provienen de los corpus lingüísticos que el proyecto Stanza mantiene para lenguas clásicas y de bajos recursos.
+La model card no detalla la arquitectura interna de los componentes ni los datos de entrenamiento empleados (número de tokens, composición del corpus, técnicas de ajuste). Stanza es una colección de herramientas de análisis lingüístico que cubre desde texto crudo hasta análisis sintáctico y reconocimiento de entidades, con modelos entrenados por idioma.
 
-La versión publicada es la 1.16.0, etiquetada como `v1.16.0` en el repositorio, y la model card indica que el repositorio se genera automáticamente mediante el script `hugging_stanza.py` del proyecto `stanfordnlp/huggingface-models`. No se detallan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de ajuste como RLHF o DPO (en un modelo de etiquetado supervisado estas técnicas no son habituales).
+El paquete corresponde a la versión 1.16.0 de Stanza, etiquetada como `v1.16.0` en el repositorio, y fue generado automáticamente mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`. La última actualización registrada del repositorio es del 20 de diciembre de 2026.
 
 ## Capacidades
 
-- Tokenización y segmentación de texto en hebreo antiguo.
-- Etiquetado de partes de la oración (POS) y rasgos morfológicos.
+- Tokenización de texto en hebreo antiguo.
+- Etiquetado morfosintáctico (POS tagging) y análisis morfológico.
 - Lematización.
-- Análisis sintáctico de dependencias.
-- Reconocimiento de entidades nombradas (la model card menciona la capacidad general de Stanza para entity recognition, aunque no se detalla si este paquete concreto incluye un modelo NER entrenado para `hbo`).
-- Procesamiento por lotes mediante la librería `stanza` y su API de Python.
-- No dispone de generación de texto, razonamiento, tool calling ni capacidades multimodales.
+- Análisis de dependencias sintácticas.
+- Reconocimiento de entidades nombradas (NER), según el pipeline estándar de Stanza.
+- Procesamiento por lotes de documentos mediante la librería `stanza`.
+- No es un modelo generativo: no produce texto, no razona ni soporta tool calling ni agentes.
+- No dispone de modo de razonamiento ni capacidades multimodales (visión, audio).
 
 ## Casos de uso
 
-- Análisis filológico de corpus bíblicos: procesar textos del hebreo bíblico para obtener tokenización, lematización y estructura sintáctica, facilitando búsquedas por lema y estudios de concordancia.
-- Construcción de corpus anotados: generar anotaciones morfosintácticas y de dependencias de forma automática sobre manuscritos o inscripciones, que luego se revisan manualmente para crear datasets de referencia.
-- Investigación en lingüística histórica: comparar estructuras sintácticas entre pasajes o periodos del hebreo antiguo mediante las dependencias producidas por el parser.
-- Enriquecimiento de bibliotecas digitales: añadir capas de análisis lingüístico a colecciones de textos clásicos digitalizados para mejorar la navegación y la búsqueda.
-- Sistemas de búsqueda académica: indexar textos por lema y categoría gramatical para permitir consultas morfológicas y sintácticas en repositorios de humanidades digitales.
-- Docencia y aprendizaje de hebreo antiguo: usar las salidas de POS y lematización como apoyo en herramientas educativas de análisis textual.
-- Integración en pipelines de NLP multilingüe: incorporar el hebreo antiguo a estudios comparativos dentro de la suite Stanza junto a otros idiomas clásicos.
+- Análisis filológico de textos bíblicos y extra-bíblicos en hebreo antiguo: el pipeline permite obtener lemas, categorías gramaticales y estructuras de dependencias de corpus como la Biblia hebrea o inscripciones, facilitando búsquedas morfológicas y estudios de variación lingüística.
+- Construcción de corpus anotados para investigación: investigadores pueden procesar grandes volúmenes de texto y generar anotaciones automáticas que después se revisan manualmente, acelerando la creación de treebanks y corpus etiquetados.
+- Humanidades digitales y edición crítica: integración en flujos de trabajo que comparan variantes textuales, detectan nombres propios o lugares (NER) y generan índices léxicos de ediciones digitales.
+- Enseñanza e investigación académica: apoyo a estudiantes de hebreo bíblico mediante análisis automático de pasajes para consultar morfología y sintaxis.
+- Recuperación de información en corpus históricos: indexación y búsqueda por lema o categoría gramatical sobre colecciones digitalizadas de hebreo antiguo.
+- Pipelines de preprocesamiento para modelos posteriores: generar representaciones anotadas (POS, dependencias) que alimenten tareas de clasificación o extracción de información en corpus de hebreo antiguo.
 
 ## Benchmarks y rendimiento
 
@@ -53,36 +53,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Tamaño del repositorio: 2,4 GB, lo que implica espacio en disco considerable para los checkpoints de todos los componentes.
-- VRAM estimada para inferencia: no disponible en la información proporcionada; los modelos de la pipeline Stanza son de tamaño moderado y suelen ejecutarse en CPU, aunque no se especifica el consumo de memoria.
-- GPU recomendadas: no disponible; el proyecto Stanza no detalla GPU específicas para este paquete.
-- Ejecución en GPU de consumo: no disponible; por el tipo de tarea (etiquetado y parsing) es habitual que funcione en CPU, pero no hay datos confirmados.
-- Opciones de despliegue: librería `stanza` (Python), con soporte de ejecución en CPU y GPU según la configuración de PyTorch.
-- Latencia y throughput estimados: no disponible.
+- El repositorio ocupa 2,7 GB, por lo que se recomienda al menos ese espacio en disco para almacenar los pesos.
+- VRAM estimada para inferencia: no disponible en la model card; al tratarse de modelos de etiquetado de tokens de tamaño moderado, es habitual que funcionen en GPU consumer, aunque no se especifica el requisito exacto.
+- GPU recomendadas: no disponible.
+- Ejecución en CPU: viable para procesamiento por lotes, aunque la latencia no está documentada.
+- Opciones de despliegue: la librería `stanza` (instalación vía pip) es la vía oficial; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma | Tarea | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| stanza-hbo | hebreo antiguo (`hbo`) | Pipeline lingüística (tokenización, POS, lematización, parsing) | no disponible | no disponible | Apache 2.0 | Hugging Face (stanfordnlp) |
-| Otros paquetes Stanza para lenguas clásicas (p. ej. latín, griego antiguo) | latín, griego antiguo | Pipeline lingüística | no disponible | no disponible | Apache 2.0 | Hugging Face (stanfordnlp) |
-| Modelos NER/POS específicos de hebreo moderno | hebreo moderno (`heb`) | Token classification | no disponible | no disponible | variable | Hugging Face |
+| Modelo | Idioma | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| stanza-hbo | Hebreo antiguo (`hbo`) | Pipeline lingüístico completo (tokenización, POS, lemas, dependencias, NER) | Apache 2.0 | Hugging Face / Stanza |
+| Otros paquetes Stanza por idioma | Distintos idiomas | Mismo pipeline | Apache 2.0 | Hugging Face / Stanza |
+| Herramientas filológicas específicas de hebreo bíblico (p. ej. ETCBC/BHSA) | Hebreo antiguo | Anotación morfosintáctica y sintáctica | No disponible | No disponible |
 
-No se dispone de datos comparativos de rendimiento entre estos modelos en la información proporcionada.
+No se dispone de datos comparativos de rendimiento entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Idioma restringido exclusivamente al hebreo antiguo (`hbo`); no debe esperarse buen rendimiento en hebreo moderno ni en otros idiomas.
-- Al tratarse de un modelo de etiquetado y parsing, no genera texto ni mantiene conversaciones; no es apto para tareas generativas.
-- Posibles errores de etiquetado y parsing en textos con ortografía inusual, variantes dialécticas o fragmentos dañados, propios de corpus antiguos.
-- La calidad depende de la similitud entre el texto de entrada y los corpus de entrenamiento; textos muy alejados del dominio pueden degradar la precisión.
-- Aunque la licencia Apache 2.0 permite uso comercial, conviene revisar las condiciones de los corpus subyacentes utilizados en el entrenamiento si se redistribuyen datos derivados.
-- El repositorio se actualiza automáticamente; la versión 1.16.0 debe fijarse explícitamente para garantizar reproducibilidad en producción.
-- No se documentan sesgos específicos ni métricas de evaluación en la información disponible.
+- Modelo especializado exclusivamente en hebreo antiguo (`hbo`); no debe esperarse buen rendimiento en hebreo moderno ni en otros idiomas.
+- No es un modelo generativo: no responde preguntas ni mantiene conversaciones.
+- La model card no documenta sesgos, tasas de alucinación ni métricas de precisión; la calidad de la anotación automática debe validarse en el dominio concreto de uso.
+- La longitud de contexto y el comportamiento con documentos muy largos no están especificados.
+- Licencia Apache 2.0: permite uso comercial y modificación con atribución, pero conviene revisar las condiciones de los corpus de entrenamiento subyacentes, no detallados en la model card.
+- El repositorio se actualiza automáticamente; fijar la versión (`v1.16.0`) es recomendable para reproducibilidad en producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/stanfordnlp/stanza-hbo
 - Web oficial de Stanza: https://stanfordnlp.github.io/stanza
 - Repositorio GitHub de Stanza: https://github.com/stanfordnlp/stanza
-- Repositorio de modelos de Hugging Face de Stanza: https://github.com/stanfordnlp/huggingface-models

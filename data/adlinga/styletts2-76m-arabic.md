@@ -2,97 +2,94 @@
 
 ## Resumen
 
-StyleTTS2-76M Arabic es un modelo de sintesis de voz (text-to-speech) en arabe desarrollado por el usuario adlinga y publicado en Hugging Face. Con 75.899.986 parametros, es un modelo compacto orientado a inferencia ligera, disenado para funcionar tanto en CPU como en CUDA. Su arquitectura se basa en StyleTTS2 con un diseno de inferencia inspirado en Kokoro-82M: en lugar de ejecutar el modelo de difusion y los codificadores de referencia en tiempo de inferencia, utiliza vectores de estilo precalculados.
+Arabic StyleTTS2-76M es un modelo compacto de síntesis de voz (text-to-speech) en árabe desarrollado por el usuario adlinga, con 75,9 millones de parámetros y salida mono a 24 kHz. Se basa en la arquitectura StyleTTS2, pero adopta un diseño de inferencia simplificado inspirado en Kokoro-82M: en lugar de ejecutar el modelo de difusión y los encoders de referencia en tiempo de inferencia, utiliza vectores de estilo precalculados para cada una de las siete voces fijas incluidas.
 
-El modelo ofrece siete voces fijas predefinidas, salida mono a 24 kHz, diacritizacion automatica del arabe, control de velocidad basado en duraciones e interpolacion entre estilos de voz. Esta pensado para proyectos personales, experimentos con voz sintetica en arabe y generacion de material de entrenamiento sintetico. La licencia es Apache 2.0.
+El modelo resuelve la generación de voz árabe en entornos con recursos limitados (CPU o GPU modesta) mediante un pipeline ligero que incluye diacritización automática del texto árabe (con el diacritizador CATT), fonemización vía eSpeak NG y control de velocidad por duración. El repositorio ocupa 0,4 GB e incluye pesos en safetensors y ONNX.
 
-Su relevancia actual radica en que cubre un nicho poco atendido: TTS en arabe de codigo abierto con un modelo lo suficientemente pequeno (76M parametros, repositorio de 0,4 GB) para ejecutarse en hardware modesto, incluyendo CPU.
+Su relevancia actual radica en que ofrece una alternativa open source (licencia Apache 2.0) para experimentación con voz árabe y generación de datos sintéticos de entrenamiento, si bien el propio autor advierte de que la mejora de ASR con sus salidas no ha sido medida y de que las voces son presets fijos sin clonación zero-shot.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | StyleTTS2 (con vectores de estilo precalculados en inferencia, inspirado en Kokoro) |
-| Parametros totales | 75.899.986 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 256 tokens PL-BERT (entrada de texto); limite de 4.000 caracteres por peticion |
-| Tipos de cuantizacion | no disponible (se distribuyen pesos en safetensors y ONNX) |
-| Idiomas soportados | arabe (ar) |
+| Arquitectura | StyleTTS2 (TTS basado en difusión en entrenamiento; inferencia con vectores de estilo precalculados, sin difusión) |
+| Parámetros totales | 75.899.986 (~76M) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | 256 tokens de PL-BERT (entrada larga se divide por límites de palabra); límite de 4000 caracteres por petición |
+| Tipos de cuantización | No disponible (el repo incluye safetensors y ONNX; no se detallan cuantizaciones) |
+| Idiomas soportados | Árabe (ar) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura StyleTTS2, un sistema TTS basado en redes neuronales con un codificador de texto PL-BERT y un decodificador acustico. La innovacion principal en inferencia es que sustituye el modelo de difusion y los codificadores de referencia por vectores de estilo precalculados, lo que reduce considerablemente el coste computacional. El modelo usa eSpeak NG (via el paquete `espeakng-loader`) para la conversion de texto a fonemas, y un diacritizador CATT (TigreGotico/catt-diacritizer) para completar las marcas vocalicas del arabe.
+El modelo sigue la familia StyleTTS2, un sistema de TTS neuronal que en su forma original emplea un modelo de difusión para generar la prosodia y encoders de referencia para el estilo. En esta versión compacta, el autor sustituye esas etapas en inferencia por vectores de estilo precalculados (inspirado en Kokoro-82M), lo que reduce el coste computacional y permite ejecución en CPU. Cada uno de los siete presets de voz es la media de las codificaciones acústicas y prosódicas de 16 segmentos de entrenamiento de esa voz. El modelo usa un PL-BERT árabe con vocabulario congelado de 90 IDs (incluidos tokens especiales) para la representación textual.
 
-El entrenamiento no partio de cero: el modelo acustico se inicializo a partir de un checkpoint StyleTTS2 en serbio del mismo autor, transfiriendo las filas de fonemas coincidentes por identidad IPA exacta, y se reemplazo el codificador de idioma serbio por PL-BERT en arabe. Tras una adaptacion a un solo hablante en arabe, se realizaron diez epocas de entrenamiento condicionado por referencia sobre siete voces. Se exporto la ultima epoca, no un checkpoint seleccionado por calidad perceptual.
-
-Los datos de origen son el Arabic Speech Corpus de Nawar Halabi (Universidad de Southampton), con aproximadamente 3,907 horas de habla original segmentada. Seis referencias de voz ficticias se disenaron en ingles con Qwen3-TTS VoiceDesign y se transfirieron al arabe mediante Seed-VC. El corpus combinado tiene 19.656 segmentos y 27,322 horas, aunque no se trata de 27 horas de habla humana independiente. La particion train/validation/test es de 17.514 / 889 / 1.253 segmentos, agrupados por grabacion original.
+Los datos de entrenamiento provienen del Arabic Speech Corpus de Nawar Halabi (Universidad de Southampton), con unas 3,907 horas de habla original segmentada. Seis referencias de voz ficticias se diseñaron con Qwen3-TTS VoiceDesign y se transfirieron a las grabaciones árabes mediante Seed-VC. El corpus combinado resultante tiene 19.656 segmentos y 27,3 horas. El PL-BERT árabe se entrenó con el Arabic E-Book Corpus de A. Hallberg (2024), con diacríticos inferidos y fonemización. Los hashes de origen, prompts de diseño de voz y parámetros de conversión están en el directorio `provenance/`.
 
 ## Capacidades
 
-- Sintesis de voz en arabe con salida mono a 24 kHz.
-- Siete voces fijas predefinidas: `asc_original`, `trader`, `sheikh`, `receptionist`, `dictor`, `singer` y `boy`.
-- Diacritizacion automatica del arabe (opcional, se puede desactivar con `--no-diacritize`).
-- Entrada explicita de unidades foneticas (fonemas IPA) para experimentos de pronunciacion.
-- Control de velocidad basado en duraciones predichas, en rango [0.5, 2.0].
-- Interpolacion entre estilos de voz mediante pesos normalizados (experimental).
-- Control de semilla (`seed`, por defecto 42) para el ruido de excitacion del decodificador.
-- Ejecucion en CPU y CUDA.
-- No dispone de interfaz en lenguaje natural, control arbitrario de emociones ni clonacion de voz zero-shot.
+- Síntesis de voz en árabe con siete presets de voz fijos: `asc_original` (narrador masculino), `trader` (comerciante callejero anciano), `sheikh` (voz masculina grave y ceremoniosa), `receptionist` (recepcionista masculino cálido), `dictor` (presentadora femenina de TV), `singer` (voz femenina grave y melódica, habla, no canta) y `boy` (timbre infantil sintético aplicado a habla adulta).
+- Diacritización automática del texto árabe mediante el diacritizador CATT en CPU; los signos vocálicos ya presentes se preservan. Se puede desactivar con `--no-diacritize`.
+- Entrada explícita de unidades fonémicas (lista de unidades atómicas, incluyendo espacios de palabra) para experimentos de pronunciación.
+- Control de velocidad por duración en el rango [0.5, 2.0].
+- Interpolación experimental entre estilos de voz mediante pesos normalizados (por ejemplo, 0.7 recepcionista + 0.3 sheikh).
+- Control de ruido de excitación del decodificador mediante semilla (`--seed`, por defecto 42), sin alterar el estado aleatorio del llamador.
+- Salida de audio mono a 24 kHz.
+- Soporte de ejecución en CPU y CUDA.
+- No dispone de interfaz en lenguaje natural, control arbitrario de emociones ni clonación zero-shot de voces.
 
 ## Casos de uso
 
-- Generacion de audiolibros y narracion en arabe: el modelo ofrece una voz de narrador masculino (`asc_original`) y una presentadora femenina (`dictor`), adecuadas para lectura de textos largos divididos en fragmentos de hasta 4.000 caracteres.
-- Material de entrenamiento sintetico para ASR: el modelo esta orientado explicitamente a generar datos sinteticos, aunque el autor advierte que no se ha medido la mejora de ASR con sus salidas.
-- Sistemas de atencion al cliente en arabe: la voz `receptionist` (masculina, calida y cortes) permite generar avisos y respuestas pregrabadas para menus telefonicos o asistentes basicos.
-- Prototipado de aplicaciones de accesibilidad: al ejecutarse en CPU con un modelo de 76M parametros, puede integrarse en lectores de pantalla o herramientas de lectura de texto en dispositivos sin GPU.
-- Experimentos de investigacion fonetica en arabe: la entrada explicita de unidades foneticas permite probar pronunciaciones concretas y estudiar el comportamiento del modelo ante variaciones.
-- Generacion de voces para videojuegos o contenido creativo: las voces `boy`, `singer` y `trader` permiten crear personajes con timbres diferenciados, aunque el autor advierte que son objetivos de generacion, no etiquetas validadas de edad o dialecto.
-- Pruebas de interpolacion de estilos: la mezcla de pesos entre voces (por ejemplo, 0,7 `receptionist` + 0,3 `sheikh`) permite explorar variaciones de timbre de forma experimental.
+- Generación de datos sintéticos para entrenamiento de ASR en árabe: el modelo puede producir horas de audio etiquetado con texto a partir de corpus de texto árabe, usando los siete presets para aumentar la variabilidad de hablantes. El autor advierte de que la mejora efectiva de ASR no ha sido medida, por lo que conviene validarla empíricamente antes de usarla en producción.
+- Audiolibros y narración de contenidos en árabe: el preset `asc_original` está pensado como narrador masculino y el modelo acepta textos de hasta 4000 caracteres divididos automáticamente por límites de palabra, lo que permite narrar documentos largos en CPU sin GPU dedicada.
+- Sistemas de atención telefónica o IVR en árabe: el preset `receptionist` (voz masculina cálida y cortés) resulta adecuado para mensajes de bienvenida y guiones de atención, con control de velocidad para adaptar la locución a diferentes flujos.
+- Anuncios y presentaciones televisivas: el preset `dictor` (presentadora femenina) y el control de velocidad permiten generar locuciones para vídeos informativos o boletines sin necesidad de estudio de grabación.
+- Prototipado de interfaces accesibles en árabe: integrado vía Python (`ArabicTTS`) o CLI, el modelo puede añadir lectura en voz alta a aplicaciones de accesibilidad en CPU, con una huella de memoria reducida (~76M parámetros).
+- Experimentación fonética y de pronunciación: la entrada explícita de unidades fonémicas permite a investigadores en fonética árabe probar realizaciones concretas y comparar el comportamiento del modelo con transcripciones controladas.
+- Personajes y contenido creativo: los presets `trader`, `sheikh` y `boy`, junto con la interpolación de voces, sirven para doblaje amateur, videojuegos indie o contenido de audio narrativo con varios personajes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente menciona comprobaciones locales que validan la carga estricta de pesos, el recuento de parámetros, la salida finita y no silenciosa, los siete presets y el round-trip de fonemas explícitos. No se proporcionan métricas objetivas como MOS, WER de ASR sobre las salidas ni comparativas numéricas con otros sistemas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con 75,9M parametros y repo de 0,4 GB, la huella en memoria es reducida (del orden de cientos de MB en FP32, menos en cuantizacion, aunque no se documentan cifras exactas).
-- GPU recomendadas: no se especifican modelos concretos; el autor indica soporte para CUDA con una build de PyTorch adecuada.
-- Cabe en GPU de consumo: si, previsiblemente en cualquier GPU con CUDA, dado el tamano del modelo; tambien funciona en CPU.
-- Opciones de despliegue: script local `arabic_tts.py` (CLI y API Python `ArabicTTS`), con pesos en safetensors y ONNX; no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles. El autor recomienda `torch.set_num_threads(4)` en CPU y verifica con Python 3.11.
+- VRAM estimada para inferencia: el modelo tiene ~76M parámetros; en fp32 ocupa aproximadamente 300 MB de pesos, y en fp16 unos 150 MB. Con buffers de activación y el diacritizador CATT, el consumo total es inferior a 1 GB, por lo que cabe en cualquier GPU consumer y en CPU.
+- GPU recomendadas: cualquier GPU con CUDA, desde una GTX 1060 o RTX 3050 hasta A100/H100; no requiere GPU de gama alta. El propio autor verifica ejecución en CPU con `torch.set_num_threads(4)`.
+- Cabe en GPU consumer: sí, en todas las GPU consumer actuales y en equipos sin GPU.
+- Opciones de despliegue: script CLI incluido (`arabic_tts.py`), API Python (`ArabicTTS`), pesos en safetensors y ONNX (lo que permite despliegue con ONNX Runtime). No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo TTS).
+- Latencia y throughput estimados: no disponibles en la información proporcionada. El autor indica que la inferencia no descarga pesos adicionales y que eSpeak NG se aporta mediante el paquete `espeakng-loader`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Idiomas | Licencia | Notas |
+| Modelo | Parámetros | Contexto / entrada | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| StyleTTS2-76M Arabic (este) | 75,9M | 256 tokens PL-BERT, 4.000 caracteres | Arabe | Apache 2.0 | 7 voces fijas, inferencia en CPU/CUDA |
-| Kokoro-82M | 82M | no disponible | Multiidioma | Apache 2.0 | Inspiracion del diseno de inferencia; no comparte pesos ni API |
-| StyleTTS2 (original) | no disponible | no disponible | Multiidioma | no disponible | Arquitectura base; requiere difusion y codificadores de referencia en inferencia |
+| Arabic StyleTTS2-76M (este) | ~76M | 256 tokens PL-BERT; 4000 caracteres por petición | Árabe | Apache 2.0 | 7 voces fijas, sin clonación, CPU/CUDA |
+| Kokoro-82M | ~82M | No disponible en esta ficha | Multilingüe (inglés principalmente) | Apache 2.0 | Inspiración del diseño de inferencia; no comparte pesos ni API |
+| StyleTTS2 original | No disponible | No disponible | Inglés principalmente | MIT (según repo original) | Arquitectura base; usa difusión y encoders de referencia en inferencia |
+| Qwen3-TTS VoiceDesign | 1.7B (variante 12Hz) | No disponible | Multilingüe | No disponible | Usado por el autor para diseñar las voces ficticias; mucho mayor |
 
-No se dispone de datos de benchmarks comparativos en la informacion proporcionada.
+La comparativa con alternativas árabes específicas no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La diacritizacion automatica puede elegir una lectura incorrecta; se recomienda revisar la entrada vocalizada o usar `--no-diacritize`.
-- La entrada debe contener letras arabes y puntuacion; se rechazan texto en latin, entrada mixta arabe-ingles y cadenas de digitos. Los numeros y abreviaturas deben normalizarse manualmente.
-- La entrada larga se divide por palabras para respetar el contexto de 256 tokens de PL-BERT; limite de 4.000 caracteres por peticion.
-- Las descripciones de las voces son objetivos de generacion, no etiquetas validadas de edad, dialecto o identidad. La voz `boy` es un timbre infantil sintetico aplicado a habla adulta, no entrenada con grabaciones de ninos. La voz `singer` habla, no canta. La voz `trader` no establece soporte de dialecto iraqui/bagdadí.
-- La interpolacion de voces es experimental; la naturalidad y la identidad percibida pueden cambiar de forma no lineal.
-- No hay interfaz en lenguaje natural, control arbitrario de emociones ni clonacion de voz zero-shot.
-- El inventario de unidades foneticas proviene de eSpeak y no ha sido revisado exhaustivamente por un fonetista del arabe.
-- El modelo se exporto en la ultima epoca, no en un checkpoint seleccionado por calidad perceptual.
-- Los datos de entrenamiento incluyen voces ficticias transferidas con Seed-VC, por lo que el corpus no son 27 horas de habla humana independiente.
-- No se ha medido la mejora de ASR con las salidas sinteticas.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible.
-- Licencia Apache 2.0: permite uso comercial con las obligaciones habituales de atribucion y aviso de licencia.
+- Las descripciones de las voces son objetivos de generación, no etiquetas validadas de edad, dialecto o identidad. El preset `boy` es un timbre infantil sintético aplicado a habla adulta, no entrenado con grabaciones de niños; el preset `singer` habla, no canta; el preset `trader` no establece soporte de dialecto iraquí/bagdadí.
+- La diacritización automática puede elegir una lectura incorrecta; para entradas revisadas conviene usar `--no-diacritize` con texto ya vocalizado.
+- La entrada debe contener letras y puntuación árabes; el texto latino, la mezcla árabe-inglés y las cadenas de dígitos se rechazan explícitamente. Los números y abreviaturas deben escribirse desarrollados y normalizarse manualmente.
+- El inventario de unidades fonémicas proviene de la salida de eSpeak y no ha sido revisado exhaustivamente por un fonetista del árabe; las unidades desconocidas fallan explícitamente.
+- La interpolación de voces es experimental: la naturalidad y la identidad percibida pueden cambiar de forma no lineal.
+- No hay clonación zero-shot, interfaz en lenguaje natural ni control arbitrario de emociones.
+- La mejora de ASR con las salidas sintéticas no ha sido medida; el uso como datos de entrenamiento debe validarse.
+- Riesgo de alucinación y sesgos: no se documentan sesgos específicos, pero al ser un TTS entrenado sobre un corpus limitado (~3,9 horas originales más 27,3 horas combinadas), la cobertura de dialectos y estilos es restringida.
+- Licencia Apache 2.0: permite uso comercial con atribución y sin garantías; conviene revisar las condiciones del Arabic Speech Corpus de origen para usos derivados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/adlinga/styletts2-76m-arabic
-- Kokoro-82M (inspiracion del diseno): https://huggingface.co/hexgrad/Kokoro-82M
-- Diacritizador CATT: https://huggingface.co/TigreGotico/catt-diacritizer
+- Hugging Face: https://huggingface.co/adlinga/styletts2-76m-arabic
+- Kokoro-82M (inspiración del diseño): https://huggingface.co/hexgrad/Kokoro-82M
+- CATT diacritizer: https://huggingface.co/TigreGotico/catt-diacritizer
+- Arabic Speech Corpus: https://en.arabicspeechcorpus.com/
 - Qwen3-TTS VoiceDesign: https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign
 - Seed-VC: https://github.com/Plachtaa/seed-vc
-- Arabic Speech Corpus: https://en.arabicspeechcorpus.com/
+- Arabic E-Book Corpus (Hallberg, 2024): https://doi.org/10.5878/7rbh-gy93

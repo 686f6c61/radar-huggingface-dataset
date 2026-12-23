@@ -5,7 +5,7 @@
   "author": "Lucasgitguy-co",
   "url": "https://huggingface.co/Lucasgitguy-co/Fleet-1",
   "created_at": "2026-11-06T19:38:48.000Z",
-  "updated_at": "2026-12-06T06:25:33.000Z",
+  "updated_at": "2026-12-22T10:02:40.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -39,6 +39,7 @@
     "base_model:Sky-Kim/whistle-finetuned-ko",
     "base_model:adapter:Sky-Kim/whistle-finetuned-ko",
     "license:apache-2.0",
+    "model-index",
     "region:us"
   ],
   "likes": 0,
@@ -59,6 +60,55 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Speech recognition",
+      "dataset": "FLEURS English (100 short clips)",
+      "metric": "WER",
+      "value": 14.39
+    },
+    {
+      "task": "Speech recognition",
+      "dataset": "FLEURS German (100 short clips)",
+      "metric": "WER",
+      "value": 22.18
+    },
+    {
+      "task": "Speech recognition",
+      "dataset": "FLEURS French (100 short clips)",
+      "metric": "WER",
+      "value": 25.18
+    },
+    {
+      "task": "Speech recognition",
+      "dataset": "FLEURS Spanish (100 short clips)",
+      "metric": "WER",
+      "value": 11.93
+    },
+    {
+      "task": "Speech recognition",
+      "dataset": "FLEURS Italian (100 short clips)",
+      "metric": "WER",
+      "value": 16.32
+    },
+    {
+      "task": "Speech recognition",
+      "dataset": "FLEURS Dutch (100 short clips)",
+      "metric": "WER",
+      "value": 29.53
+    },
+    {
+      "task": "Speech recognition",
+      "dataset": "FLEURS Polish (100 short clips)",
+      "metric": "WER",
+      "value": 43.13
+    },
+    {
+      "task": "Speech recognition",
+      "dataset": "FLEURS Korean (100 short clips)",
+      "metric": "CER",
+      "value": 52.35
+    }
+  ],
   "sources": []
 }

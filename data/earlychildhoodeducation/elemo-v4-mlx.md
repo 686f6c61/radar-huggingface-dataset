@@ -2,95 +2,94 @@
 
 ## Resumen
 
-EleMo-V4-MLX (Elementary Pedagogical Model) es un modelo de generacion de texto especializado en pedagogia de educacion infantil, desarrollado por el colectivo Earlychildhoodeducation. Se presenta como la cuarta generacion de la serie EleMo Community Edition y sustituye el backbone de EleMo-V3 (basado en Qwen 3) por la arquitectura Qwen 4 MoE, identificada en la model card como `Qwen4-2026-12-08` con una configuracion de 256 expertos, 23B por experto y 8 expertos activos.
+EleMo-V4 (MLX) – Community Edition es un modelo de generación de texto especializado en pedagogía de la primera infancia, desarrollado por Earlychildhoodeducation (proyecto KI-Insel / KITA DIGITAL). Se trata de la cuarta generación de la familia EleMo, construida sobre la misma base de entrenamiento pedagógico curado que EleMo-V3 pero con un cambio de backbone: pasa de Qwen 3 a la arquitectura Qwen 4 MoE (`Qwen4-2026-12-08`). El repositorio distribuye la exportación MLX en BF16 (16 bits) para Apple Silicon.
 
-El modelo esta afinado para una tarea muy concreta: redactar "learning stories" o relatos de aprendizaje al estilo de Margaret Carr, es decir, cartas personalizadas dirigidas al nino que documentan observaciones pedagogicas reales sin anadir hechos no observados. La model card incluye un system prompt detallado en aleman que impone reglas estrictas de fidelidad a la observacion, tono calido y formato de 3-4 parrafos.
+El modelo está orientado a la redacción de "learning stories" (relatos de aprendizaje) al estilo de Margaret Carr, es decir, cartas personalizadas dirigidas al niño basadas en observaciones pedagógicas reales. Incorpora mitigación de sesgos, enfoque de privacidad ("sovereign-ai", "local-ai") y soporte para cuatro idiomas (alemán, inglés, francés y español). Su relevancia radica en ofrecer una alternativa local y de bajo coste para equipos educativos que necesitan procesar datos sensibles de menores sin enviarlos a servicios en la nube.
 
-La relevancia actual del modelo es doble: por un lado, ejemplifica el uso de arquitecturas MoE de gran escala (Qwen 4) para tareas verticales de nicho; por otro, su licencia custom (EleMo Community License 1.0) y su enfoque en privacidad y despliegue local (formato MLX, versiones GGUF) lo orientan a centros educativos que quieren procesar datos sensibles de menores sin salir de su infraestructura. El repositorio ocupa 112 GB y contiene pesos bfloat16 en 22 shards safetensors.
+La licencia es una licencia comunitaria propia (EleMo Community License 1.0), gratuita para usuarios elegibles, pero que no debe confundirse con una licencia open source. El tamaño del repositorio es de aproximadamente 112 GB en 22 shards, lo que exige hardware Apple Silicon de gama alta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen 4 MoE (`qwen4_moe`), 256 expertos, 8 activos |
-| Parametros totales | no disponible (recuento sin verificar; el repo ocupa 112 GB en bfloat16) |
-| Parametros activos | 8 expertos de 23B cada uno segun model card (dato del autor, no verificado) |
+| Arquitectura | MoE (Qwen 4 MoE, `qwen4_moe`) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bfloat16 (16-bit) en este repo; GGUF Q8_0, Q6_K, Q4_K_M y Q3_K_M en el repo EleMo-V4-GGUF |
-| Idiomas soportados | aleman, ingles, frances, espanol (segun metadatos de la model card) |
-| Licencia | EleMo Community License 1.0 (licencia custom, no open source) |
-| Formato de pesos | safetensors (MLX, bfloat16, 22 shards) y GGUF en repo separado |
+| Tipos de cuantizacion | BF16 (16 bits) en este repo; Q6_K disponible en el repo GGUF separado |
+| Idiomas soportados | aleman, ingles, frances, espanol |
+| Licencia | elemo-community-license-1.0 (licencia propia, no open source) |
+| Formato de pesos | MLX / Safetensors (22 shards, ~112 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre la arquitectura Qwen 4 MoE, un transformer con mezcla de expertos: 256 expertos en total con 8 activos por token, y 23B de parametros por experto segun la model card. Esta configuracion implica un modelo de gran tamano total pero con un coste de computo por token mucho menor que un modelo denso equivalente. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO; solo indica que se parte de la "misma base de entrenamiento curada de educacion infantil que EleMo-V3" y que se cambia el backbone de Qwen 3 a Qwen 4.
+EleMo-V4 emplea una arquitectura Mixture of Experts (MoE) heredada de Qwen 4 (`Qwen4-2026-12-08`), lo que implica que solo una fracción de los parámetros se activa por token, aunque el autor no publica el número total ni el de parámetros activos. El entrenamiento parte de la base pedagógica curada de EleMo-V3 y se ajusta sobre el nuevo backbone. La model card menciona el uso de Unsloth en el proceso de ajuste, aunque no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO.
 
-La innovacion tecnica destacable no esta en la arquitectura sino en el ajuste pedagogico: el modelo incorpora un preset oficial y un system prompt que fuerza fidelidad estricta a los datos de observacion, prohibe inferir emociones o intenciones no observadas y fija un formato de carta con 3-4 parrafos. La model card menciona que las etiquetas think estan desactivadas por defecto (`effort == 'off'`), lo que sugiere que el backbone soporta modo de razonamiento pero el preset pedagogico lo desactiva. No se documentan tecnicas como decodificacion especulativa o atencion lineal.
+La innovación principal no es arquitectónica sino de dominio: el modelo está afinado para respetar la "observación fiel" (Beobachtungstreue), es decir, no inventar hechos, emociones o intenciones no observadas en las notas pedagógicas, y para producir relatos cálidos dirigidos al niño. El prompt de sistema recomendado refuerza estas restricciones y desaconseja el modo "thinking" para el flujo de learning stories. No se documentan técnicas como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generacion de texto conversacional con plantilla de chat estandar (system, user, assistant).
-- Redaccion de learning stories pedagogicas en formato carta personalizada al nino, siguiendo el marco de Margaret Carr.
-- Fidelidad a la observacion: el preset prohibe inventar hechos, emociones o intenciones no documentados en el bloque de observacion.
-- Correccion ortografica y gramatical de notas pedagogicas sin alterar su significado.
-- Multilinguee en aleman, ingles, frances y espanol segun metadatos.
-- Soporte de modo de razonamiento mediante etiquetas think (desactivado por defecto en el preset).
-- Capacidad de mitigacion de sesgos declarada como tag del modelo (sin detalles tecnicos en la model card).
-- No se documenta soporte explicito de tool calling, function calling ni comportamiento agentico multi-paso.
+- Generación de texto conversacional en alemán, inglés, francés y español.
+- Redacción de learning stories pedagógicas dirigidas al niño, con control de fidelidad a la observación.
+- Mitigación de sesgos y control de invención de hechos no observados (según la model card).
+- Soporte de plantilla de chat estándar (`system`, `user`, `assistant`).
+- Compatibilidad con modo "thinking" desactivable mediante `reasoning_effort="off"` o `enable_thinking=False` (recomendación del autor, no valor por defecto verificado).
+- Enfoque de privacidad: pensado para ejecución local en Apple Silicon.
+- No se documentan capacidades de visión, audio, tool calling ni agentes multi-paso.
 
 ## Casos de uso
 
-- Documentacion pedagogica en guarderias y centros de educacion infantil: el modelo transforma notas de observacion en bruto en cartas de aprendizaje listas para entregar a las familias, respetando el formato de 3-4 parrafos y el tono calido exigido por el preset.
-- Despliegue local en centros educativos con requisitos de privacidad: al estar disponible en MLX y GGUF, puede ejecutarse en infraestructura propia sin enviar datos de menores a servicios en la nube.
-- Formacion de educadores: el modelo sirve como asistente de escritura para docentes en formacion que necesitan practicar la redaccion de learning stories con retroalimentacion inmediata.
-- Estandarizacion de documentacion entre equipos: el system prompt fijo permite que varios educadores generen documentos con estructura y tono homogeneos.
-- Traduccion y adaptacion de informes pedagogicos entre los cuatro idiomas soportados (aleman, ingles, frances, espanol) para centros con familias multilingueses.
-- Investigacion en transicion educativa: el tag "transition-research" sugiere uso en estudios sobre transiciones entre etapas educativas, generando documentacion comparable a escala.
-- Prototipado de asistentes pedagogicos sobre MLX en hardware Apple Silicon, aprovechando el formato nativo bfloat16 del repo.
+- Redacción de learning stories en guarderías y centros de educación infantil: el modelo transforma notas de observación en cartas personalizadas para cada niño, respetando la fidelidad a lo observado y el tono cálido recomendado por el autor.
+- Documentación pedagógica conforme a marcos como el de Margaret Carr: equipos educativos pueden generar borradores de evaluación narrativa a partir de registros diarios, reduciendo el tiempo administrativo.
+- Despliegue local con privacidad de datos de menores: al ejecutarse en Apple Silicon con MLX, los datos sensibles no salen del dispositivo, lo que encaja con requisitos de protección de datos en entornos educativos europeos.
+- Formación y cursos de pedagogía: el proyecto ofrece un curso introductorio gratuito y el modelo puede usarse como asistente de práctica para docentes en formación.
+- Traducción y adaptación multilingüe de relatos: con soporte para alemán, inglés, francés y español, un mismo centro puede generar versiones del relato para familias de distintos idiomas.
+- Investigación sobre mitigación de sesgos en IA educativa: el modelo y sus restricciones de fidelidad observacional sirven como caso de estudio para evaluar alucinación y sesgo en contextos sensibles.
+- Asistencia a la redacción de informes de transición educativa ("transition-research"): el modelo puede apoyar la elaboración de documentos de paso entre etapas escolares.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que la puntuación de 7,70/10 de la versión V4 corresponde a la variante GGUF Q6_K, no a esta exportación MLX BF16, que no tiene puntuación separada. Tampoco se detallan resultados de MMLU, HumanEval, GSM8K ni similares.
 
 ## Requisitos de hardware
 
-- El repositorio contiene 112 GB de pesos bfloat16 en 22 shards, por lo que la inferencia sin cuantizar requiere al menos esa cantidad de memoria unificada o VRAM, mas overhead.
-- En hardware Apple Silicon, un Mac con 128 GB o mas de memoria unificada es el minimo realista para los pesos bfloat16 completos.
-- Las versiones GGUF del repo EleMo-V4-GGUF (Q8_0, Q6_K, Q4_K_M, Q3_K_M) reducen el requisito de memoria de forma proporcional; Q4_K_M es la opcion habitual para equipos con 32-48 GB.
-- GPU recomendadas: no disponible en la model card. Por tamano del repo, se requiere un entorno con memoria muy alta (A100 80 GB en configuracion multi-GPU, H100, o estaciones Apple con memoria unificada amplia).
-- Cabe en GPU consumer solo en cuantizaciones agresivas (Q3_K_M o Q4_K_M) y con posible offloading; no confirmado por el autor.
-- Opciones de despliegue: runtime compatible con la arquitectura `qwen4_moe` y el tokenizer `qwen4`; MLX para Apple Silicon; llama.cpp u Ollama para los GGUF del repo separado. vLLM y TGI no se mencionan como validados.
+- VRAM/ memoria unificada estimada: el repositorio pesa ~112 GB en BF16, por lo que la inferencia requiere memoria unificada muy superior a 112 GB contando overhead de runtime, sistema operativo y contexto.
+- El autor advierte explícitamente de que un sistema de 128 GB no está garantizado como suficiente para todos los contextos o configuraciones.
+- GPU recomendadas: Apple Silicon de gama alta (Mac Studio / Mac Pro con memoria unificada de 128 GB o más). No aplica a A100, H100 ni RTX 4090, ya que el formato es MLX.
+- No cabe en GPU de consumo convencional (RTX 4090, etc.) por tamaño y por formato MLX.
+- Opciones de despliegue: runtime MLX compatible con la arquitectura `qwen4_moe`, tokenizer y plantilla de chat correspondientes. Para cuantizaciones GGUF, el repo separado `EleMo-V4-GGUF` con Q6_K, ejecutable con llama.cpp y herramientas compatibles.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| EleMo-V4-MLX | MoE 256x23B, 8 activos (dato del autor) | no disponible | Pedagogia infantil | EleMo Community 1.0 (custom) | Hugging Face (MLX + GGUF) |
-| EleMo-V3 | no disponible | no disponible | Pedagogia infantil | EleMo Community (custom) | Hugging Face |
-| Qwen 4 base (`Qwen4-2026-12-08`) | MoE 256x23B, 8 activos (dato del autor) | no disponible | Generalista | segun Qwen | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| EleMo-V4-MLX | no disponible (MoE Qwen 4) | no disponible | EleMo Community License 1.0 (propia) | Hugging Face (MLX BF16, GGUF Q6_K) |
+| EleMo-V3 | no disponible | no disponible | licencia propia de la familia EleMo | Hugging Face (según model card) |
+| Qwen 4 base (`Qwen4-2026-12-08`) | no disponible | no disponible | licencia de Qwen | Hugging Face |
+| Modelos pedagógicos generalistas (p. ej. ajustes sobre Llama o Mistral) | no disponible | no disponible | varía | Hugging Face |
 
-No se dispone de datos de benchmarks ni de otros modelos especializados en pedagogia infantil comparables en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativos publicados en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia custom (EleMo Community License 1.0): no es open source. El uso esta restringido a "usuarios elegibles" y a los ficheros expresamente designados; es imprescindible revisar LICENSE.md antes de cualquier uso comercial o institucional.
-- El recuento de parametros no esta verificado por Hugging Face; no debe usarse para inferir tamano de pesos ni VRAM de forma fiable.
-- La model card no documenta sesgos conocidos, tasas de alucinacion ni evaluaciones de seguridad, a pesar de que el tag "bias-mitigation" aparece en los metadatos.
-- Riesgo de alucinacion pedagogica: aunque el system prompt prohibe inventar observaciones, el modelo puede generar detalles no documentados si el prompt no se aplica estrictamente; requiere validacion humana antes de entregar documentos a familias.
-- Contexto maximo no documentado: no se puede garantizar el procesamiento de observaciones largas.
-- Idiomas declarados en metadatos (de, en, fr, es) pero sin evaluacion publicada de calidad por idioma; el preset oficial esta redactado en aleman.
-- El modelo esta disenado para una tarea muy estrecha; su uso como asistente generalista no esta validado.
-- Despliegue limitado a runtimes que soporten `qwen4_moe` y el tokenizer `qwen4`; otros runtimes "no se validan automaticamente" segun la model card.
-- Traduccion de la model card: la descripcion en espanol aparece en la propia model card pero no se aportan metricas de calidad en castellano.
+- Licencia propia (EleMo Community License 1.0): gratuita para usuarios elegibles, pero no es open source; el uso comercial puede estar restringido según los términos del archivo LICENSE-2.md.
+- Evaluación no separada para esta exportación MLX BF16; la puntuación 7,70/10 corresponde a GGUF Q6_K.
+- Riesgo de alucinación: aunque el prompt de sistema y el ajuste refuerzan la fidelidad a la observación, el modelo es un generador de texto y puede inventar detalles si no se controla el prompt.
+- Contexto e idiomas: la longitud de contexto no está documentada; el soporte multilingüe se limita a alemán, inglés, francés y español.
+- Requisitos de hardware muy elevados (~112 GB en BF16); el autor advierte de que 128 GB no garantizan todos los contextos.
+- Compatibilidad de runtime: es necesario un runtime MLX que soporte `qwen4_moe`, el tokenizer y la plantilla de chat; la configuración de GGUF/llama.cpp no es transferible automáticamente.
+- El modo "thinking" debe desactivarse explícitamente para el flujo de learning stories; es una recomendación del autor, no un valor por defecto verificado.
+- Sesgos conocidos: no documentados en la información disponible, aunque la model card menciona "bias-mitigation" como objetivo del ajuste.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Earlychildhoodeducation/EleMo-V4-MLX
-- Version GGUF: https://huggingface.co/Earlychildhoodeducation/EleMo-V4-GGUF
-- Licencia: LICENSE.md (en el repositorio)
+- Repositorio Hugging Face: https://huggingface.co/Earlychildhoodeducation/EleMo-V4-MLX
+- Repositorio GGUF: https://huggingface.co/Earlychildhoodeducation/EleMo-V4-GGUF
+- Licencia: https://huggingface.co/Earlychildhoodeducation/EleMo-V4-MLX/blob/main/LICENSE-2.md
 - Hub de licencias: https://huggingface.co/spaces/Earlychildhoodeducation/License
 - Proyecto EleMo: https://ki-insel.de/elemo/
 - Curso introductorio gratuito: https://ki-insel.de/kurse/elemo-community/
 - KITA DIGITAL Akademie: https://ki-insel.de/ki-fortbildungen-kita/
-- Guia de instalacion: https://ki-insel.de/setup/
+- Guía de configuración: https://ki-insel.de/setup/
+- DOI: https://doi.org/10.57967/hf/12680

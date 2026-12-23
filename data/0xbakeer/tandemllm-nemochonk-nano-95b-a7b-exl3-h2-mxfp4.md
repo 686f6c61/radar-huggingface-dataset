@@ -2,121 +2,117 @@
 
 ## Resumen
 
-TandemLLM NemoChonk-Nano-95B-A7B EXL3 H2 + MXFP4 Overlay es una cuantización de calidad sobre el modelo multimodal NemoChonk-Nano-95B-A7B-Preview de Mistral AI, publicado por el usuario 0xBakeer en Hugging Face. No es un modelo independiente, sino un "overlay" (capa adicional) de 3,27 GB que se monta sobre los pesos nativos MXFP4 del checkpoint original, cuantizando el tronco (trunk) de proyecciones lineales y la cabeza de salida, mientras se mantienen intactas las 28 capas MoE en formato MXFP4 oficial.
+TandemLLM NemoChonk-Nano-95B-A7B EXL3 H2 + MXFP4 Overlay es una cuantización en formato overlay creada por el usuario 0xBakeer sobre el modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview, un modelo MoE de 95B parámetros totales y unos 7B activos con capacidades de visión (pipeline image-text-to-text). No se trata de un modelo completo independiente, sino de un paquete de 3,27 GB que se monta sobre los shards MXFP4 nativos del checkpoint oficial, cuantizando en EXL3 las proyecciones del trunk (4 y 6 bits) y la cabeza de salida (5 bits), además de incluir dos draft heads en NVFP4 para especulación secuencial MTP.
 
-El objetivo del proyecto es ejecutar un MoE de 95B parámetros (7B activos) con capacidades de visión en hardware unificado como el NVIDIA DGX Spark GB10, combinando la fidelidad del formato MXFP4 nativo con la eficiencia de la cuantización EXL3 y la decodificación especulativa mediante MTP (Multi-Token Prediction). En las pruebas publicadas, esta variante "Quality" alcanza una divergencia KL media de 0,0182 frente al checkpoint nativo, la más baja de las tres variantes de la colección.
-
-Es relevante ahora porque demuestra que modelos MoE grandes pueden ejecutarse en estaciones de trabajo de memoria unificada con tasas de decodificación de más de 70 tok/s en solitario y hasta 226 tok/s estables con 8 flujos concurrentes, manteniendo calidad prácticamente indistinguible del original.
+Su propósito es ejecutar el modelo con la máxima fidelidad posible en hardware con memoria unificada, concretamente en una NVIDIA DGX Spark GB10 de 128 GB, manteniendo intactas las 28 capas MoE en MXFP4 (4,25 bits por peso). El resultado es una desviación KL media de solo 0,0182 frente al checkpoint nativo, con prefill de más de 3.300 tok/s y decodificación de 70,8 tok/s en solitario. Es relevante porque demuestra un enfoque de cuantización híbrida de alta calidad que preserva la precisión de los expertos enrutados, ideal para desarrolladores que ya disponen del checkpoint base y quieren desplegarlo con TandemEngine.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer con routed experts en MXFP4 nativo + trunk EXL3 |
-| Parametros totales | 95B (aprox., heredado del modelo base) |
-| Parametros activos | 7B (aprox., heredado del modelo base; MoE) |
-| Longitud de contexto | 131072 tokens (configurable en TandemEngine; agujas verificadas a 64k) |
-| Tipos de cuantizacion | MXFP4 (expertos MoE, 4,25 bits/peso), EXL3 4-bit y 6-bit (trunk), EXL3 5-bit (lm_head), NVFP4 (cabezas draft) |
-| Idiomas soportados | no disponible (el benchmark multilingüe sugiere soporte multilingüe) |
+| Arquitectura | MoE transformer (28 capas MoE enrutadas) con MTP (multi-token prediction) y visión |
+| Parametros totales | 95B (heredado del modelo base) |
+| Parametros activos | ~7B (A7B, heredado del modelo base) |
+| Longitud de contexto | Hasta 1.048.576 tokens según comando de ejemplo; probado hasta 64k-131.072 en benchmarks |
+| Tipos de cuantizacion | EXL3 4-bit y 6-bit (trunk), EXL3 5-bit (lm_head), NVFP4 (draft heads), MXFP4 nativo (expertos enrutados, 4,25 bits/peso) |
+| Idiomas soportados | no disponible (el modelo base incluye dominio multilingüe según el reporte KL) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (overlay EXL3 sobre shards MXFP4 del checkpoint base) |
+| Formato de pesos | safetensors (overlay sobre shards MXFP4 nativos del checkpoint base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base, NemoChonk-Nano-95B-A7B-Preview de Mistral AI, es un transformer de mezcla de expertos (MoE) con 28 capas de expertos enrutados, publicado originalmente en formato MXFP4 (4,25 bits por peso). Este repositorio no reentrena nada: conserva los shards MXFP4 originales sin modificar y añade tres componentes cuantizados. Primero, `exl3_h2_full.safetensors` contiene 313 proyecciones lineales del tronco en EXL3 con mezcla de 4-bit y 6-bit. Segundo, `lm_head_5b.safetensors` cuantiza la cabeza de salida de 262k vocabulario a 5-bit EXL3. Tercero, incluye dos cabezas de borrador (draft heads) en NVFP4 (48k y 32k de vocabulario) para decodificación especulativa secuencial MTP.
+Este repositorio no contiene un modelo entrenado desde cero, sino una cuantización overlay. La estrategia divide el modelo en tres partes: los 28 expertos enrutados MoE se mantienen en el formato MXFP4 original del checkpoint de Mistral AI (4,25 bits por peso, sin modificar); las 313 proyecciones lineales del trunk se cuantizan con EXL3 en mezcla de 4 y 6 bits (archivo exl3_h2_full.safetensors, 2,62 GB); y la cabeza de salida de vocabulario de 262k se cuantiza a 5 bits EXL3 (481 MB). Además incluye dos draft heads en NVFP4 (48k y 32k de vocabulario) para decodificación especulativa secuencial mediante MTP (multi-token prediction), con tamaños de 85 MB y 57 MB respectivamente.
 
-Sobre el entrenamiento del modelo base (número de tokens, composición del dataset, RLHF/DPO), la información disponible no ofrece detalles; no disponible. La innovación técnica destacable de esta ficha es el enfoque de overlay: al no tocar los expertos MoE nativos, se minimiza el error de cuantización (KL media de 0,0182 en 4 dominios) y se reduce la descarga a 3,27 GB para quienes ya tienen el checkpoint base. El pipeline del modelo es image-text-to-text, lo que indica capacidades de visión.
+No hay datos de entrenamiento propios, ya que el modelo base es mistralai/NemoChonk-Nano-95B-A7B-Preview. La innovación técnica destacable es el esquema de calidad: al no tocar los expertos MXFP4 nativos, la desviación KL media en 4 dominios (prosa, código, thinking, multilingüe) baja a 0,0182, muy por debajo de las alternativas standalone de la misma colección (0,0437 y 0,0489). El repo incluye quant_report.json con estadísticas de error por proyección y hashes SHA-256 de verificación.
 
 ## Capacidades
 
-- Generación de texto de alta fidelidad: la variante Quality presenta la menor divergencia KL (0,0182 media) frente al checkpoint nativo entre las tres variantes publicadas.
-- Razonamiento: el benchmark incluye un dominio "thinking" (KL 0,0218), lo que indica que el modelo maneja salidas de razonamiento (etiquetas think activadas en las pruebas).
-- Generación de código: dominio "code" con KL de 0,0222 y decodificación de 78,9 tok/s en tareas de código.
-- Capacidades multilingües: dominio "multilingual" evaluado (KL 0,0122, el mejor de los cuatro dominios).
-- Visión: pipeline image-text-to-text y flag `--vision on` en el servidor; procesa entradas de imagen y texto.
-- Decodificación especulativa MTP: dos cabezas draft en NVFP4 (48k y 32k vocabulario) para acelerar la generación secuencial.
-- Concurrencia: hasta 8 flujos paralelos con escalado de throughput hasta 226,1 tok/s estables.
-- Recuperación de contexto largo: 4 de 4 agujas (needles) recuperadas a 64k tokens.
-
-No hay información sobre tool calling o function calling en la documentación disponible.
+- Generación de texto general en modo base, con dominio "thinking" soportado en las mediciones de calidad (etiquetas de razonamiento del modelo base).
+- Comprensión de imágenes: pipeline image-text-to-text, con flag --vision on en TandemEngine.
+- Generación y comprensión de código (dominio code medido con KL de 0,0222).
+- Capacidades multilingües (dominio multilingual medido, mejor KL del conjunto: 0,0122).
+- Decodificación especulativa mediante draft heads NVFP4 y MTP secuencial, con aceleración de hasta 2,6x en 8 flujos concurrentes.
+- Contexto largo validado: recupera 4 de 4 agujas (needles) a 64k tokens.
+- Concurrencia multi-stream: hasta 8 flujos paralelos con throughput sostenido de 226,1 tok/s.
+- Salida por 35 de 35 casos bit-exactos en self_check, indicando consistencia numérica alta frente al checkpoint nativo.
 
 ## Casos de uso
 
-- Chatbot local de alta calidad en DGX Spark: con 70,8 tok/s en solitario y KL de 0,0182 frente al modelo nativo, es adecuado para asistentes conversacionales autoalojados donde la fidelidad al modelo original es prioritaria.
-- Servicios de inferencia multiusuario: con 8 flujos concurrentes alcanza 180,6 tok/s de muro (226,1 estables), apto para un pequeño equipo compartiendo una única estación de trabajo.
-- Asistencia de código con contexto largo: el prefill se mantiene plano entre 8k y 64k (3.376-3.447 tok/s), útil para analizar repositorios o ficheros grandes completos.
-- Procesamiento de documentos multimodales: el pipeline image-text-to-text permite combinar imágenes y texto, por ejemplo extracción de información de capturas o diagramas.
-- Generación con presupuesto de calidad estricto: al conservar los expertos MXFP4 sin modificar, es la opción recomendada cuando una degradación medible frente al checkpoint oficial no es aceptable.
-- Experimentación con decodificación especulativa: las dos cabezas draft incluidas permiten comparar configuraciones MTP de 48k y 32k de vocabulario.
-- RAG y búsqueda en corpus largos: la recuperación de 4/4 agujas a 64k tokens lo hace viable para sistemas de pregunta-respuesta sobre documentos extensos.
+- Servidor LLM local en DGX Spark: el overlay está diseñado para cargar en ~54 GB de memoria unificada, cabiendo cómodamente en los 121,6 GiB útiles del GB10, ideal como servidor HTTP personal de alto rendimiento.
+- Chat asistente con razonamiento: el modo thinking del modelo base permite conversaciones de razonamiento extendido con fidelidad casi nativa (KL de 0,0218 en ese dominio).
+- Procesamiento de documentos largos: con prefill de 3.376 tok/s a 64k y recuperación de agujas 4/4, es adecuado para resumir y hacer preguntas sobre documentos extensos.
+- Aplicaciones con visión: el pipeline image-text-to-text permite describir imágenes o responder preguntas sobre contenido visual en un despliegue local.
+- Atención al cliente multi-stream: con 8 flujos concurrentes y 180,6 tok/s de throughput agregado, puede servir un pequeño equipo de usuarios simultáneos desde un solo dispositivo.
+- Generación de código asistida: 78,9 tok/s en modo código en solitario, útil para autocompletado y refactorización en editores locales.
+- Agentes con tool calling: no disponible información específica, aunque el servidor HTTP de TandemEngine expone una API compatible con integraciones de agentes; el contexto de hasta 131k en benchmarks favorece flujos multi-paso.
+- Verificación de cuantización: el quant_report.json y los 35 casos bit-exactos lo hacen idóneo para validar pipelines de cuantización EXL3/MXFP4.
 
 ## Benchmarks y rendimiento
 
-Datos medidos por el autor en un DGX Spark GB10 (128 GB de memoria unificada, 121,6 GiB utilizables) con TandemEngine v0.23.0, HTTP en puerto 8000, `--max-len 131072 --parallel 8 --drafter mtp --vision on`, thinking activado, T=1,0, top_p=1,0, min_p=0,005, prosa de 256 tokens salvo indicación:
+Medidos en una DGX Spark GB10 (128 GB unificada, 121,6 GiB útiles) con TandemEngine v0.23.0, HTTP en puerto 8000, --max-len 131072, --parallel 8, --drafter mtp, --vision on, thinking activado, T=1,0, top_p=1,0, min_p=0,005, prosa de 256 tokens salvo indicación:
 
 | Métrica | Valor (tier Quality, este repo) |
 |---|---|
-| Carga GPU / pico a 64k | ~54,0 GB |
+| Carga GPU / pico 64k | ~54,0 GB |
 | Decodificación M=1 | 48,9 tok/s |
-| Verify M=32 | 65,6 ms |
+| Latencia verify M=32 | 65,6 ms |
 | x1 prosa / greedy / código | 70,8 / 70,5 / 78,9 tok/s |
-| x2 | 103,3 tok/s |
-| x3 | 125,2 tok/s |
+| x2 / x3 concurrentes | 103,3 / 125,2 tok/s |
 | x4 prosa / greedy | 142,2 / 147,7 tok/s |
-| x8 muro / estable | 180,6 / 226,1 tok/s |
+| x8 wall / steady | 180,6 / 226,1 tok/s |
 | Prefill 8k / 32k / 64k | 3.431 / 3.447 / 3.376 tok/s |
 | KL media (prosa / código / thinking / multilingüe) | 0,0182 (0,0165 / 0,0222 / 0,0218 / 0,0122) |
+| Needles a 64k | 4/4 |
 | self_check bit-exacto | 35/35 |
-| Agujas a 64k | 4/4 |
 
-Comparativa con las otras dos variantes de la colección (mismo hardware y configuración):
+Comparativa con los otros dos tiers de la misma colección:
 
-| Tier | Carga / pico 64k | M=1 | x8 muro | Prefill 64k | KL media | Agujas 64k |
+| Tier | Carga / pico 64k | M=1 | x8 wall / steady | Prefill 64k | KL media | Needles 64k |
 |---|---|---|---|---|---|---|
-| Quality (este repo) | ~54,0 GB | 48,9 tok/s | 180,6 tok/s | 3.376 tok/s | 0,0182 | 4/4 |
-| Balanced (hybrid-3.14) | 42,7 / 47,9 GB | 50,9 tok/s | 208,4 tok/s | 2.926 tok/s | 0,0437 | 4/4 |
+| Quality (este repo) | ~54,0 GB | 48,9 tok/s | 180,6 / 226,1 tok/s | 3.376 tok/s | 0,0182 | 4/4 |
+| Balanced (hybrid-3.14) | 42,7 / 47,9 GB | 50,9 tok/s | 208,4 / 247,9 tok/s | 2.926 tok/s | 0,0437 | 4/4 |
 | Max speed (3.0) | 41,1 / 46,3 GB | 51,4 tok/s | 214,1 tok/s | 2.971 tok/s | 0,0489 | 4/4 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- Memoria: ~54 GB de carga del modelo (overlay + shards MXFP4 base), con pico de ~54 GB a contexto 64k. Diseñado para memoria unificada de 128 GB (DGX Spark GB10, 121,6 GiB utilizables).
-- GPU recomendada: NVIDIA DGX Spark (GB10), plataforma de referencia de todos los benchmarks. No hay datos publicados para otras GPU.
-- Consumer GPU: no disponible como dato verificado; una carga de ~54 GB excede la VRAM de GPU domésticas habituales (RTX 4090 con 24 GB), por lo que requeriría memoria unificada o configuraciones multi-GPU no documentadas aquí.
-- Despliegue: exclusivamente mediante TandemEngine v0.23.0 o superior (no es compatible con vLLM, llama.cpp, Ollama o TGI según la documentación). Instalación con `ops/use-profile.sh nemochonk-exl3-h2-mxfp4` o manualmente mediante variables de entorno apuntando a los safetensors del overlay.
-- Rendimiento: 48,9 tok/s en solitario, 70,8 tok/s prosa x1, hasta 226,1 tok/s estables con 8 flujos; prefill de ~3.400 tok/s entre 8k y 64k tokens.
+- Memoria: ~54 GB de carga GPU (pico ~54 GB a 64k de contexto); requiere además el checkpoint base MXFP4 de Mistral (~54 GB totales combinados según la ficha de colección).
+- Diseñado y validado sobre NVIDIA DGX Spark GB10 con 128 GB de memoria unificada (121,6 GiB útiles); cabe con margen para contexto de 131k y 8 flujos paralelos.
+- En GPUs discretas convencionales: no cabe en una RTX 4090 (24 GB) ni en una RTX 5090 (32 GB); se necesitarían GPUs de 80 GB (A100/H100) para cargas equivalentes, aunque no hay mediciones publicadas en ese hardware.
+- Software: TandemEngine v0.23.0 o superior (librería tandemengine); no es compatible con llama.cpp, Ollama, vLLM o TGI según la información disponible.
+- Despliegue: un comando con ops/use-profile.sh nemochonk-exl3-h2-mxfp4 descarga base y overlay y arranca el servidor HTTP en el puerto 8000; también es posible arrancarlo manualmente apuntando a una copia local del checkpoint base.
+- Rendimiento medido: 48,9 tok/s en solitario, 70,8 tok/s prosa con especulación, 226,1 tok/s sostenidos con 8 flujos, prefill de ~3.400 tok/s hasta 64k.
 
 ## Comparativa con modelos similares
 
-Comparativa entre las tres variantes EXL3 de la misma colección para el mismo modelo base:
+Comparativa con los otros dos tiers EXL3 de la misma colección para el mismo modelo base:
 
-| Variante | Descarga | Carga | Bits/peso expertos | KL media | M=1 | x8 muro | Licencia |
+| Repo | Enfoque | Tamaño descarga | Carga | KL media | M=1 | x8 steady | Licencia |
 |---|---|---|---|---|---|---|---|
-| EXL3-H2-MXFP4 (este repo) | 3,27 GB (overlay) | ~54 GB | 4,25 (MXFP4 nativo) | 0,0182 | 48,9 tok/s | 180,6 tok/s | Apache-2.0 |
-| EXL3-Hybrid-3.14 | 42,7 GB | 42,7 GB | 3,14 | 0,0437 | 50,9 tok/s | 208,4 tok/s | Apache-2.0 |
-| EXL3-3.0 | 41,1 GB | 41,1 GB | 3,00 | 0,0489 | 51,4 tok/s | 214,1 tok/s | Apache-2.0 |
+| 0xBakeer/TandemLLM-NemoChonk-Nano-95B-A7B-EXL3-H2-MXFP4 (este) | Overlay sobre MXFP4 nativo | 3,27 GB | ~54 GB | 0,0182 | 48,9 tok/s | 226,1 tok/s | Apache-2.0 |
+| 0xBakeer/TandemLLM-NemoChonk-Nano-95B-A7B-EXL3-Hybrid-3.14 | Standalone balanceado | 42,7 GB | 42,7 GB | 0,0437 | 50,9 tok/s | 247,9 tok/s | Apache-2.0 |
+| 0xBakeer/TandemLLM-NemoChonk-Nano-95B-A7B-EXL3-3.0 | Standalone máxima velocidad | 41,1 GB | 41,1 GB | 0,0489 | 51,4 tok/s | no disponible | Apache-2.0 |
 
-El checkpoint base, mistralai/NemoChonk-Nano-95B-A7B-Preview, es la referencia de calidad (KL 0 por definición) pero sin las optimizaciones de trunk y draft heads de TandemEngine. Comparativas con otros MoE de tamaño similar de otros fabricantes: no disponible en la información proporcionada.
+El tier Quality sacrifica algo de velocidad (48,9 frente a 50,9-51,4 tok/s en M=1) a cambio de la mitad o menos de error de cuantización, y ofrece el prefill más rápido (3.376-3.447 tok/s frente a ~2.900-3.000). Frente a otros modelos MoE de tamaño similar no hay datos comparables publicados en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Dependencia de TandemEngine: el overlay solo funciona con TandemEngine v0.23.0 o superior; no es un checkpoint standalone ejecutable en otros runtimes.
-- Requiere el modelo base: hay que descargar mistralai/NemoChonk-Nano-95B-A7B-Preview (~50 GB adicionales) si no se dispone de él.
-- Mayor huella de memoria que las variantes standalone: ~54 GB frente a ~41-43 GB de las otras dos variantes de la colección.
-- Modelo en fase Preview: el checkpoint base de Mistral AI es una vista previa, sujeto a cambios sin garantía de estabilidad.
-- Sesgos conocidos: no disponible; no se documenta auditoría de sesgos ni safety del modelo base en la información proporcionada.
-- Alucinaciones: no se publican métricas de alucinación; la baja divergencia KL indica fidelidad a la distribución del original, no ausencia de alucinaciones.
-- Idiomas: no se especifica la lista de idiomas soportados; solo se sabe que el benchmark incluye un dominio multilingüe.
-- Tool calling / agentes: no documentado en esta model card.
-- Licencia: Apache-2.0, sin restricciones de uso comercial heredadas conocidas, aunque conviene revisar los términos del checkpoint base de Mistral AI.
-- Los benchmarks proceden del autor del repositorio, medidos en un único hardware específico; los resultados pueden variar en otras plataformas.
+- Requiere TandemEngine v0.23.0 o superior: no funciona con llama.cpp, Ollama, vLLM ni TGI, lo que limita el ecosistema de despliegue.
+- No es autónomo: necesita el checkpoint base mistralai/NemoChonk-Nano-95B-A7B-Preview sin modificar; solo ahorra descarga a quien ya lo tenga (3,27 GB frente a ~54 GB).
+- Hardware muy específico: los benchmarks están validados únicamente en DGX Spark GB10; no hay mediciones en otras plataformas.
+- Es una cuantización de terceros (0xBakeer), no oficial de Mistral AI; puede haber divergencias respecto al comportamiento del checkpoint original, aunque el KL de 0,0182 y los 35/35 casos bit-exactos la acotan.
+- Al ser un modelo base (Preview, sin post-entrenamiento aparente de instrucción), puede requerir plantillas de prompt adecuadas para chat; no hay información sobre RLHF/DPO en la ficha.
+- Sesgos conocidos: no disponible. Riesgo de alucinación: no disponible datos específicos; asumir el riesgo inherente del modelo base.
+- Idiomas soportados: no hay lista oficial en la ficha, aunque el dominio multilingüe del reporte KL sugiere cobertura multilingüe.
+- Licencia Apache-2.0: permite uso comercial sin restricciones relevantes, heredada del modelo base.
+- El modo thinking y la visión deben activarse explícitamente con flags del servidor (--vision on, thinking on).
 
 ## Enlaces
 
 - Repositorio del modelo: https://huggingface.co/0xBakeer/TandemLLM-NemoChonk-Nano-95B-A7B-EXL3-H2-MXFP4
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Colección completa de variantes EXL3: https://huggingface.co/collections/0xBakeer/nemochonk-nano-95b-a7b-exl3-for-tandemllm-6b255072b7c63ab4a5b0a106
-- Variante Balanced (standalone): https://huggingface.co/0xBakeer/TandemLLM-NemoChonk-Nano-95B-A7B-EXL3-Hybrid-3.14
-- Variante Max speed (standalone): https://huggingface.co/0xBakeer/TandemLLM-NemoChonk-Nano-95B-A7B-EXL3-3.0
-- Motor de inferencia TandemEngine: https://github.com/TandemLLM/TandemEngine
+- Colección completa EXL3: https://huggingface.co/collections/0xBakeer/nemochonk-nano-95b-a7b-exl3-for-tandemllm-6b255072b7c63ab4a5b0a106
+- Tier Balanced: https://huggingface.co/0xBakeer/TandemLLM-NemoChonk-Nano-95B-A7B-EXL3-Hybrid-3.14
+- Tier Max speed: https://huggingface.co/0xBakeer/TandemLLM-NemoChonk-Nano-95B-A7B-EXL3-3.0
+- TandemEngine (GitHub): https://github.com/TandemLLM/TandemEngine

@@ -2,89 +2,100 @@
 
 ## Resumen
 
-GoldFish 1.5K es un modelo de lenguaje a nivel de caracter con exactamente 1.500 parametros, publicado por el autor glyth bajo la etiqueta de SnoPlay AI Research. Se trata de una parodia deliberada: un modelo real, entrenable y ejecutable, pero disenado para ser minimo hasta el absurdo. Su proposito no es competir en capacidad, sino servir como pieza educativa y como broma tecnica: un modelo completo que cabe en un unico archivo HTML y que se puede leer de principio a fin.
+GoldFish 1.5K es un modelo de generacion de texto a nivel de caracter desarrollado por glyth (SnoPlay) como una parodia deliberada de los grandes modelos de lenguaje. Se trata de una GRU de una sola capa con exactamente 1.500 parametros y un tamano de estado oculto de 10, disenada para ejecutarse en cualquier entorno, incluido un unico archivo HTML sin llamadas a API. Su lema, "Intelligence without continuity", resume su proposito: un modelo entrenado de forma real pero intencionadamente minusculo y olvidadizo.
 
-Arquitectura y tamano lo sitúan en una categoria propia: es un GRU de una sola capa con tamano oculto de 10 y un vocabulario de 81 caracteres, sin mecanismo de atencion ni contexto largo real. El "contexto" de 1.500 tokens es una ventana deslizante de entrada, no una promesa de memoria: el propio autor advierte que el modelo olvida los turnos anteriores por defecto. Su lema, "intelligence without continuity", resume la intencion.
+El modelo se entrena sobre 90 pares de dialogo parodico en ingles, con un formato de chat concreto (`user:` / `fish:`) y una perdida final de 0.6726. No pretende resolver tareas de razonamiento ni mantener coherencia conversacional; su relevancia radica en ser una herramienta educativa y de demostracion: un modelo de lenguaje completo, legible de principio a fin, que sirve como linea base para explorar el limite minimo de un sistema capaz de "responder".
 
-Es relevante ahora como contrapunto y como herramienta didactica: permite inspeccionar un modelo de lenguaje completo (pesos, vocabulario, runtime y entrenamiento) en un repositorio de menos de 1 MB, sin dependencias, y sirve de linea base para preguntas del tipo "cuanto puede reducirse un modelo y seguir conversando". No es un modelo para produccion.
+La version 2.0, denominada Living Aquarium, anade un segundo cerebro independiente de 1.500 parametros: una politica MLP entrenada por refuerzo que vive en un acuario virtual, percibe comida, paredes y hambre, y elige entre cinco acciones. Es un modelo separado, no una conversion de los pesos del modelo de lenguaje.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | GRU a nivel de caracter, 1 capa |
-| Parametros totales | 1.500 (incluye estado oculto inicial aprendido) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | ventana deslizante de 1.500 tokens de caracter; sin memoria de largo alcance fiable |
+| Parametros totales | 1.500 (incluido el estado oculto inicial aprendido) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 1.500 tokens de caracter con ventana deslizante (no implica memoria fiable a largo plazo) |
 | Tipos de cuantizacion | no disponible (pesos en float32) |
-| Idiomas soportados | ingles (solo caracteres del vocabulario de 81 simbolos) |
+| Idiomas soportados | ingles (vocabulario de 81 caracteres) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (float32) + model.json (export completo) |
+| Formato de pesos | safetensors (float32) y model.json (exportacion completa) |
 
-Datos adicionales: tamano oculto 10, vocabulario de 81 caracteres, cabeza de salida atada al embedding de tokens, datos de entrenamiento de 90 pares de dialogo de parodia originales, perdida de entrenamiento 0,6726.
+Especificaciones adicionales de la version 2.0 (Living Aquarium):
+
+| Parametro | Valor |
+|---|---|
+| Arquitectura | MLP policy: 17 entradas -> 65 ocultas (tanh) -> 5 acciones |
+| Parametros totales | 1.500 exactos |
+| Memoria de experiencia | Archivo de repeticion deslizante de 600.000 registros (37 bytes/registro, 22,2 MB a capacidad); es un buffer de experiencia, no una ventana de contexto de texto |
+| Formato de pesos | aquarium.safetensors (float32) y aquarium-weights.json |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un GRU (gated recurrent unit) de una sola capa con tamano oculto de 10 y una cabeza de salida atada al embedding de tokens. No emplea transformer, atencion ni mecanismo de decodificacion especulativa. La generacion es autorregresiva a nivel de caracter y se detiene en el primer salto de linea, de modo que produce una sola respuesta por turno. El estado oculto inicial es un parametro aprendido, lo que explica que el recuento total sea de 1.500 parametros exactos.
+La version principal es una GRU (Gated Recurrent Unit) de una sola capa con tamano de estado oculto 10, vocabulario de 81 caracteres y cabeza de salida atada a la embedding de tokens. El estado oculto inicial es un parametro aprendido. El entrenamiento se realizo sobre 90 pares de dialogo parodico originales, con una perdida final de 0.6726. El formato de chat es `\nuser: <mensaje>\nfish: <respuesta>` en minusculas, y la generacion se detiene en el primer salto de linea. La temperatura por defecto es 0.75; con decodificacion voraz el modelo colapsa en su frase favorita, "i forgot.".
 
-El entrenamiento se realizo sobre 90 pares de dialogo de parodia originales en formato `\nuser: <mensaje>\nfish: <respuesta>`, en minusculas. La perdida final reportada es 0,6726. No se documenta uso de RLHF, DPO ni ajuste por preferencias. La temperatura por defecto es 0,75; con decodificacion greedy el modelo colapsa a su frase favorita, "i forgot.". El runtime en Python (`goldfish.py`) usa solo la biblioteca estandar y reproduce exactamente el runtime JavaScript original (diferencia maxima de logits de aproximadamente 1e-14 en las pruebas citadas).
+La implementacion `goldfish.py` utiliza unicamente la biblioteca estandar de Python y reproduce exactamente el runtime original en JavaScript (verificado con una diferencia maxima de logits de aproximadamente 1e-14 en prompts de prueba). La integracion con Transformers se realiza mediante `modeling_goldfish.py` y `configuration_goldfish.py`, con `trust_remote_code=True`.
+
+La version 2.0 (Living Aquarium) es una politica MLP entrenada por refuerzo en un acuario simulado. Percibe 17 senales (comida, paredes, hambre, senales de alimentacion) y elige entre cinco acciones (Up, Right, Down, Left, Hover). Aprende en linea a partir de recompensas y penalizaciones. Las transiciones aversivas reciben hasta 3 veces mas prioridad de muestreo en la repeticion, y cada tercer paso de aprendizaje puede muestrear una transicion archivada. El checkpoint de mejor validacion corresponde al paso 8.000 de una ejecucion de 18.000 pasos, con 157 comidas ingeridas durante el entrenamiento.
 
 ## Capacidades
 
-- Generacion de texto a nivel de caracter en ingles, limitada a respuestas cortas de una linea.
-- Dialogo de parodia en el formato `user:` / `fish:`, con respuestas coherentes solo en dominios muy cercanos a los 90 pares de entrenamiento.
-- Ejecucion sin dependencias: el modelo puede correr en un unico archivo HTML o con la biblioteca estandar de Python.
-- Integracion con Transformers mediante `trust_remote_code=True` y los archivos `modeling_goldfish.py` y `configuration_goldfish.py`.
-- Exportacion completa a `model.json` (vocabulario, contexto, pesos y perdida de entrenamiento) para inspeccion y ensenanza.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo thinking.
-- Capacidad multilingue nula: los caracteres fuera del vocabulario de 81 simbolos se convierten en espacios.
+- Generacion de texto a nivel de caracter en ingles, con respuestas cortas en formato de dialogo.
+- Conversacion de un solo turno o multi-turno muy limitada; el modelo olvida turnos anteriores por defecto.
+- Ejecucion sin dependencias en Python (biblioteca estandar) y en un unico archivo HTML sin llamadas a API.
+- Integracion con Transformers mediante codigo remoto (`trust_remote_code=True`).
+- Version 2.0: politica de refuerzo en linea con memoria de experiencia persistente (IndexedDB) y exportacion/importacion de pesos y registros.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento.
 
 ## Casos de uso
 
-- Educacion sobre modelos de lenguaje: permite leer de principio a fin un modelo completo (pesos, vocabulario, runtime y entrenamiento) en una sola sesion, algo imposible con modelos de miles de millones de parametros.
-- Demostracion embebida en una pagina web: el modelo cabe en un unico archivo HTML autocontenido, sin llamadas a API, ideal para talleres, charlas o demos offline.
-- Linea base de investigacion sobre minimalismo: sirve para medir "cuanto puede reducirse un modelo y seguir conversando" y como referencia inferior en experimentos de escalado.
-- Pruebas de integracion con Transformers: util para validar pipelines de carga con `trust_remote_code` y modelos de codigo personalizado en entornos de CI.
-- Contenido de parodia y humor tecnico: genera respuestas del tipo "i forgot." adecuadas para blogs, presentaciones o material divulgativo.
-- Docencia sobre tokenizacion a nivel de caracter: el vocabulario de 81 simbolos y la conversion de caracteres desconocidos en espacios ilustran de forma tangible las decisiones de tokenizacion.
-- Referencia para comparativas de eficiencia: su huella (menos de 1 MB, float32, sin GPU) permite contrastar costes de despliegue frente a modelos convencionales.
+- Educacion sobre modelos de lenguaje: GoldFish 1.5K permite leer el codigo completo de un modelo de lenguaje de principio a fin, incluidos pesos, vocabulario y runtime, para explicar conceptos de GRU, embeddings atadas y decodificacion en un aula o taller.
+- Demostracion de inferencia sin dependencias: al ejecutarse con la biblioteca estandar de Python o en un archivo HTML unico, sirve para mostrar como funciona un modelo generativo en entornos sin GPU, sin red y sin frameworks.
+- Linea base para experimentos de "tamano minimo": investigadores pueden usar sus 1.500 parametros como referencia para medir cuanto puede reducirse un modelo antes de perder la capacidad de producir respuestas inteligibles.
+- Pruebas de integracion con Transformers: el modelo permite validar flujos de carga con `trust_remote_code=True`, exportacion a safetensors y generacion con `generate_text` en pipelines de prueba.
+- Simulacion de agentes por refuerzo: la version Living Aquarium sirve para demostrar aprendizaje por refuerzo en linea con repeticion priorizada en un entorno controlado de 17 sensores y 5 acciones.
+- Demostraciones interactivas y contenido divulgativo: el Space de Hugging Face permite colocar comida, entrenar 10.000 pasos y comparar el cerebro entrenado con la linea base, lo que resulta util para charlas y articulos sobre IA.
+- Pruebas de robustez de tokenizacion a nivel de caracter: al convertir cualquier caracter fuera del vocabulario en espacio, el modelo es util para ilustrar los efectos de vocabularios reducidos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks de lenguaje (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La unica evaluacion cuantitativa corresponde a la version 2.0 (Living Aquarium) en 3.000 pasos emparejados con el aprendizaje desactivado:
+
+| Modelo | Comida ingerida | Colisiones |
+|---|---|---|
+| Cerebro entrenado | 65 | 89 |
+| Politica aleatoria | 20 | 227 |
+| Sin entrenar | 5 | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: practicamente nula; los pesos en float32 ocupan del orden de kilobytes (1.500 parametros, repositorio de 0,0 GB).
-- GPU recomendadas: no requiere GPU; funciona en CPU en cualquier maquina, incluidos entornos embebidos y navegadores.
-- Cabe en cualquier GPU consumer (RTX 4090, etc.) y en cualquier CPU; tambien en un unico archivo HTML.
-- Opciones de despliegue: runtime propio sin dependencias (`goldfish.py`), Transformers con `trust_remote_code=True`, y demo Gradio (`app.py`) para un Hugging Face Space. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles de forma numerica; por el tamano del modelo, la inferencia es inmediata en CPU.
+- VRAM estimada para inferencia: inferior a 1 MB en float32 para los 1.500 parametros; cabe en cualquier dispositivo.
+- GPU recomendadas: no requiere GPU; funciona en CPU, navegador o microcontrolador.
+- Cabe en cualquier GPU de consumo, incluida cualquier RTX, e incluso en entornos sin GPU.
+- Opciones de despliegue: `goldfish.py` (solo biblioteca estandar), Transformers con `trust_remote_code=True`, archivo HTML unico y Space de Gradio (`app.py`).
+- Latencia y throughput: no se han publicado mediciones; por el tamano del modelo, la inferencia es practicamente instantanea en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| GoldFish 1.5K | 1.500 | ventana deslizante de 1.500 caracteres | GRU a nivel de caracter, parodia | MIT | Hugging Face |
-| Modelos de juguete tipo char-RNN (p. ej. generadores de texto de Karpathy) | del orden de decenas de miles | variable | RNN/LSTM a nivel de caracter | variable | repos publicos |
-| Modelos pequenos de transformers (p. ej. destilados de menos de 100M) | millones | cientos a miles de tokens | transformer | variable | Hugging Face |
+No se dispone de modelos comparables de la misma categoria (modelos de lenguaje a nivel de caracter con 1.500 parametros y proposito de parodia) en la informacion proporcionada. Como referencia estructural, cualquier modelo de lenguaje basado en Transformers supera ampliamente este tamano, pero no es una comparativa directa por arquitectura y proposito.
 
-No se dispone de datos de benchmarks que permitan una comparacion cuantitativa con alternativas; la comparativa es estructural. GoldFish 1.5K se distingue por su tamano extremo y su intencion parodica, no por rendimiento.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| GoldFish 1.5K | 1.500 | 1.500 caracteres (ventana deslizante) | MIT | Hugging Face y demo HTML |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Con 1.500 parametros no puede razonar, recordar ni mantener el tema; el autor lo declara explicitamente.
-- Olvida los turnos anteriores por defecto; la ventana de 1.500 tokens es una tapa de entrada deslizante, no memoria fiable.
+- Con 1.500 parametros, el modelo no puede razonar, recordar ni mantener el hilo de una conversacion; las respuestas son frecuentemente incoherentes.
 - Solo maneja caracteres ingleses de su vocabulario de 81 simbolos; cualquier otro caracter se convierte en espacio.
-- La salida es frecuentemente incoherente; no debe usarse para nada que importe.
-- Riesgo de alucinacion total: el modelo no tiene base factual y su entrenamiento son 90 pares de dialogo de parodia.
-- Con decodificacion greedy colapsa a "i forgot.", lo que limita la variedad de respuestas.
-- Licencia MIT: permite uso comercial, pero el modelo no es apto para produccion; cualquier uso comercial seria meramente decorativo o educativo.
-- El contenido de la model card incluye emojis y afirmaciones de parodia; no deben interpretarse como especificaciones tecnicas serias.
+- El limite de 1.500 tokens de entrada con ventana deslizante no constituye una memoria fiable a largo plazo; el modelo olvida turnos anteriores por defecto.
+- Con decodificacion voraz colapsa en la frase "i forgot."; se recomienda temperatura 0.75.
+- Es un modelo de parodia y no debe utilizarse en aplicaciones con consecuencias reales.
+- La licencia MIT permite uso comercial, pero el modelo no ofrece garantias de calidad ni de adecuacion para produccion.
+- La version 2.0 (Living Aquarium) no es un cerebro biologico ni evidencia de conciencia; es una politica de refuerzo de 1.500 parametros.
+- El recuento de parametros figura como no verificado en los metadatos de Hugging Face; no se deben inferir tamanos de pesos ni VRAM a partir de el.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/glyth/GoldFish-1.5K
-- Demo original: archivo HTML autocontenido con el modelo embebido (referenciado en la model card, sin URL publica en la informacion disponible)
-- Repositorio de archivos: `model.safetensors`, `model.json`, `config.json`, `generation_config.json`, `vocab.json`, `goldfish.py`, `modeling_goldfish.py`, `configuration_goldfish.py`, `examples.json`, `app.py`
-- Paper, blog o repositorio adicional: no disponible
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/glyth/GoldFish-1.5K

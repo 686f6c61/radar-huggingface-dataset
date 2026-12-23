@@ -2,54 +2,51 @@
 
 ## Resumen
 
-Ultimate-OCR-v3 es un modelo especializado en reconocimiento optico de caracteres (OCR) sobre campos recortados de formularios escaneados en ingles. Lo desarrolla Lucasgitguy-co como una evolucion de su propio Ultimate-OCR-v2, sobre el que aplica un ajuste fino adicional. Se distribuye como un modelo de imagen-a-texto conversacional con licencia Apache 2.0 y un total de 852.985.920 parametros (unos 853 millones), con un repositorio de 1,7 GB en formato safetensors.
+Ultimate-OCR-v3 es un modelo de vision-lenguaje especializado en OCR de formularios, desarrollado por Lucasgitguy-co como ajuste fino de Ultimate-OCR-v2 sobre la arquitectura Qwen 3.5. Resuelve la transcripcion de campos recortados de formularios escaneados en ingles, un caso de uso donde los OCR genericos suelen fallar por line breaks, puntuacion y confusiones entre caracteres similares. El modelo tiene 852.985.920 parametros (aproximadamente 853 millones) y un repositorio de 1,7 GB en formato safetensors.
 
-El modelo parte de la familia Qwen 3.5 (tag `qwen3_5`) y resuelve un problema muy concreto: transcribir con alta fidelidad el texto contenido en un unico campo de un formulario escaneado, sin abordar la lectura de pagina completa ni el orden de lectura. Su relevancia actual radica en que mejora ligeramente a su predecesor y a PaddleOCR-VL-1.8 en tasa de error de caracteres (CER) sobre el conjunto de test de FUNSD, un benchmark de referencia para comprension de documentos.
-
-La innovacion principal del entrenamiento no esta en la arquitectura sino en la destilacion de etiquetas: se uso PaddleOCR-VL-1.8 como profesor para transcribir recortes de campos, pero solo se acepto su salida cuando coincidia con la anotacion humana, de modo que el modelo nunca aprendio un caracter incorrecto del profesor. El resultado es un modelo pequeno, desplegable en hardware modesto, pensado para transcripcion de campos y no para OCR de proposito general.
+Su relevancia actual radica en que combina un backbone multimodal moderno con un entrenamiento cuidadoso sobre 3.541 campos etiquetados de FUNSD, usando PaddleOCR-VL-1.8 como profesor de etiquetado solo cuando su transcripcion coincidia con la anotacion humana. Con una licencia Apache 2.0 y variantes publicadas en GGUF, MLX y OpenVINO, es un modelo pequeno y desplegable en hardware modesto para pipelines de digitalizacion documental. El autor ya ha publicado una version posterior, Ultimate-OCR-4, que mejora el rendimiento en escritura manual.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal imagen-a-texto (familia Qwen 3.5, tag `qwen3_5`) |
-| Parametros totales | 852.985.920 (unos 853 M) |
+| Arquitectura | Vision-lenguaje basada en Qwen 3.5 (image-text-to-text) |
+| Parametros totales | 852.985.920 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (incluye cuantizaciones dinamicas con calibracion), MLX, OpenVINO; niveles concretos no disponibles |
-| Idiomas soportados | no disponible (entrenado sobre formularios escaneados en ingles) |
+| Tipos de cuantizacion | GGUF (incluye cuantizaciones dinamicas calibradas), MLX, OpenVINO |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (original), GGUF, MLX, OpenVINO |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer multimodal de imagen-a-texto de la familia Qwen 3.5, con unos 853 millones de parametros. El ajuste fino se realizo mediante LoRA de rango 8 aplicado unicamente a las capas de lenguaje, posteriormente fusionado en los pesos finales. El entrenamiento se ejecuto en una sola GPU Modal A10G, lo que da una idea de la escala modesta del proceso.
+El modelo parte de Ultimate-OCR-v2, que a su vez se basa en la arquitectura Qwen 3.5 para tareas de image-text-to-text. Sobre esa base se aplico un ajuste fino con LoRA de rango 8 en las capas de lenguaje, posteriormente fusionado en los pesos finales. El entrenamiento se realizo sobre 3.541 campos recortados de formularios escaneados en ingles, procedentes de FUNSD (24 campos por pagina de entrenamiento, frente a los 894 campos usados en v2), y se ejecuto en una unica GPU Modal A10G.
 
-El conjunto de entrenamiento esta formado por 3.541 campos recortados de formularios escaneados en ingles, a razon de 24 campos por pagina de entrenamiento de FUNSD (frente a los 894 campos de v2). El profesor fue PaddleOCR-VL-1.8, que leyo cada recorte con su prompt `OCR:`. La regla de destilacion fue estricta: cuando el texto del profesor coincidia con la anotacion humana de FUNSD tras eliminar espacios en blanco, el modelo aprendia la transcripcion del profesor, incluidos los saltos de linea; cuando discrepaban, aprendia la anotacion humana y veia ese campo dos veces. Esto garantiza que Paddle nunca introdujo un caracter erroneo en el objetivo. La mayor parte de la mejora frente a v2 proviene de entrenar con aproximadamente cuatro veces mas campos etiquetados por humanos.
+La innovacion principal del proceso de entrenamiento es el uso de PaddleOCR-VL-1.8 como profesor de etiquetado con el prompt `OCR:`. Cuando la transcripcion de Paddle coincidia con la anotacion humana de FUNSD tras eliminar espacios en blanco, el modelo aprendia la transcripcion de Paddle, incluidos los saltos de linea; cuando discrepaban, aprendia la anotacion humana y veia ese campo dos veces. Paddle nunca modifico un caracter objetivo, ya que su texto solo se usaba en caso de coincidencia. La mayor parte de la mejora respecto a v2 proviene de entrenar con aproximadamente cuatro veces mas campos etiquetados por humanos.
 
 ## Capacidades
 
-- Transcripcion OCR de campos individuales recortados de formularios escaneados en ingles.
-- Generacion de texto conversacional a partir de imagen (pipeline `image-text-to-text`).
-- Salida de texto plano para transcripcion directa.
-- Modo JSON con cajas delimitadoras (bounding boxes) mediante la integracion Mirage, heredada de Xiaomi-OCR-0-Mirage.
-- Conservacion de saltos de linea en la transcripcion cuando el profesor los producia.
-- No se documentan capacidades de razonamiento, codigo, matematicas, tool calling, agentes ni audio.
-- Cobertura multilingue: no disponible; el entrenamiento se limita a formularios en ingles.
+- Transcripcion OCR de campos recortados de formularios escaneados en ingles.
+- Generacion de texto condicionada a imagen (pipeline image-text-to-text) con decodificacion greedy.
+- Modo conversacional segun los tags del modelo.
+- Salida de bounding boxes estilo Mirage mediante el script `mirage_ocr.py` con la opcion `--json` (requiere rapidfuzz, huggingface_hub y cactus-compute 4.2.0).
+- Soporte de inferencia via Transformers 5.25.0 con torch 2.14.0 y torchvision 0.29.0.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision general, audio ni modo thinking.
 
 ## Casos de uso
 
-- Digitalizacion de formularios administrativos escaneados: el modelo transcribe campo a campo (nombre, direccion, importe, fecha) y permite volcar los datos a un sistema estructurado; es adecuado porque su entrenamiento se centro precisamente en recortes de campos de FUNSD.
-- Extraccion de datos de facturas y albaranes en papel: tras segmentar el documento en regiones, cada recorte se envia al modelo para obtener el texto del campo con una CER en torno al 3,2 %, suficiente para revision humana posterior.
-- Procesamiento por lotes de archivos historicos: al ser un modelo de unos 853 M de parametros, puede ejecutarse en GPU de consumo y procesar grandes volumenes de recortes con coste bajo.
-- Integracion en pipelines de captura documental: el script `mirage_ocr.py` con backend Transformers y salida JSON con bounding boxes permite alinear el texto reconocido con su posicion en la imagen.
-- Preprocesado para sistemas RAG sobre documentos escaneados: la transcripcion de campos alimenta indices de busqueda o bases de datos sin necesidad de un OCR de proposito general.
-- Despliegue en entornos con hardware limitado: las variantes GGUF, MLX y OpenVINO permiten ejecutar el modelo en CPU, Apple Silicon o dispositivos con aceleracion Intel, respectivamente.
-- Validacion de calidad en digitalizacion masiva: comparar la salida del modelo con la de otro OCR y marcar discrepancias para revision manual, gracias a la disponibilidad de predicciones y metricas reproducibles.
+- Digitalizacion de formularios administrativos en ingles: el modelo transcribe campos recortados con un CER del 3,22 % y un exact match del 78,8 % en FUNSD, adecuado para pipelines de extraccion de datos estructurados donde se procesan campos individuales en lugar de paginas completas.
+- Automatizacion de entrada de datos en back office: integrado en un pipeline que detecta y recorta campos de un formulario escaneado y llama al modelo campo a campo, reduciendo la revision manual en formularios con campos tipograficos.
+- Extraccion de datos de formularios medicos o legales en ingles: al ser un modelo de 853 millones de parametros con licencia Apache 2.0, puede desplegarse en infraestructura propia para documentos sensibles sin depender de APIs externas.
+- Procesamiento por lotes en CPU o GPU de gama media: las variantes GGUF y OpenVINO permiten ejecutar la transcripcion en servidores sin GPU dedicada, util para volumenes moderados de digitalizacion.
+- Integracion en aplicaciones de escritorio o moviles con MLX: la variante MLX facilita el despliegue en Apple Silicon para herramientas locales de escaneo de documentos.
+- Evaluacion comparativa de motores OCR: el repositorio incluye `predictions.json` con las salidas de cuatro modelos sobre 797 campos de test, util como referencia para seleccionar motor OCR en proyectos nuevos.
+- Base para ajuste fino adicional: el autor documenta scripts de entrenamiento y calibracion, por lo que equipos con formularios de dominio especifico pueden reentrenar el modelo con sus propios datos.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card, medidos en el mismo entorno (Transformers 5.25.0, decodificacion greedy). CER sensible a mayusculas; exact match tras normalizar espacios en blanco.
+Datos declarados por el autor en la model card (no verificados de forma independiente). Todos los modelos se evaluaron en el mismo entorno (Transformers 5.25.0, decodificacion greedy). El CER distingue mayusculas y minusculas; el exact match se mide tras normalizar espacios en blanco.
 
 | Modelo | CER, 200 campos | Exact match, 200 | CER, 797 campos | Exact match, 797 |
 |---|---:|---:|---:|---:|
@@ -58,46 +55,48 @@ Resultados publicados en la model card, medidos en el mismo entorno (Transformer
 | PaddleOCR-VL-1.8 | 4,19 % | 73,0 % | 3,46 % | 77,5 % |
 | Ultimate-OCR-v3 | 3,71 % | 74,0 % | 3,22 % | 78,8 % |
 
-El autor senala que la mejora frente a v2 en los 200 campos es de solo 2 errores de caracter sobre 2.721, por lo que en la practica esta empatado con v2 pero con un perfil de errores distinto: mejor en letras y digitos (28 casos mejor, 11 peor) y peor en puntuacion (14 mejor, 43 peor), sobre todo por perdida de dos puntos, comas o puntos finales. No se probaron orden de lectura de pagina completa, tablas, formulas ni otros idiomas.
+El autor senala que v3 supero el criterio de publicacion (CER inferior a v2 en los 200 campos) pero solo por 2 errores de caracter de 2.721, por lo que en la practica esta empatado con v2 con errores distintos: en letras y digitos, entre los 797 campos donde ambos difieren, v3 es mejor en 28 y peor en 11; en puntuacion, mejor en 14 y peor en 43, principalmente por omitir puntuacion final (dos puntos, coma o punto) que v2 conservaba. Estas metricas miden solo transcripcion de campos individuales; no se probaron orden de lectura de pagina completa, tablas, formulas ni otros idiomas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 853 M de parametros, en fp16 rondaria 1,7 GB de pesos mas el codificador visual y el overhead de activaciones; en cuantizaciones GGUF de 4-8 bits cabria en torno a 0,5-1 GB.
-- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM; el autor entreno en una A10G (24 GB), pero la inferencia no requiere esa capacidad.
-- GPU de consumo: si, cabe en RTX 3060, RTX 4060, RTX 4090 y similares; tambien en Apple Silicon via MLX y en CPU via GGUF u OpenVINO.
-- Opciones de despliegue: Transformers (backend documentado), llama.cpp/GGUF, MLX, OpenVINO; vLLM y TGI no estan documentados para este modelo.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: no disponible de forma explicita; con 853 millones de parametros en fp16 el peso ronda 1,7 GB, y las cuantizaciones GGUF reducen el consumo por debajo de 1 GB.
+- GPU recomendadas: el autor entreno en una Modal A10G; cualquier GPU con al menos 2-3 GB de VRAM libre deberia bastar para inferencia en fp16.
+- Cabe en GPU de consumo: si, en tarjetas como RTX 3060, RTX 4060 o superiores; tambien en Apple Silicon mediante MLX.
+- Opciones de despliegue: Transformers 5.25.0 con torch 2.14.0, GGUF (con cuantizaciones dinamicas calibradas), MLX, OpenVINO y el script `mirage_ocr.py` del autor.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | CER (797 campos) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | CER FUNSD (797 campos) | Exact match (797) | Licencia |
 |---|---|---|---|---|---|
-| Ultimate-OCR-v3 | 853 M | no disponible | 3,22 % | Apache 2.0 | HF: original, GGUF, MLX, OpenVINO |
-| Ultimate-OCR-v2 | no disponible | no disponible | 3,23 % | Apache 2.0 (heredada) | HF |
-| PaddleOCR-VL-1.8 | no disponible | no disponible | 3,46 % | no disponible | HF (PaddlePaddle) |
-| Xiaomi-OCR-0-Mirage | no disponible | no disponible | 5,03 % | no disponible | HF |
+| Ultimate-OCR-v3 | 852.985.920 | no disponible | 3,22 % | 78,8 % | Apache 2.0 |
+| Ultimate-OCR-v2 | no disponible | no disponible | 3,23 % | 78,7 % | no disponible |
+| PaddleOCR-VL-1.8 | no disponible | no disponible | 3,46 % | 77,5 % | no disponible |
+| Xiaomi-OCR-0-Mirage | no disponible | no disponible | 5,03 % | 69,4 % | no disponible |
+
+Ultimate-OCR-v3 y v2 estan practicamente empatados en rendimiento; la diferencia real es que v3 dispone de variantes GGUF, MLX y OpenVINO publicadas. Frente a PaddleOCR-VL-1.8 y Xiaomi-OCR-0-Mirage, v3 obtiene el mejor CER y exact match en el conjunto de 797 campos, segun los datos del propio autor.
 
 ## Limitaciones y advertencias
 
-- El modelo solo se evaluo en transcripcion de campos individuales; no se probaron orden de lectura de pagina completa, tablas, formulas ni otros idiomas.
-- Entrenado exclusivamente con formularios escaneados en ingles; el rendimiento en castellano u otros idiomas no esta documentado y previsiblemente sera deficiente.
-- Tendencia a omitir puntuacion final (dos puntos, comas, puntos) que v2 conservaba, por un sesgo introducido en 101 campos de entrenamiento.
-- Riesgo de alucinacion y de sustituciones de caracteres en recortes de baja calidad, como muestran los errores documentados ("12/" en lugar de "127", "YOU" en lugar de "YOG").
-- La mejora frente a v2 es marginal (2 errores de caracter en 2.721), por lo que en muchos casos v2 puede ser igual de valido.
-- No se documentan sesgos demograficos ni linguisticos especificos, pero al derivar de Qwen 3.5 y entrenarse solo con FUNSD, hereda las limitaciones del modelo base en dominios no vistos.
-- Licencia Apache 2.0 permite uso comercial; el codigo `mirage_ocr.py`, LICENSE y NOTICE provienen de Xiaomi-OCR-0-Mirage, por lo que conviene revisar las atribuciones del NOTICE antes de redistribuir.
-- El modelo se publico con fecha futura (diciembre de 2026) y solo 83 descargas, sin likes; la validacion por la comunidad es practicamente nula.
+- Solo soporta ingles; no se han probado otros idiomas.
+- Las metricas cubren unicamente transcripcion de campos recortados; no se evaluaron orden de lectura de pagina completa, tablas, formulas ni documentos complejos.
+- Tendencia a omitir puntuacion final (dos puntos, coma, punto) que v2 conservaba, probablemente por el sesgo introducido en el entrenamiento con etiquetas sin puntuacion.
+- Riesgo de confusion entre caracteres similares en letras y digitos (por ejemplo "12/" en lugar de "127" o "YOU" en lugar de "YOG").
+- El modelo ya tiene una version posterior (Ultimate-OCR-4) que mejora el CER en escritura manual (IAM de 3,89 % a 2,63 %, GNHK de 7,69 % a 6,07 %, FUNSD de 3,71 % a 3,49 %); para proyectos nuevos conviene evaluar esa version.
+- Los benchmarks son declarados por el autor y no estan verificados de forma independiente.
+- El script de inferencia `mirage_ocr.py`, LICENSE y NOTICE provienen de Xiaomi-OCR-0-Mirage; revisar las condiciones de NOTICE antes de redistribuir.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las obligaciones de atribucion derivadas de los modelos base (Qwen 3.5, PaddleOCR-VL-1.8 y FUNSD).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Lucasgitguy-co/Ultimate-OCR-v3
-- Version GGUF: https://huggingface.co/Lucasgitguy-co/Ultimate-OCR-v3-GGUF
-- Version MLX: https://huggingface.co/Lucasgitguy-co/Ultimate-OCR-v3-MLX
-- Version OpenVINO: https://huggingface.co/Lucasgitguy-co/Ultimate-OCR-v3-OpenVINO
-- Modelo base Ultimate-OCR-v2: https://huggingface.co/Lucasgitguy-co/Ultimate-OCR-v2
-- Version posterior Ultimate-OCR-4: https://huggingface.co/Lucasgitguy-co/Ultimate-OCR-4
+- Variante GGUF: https://huggingface.co/Lucasgitguy-co/Ultimate-OCR-v3-GGUF
+- Variante MLX: https://huggingface.co/Lucasgitguy-co/Ultimate-OCR-v3-MLX
+- Variante OpenVINO: https://huggingface.co/Lucasgitguy-co/Ultimate-OCR-v3-OpenVINO
+- Modelo base (v2): https://huggingface.co/Lucasgitguy-co/Ultimate-OCR-v2
+- Version posterior: https://huggingface.co/Lucasgitguy-co/Ultimate-OCR-4
 - Version posterior con autocorreccion: https://huggingface.co/Lucasgitguy-co/Ultimate-OCR-4-Autocorrect
-- Profesor PaddleOCR-VL-1.8: https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.8
+- Profesor de etiquetado: https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.8
 - Codigo, scripts de entrenamiento y evaluacion: https://github.com/Gitguy268/ultimate-ocr-v3
 - Herramienta de calibracion: https://github.com/Gitguy268/lvw-calibrate
 - Dataset FUNSD: https://guillaumejaume.github.io/FUNSD/

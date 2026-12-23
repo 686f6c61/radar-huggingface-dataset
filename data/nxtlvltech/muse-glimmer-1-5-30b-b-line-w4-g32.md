@@ -2,98 +2,105 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-B-Line-W4-g32 es un paquete de cuantizacion a 4 bits del modelo de texto Muse-Glimmer-1.5-30B, atribuido en la model card a Meta Superintelligence Labs, publicado por el usuario nxtlvltech para el motor B-Line (un fork modificado de Xenithium de Niluthon) sobre la ruta GPU de Intel Arc. El paquete contiene unicamente la parte de texto: 418 modulos lineales cuantizados, con un payload de 16,106 GB y una media de 4,626 bits por peso (bpw) obtenida mediante cuantizacion asimetrica RTN `ct_zp` con granularidad de grupo 32 desde el checkpoint BF16.
+Muse-Glimmer-1.5-30B-B-Line-W4-g32 es una cuantizacion de 4 bits con agrupacion fina (grupo 32, `int4_asym_g32`) del modelo base `meta-models/Muse-Glimmer-1.5-30B`, publicada por el usuario `nxtlvltech`. El paquete ocupa 16,13 GB (16,1 GB en el repositorio de Hugging Face) y esta pensado para GPUs Intel Arc Pro B70 ejecutando el runtime B-Line, un fork modificado de Xenithium de Niluthon.
 
-Su relevancia es practica: permite ejecutar un modelo de 30.000 millones de parametros en una unica GPU Intel Arc Pro B70 con kernels XMX densos W4, algo inviable en BF16. La model card reporta una fidelidad frente a BF16 de 0,0267 de divergencia KL y un 94,5 % de coincidencia top-1 en una evaluacion de 10 prompts y 696 posiciones, cifras que el autor situa por delante de la cuantizacion INT4 oficial de Meta ejecutada como W4A16 en el mismo entorno.
+El modelo resuelve el problema de desplegar un modelo denso de 30.000 millones de parametros en VRAM de gama profesional con aceleracion XMX de Intel. Ademas de funcionar como pack autonomo de inferencia rapida en W4-g32, sirve como pack base (embeddings, normas y configuracion) que se combina con el overlay oficial INT4 QAT de Meta (`XEN_MUSE_QAT_FULL=1`) para aprovechar la ruta INT8xINT4 de oneDNN.
 
-No hay informacion disponible sobre el pipeline, los idiomas soportados ni la longitud de contexto en los metadatos de Hugging Face, y la busqueda web no aporto resultados utiles (solo la portada de Wikipedia).
+Su relevancia actual radica en que demuestra un ecosistema de cuantizacion y decodificacion especulativa (drafter Muse DBlaze) optimizado especificamente para hardware Intel Arc, con cifras de rendimiento publicadas de hasta 399,4 tok/s en configuraciones de 4x B70 con streaming SSE de OpenAI. La licencia declarada es Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (inferida del nombre "dense W4" y de los 52 ficheros de capa `layer-000..051`); detalles internos no disponibles |
-| Parametros totales | 30B (segun el nombre del modelo); numero exacto no disponible |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | W4 asimetrica RTN con zero-point por grupo, grupo de 32 (`ct_zp` g32), 4,626 bpw; el autor publica tambien una variante IQ4_XS |
+| Arquitectura | Transformer denso (derivado de Muse-Glimmer-1.5-30B; 39 capas con atencion deslizante + 13 capas globales segun la KV cache descrita) |
+| Parametros totales | 30B (segun el nombre del modelo base) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | Hasta 1M tokens en configuracion multi-usuario (`8 x 1M` en 48,4 GiB con 2x B70); ventana de 128K documentada con KV cache de ~965 MB (int8) o ~526 MB (int4) por usuario |
+| Tipos de cuantizacion | INT4 asimetrico con grupo 32 (`int4_asym_g32`); KV cache en int8 o int4; overlay opcional INT4 QAT INT8xINT4 |
 | Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 (heredada del modelo base Muse-Glimmer-1.5-30B, Meta Superintelligence Labs) |
-| Formato de pesos | Safetensors por capas (`embed.safetensors`, `norm.safetensors`, `layer-000..051.safetensors`) con `manifest.json` (esquema `muse-quant-pack-v1`), `tokenizer.json`, `chat_template.jinja`, `generation_config.json`, `processor_config.json` y `SHA256SUMS` |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Formato propietario del runtime B-Line/Xenithium (no se indica safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El paquete es una derivacion cuantizada de Muse-Glimmer-1.5-30B. La model card no describe la arquitectura del modelo base ni su proceso de entrenamiento (tokens, composicion del dataset, RLHF o DPO): esa informacion no esta disponible. Lo que si se detalla es el procedimiento de cuantizacion: cuantizacion asimetrica round-to-nearest (RTN) sin calibracion, con zero-point por grupo de 32 pesos, aplicada a 418 modulos lineales de texto, incluidas las proyecciones y la cabeza de salida. El error de peso resultante es de 0,0800 en norma L2 relativa (21,94 dB) frente al checkpoint BF16.
+El pack es una cuantizacion post-entrenamiento del modelo `Muse-Glimmer-1.5-30B` de Meta Superintelligence Labs. La arquitectura subyacente es un transformer denso con atencion hibrida: la model card menciona 39 capas con atencion deslizante y 13 capas globales, lo que explica el coste reducido de la KV cache (526 MB por usuario a 128K con `--kv int4`). No se proporcionan datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
 
-El diseno esta orientado a los kernels XMX densos W4 de B-Line, el fork de Xenithium mantenido por nxtlvlyt. El paquete incluye un plan de KV y verificacion en `manifest.json`, y se ejecuta con `xenithium-muse-engine` o `xenithium-server` (TP 1, KV en BF16, un slot) o mediante la referencia CPU `tools/muse-quant` con `fwd-w4g32`. Quedan fuera del paquete la torre de vision y el drafter DFlash-2, de modo que no hay decodificacion especulativa incluida ni capacidades multimodales.
+La innovacion tecnica del pack reside en la cuantizacion de grupo 32 sobre pesos de 4 bits y en su integracion con el runtime B-Line: decodificacion especulativa mediante el drafter Muse DBlaze (`DBlaze-P7`, 5,20 GB, entrenado on-policy con `temp=1.0` en VRAM de Intel B70), ruta XMX INT8xINT4 de oneDNN para los pesos QAT oficiales de Meta, y una tecnica de "lossless copy lookup" (`--copy-lookup 1`) que acelera edicion de codigo hasta 1.781 tok/s sin coste en VRAM. Tambien se documenta un encoder de vision ViT-G/14 de 50 capas (pack Vision-Q8 de 2,05 GB) que puede ejecutarse en GPU (64 ms) o en CPU (0 GB de VRAM).
 
 ## Capacidades
 
-- Generacion de texto en ingles y, presumiblemente, otros idiomas: la model card no enumera idiomas soportados.
-- Conversacion multi-turno mediante plantilla de chat (`chat_template.jinja` incluida en el paquete).
-- Razonamiento, codigo y matematicas: no hay evaluaciones especificas publicadas en la informacion disponible.
-- Tool calling y function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multimodales: no, el paquete es solo texto; la torre de vision se excluye explicitamente.
-- Modo de razonamiento explicito (etiquetas think): no disponible.
-- Ejecucion en GPU Intel Arc mediante kernels XMX W4 y en CPU mediante forward de referencia.
+- Generacion de texto y razonamiento en contexto largo, con ventanas documentadas de hasta 128K y 1M tokens por usuario.
+- Razonamiento matematico evaluado en GSM8K (20 prompts held-out).
+- Capacidad multimodal de vision mediante el pack Vision-Q8 (ViT-G/14), con 22/22 aciertos en preguntas visuales segun el autor.
+- Edicion de codigo acelerada mediante copy lookup lossless.
+- Servidor HTTP compatible con streaming SSE de OpenAI, con soporte multi-usuario (`--slots 8`).
+- Decodificacion especulativa con drafter dedicado (Muse DBlaze) y arboles de especulacion configurables (`tw15`, `tw23`).
+- No se documenta soporte de tool calling, function calling ni modo thinking en la informacion disponible.
 
 ## Casos de uso
 
-- Inferencia local en una unica GPU Intel Arc Pro B70: el paquete esta disenado para caber en 16,1 GB de pesos y ejecutarse con `xenithium-server --tp 1 --card 0 --kv bf16 --slots 1`, lo que permite servir un modelo de 30B en hardware de gama profesional de Intel sin necesidad de multi-GPU.
-- Prototipado y evaluacion de cuantizacion: al incluir `manifest.json` con codec, bpw, roles, plan de KV y verificacion, mas `SHA256SUMS`, sirve como referencia reproducible para comparar esquemas W4 (RTN g32, IQ4_XS, INT4 oficial de Meta) frente a BF16.
-- Procesamiento por lotes en CPU: el forward de referencia `tools/muse-quant` con `fwd-w4g32` permite validar resultados y ejecutar tareas offline sin GPU, util para pruebas de regresion numerica.
-- Generacion de texto asistida en entornos con memoria limitada: con 4,626 bpw, un servidor con 16 GB de VRAM o RAM puede alojar el modelo completo para tareas de resumen, redaccion o clasificacion.
-- Integracion en pipelines de investigacion sobre cuantizacion: los datos de la model card (KL 0,0267, top-1 94,5 %, token-acc 57,3 % sobre 696 posiciones) permiten usar el paquete como brazo de comparacion en estudios de compresion.
-- Despliegue de un asistente conversacional de un solo slot: la configuracion `--slots 1` con KV en BF16 es adecuada para uso interactivo individual, no para alta concurrencia.
+- Servidor de inferencia de alta concurrencia: con `--slots 8` el pack sostiene 8 usuarios simultaneos con contextos de 1M tokens en 48,4 GiB (2x B70) o 20,4 GiB por tarjeta (4x B70), lo que lo hace adecuado para backends de chat multiusuario con sesiones largas.
+- Edicion de codigo asistida: la funcion `--copy-lookup 1` alcanza 1.781 tok/s en modo greedy con 33,2 tokens por paso y cero coste de VRAM, ideal para tareas de reescritura o parcheo de ficheros donde gran parte del texto se copia literalmente.
+- Atencion al cliente automatizada: la ventana de 128K con KV cache int4 (~526 MB por usuario) permite mantener historiales de conversacion extensos sin agotar VRAM en una sola Arc Pro B70.
+- Analisis de documentos largos con preguntas y respuestas: el autor reporta 4/4 en pruebas de needle-in-a-haystack a contexto largo con KV int4, util para extraccion de informacion en contratos o informes extensos.
+- Procesamiento de imagenes con preguntas abiertas: el pack Vision-Q8 responde preguntas visuales con 22/22 aciertos y 64 ms de latencia, y puede ejecutarse en CPU sin consumir VRAM cuando esta no es critica.
+- Razonamiento matematico por lotes: los 20 prompts GSM8K held-out con 600 tokens de salida sirven de referencia para pipelines de resolucion de problemas aritmeticos con throughput sostenido de 164,7 tok/s en una sola B70.
+- Despliegue en entornos con VRAM limitada: el pack IQ4-XS de la misma coleccion (14,83 GB) cubre tarjetas de 24 GB como la Arc Pro B60, mientras W4-g32 actua como base para el overlay QAT cuando se busca maxima velocidad.
 
 ## Benchmarks y rendimiento
 
-La model card publica una comparativa de calidad a 4 bits frente a BF16, con 10 prompts de referencia y 696 posiciones:
+Los datos disponibles son de rendimiento (throughput) sobre 20 prompts GSM8K held-out, no de precision en benchmarks academicos como MMLU o HumanEval.
 
-| Brazo 4-bit | KL a BF16 | Coincidencia top-1 | Tareas superadas | Precision de token |
+| Configuracion | Muestreo | 1x B70 | 2x B70 | 4x B70 |
 |---|---|---|---|---|
-| INT4 oficial de Meta (ejecutado W4A16) | 0,0352 | 91,7 % | 10/10 | 22,5 % |
-| Este paquete (W4-g32) | 0,0267 | 94,5 % | 9/10 | 57,3 % |
-| IQ4_XS de B-Line | 0,0215 | 92,8 % | 10/10 | 40,0 % |
-| Codigos QAT de Meta en layout W4 (`int4mlx`) | 0,0353 | 92,0 % | 9/10 | 16,9 % |
+| B-Line + Muse DBlaze (tw15, K=15) | temp=1.0, p=0.95, k=64 | 164,7 tok/s | 243,6 tok/s | 317,9 tok/s (pico 413,6) |
+| B-Line + Muse DBlaze (tw23, arbol 24 filas) | temp=1.0, p=0.95, k=64 | 170,3 tok/s | 249,1 tok/s | 302,4 tok/s |
+| B-Line + Muse DBlaze (servidor HTTP) | temp=0.0 greedy | 193,9-200,2 tok/s | 294,8-298,9 tok/s | 399,4 tok/s |
+| B-Line + Muse DBlaze (CLI directo, 256 tok) | temp=0.0 greedy | no disponible | 385,3 (pico 524) | 471,9 (pico 683) |
+| Multi-usuario (`--slots 8`) | temp=1.0 | no disponible | 507,8 (8K) / 323,1 (128K) | 277,4 agregado |
+| Copy lookup (`--copy-lookup 1`) | temp=1.0 / 0.0 | no disponible | 1.165 / 1.781 tok/s | 33,2 tok/paso |
+| Muse Vision (`--vision 1` / `--vision-cpu 1`) | GPU / CPU | 64 ms / 0 GB | 64 ms / 0 GB | 64 ms / 0 GB |
 
-El unico fallo de tarea del paquete ("The capital of…" respondiendo Italia en lugar de Francia) se describe como un caso limite con margen de 0,008 (17,0752 frente a 17,0670) que tambien aparece en el INT4 oficial. El autor advierte que la comparativa usa n=10 prompts y 696 posiciones, que el INT4 oficial es QAT para activaciones INT8 y se ejecuta aqui como W4A16, y que todos los brazos son RTN/QAT sin calibracion. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Ademas, el autor reporta una divergencia KL de 0,00189 frente a BF16 para el pack Mix-B22 y de 0,00823 para Mix-A18; no se indica el valor KL especifico de W4-g32. La paridad de calidad de la KV cache int4 se documenta como 4/4 en needle-in-a-haystack y 20/20 en GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 16,106 GB de pesos en W4-g32, mas KV en BF16 y overhead del runtime; con un solo slot, el total deberia situarse por encima de 16 GB.
-- GPU recomendadas: Intel Arc Pro B70 (unica tarjeta soportada por la ruta GPU de B-Line segun la model card).
-- GPU de consumo: no hay datos sobre compatibilidad con GPUs consumer NVIDIA o AMD; el motor descrito es especifico de la ruta Arc.
-- Opciones de despliegue: `xenithium-muse-engine` (lote) y `xenithium-server` (servidor, TP 1, KV BF16, 1 slot) desde B-Line GPU preview v1.4.0-preview; forward de referencia en CPU con `tools/muse-quant` (`fwd-w4g32`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el pack ocupa 16,13 GB en disco; con KV cache int4 a 128K (~526 MB por usuario), un despliegue de un usuario cabe en una GPU de 24 GB. Para 1M de contexto se documentan 3,69 GiB por usuario.
+- GPU recomendadas: Intel Arc Pro B70 (objetivo principal, validado en configuraciones de 1, 2 y 4 tarjetas); Intel Arc Pro B60 (24 GB) para el pack IQ4-XS.
+- Cabe en consumer GPU: no hay datos de validacion en GPUs de consumo (RTX 4090 u otras); el runtime B-Line esta orientado a XMX de Intel Arc.
+- Opciones de despliegue: runtime B-Line v1.4.0-rc1 (fork de Xenithium), con servidor HTTP compatible con SSE de OpenAI y CLI directo. No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: 64 ms para el encoder de vision; entre 164,7 y 200,2 tok/s en una B70 segun configuracion; hasta 399,4 tok/s en servidor HTTP con 4x B70; 1.781 tok/s con copy lookup en 2x B70.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Calidad 4-bit (KL a BF16) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-B-Line-W4-g32 (este paquete) | 30B | No disponible | 0,0267 | Apache-2.0 | Hugging Face (nxtlvltech) |
-| Muse-Glimmer-1.5-30B-B-Line-IQ4-XS | 30B | No disponible | 0,0215 | Apache-2.0 | Hugging Face (mismo autor) |
-| Muse-Glimmer-1.5-30B INT4 oficial de Meta | 30B | No disponible | 0,0352 (como W4A16) | Apache-2.0 | No disponible en la informacion |
-| Muse-Glimmer-1.5-30B en BF16 (referencia) | 30B | No disponible | 0 (referencia) | Apache-2.0 | No disponible en la informacion |
+| Muse-Glimmer-1.5-30B-B-Line-W4-g32 (este pack) | 30B denso | Hasta 1M (128K documentado) | B-Line/Xenithium | Apache-2.0 | Hugging Face (162 descargas) |
+| Muse-Glimmer-1.5-30B-B-Line-Mix-B22 | 30B denso | Igual que el base | B-Line/Xenithium | Apache-2.0 | Hugging Face, 21,85 GB |
+| Muse-Glimmer-1.5-30B-B-Line-Mix-A18 | 30B denso | Igual que el base | B-Line/Xenithium | Apache-2.0 | Hugging Face, 18,19 GB |
+| Muse-Glimmer-1.5-30B-B-Line-IQ4-XS | 30B denso | Igual que el base | B-Line/Xenithium | Apache-2.0 | Hugging Face, 14,83 GB |
+| meta-models/Muse-Glimmer-1.5-30B (base) | 30B denso | No disponible | No disponible | Apache-2.0 | Hugging Face |
 
-No se dispone de datos de modelos comparables de otros autores en la informacion proporcionada.
+No se dispone de datos de benchmarks frente a modelos de otros ecosistemas (Llama, Qwen, Mistral), por lo que la comparativa se limita a los packs de la misma coleccion.
 
 ## Limitaciones y advertencias
 
-- El paquete es solo texto: no incluye la torre de vision ni el drafter DFlash-2, por lo que no hay capacidades multimodales ni decodificacion especulativa.
-- La evaluacion de calidad se basa en 10 prompts y 696 posiciones, una muestra muy pequena; el propio autor lo senala como caveat.
-- La cuantizacion es RTN sin calibracion, lo que puede degradar tareas sensibles a precision numerica (matematicas, codigo) mas alla de lo medido en la comparativa.
-- El caso limite de "The capital of…" muestra que diferencias de margen minimo pueden alterar respuestas factuales.
-- La licencia Apache-2.0 permite uso comercial, pero al ser una obra derivada deben conservarse `NOTICE` y `LICENSE`; el paquete no contiene pesos de los modelos upstream de B-Line (Niluthon Xenithium, RadixArk, NVIDIA, Qwen, BottleCap).
-- El motor de ejecucion es un fork especifico (B-Line, en estado preview v1.4.0-preview) y esta orientado a una unica GPU Intel Arc Pro B70; la portabilidad a otros runtimes no esta documentada.
-- No hay informacion sobre sesgos, idiomas soportados, contexto maximo ni riesgos de alucinacion especificos del modelo base.
-- El repositorio no tiene descargas ni likes y su fecha de creacion es 2026-12-19, por lo que no existe validacion de la comunidad.
+- El pack esta optimizado exclusivamente para GPUs Intel Arc Pro B70 con el runtime B-Line; no hay evidencia de funcionamiento en CUDA ni en otros motores de inferencia.
+- No se documentan sesgos conocidos, idiomas soportados ni evaluaciones de alucinacion en la informacion disponible.
+- El formato de pesos es propietario del runtime B-Line/Xenithium; no se ofrece safetensors ni GGUF, lo que limita la portabilidad.
+- Los benchmarks publicados son de throughput sobre 20 prompts GSM8K y pruebas de needle-in-a-haystack, sin resultados de precision en MMLU, HumanEval u otros conjuntos estandar.
+- El modelo base es de Meta Superintelligence Labs y la licencia Apache-2.0 permite uso comercial, pero el runtime B-Line es un fork de terceros (Niluthon/Xenithium) cuya madurez de produccion no se detalla.
+- La cuantizacion a 4 bits con grupo 32 introduce degradacion de calidad no cuantificada de forma explicita para este pack concreto (solo se publican KL para Mix-B22 y Mix-A18).
+- El pack Vision-Q8 y el drafter DBlaze-P7 son repositorios separados; el despliegue multimodal o especulativo completo requiere descargar varios paquetes.
+- La fecha de creacion del repositorio (diciembre de 2026) y el bajo numero de descargas (162) y likes (1) sugieren un proyecto reciente y poco validado por la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/nxtlvltech/Muse-Glimmer-1.5-30B-B-Line-W4-g32
-- Repositorio B-Line (motor y documentacion): https://github.com/nxtlvlyt/b-line
-- Documentacion de ejecucion GPU: `docs/muse-gpu-preview.md` en el repositorio B-Line
-- Informe de cuantizacion: `MUSE-QUANT-REPORT.md` en el repositorio B-Line
-- Resultado de busqueda web: https://www.wikipedia.org/ (sin relacion con el modelo)
+- Pack en Hugging Face: https://huggingface.co/nxtlvltech/Muse-Glimmer-1.5-30B-B-Line-W4-g32
+- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
+- Pack Mix-B22: https://huggingface.co/nxtlvltech/Muse-Glimmer-1.5-30B-B-Line-Mix-B22
+- Pack Mix-A18: https://huggingface.co/nxtlvltech/Muse-Glimmer-1.5-30B-B-Line-Mix-A18
+- Pack IQ4-XS: https://huggingface.co/nxtlvltech/Muse-Glimmer-1.5-30B-B-Line-IQ4-XS
+- Pack Vision-Q8: https://huggingface.co/nxtlvltech/Muse-Glimmer-1.5-30B-B-Line-Vision-Q8
+- Drafter DBlaze-P7: https://huggingface.co/nxtlvltech/Muse-Glimmer-1.5-30B-B-Line-DBlaze-P7
+- Runtime B-Line v1.4.0-rc1: https://github.com/nxtlvlyt/b-line/releases/tag/v1.4.0-rc1

@@ -2,88 +2,83 @@
 
 ## Resumen
 
-Qwen3.8-27B-GSQ-RCO-MLX es una conversión a formato MLX de un modelo de la familia Qwen3.5, publicada por el usuario goodmai y pensada para su ejecución en Apple Silicon mediante la herramienta Basalt. A pesar del "27B" del nombre, los pesos reales en safetensors suman 10.431.832.064 parámetros (aproximadamente 10,4 mil millones), lo que sugiere que la denominación comercial del autor no coincide con el recuento efectivo de parámetros del repositorio. El modelo se distribuye en cuantización de 8 bits y ocupa 10,4 GB en el repositorio.
+Qwen3.8-27B-GSQ-RCO-MLX es un checkpoint de generacion de texto publicado por el usuario goodmai en Hugging Face, distribuido en formato MLX y etiquetado como cuantizacion de 8 bits. El identificador sugiere que deriva de un modelo Qwen 3.8 de 27.000 millones de parametros, pero los metadatos del Hub registran 10.431.832.064 parametros de pesos completos y un repositorio de 10,4 GB, cifras coherentes con un modelo denso de aproximadamente 10.000 millones de parametros cuantizado a 8 bits, no con los 27B que indica el nombre. La model card no aclara esta discrepancia.
 
-El interés de esta ficha es acotado: se trata de un artefacto de conversión y empaquetado (formato MLX, 8 bits) más que de un modelo con model card técnica propia. La model card se limita a botones de lanzamiento de la aplicación Basalt y a un comando de servicio, sin especificar arquitectura, datos de entrenamiento, benchmarks ni licencia. El modelo upstream declarado es uqer1244/Qwen3.8-27B-GSQ-RCO-MLX, del que este repositorio sería una réplica o reempaquetado.
+El modelo esta pensado para ejecutarse en Apple Silicon mediante MLX y la aplicacion Basalt (v0.11.0 y v0.23.0), que expone endpoints compatibles con OpenAI y Anthropic y soporte MCP. La model card apunta a un repositorio upstream, uqer1244/Qwen3.8-27B-GSQ-RCO-MLX, del que este seria una redistribucion o variante.
 
-Por tanto, esta ficha describe lo que se puede verificar del repositorio (tamaño, formato, librería, compatibilidad con Apple Silicon) y marca explícitamente como no disponible todo aquello que la información proporcionada no cubre. Es relevante ahora para desarrolladores que trabajen en macOS con chips de la serie M y quieran probar un modelo de ~10B en 8 bits sin salir del ecosistema MLX, pero no debe tratarse como una fuente fiable de especificaciones del modelo base.
+Su relevancia es limitada y de nicho: se trata de una publicacion con 141 descargas, 0 likes, sin licencia declarada, sin idiomas declarados y sin resultados de evaluacion. Es util unicamente como artefacto de inferencia local en macOS con Apple Silicon, no como referencia tecnica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiqueta de familia qwen3_5; detalles no publicados) |
-| Parametros totales | 10.431.832.064 (según safetensors) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer (inferida del tag qwen3_5 y del pipeline text-generation; no detallada en la model card) |
+| Parametros totales | 10.431.832.064 (metadatos del Hub); el nombre del repo indica 27B, discrepancia no resuelta |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8 bits (según etiquetas del repositorio) |
+| Tipos de cuantizacion | 8-bit (tag del Hub); no se especifica el esquema exacto (GSQ-RCO segun el nombre) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors en formato MLX (librería mlx) |
-| Tamano del repositorio | 10,4 GB |
-| Fecha de creacion | 2026-11-15 |
-| Ultima actualizacion | 2026-11-17 |
-| Descargas | 209 |
+| Licencia | no disponible en los metadatos del Hub; la model card remite a la licencia de cada repositorio de pesos |
+| Formato de pesos | safetensors, libreria mlx; tamano del repo 10,4 GB |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura interna del modelo en la información disponible. La etiqueta de familia qwen3_5 sugiere que deriva de un modelo Qwen de tercera generación de la serie 3.5, pero no se confirma si se trata de un transformer denso, un MoE o una arquitectura híbrida. El recuento real de parámetros (unos 10,4 mil millones) no encaja con la denominación "27B" del nombre del repositorio, lo que refuerza la idea de que el nombre es una etiqueta del autor y no una especificación técnica fiable.
+No hay informacion disponible sobre la arquitectura interna, el numero de capas, la dimension del modelo, el mecanismo de atencion ni la ventana de contexto efectiva. Los tags del Hub (qwen3_5) y el nombre del repositorio apuntan a una familia Qwen 3.x, pero la model card no confirma ni desmiente la base original, ni documenta el proceso de cuantizacion aplicado.
 
-Tampoco hay datos sobre el corpus de entrenamiento (número de tokens, composición, proporción de código o multilingüe), ni sobre si se aplicaron fases de RLHF, DPO u otras técnicas de alineación. La única innovación documentada en el repositorio es de empaquetado: la conversión a MLX en 8 bits para ejecución nativa en Apple Silicon mediante Basalt, una aplicación y CLI en Swift que no requiere Python. Cualquier otra afirmación sobre el entrenamiento sería especulativa y no se incluye.
+Tampoco se documentan datos de entrenamiento: no se indica el numero de tokens, la composicion del dataset, ni si hubo fases de RLHF, DPO o ajuste por instrucciones. El sufijo GSQ-RCO del nombre sugiere un esquema de cuantizacion especifico del autor, pero no se describe en la model card. La unica informacion tecnica operativa es el comando de servicio `basalt serve --model goodmai/Qwen3.8-27B-GSQ-RCO-MLX --rest`, que levanta un servidor local compatible con las APIs de OpenAI y Anthropic y con MCP.
 
 ## Capacidades
 
-- Generación de texto: capacidad esperable de un modelo de ~10B de la familia Qwen, aunque no verificada en la información disponible.
-- Razonamiento y matemáticas: no disponible (sin benchmarks ni model card técnica).
-- Generación de código: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible; la model card está redactada parcialmente en ruso, pero no se especifican idiomas del modelo.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
-- Ejecución en Apple Silicon: capacidad confirmada por el formato MLX y la integración con Basalt (macOS 27+, Swift 6.4).
+- Generacion de texto y conversacion multi-turno (pipeline text-generation, tag conversational).
+- Inferencia local en Apple Silicon mediante MLX, sin dependencia de Python en el caso de Basalt.
+- Exposicion de endpoints compatibles con OpenAI (`/v1/*`) y Anthropic (`/v1/messages`) a traves de Basalt.
+- Soporte de MCP (Model Context Protocol) mediante `basalt serve --mcp`, lo que habilita integracion con herramientas y agentes que hablen ese protocolo.
+- Capacidades de razonamiento, codigo, matematicas, vision, tool calling nativo o modo thinking: no disponibles en la informacion proporcionada.
+- Capacidades multilingues: no disponibles; el Hub no declara idiomas y la model card esta redactada en ruso e ingles.
 
 ## Casos de uso
 
-- Pruebas locales en Mac con chip de la serie M: el formato MLX y los 10,4 GB de pesos permiten cargar el modelo en un Mac con memoria unificada suficiente y servirlo con `basalt serve --model goodmai/Qwen3.8-27B-GSQ-RCO-MLX --rest`, sin necesidad de Python ni de GPU dedicada.
-- Prototipado de asistentes conversacionales en local: al exponerse mediante una API REST a través de Basalt, puede integrarse en un front-end de chat para validar flujos multi-turno antes de pasar a un despliegue en servidor.
-- Evaluación comparativa de cuantizaciones: útil para medir la pérdida de calidad de una conversión a 8 bits frente a los pesos originales, siempre que se disponga del modelo upstream para contrastar.
-- Experimentación con el ecosistema MLX: sirve como banco de pruebas para desarrolladores que quieran evaluar el rendimiento de MLX frente a llama.cpp u Ollama en el mismo hardware Apple.
-- Generación de texto offline en entornos sin conectividad: al ejecutarse íntegramente en local, encaja en escenarios de privacidad donde los datos no deben salir del dispositivo.
-- Integración en pipelines de CI para macOS: el comando de servicio permite levantar el modelo en un runner macOS y ejecutar pruebas de regresión de prompts de forma automatizada.
-- Docencia y demostraciones: su tamaño moderado (10,4 GB) y su licencia no especificada lo hacen apto para talleres, con la advertencia de que la licencia debe aclararse antes de cualquier uso más allá de la experimentación.
+- Asistente conversacional local en macOS: el modelo puede servirse con `basalt serve --rest` y consumirse desde clientes que hablen la API de OpenAI, sin salida de datos a la nube, lo que resulta adecuado para entornos con requisitos de privacidad.
+- Integracion con agentes via MCP: al exponer `basalt serve --mcp`, el modelo puede conectarse a servidores MCP locales para tareas de automatizacion de escritorio o acceso a herramientas del sistema en Apple Silicon.
+- Prototipado de aplicaciones de chat en Swift: al estar empaquetado para MLX y Basalt, encaja en proyectos nativos de macOS que necesiten un backend de generacion de texto embebido sin dependencias de Python.
+- Evaluacion comparativa de esquemas de cuantizacion: el sufijo GSQ-RCO y la etiqueta 8-bit lo convierten en un artefacto candidato para medir el impacto de esa cuantizacion frente al modelo base, siempre que se localice el upstream.
+- Servidor local compatible con Anthropic API: permite sustituir llamadas a la API de Anthropic por inferencia local en herramientas que ya usen el formato `/v1/messages`, util en pruebas de integracion sin coste de tokens.
+- Experimentacion academica con modelos Qwen en hardware Apple: util como punto de partida para reproducir inferencia local en equipos con memoria unificada, dado el tamano de 10,4 GB del repositorio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye MMLU, HumanEval, GSM8K ni ninguna otra métrica, y tampoco se documentan latencias o throughput medidos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: al menos 12-16 GB de memoria unificada para cargar los 10,4 GB de pesos en 8 bits con margen para el contexto y el runtime; en la práctica, se recomienda un Mac con 16 GB o más.
-- GPU recomendadas: Apple Silicon de la serie M (M1 Pro/Max y posteriores, M2/M3/M4 en sus variantes Pro, Max y Ultra). No está pensado para GPU NVIDIA ni AMD.
-- ¿Cabe en GPU de consumo? Sí, en el sentido de que cabe en Mac de consumo con memoria unificada suficiente; no aplica a GPU discretas de consumo convencionales porque el formato es MLX.
-- Opciones de despliegue: Basalt v0.11.0 (macOS 27+, Swift 6.4) como vía documentada; MLX como librería subyacente. No se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI, y el formato safetensors MLX no es directamente portable a esos motores sin conversión.
-- Latencia y throughput: no disponibles.
+- VRAM/memoria unificada estimada: el repositorio ocupa 10,4 GB en pesos de 8 bits; en Apple Silicon se recomienda al menos 16 GB de memoria unificada para cargar el modelo con margen para el contexto y el runtime de MLX.
+- GPU recomendadas: Apple Silicon exclusivamente (tags apple-silicon y mlx). No hay soporte documentado para CUDA, ROCm ni CPU generica.
+- Cabe en GPU de consumo: si, en equipos Apple con memoria unificada de 16 GB o superior (M1/M2/M3/M4 en configuraciones con esa capacidad). No es ejecutable en GPUs NVIDIA de consumo con el stack documentado.
+- Opciones de despliegue: Basalt v0.11.0 o v0.23.0 (`basalt serve --model ... --rest` o `--mcp`); tambien MLX directamente via la libreria `mlx` de Python. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles. No se publican mediciones de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no identifica el modelo base con precisión suficiente ni ofrece métricas que permitan una comparación rigurosa con alternativas de la misma categoría (por ejemplo, otros modelos de ~10B en MLX u otros reempaquetados de Qwen). Cualquier comparación sería especulativa.
+No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento que permitan establecer una comparacion rigurosa. Como referencia estructural, el checkpoint comparte familia nominal con los modelos Qwen 3.x, pero no se dispone de sus especificaciones verificadas en esta ficha.
 
 ## Limitaciones y advertencias
 
-- La licencia no está especificada en el repositorio, lo que impide determinar si el uso comercial está permitido; debe consultarse el modelo upstream antes de cualquier despliegue en producción.
-- El nombre "27B" no coincide con los 10,4 mil millones de parámetros reales; no debe usarse como referencia de tamaño.
-- No hay model card técnica: se desconoce la arquitectura, el contexto, los idiomas y las capacidades reales, por lo que el comportamiento en tareas concretas no está garantizado.
-- Riesgo de alucinación: inherente a los modelos generativos y no cuantificado aquí por ausencia de evaluaciones.
-- Sesgos: no documentados; al desconocerse los datos de entrenamiento, no se puede evaluar su sesgo lingüístico, cultural o de dominio.
-- Dependencia de la cadena Basalt/MLX: el modelo está empaquetado para un runtime concreto (macOS 27+, Swift 6.4), lo que limita su portabilidad y su uso en servidores Linux.
-- Trazabilidad limitada: al ser un reempaquetado de un repositorio upstream, conviene verificar la integridad de los pesos y la correspondencia con el original.
-- Uso en producción: no recomendable sin una evaluación propia de calidad, latencia y licencia.
+- Discrepancia de tamano: el nombre indica 27B pero los metadatos registran 10.431.832.064 parametros de pesos completos; conviene verificar el modelo real antes de usarlo en produccion.
+- Licencia no declarada: los metadatos del Hub no incluyen licencia y la model card remite a la licencia del repositorio de pesos; el uso comercial queda sin garantia juridica hasta confirmarla con el autor.
+- Sin idiomas declarados: no se puede asumir soporte multilingue ni calidad en castellano.
+- Sin benchmarks ni evaluaciones: no hay evidencia publicada de calidad en razonamiento, codigo o matematicas.
+- Riesgo de alucinacion: no cuantificado; al no haber evaluaciones ni documentacion de entrenamiento, no es posible acotar el comportamiento del modelo.
+- Dependencia de plataforma: requiere Apple Silicon y MLX; no es portable a otros aceleradores con el stack documentado.
+- Publicacion de bajo respaldo: 141 descargas y 0 likes, sin historial de mantenimiento ni discusion; el repositorio upstream citado (uqer1244/Qwen3.8-27B-GSQ-RCO-MLX) deberia verificarse antes de confiar en el artefacto.
+- La model card contiene enlaces y comandos de terceros (Basalt, bas-alt.vercel.app); deben tratarse como referencia, no como instrucciones verificadas.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/goodmai/Qwen3.8-27B-GSQ-RCO-MLX
-- Modelo upstream declarado: https://huggingface.co/uqer1244/Qwen3.8-27B-GSQ-RCO-MLX
-- Lanzamiento de Basalt v0.11.0: https://github.com/goodmai/basalt/releases/tag/v0.11.0
-- Sitio web de Basalt: https://bas-alt.vercel.app
-- Demo de lanzamiento (chat): https://goodmai-run-with-basalt.static.hf.space/?model=goodmai%2FQwen3.8-27B-GSQ-RCO-MLX&role=chat
-- Demo de lanzamiento (inglés): https://goodmai-run-with-basalt.static.hf.space/?model=goodmai%2FQwen3.8-27B-GSQ-RCO-MLX&role=chat&lang=en
+- Repositorio upstream citado: https://huggingface.co/uqer1244/Qwen3.8-27B-GSQ-RCO-MLX
+- Lanzador Basalt: https://goodmai-run-with-basalt.static.hf.space/?model=goodmai%2FQwen3.8-27B-GSQ-RCO-MLX&role=chat
+- Sitio de Basalt: https://bas-alt.vercel.app
+- Indice de agentes (llms.txt): https://bas-alt.vercel.app/llms.txt
+- Releases de Basalt v0.11.0: https://github.com/goodmai/basalt/releases/tag/v0.11.0
+- Releases de Basalt v0.23.0: https://github.com/goodmai/basalt/releases/tag/v0.23.0
+- Indice en ModelScope: https://www.modelscope.ai/models/goodmai/Basalt

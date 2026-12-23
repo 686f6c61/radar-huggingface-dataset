@@ -2,88 +2,99 @@
 
 ## Resumen
 
-ReviewMemory es un modelo de ajuste fino (adaptación) sobre la familia Qwen 3.5, publicado por el usuario `vafr`, especializado en la conversión de comentarios de revisión de modelos BIM a reglas IDS 1.0 ejecutables. El modelo recibe un comentario de un revisor sobre un modelo IFC junto con los elementos señalados, y devuelve el ámbito de la regla (`firm` o `project`) y una regla buildingSMART IDS 1.0 válida que puede ejecutarse directamente sobre el modelo.
+ReviewMemory es un modelo de lenguaje especializado en el dominio AEC (arquitectura, ingeniería y construcción) que convierte comentarios de revisión sobre modelos IFC en reglas ejecutables de buildingSMART IDS 1.0. Lo desarrolla el usuario vafr (Valia Fragkia) mediante ajuste fino del modelo base Qwen/Qwen3.5-4B con la plataforma Adaption AutoScientist. El problema que resuelve es la brecha entre la retroalimentación cualitativa de un revisor BIM y la especificación formal verificable que debe aplicarse en revisiones posteriores de un proyecto.
 
-El ajuste se realizó con Adaption AutoScientist sobre 1.517 filas, de las cuales 526 son ejemplos IDS verificados mediante ejecución real sobre modelos IFC (la regla debe señalar exactamente los mismos elementos que la regla original de la empresa) y 991 filas generales para preservar capacidades. El repositorio ocupa 0,2 GB y se distribuye en formato safetensors con licencia Apache 2.0.
+El modelo recibe un comentario de revisión junto con los elementos IFC señalados y devuelve dos cosas: la capa de alcance de la regla (firm o project) y un documento IDS 1.0 ejecutable. Es relevante porque permite convertir conocimiento tácito de revisión en bibliotecas de reglas reutilizables, algo que hasta ahora requería trabajo manual de especialistas BIM. El ajuste se realizó sobre 1.517 filas, de las cuales 526 eran ejemplos IDS verificados ejecutando cada regla contra modelos IFC reales.
 
-Su relevancia radica en que aborda un problema muy concreto del sector AEC (arquitectura, ingeniería y construcción): automatizar la transformación de comentarios de revisión en reglas de validación ejecutables, con verificación por ejecución en lugar de similitud textual.
+La arquitectura subyacente es la del modelo base Qwen3.5-4B (transformer denso de 4.000 millones de parámetros), con una longitud de contexto no especificada en la información disponible. El repositorio ocupa 0,2 GB y se distribuye en formato safetensors bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer, familia Qwen 3.5 (tamano exacto no disponible) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer denso (heredada de Qwen/Qwen3.5-4B) |
+| Parametros totales | 4B (según el modelo base Qwen/Qwen3.5-4B) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; cuantizaciones GGUF/AWQ no publicadas) |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino de la familia Qwen 3.5 (etiqueta `qwen3_5` en el repositorio). No se especifica el tamaño exacto del modelo base ni si se trata de una variante densa o MoE. El entrenamiento se realizó con Adaption AutoScientist sobre 1.517 filas: 526 ejemplos IDS verificados mediante ejecución de cada regla sobre modelos IFC reales (la regla generada debe señalar exactamente los mismos elementos que la regla original de la empresa) y 991 filas generales para mantener capacidades generales.
+El modelo parte de Qwen/Qwen3.5-4B, un transformer denso de 4.000 millones de parámetros, y se ajusta mediante Adaption AutoScientist. El conjunto de entrenamiento consta de 1.517 filas: 526 ejemplos IDS verificados mediante ejecución de cada regla contra modelos IFC reales (la regla debe señalar exactamente los mismos elementos que la regla original de la firma) y 991 filas generales para preservar capacidades generales del modelo base. La expansión de dataset de Adaption generó 3.907 ejemplos IDS adicionales, de los cuales 3.905 fueron rechazados por el verificador al no ser IDS 1.0 válidos, lo que indica un filtrado muy agresivo basado en ejecución.
 
-La expansión de datos de Adaption generó 3.907 nuevos ejemplos IDS, de los cuales 3.905 fueron rechazados por el verificador al no ser IDS 1.0 válidos, lo que indica un filtrado muy estricto basado en ejecución. El modelo está orientado a una tarea de generación estructurada: producir el ámbito (`firm` o `project`) y un bloque `<ids>...</ids>` ejecutable.
+El dataset de entrenamiento es valiafragkia/reviewmemory-ifc-corrections-to-ids. Las firmas y violaciones del conjunto de entrenamiento son simuladas sobre modelos IFC abiertos reales. No se detalla en la información disponible si hubo fases de RLHF o DPO, ni el número total de tokens de entrenamiento.
 
 ## Capacidades
 
 - Generación de reglas buildingSMART IDS 1.0 ejecutables a partir de comentarios de revisión BIM.
-- Clasificación del ámbito de la regla: `firm` (estándar de práctica, se ejecuta en todos los proyectos) o `project` (requisito del cliente/EIR/BEP, se ejecuta en cada revisión).
-- Asociación de comentarios con los elementos IFC señalados.
-- Capacidades generales preservadas mediante las 991 filas generales del entrenamiento.
-- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento extendido.
+- Clasificación de alcance de la regla en dos capas: firm (estándar de práctica, se ejecuta en todos los proyectos) y project (requisito del cliente para un proyecto concreto, se ejecuta en cada revisión).
+- Razonamiento específico del dominio IFC: identificación de elementos señalados y traducción a restricciones IDS.
+- Capacidades generales heredadas del modelo base Qwen3.5-4B (generación de texto, razonamiento, código), aunque no evaluadas de forma específica en la información disponible.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponibles.
+- Capacidades especiales: verificación de reglas mediante ejecución contra modelos IFC reales como parte del flujo de entrenamiento; no se mencionan modos de pensamiento ni visión/audio.
 
 ## Casos de uso
 
-- Automatización de bibliotecas de reglas IDS: a partir de comentarios de revisión de un revisor, el modelo genera una regla IDS 1.0 ejecutable que un revisor humano aprueba antes de incorporarla a la biblioteca de la empresa.
-- Estandarización de requisitos de cliente (EIR/BEP): convertir comentarios puntuales de un proyecto en reglas con ámbito `project` que se ejecutan en cada nueva revisión del modelo IFC.
-- Validación de modelos IFC en pipelines de control de calidad: las reglas generadas pueden ejecutarse sobre modelos IFC reales para detectar elementos que incumplen un requisito, integrándose en flujos de revisión de proyectos.
-- Aceleración de la revisión BIM: reducir el tiempo que un revisor dedica a traducir comentarios en reglas de validación verificables, dado que el modelo produce directamente el bloque IDS.
-- Formación y transferencia de conocimiento en estudios de arquitectura: capturar el criterio de revisión de un estudio como reglas `firm` reutilizables en todos sus proyectos.
-- Detección de regresiones entre revisiones: las reglas `project` permiten comprobar en cada revisión si los elementos señalados en la revisión anterior siguen incumpliendo.
+- Conversión de comentarios de revisión BIM en reglas IDS: un revisor anota "las puertas cortafuegos del nivel 2 no tienen la propiedad FireRating"; el modelo devuelve una regla IDS 1.0 ejecutable que señala exactamente esos elementos, lista para incorporarse a la biblioteca de reglas de la firma.
+- Estandarización de requisitos de cliente (EIR/BEP): el modelo clasifica el comentario como scope project y genera la regla que se ejecutará en cada revisión del proyecto, automatizando la traducción de requisitos contractuales a especificaciones verificables.
+- Control de calidad en revisiones periódicas: las reglas generadas con scope firm se ejecutan en todos los proyectos de la firma, permitiendo detectar regresiones entre revisiones de un mismo modelo IFC.
+- Aceleración de la biblioteca de reglas: a partir de comentarios históricos de revisión, el modelo produce borradores de reglas que un revisor aprueba antes de incorporarlas, reduciendo el trabajo manual de especialistas BIM.
+- Auditoría de cumplimiento de requisitos del cliente: con scope project, las reglas generadas se ejecutan en cada nueva revisión para verificar que el modelo cumple los requisitos del EIR/BEP.
+- Formación y transferencia de conocimiento: los comentarios de revisores senior se convierten en reglas reutilizables que capturan el criterio de la firma y pueden aplicarse por revisores junior en proyectos futuros.
+- Integración en pipelines de verificación IFC: las reglas IDS generadas pueden alimentar herramientas de validación openBIM (por ejemplo, ifcopenshell) para ejecutar comprobaciones automáticas en CI sobre modelos IFC.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una tabla de evaluación con 243 casos reservados de 2 empresas no vistas en entrenamiento, sobre 8 edificios IFC reales en dos revisiones, con métricas calculadas ejecutando la regla (no por similitud textual). Sin embargo, los valores de todas las celdas figuran como "TBD" tanto para el modelo base como para ReviewMemory:
+Benchmark: 243 casos held-out de 2 firmas no vistas en entrenamiento (resultados sobre una muestra de 90 casos), evaluados sobre 8 edificios IFC reales en dos revisiones.
 
-| | correct on this model | revision catch rate (project rules) | next-project catch rate (firm rules) | scope accuracy |
-|---|---|---|---|---|
-| base model | TBD | TBD | TBD | TBD |
-| ReviewMemory | TBD | TBD | TBD | TBD |
+| Métrica | Qwen3.5-4B base | ReviewMemory |
+|---|---|---|
+| Correctos en este modelo | 0% | 56% |
+| Tasa de detección en revisión (reglas project) | 0% | 50% |
+| Tasa de detección en siguiente proyecto (reglas firm) | 0% | 60% |
+| Precisión de alcance (scope) | 99% | 100% |
 
-No se han publicado resultados numéricos de benchmarks en la información disponible.
+Datos adicionales del benchmark: el modelo base produce un 0% de reglas que se ejecutan como IDS válido; ReviewMemory alcanza un 82%. El notebook del benchmark está disponible en Kaggle (ver enlaces).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (el tamaño del modelo base no se especifica; el repo de 0,2 GB sugiere un modelo pequeño, pero no se confirma).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible (formato safetensors; no se mencionan vLLM, llama.cpp, Ollama ni TGI).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia orientativa para un modelo de 4B en FP16 se requieren aproximadamente 8-10 GB de VRAM; en cuantización de 4 bits, alrededor de 3-4 GB, aunque estas cifras no están confirmadas por el autor.
+- GPU recomendadas: no disponible. Por tamaño, cabría en GPUs consumer como RTX 3090, RTX 4090 o RTX 4080 en FP16, y en GPUs de menor VRAM con cuantización.
+- Cabe en GPU consumer: sí, previsiblemente, dado el tamaño de 4B parámetros, aunque el autor no lo documenta.
+- Opciones de despliegue: no disponible. El repositorio solo contiene pesos safetensors; no se publican versiones GGUF para llama.cpp/Ollama ni instrucciones para vLLM o TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. El modelo es un ajuste fino especializado en una tarea muy concreta (comentarios BIM a reglas IDS), por lo que no hay alternativas identificadas en la información disponible.
+No se han identificado modelos comparables especializados en conversión de comentarios BIM a reglas IDS en la información disponible. La comparativa más directa es con su modelo base:
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Correctos (benchmark) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ReviewMemory (vafr/reviewmemory-ifc-ids) | no disponible | no disponible | TBD | Apache 2.0 | Hugging Face |
-| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Qwen/Qwen3.5-4B | 4B | No disponible | 0% | Apache 2.0 | Hugging Face |
+| ReviewMemory (vafr/reviewmemory-ifc-ids) | 4B | No disponible | 56% | Apache 2.0 | Hugging Face |
+
+No se dispone de datos de otros modelos de la misma categoría (especialización BIM/IFC) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo está fuera de alcance para geometría, clashes y cumplimiento de normativa que requiera cálculo.
-- Las empresas y violaciones del conjunto de entrenamiento son simuladas sobre modelos IFC abiertos reales, por lo que la generalización a datos reales de empresas no está garantizada.
-- La model card recomienda ejecutar siempre la regla generada sobre el modelo y que un revisor la apruebe antes de incorporarla a una biblioteca de reglas.
-- Riesgo de alucinación en la generación de reglas IDS: el filtrado del entrenamiento rechazó 3.905 de 3.907 ejemplos expandidos por no ser IDS 1.0 válidos, lo que indica que el modelo base tiende a producir reglas inválidas sin verificación.
-- No se documentan sesgos conocidos, limitaciones de contexto ni de idioma.
-- Licencia Apache 2.0: permite uso comercial con las obligaciones habituales de atribución y aviso de licencia.
-- Los resultados de evaluación están pendientes (TBD), por lo que no hay evidencia publicada del rendimiento real.
+- El modelo debe usarse siempre con ejecución de la regla generada sobre el modelo IFC y aprobación de un revisor antes de incorporarla a una biblioteca de reglas; no está pensado para uso autónomo sin verificación.
+- Fuera de alcance: geometría, detección de clashes y cumplimiento normativo que requiera cálculo.
+- Las firmas y violaciones del conjunto de entrenamiento son simuladas sobre modelos IFC abiertos reales, lo que puede limitar la generalización a prácticas reales de firmas concretas.
+- Riesgo de alucinación en reglas IDS: el benchmark muestra un 56% de aciertos en casos held-out, por lo que un porcentaje significativo de reglas generadas no son correctas o no son IDS 1.0 válidas.
+- La tasa de detección en revisión (50%) y en siguiente proyecto (60%) indica que el modelo no captura todos los elementos señalados en todos los casos.
+- Idiomas soportados no documentados; el entrenamiento se realizó presumiblemente en inglés (comentarios de revisión y reglas IDS), pero no se confirma.
+- Longitud de contexto no documentada, lo que dificulta planificar el uso con comentarios o modelos IFC extensos.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no documenta restricciones adicionales ni garantías.
+- El repositorio tiene 54 descargas y 1 like en el momento de la consulta, lo que indica una adopción muy limitada y poca validación comunitaria.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/vafr/reviewmemory-ifc-ids
+- Modelo en Hugging Face: https://huggingface.co/vafr/reviewmemory-ifc-ids
 - Dataset de entrenamiento: https://huggingface.co/datasets/valiafragkia/reviewmemory-ifc-corrections-to-ids
-- Notebook de benchmark: https://www.kaggle.com/code/valiafragkia/reviewmemory-benchmark-comments-to-verified-ids-r
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
+- Notebook del benchmark en Kaggle: https://www.kaggle.com/code/valiafragkia/reviewmemory-benchmark-comments-to-verified-ids-r

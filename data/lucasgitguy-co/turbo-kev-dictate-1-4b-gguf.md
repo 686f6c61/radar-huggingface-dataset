@@ -1,99 +1,91 @@
 # Lucasgitguy-co/Turbo-Kev-Dictate-1.4B-GGUF
 
 ## Resumen
+Turbo-Kev-Dictate-1.4B-GGUF es la version cuantizada en formato GGUF del modelo Lucasgitguy-co/Turbo-Kev-Dictate-1.4B, un modelo multimodal de voz a texto disenado para dictado: recibe audio y devuelve texto limpio, eliminando muletillas y disfluencias. Lo desarrolla Lucasgitguy-co y se distribuye bajo licencia Apache-2.0 con pesos en GGUF para su uso con llama.cpp.
 
-Turbo-Kev-Dictate-1.4B-GGUF es la distribucion en formato GGUF del modelo multimodal Turbo-Kev-Dictate-1.4B, desarrollado por el usuario independiente Lucasgitguy-co. Se trata de un modelo de reconocimiento automatico del habla (ASR) orientado a dictado: recibe audio y devuelve texto limpio, eliminando muletillas y ruido conversacional. Combina un encoder de audio basado en Whisper-turbo con un modelo de lenguaje de aproximadamente 772 millones de parametros, empaquetado como un par texto + proyector multimodal (mmproj) para su uso con llama.cpp.
+El modelo combina un codificador de audio derivado de Whisper (incluido en los ficheros mmproj) con un modelo de texto de aproximadamente 773 millones de parametros (los metadatos del Hub indican 772.845.888 parametros de pesos), empaquetado en un total de 1.4B. Se apoya en la arquitectura Ultravox y esta entrenado con datasets de dictado y reconocimiento de habla en ingles (DisfluencySpeech, FLEURS, VoxPopuli y un dataset propio).
 
-El modelo es relevante principalmente como caso de estudio de publicacion transparente: su propia model card declara que no supera el control de calidad de lanzamiento (release gate FAILED). En pruebas retenidas rinde peor que Whisper-turbo simple en habla leida limpia (FLEURS 8,81 frente a 5,74 de WER) y en grabaciones largas (30,85 frente a 11,64), y solo transcribe el 64,95% de las preguntas dictadas en lugar de responderlas. El autor lo publica tal cual para que el resultado pueda inspeccionarse.
-
-A pesar de esas limitaciones, el artefacto es tecnicamente interesante: cuantizaciones evaluadas una a una con criterios explicitos de aceptacion, un bundle de un solo fichero con desempaquetado verificable por sha256, y una separacion limpia entre modelo de texto y proyector de audio. La licencia es Apache-2.0, con el encoder Whisper interno bajo MIT de OpenAI.
+Es relevante como ejemplo de despliegue local de ASR con limpieza de texto integrada, pero el propio autor advierte de que la release no supera sus criterios de calidad: en pruebas held-out el modelo fusionado obtiene peor WER que Whisper-turbo en habla leida limpia y en grabaciones largas. Se publica tal cual para inspeccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Multimodal audio-texto: encoder de audio Whisper-turbo + proyector + modelo de lenguaje transformer (familia Ultravox) |
-| Parametros totales | 772.845.888 (pesos safetensors del modelo base); el nombre comercial indica 1.4B |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 8192 tokens (valor usado en el ejemplo de llama-server de la model card) |
-| Tipos de cuantizacion | Texto: BF16, Q8_0, Q6_K, Q5_K_M (recomendada), Q4_K_M (no admitida). Audio/proyector: f16, q8_0 (recomendada) |
-| Idiomas soportados | Ingles (`en`) |
-| Licencia | Apache-2.0; encoder Whisper interno bajo MIT de OpenAI |
-| Formato de pesos | GGUF (para llama.cpp); repo de 7,1 GB con ficheros individuales y bundle |
+| Arquitectura | Multimodal audio-texto basada en Ultravox (codificador de audio Whisper + modelo de texto tipo transformer) |
+| Parametros totales | 772.845.888 (pesos del modelo de texto segun metadatos del Hub); el nombre comercial indica 1.4B incluyendo el codificador de audio |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 8192 tokens (valor usado en el ejemplo de llama-server con `-c 8192`) |
+| Tipos de cuantizacion | BF16, Q8_0, Q6_K, Q5_K_M (recomendada), Q4_K_M (no se publica por fallar la regla de calidad); mmproj en f16 y q8_0 |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache-2.0 (el codificador Whisper incluido en mmproj es MIT de OpenAI) |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
+El modelo sigue el patron Ultravox: un codificador de audio Whisper (en los ficheros mmproj) proyecta las representaciones acusticas al espacio del modelo de texto, que genera la transcripcion limpia. El repositorio separa el modelo de texto (BF16, Q8_0, Q6_K, Q5_K_M) del proyector multimodal (mmproj en f16 y q8_0), y ofrece ademas un bundle de un solo fichero que contiene el par recomendado y debe desempaquetarse antes de usarlo con llama.cpp.
 
-La arquitectura sigue el patron Ultravox: un encoder de audio (derivado de Whisper-turbo de OpenAI) extrae representaciones acusticas que un proyector adapta al espacio de embeddings de un modelo de lenguaje, de modo que el LLM recibe audio como si fueran tokens de entrada y genera texto. En este repo el encoder y el proyector se distribuyen por separado en ficheros `mmproj` (f16 de 1.367 MB o q8_0 de 736 MB), mientras que el modelo de texto se ofrece en varias cuantizaciones (BF16 de 1.558 MB hasta Q4_K_M de 542 MB). llama.cpp requiere cargar un modelo de texto y un mmproj; el bundle de un solo fichero no es cargable directamente y debe desempaquetarse con `gguf_bundle.py`.
-
-Sobre el entrenamiento, la model card remite a la carpeta `training/` del repo para detalles de como se entreno y como afinarlo, y a `calibration/README.md` para la calibracion aplicable. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO. La evaluacion de cuantizaciones se hizo con llama-server sobre los conjuntos de test completos, con una regla de aceptacion explicita: una cuantizacion se publica si no hace fallar ningun gate que BF16 supere y si sus WER de G1/G2 quedan a menos de 0,5 puntos de BF16. Se probaron de mayor a menor tamano y la busqueda se detuvo en el primer fallo (Q4_K_M).
+El entrenamiento emplea el dataset propio Lucasgitguy-co/turbo-kev-dictate-data junto con amaai-lab/DisfluencySpeech, google/fleurs y facebook/voxpopuli. No se dispone de datos sobre numero de tokens, composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO. El autor documenta el proceso de calibracion y fine-tuning en los directorios `calibration/` y `training/` del repositorio, y publica la herramienta lvw-calibrate en GitHub.
 
 ## Capacidades
-
-- Transcripcion de audio a texto (ASR) en ingles, aceptando wav, mp3 o flac mediante `llama-mtmd-cli` o via API OpenAI-compatible (`/v1/chat/completions` con una parte `input_audio`).
-- Limpieza de texto dictado: eliminacion de muletillas y ruido conversacional (el gate G1 de eliminacion de fillers pasa).
-- Modo texto: enviar una transcripcion pegada como mensaje de usuario (sin audio) al mismo servidor devuelve el texto limpio.
-- Generacion de texto conversacional (tag `conversational`), aunque no orientada a razonamiento complejo.
-- Servido como endpoint compatible con la API de OpenAI mediante `llama-server` con `--jinja`.
-- No se documentan capacidades de tool calling, agentes, vision ni audio de salida.
+- Reconocimiento automatico de habla (ASR) en ingles a partir de audio en wav, mp3 o flac.
+- Limpieza de dictado: eliminacion de muletillas y disfluencias (el criterio G1 del autor pasa).
+- Modo texto: admite una transcripcion pegada como mensaje de usuario (sin audio) y devuelve el texto limpio.
+- Servidor compatible con la API OpenAI (`/v1/chat/completions`), enviando el audio como parte `input_audio`.
+- Interfaz de linea de comandos mediante `llama-mtmd-cli` con `--audio` y prompt "Transcribe.".
+- No se documentan capacidades de vision, tool calling, agentes ni razonamiento multi-paso.
 
 ## Casos de uso
-
-- Prototipado de dictado en local: cargar el par recomendado (Q5_K_M + mmproj q8_0) con llama.cpp en un portatil y transcribir notas de voz, aceptando que la calidad en habla limpia es inferior a Whisper-turbo directo.
-- Limpieza de transcripciones existentes: usar el modo texto del servidor para pasar transcripciones ya generadas por otro ASR y eliminar muletillas, aprovechando que el gate G1 si se supera.
-- Evaluacion comparativa de pipelines ASR: servir como linea base reproducible para medir el efecto de fusionar un LLM de limpieza con el encoder, gracias a los WER publicados por gate.
-- Integracion en herramientas de escritorio via API OpenAI-compatible: desplegar `llama-server` en localhost y enviar fragmentos de audio desde un cliente de dictado, sin dependencia de la nube.
-- Investigacion sobre cuantizacion de modelos multimodales: el repo documenta el efecto de Q8_0, Q6_K, Q5_K_M y Q4_K_M sobre WER, util para estudiar el punto de degradacion en modelos audio-texto pequenos.
-- Docencia y auditoria de model cards: ejemplo real de publicacion con gates fallidos declarados, util para ensenar evaluacion rigurosa y trazabilidad de decisiones de release.
-- Despliegue en hardware muy limitado: con 593 MB de texto y 736 MB de proyector en q8_0, el par recomendado ocupa aproximadamente 1,3 GB en disco, adecuado para entornos con poca memoria.
+- Dictado local en escritorio: transcribir notas de voz grabadas en wav, mp3 o flac y obtener texto limpio sin muletillas, ejecutando el modelo con llama.cpp en CPU o GPU consumer.
+- Limpieza de transcripciones existentes: enviar al servidor en modo texto una transcripcion ya generada por otro ASR para eliminar disfluencias, aprovechando que el modelo acepta texto sin audio.
+- Prototipos de asistentes de voz en ingles: integrar el endpoint OpenAI-compatible de llama-server en una aplicacion que envia audio como `input_audio` y recibe la transcripcion.
+- Evaluacion e investigacion de ASR con disfluencias: comparar el comportamiento del modelo frente a Whisper-turbo usando los conjuntos de prueba y las puertas de calidad documentadas por el autor.
+- Despliegue en entornos con recursos limitados: el par recomendado (Q5_K_M de 593 MB + mmproj q8_0 de 736 MB) ocupa aproximadamente 1,3 GB, lo que permite ejecutarlo en portatiles sin GPU dedicada.
+- Canalizacion de audio a texto en pipelines de datos: procesar lotes de grabaciones cortas en ingles mediante llama-server con temperatura 0 para obtener salidas deterministas.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card del repo GGUF. Los gates G1 (dictado con muletillas), G2 (FLEURS y LibriSpeech) y G3 (preguntas dictadas, porcentaje transcrito en lugar de respondido) se evaluaron con el mmproj f16 sobre los conjuntos de test completos.
-
-| Modelo de texto | Tamano | G1 dis WER | G2 FLEURS WER | G2 LibriSpeech WER | G3 conservado | Publicado |
+| Modelo de texto | Tamano | G1 dis WER | G2 FLEURS | G2 LibriSpeech | G3 kept | Se publica |
 |---|---:|---:|---:|---:|---:|---|
-| BF16 | 1558 MB | 6,37 | 8,81 | 3,42 | 64,95% | si |
-| Q8_0 | 834 MB | 6,35 | 8,79 | 3,36 | 64,95% | si |
-| Q6_K | 647 MB | 6,33 | 8,85 | 3,42 | 65,98% | si |
-| Q5_K_M | 593 MB | 6,33 | 8,72 | 3,42 | 64,43% | si |
-| Q4_K_M | 542 MB | 8,28 | 9,24 | 3,44 | 63,4% | no |
-| Q5_K_M + mmproj q8_0 | 593 MB + 736 MB | 6,35 | 8,78 | 3,44 | no indicado | si |
+| BF16 | 1558 MB | 6.37 | 8.81 | 3.42 | 64.95% | si |
+| Q8_0 | 834 MB | 6.35 | 8.79 | 3.36 | 64.95% | si |
+| Q6_K | 647 MB | 6.33 | 8.85 | 3.42 | 65.98% | si |
+| Q5_K_M | 593 MB | 6.33 | 8.72 | 3.42 | 64.43% | si |
+| Q4_K_M | 542 MB | 8.28 | 9.24 | 3.44 | 63.4% | no (falla la regla) |
 
-Referencia declarada por el autor: Whisper-turbo simple obtiene 5,74 de WER en FLEURS y 11,64 en grabaciones largas, frente a 8,81 y 30,85 del modelo fusionado. No se han publicado resultados de MMLU, HumanEval ni GSM8K, que no aplican a esta tarea.
+El par q8_0 mmproj con Q5_K_M obtiene G1 6.35, FLEURS 8.78 y LibriSpeech 3.44.
+
+El autor indica que la release gate falla en G2_fleurs-en-test, G3 y G5: el modelo fusionado es peor que Whisper-turbo en habla leida limpia (FLEURS 8.81 vs 5.74 WER) y en grabaciones largas (30.85 vs 11.64), y solo transcribe el 64.95% de las preguntas dictadas en lugar de responderlas. Si pasa la eliminacion de muletillas (G1). No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: el par recomendado (Q5_K_M + mmproj q8_0) suma aproximadamente 1,3 GB de pesos; con contexto de 8192 tokens la huella completa deberia situarse en el rango de 2 a 4 GB, aunque no se publica una cifra oficial de VRAM.
-- GPU recomendadas: al ser un modelo pequeno, cualquier GPU consumer reciente es suficiente; no se documentan recomendaciones especificas de A100 o H100.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU con 4 GB o mas de VRAM, y tambien en CPU.
-- Opciones de despliegue: llama.cpp (`llama-mtmd-cli` para CLI, `llama-server` con `--jinja` para API OpenAI-compatible); se instala via `brew install llama.cpp` o desde el repositorio ggml-org/llama.cpp. No se mencionan vLLM, TGI ni Ollama.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-- Nota: el bundle de un solo fichero no es cargable directamente por llama.cpp; hay que desempaquetarlo antes con `gguf_bundle.py`.
+- VRAM estimada: el par recomendado (Q5_K_M de 593 MB + mmproj q8_0 de 736 MB) suma aproximadamente 1,3 GB de pesos; con overhead de contexto de 8192 tokens se puede ejecutar en menos de 2 GB de memoria.
+- GPU recomendadas: cualquier GPU consumer con 2-4 GB de VRAM es suficiente; tambien funciona en CPU.
+- Cabe en GPU consumer: si, practicamente en cualquier GPU moderna, e incluso en portatiles sin GPU dedicada.
+- Opciones de despliegue: llama.cpp (`llama-mtmd-cli` y `llama-server` con `--mmproj` y `--jinja`), y el bundle `Turbo-Kev-Dictate-bundle.gguf` tras desempaquetarlo con `gguf_bundle.py unpack`. No se documenta soporte para vLLM, TGI u Ollama.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | WER FLEURS | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Turbo-Kev-Dictate-1.4B (fusionado) | 772,8 M (pesos) | 8192 | ASR + limpieza | 8,81 | Apache-2.0 (Whisper MIT) | GGUF en HF |
-| Whisper-turbo (referencia del autor) | no disponible | no disponible | ASR | 5,74 | MIT | OpenAI / multiples formatos |
-| Whisper large-v3 | no disponible | no disponible | ASR | no disponible | MIT | OpenAI / multiples formatos |
-
-La comparacion directa que aporta el autor es contra Whisper-turbo, que supera al modelo fusionado en habla limpia y en grabaciones largas. No se dispone de datos para comparar con otros modelos Ultravox o ASR pequenos en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Turbo-Kev-Dictate-1.4B-GGUF | 772.845.888 (texto) | 8192 | FLEURS 8.81 WER; LibriSpeech 3.42; G3 64.95% | Apache-2.0 (Whisper MIT) | GGUF en Hugging Face |
+| Whisper-turbo (referencia del autor) | no disponible | no disponible | FLEURS 5.74 WER; grabaciones largas 11.64 WER | MIT (segun el autor) | no disponible en esta ficha |
+| Whisper-turbo + limpieza de texto (recomendacion del autor) | no disponible | no disponible | Mejor WER que el modelo fusionado | MIT (segun el autor) | no disponible en esta ficha |
 
 ## Limitaciones y advertencias
-
-- Release gate fallido declarado por el propio autor: el modelo es peor que Whisper-turbo simple en FLEURS (8,81 frente a 5,74 de WER) y en grabaciones largas (30,85 frente a 11,64).
-- Solo transcribe el 64,95% de las preguntas dictadas en lugar de responderlas (gate G3), lo que limita su uso como asistente por voz.
-- Solo soporta ingles; no hay soporte multilingue declarado.
-- La cuantizacion Q4_K_M no se publica por incumplir la regla de aceptacion (WER de G1 sube a 8,28).
-- El bundle de un solo fichero no se puede cargar directamente en llama.cpp y requiere desempaquetado previo.
-- No se documentan sesgos conocidos, tasas de alucinacion ni evaluaciones de robustez ante acentos o ruido de fondo.
-- La licencia Apache-2.0 permite uso comercial, pero el encoder Whisper interno esta bajo MIT de OpenAI y debe respetarse su atribucion (ver NOTICE y LICENSE-whisper-MIT.txt).
-- Para dictado en produccion, el propio autor recomienda Whisper-turbo seguido de una etapa de limpieza de texto como opcion mas segura.
+- El autor marca la release gate como fallida: el modelo es peor que Whisper-turbo en habla leida limpia (FLEURS 8.81 vs 5.74 WER) y en grabaciones largas (30.85 vs 11.64).
+- Solo transcribe el 64.95% de las preguntas dictadas en lugar de responderlas, por lo que no debe usarse como asistente conversacional.
+- Solo soporta ingles; no hay evidencia de rendimiento en otros idiomas.
+- Riesgo de alucinacion y errores de transcripcion no cuantificado fuera de los conjuntos de prueba del autor.
+- La cuantizacion Q4_K_M falla la regla de calidad del autor (G1 8.28, FLEURS 9.24) y no se publica; no debe usarse.
+- El bundle de un solo fichero no se puede cargar directamente en llama.cpp: requiere desempaquetarlo primero.
+- Licencia Apache-2.0 para el modelo, pero el codificador Whisper incluido en mmproj es MIT de OpenAI; revisar `NOTICE` y `LICENSE-whisper-MIT.txt`.
+- Para dictado en produccion, el propio autor recomienda Whisper-turbo seguido de una limpieza de texto.
 
 ## Enlaces
-
 - Repositorio GGUF: https://huggingface.co/Lucasgitguy-co/Turbo-Kev-Dictate-1.4B-GGUF
 - Modelo base: https://huggingface.co/Lucasgitguy-co/Turbo-Kev-Dictate-1.4B
+- Dataset propio: https://huggingface.co/datasets/Lucasgitguy-co/turbo-kev-dictate-data
+- Dataset DisfluencySpeech: https://huggingface.co/datasets/amaai-lab/DisfluencySpeech
+- Dataset FLEURS: https://huggingface.co/datasets/google/fleurs
+- Dataset VoxPopuli: https://huggingface.co/datasets/facebook/voxpopuli
 - Herramienta de calibracion: https://github.com/Gitguy268/lvw-calibrate
 - llama.cpp: https://github.com/ggml-org/llama.cpp

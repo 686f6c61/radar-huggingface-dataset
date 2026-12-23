@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "alphaedge-ai/mbart-large-50-rus-32768",
+  "slug": "alphaedge-ai-mbart-large-50-rus-32768",
+  "author": "alphaedge-ai",
+  "url": "https://huggingface.co/alphaedge-ai/mbart-large-50-rus-32768",
+  "created_at": "2026-03-12T09:43:34.000Z",
+  "updated_at": "2026-12-22T22:10:11.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "ru"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "mbart",
+    "text2text-generation",
+    "trimmed",
+    "ru",
+    "dataset:lbourdois/fineweb-2-trimming",
+    "arxiv:2008.00401",
+    "base_model:facebook/mbart-large-50",
+    "base_model:quantized:facebook/mbart-large-50",
+    "license:mit",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 30,
+  "trending_score": 0,
+  "parameters": 388411392,
+  "parameters_human": "388.4M",
+  "storage_bytes": 1554530895,
+  "storage_human": "1.6 GB",
+  "context_length": null,
+  "base_model": "facebook/mbart-large-50",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

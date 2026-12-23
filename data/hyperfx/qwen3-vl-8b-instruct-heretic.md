@@ -2,103 +2,102 @@
 
 ## Resumen
 
-HyperFX/Qwen3-VL-8B-Instruct-heretic es una variante "decensored" (abliterated) del modelo multimodal Qwen/Qwen3-VL-8B-Instruct, desarrollada por el usuario HyperFX mediante la herramienta Heretic v2.1.0. El objetivo es eliminar los mecanismos de rechazo del modelo original aplicando una ablación de rango arbitrario (Arbitrary-Rank Ablation, ARA) sobre las capas 1 a 31, sin reentrenar los pesos. El resultado es un modelo de 8.767.123.696 parámetros que conserva la arquitectura y capacidades del original, pero con una tasa de rechazos drásticamente reducida (4/100 frente a 100/100 del modelo base).
+HyperFX/Qwen3-VL-8B-Instruct-heretic es una versión "abliterated" (decensored) del modelo multimodal Qwen3-VL-8B-Instruct de Alibaba Qwen, publicada por el usuario HyperFX. Se ha generado aplicando la técnica de Ablación de Rango Arbitrario (ARA) mediante la herramienta Heretic v2.1.0 sobre las capas 1 a 31 del modelo base, con el objetivo de reducir drásticamente los comportamientos de rechazo (refusals) del modelo original.
 
-El modelo base, Qwen3-VL-8B-Instruct, es un vision-language model de la familia Qwen3-VL con arquitectura densa (no MoE), contexto nativo de 256K tokens expandible a 1M, y capacidades avanzadas de comprensión visual, OCR en 32 idiomas, razonamiento multimodal y uso como agente visual sobre interfaces gráficas. Esta variante hereda todas esas capacidades y añade la reproducibilidad del proceso de ablación, documentado en el directorio `reproduce` del repositorio.
+El modelo conserva la arquitectura vision-language de Qwen3-VL-8B-Instruct: un transformer denso de 8.767 millones de parámetros con capacidad de procesar imagen, vídeo y texto, con una ventana de contexto nativa de 256K tokens ampliable a 1M. La modificación afecta únicamente al comportamiento de seguridad, no a la arquitectura ni al conocimiento del modelo base.
 
-Es relevante ahora porque permite evaluar y desplegar un VLM de 8B sin las restricciones de contenido del modelo original, con una divergencia KL de solo 0.0319 respecto al base, lo que sugiere que la pérdida de calidad general es limitada. La licencia Apache 2.0 se mantiene.
+Es relevante para investigadores que necesitan evaluar el impacto de la ablación de direcciones de rechazo en modelos multimodales, así como para casos de uso donde los filtros de seguridad del modelo original resultan excesivamente restrictivos (investigación de seguridad, red-teaming, generación creativa sin restricciones). El autor reporta una reducción de rechazos de 100/100 a 4/100 con una divergencia KL de 0.0319 respecto al modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language transformer denso (Qwen3-VL), con Interleaved-MRoPE, DeepStack y Text-Timestamp Alignment |
+| Arquitectura | Transformer denso vision-language (Qwen3-VL) |
 | Parametros totales | 8.767.123.696 |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | 256K tokens nativo, expandible a 1M |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizaciones GGUF/AWQ no documentadas en la ficha) |
-| Idiomas soportados | no disponible (el modelo base soporta OCR en 32 idiomas y multilingue general) |
-| Licencia | apache-2.0 |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 256K tokens nativa, ampliable a 1M |
+| Tipos de cuantizacion | No disponible (pesos en safetensors, probablemente bfloat16) |
+| Idiomas soportados | No disponible (OCR soporta 32 idiomas segun el modelo base) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3-VL-8B-Instruct emplea una arquitectura transformer densa con mejoras específicas para video y visión: Interleaved-MRoPE (asignación de frecuencias completas sobre tiempo, ancho y altura para razonamiento de video de largo horizonte), DeepStack (fusión de características ViT multinivel para alinear imagen y texto con detalle fino) y Text-Timestamp Alignment (localización precisa de eventos en video con marcas temporales, más allá de T-RoPE). El adaptador multimodal procesa imágenes y video junto con texto en un pipeline image-text-to-text.
+El modelo hereda la arquitectura de Qwen3-VL-8B-Instruct, un transformer denso multimodal que combina un codificador visual ViT con un decoder de lenguaje. Las innovaciones técnicas del modelo base incluyen Interleaved-MRoPE (asignación de frecuencias completas sobre tiempo, anchura y altura para razonamiento de vídeo de largo horizonte), DeepStack (fusión de características ViT multinivel para alinear imagen y texto con mayor precisión) y Text-Timestamp Alignment (localización precisa de eventos en vídeo con marcas temporales).
 
-Esta variante concreta no ha sido reentrenada: se ha obtenido aplicando Arbitrary-Rank Ablation (ARA) con Heretic v2.1.0 sobre el modelo base. Los parámetros de ablación documentados son: start_layer_index=1, end_layer_index=31, preserve_good_behavior_weight=0.5823, steer_bad_behavior_weight=0.0001, overcorrect_relative_weight=0.9671 y neighbor_count=14. El proceso es reproducible y los detalles están en el directorio `reproduce` del repositorio. No se dispone de información sobre el dataset de entrenamiento del modelo base (número de tokens, composición, RLHF/DPO) en la información proporcionada.
+El proceso de modificación consiste en una Ablación de Rango Arbitrario (ARA) aplicada entre las capas 1 y 31 con los siguientes parámetros: preserve_good_behavior_weight=0.5823, steer_bad_behavior_weight=0.0001, overcorrect_relative_weight=0.9671 y neighbor_count=14. Esta técnica proyecta fuera de las activaciones las direcciones asociadas a comportamientos de rechazo, preservando el resto de capacidades. El proceso es reproducible según el autor, que incluye un directorio `reproduce` con instrucciones. No se dispone de información sobre datos de entrenamiento adicionales ni sobre el proceso de alineación del modelo base (RLHF/DPO).
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal (texto + imagen + video).
-- Comprensión visual avanzada: percepción espacial 2D y 3D, juicio de posiciones, puntos de vista y oclusiones.
-- OCR robusto en 32 idiomas, con soporte para baja luz, desenfoque, inclinación, caracteres raros/antiguos y jerga técnica.
-- Comprensión de video de larga duración con indexación a nivel de segundo y recuperación completa de eventos.
-- Agente visual: reconocimiento de elementos en GUIs de PC y móvil, comprensión de funciones e invocación de herramientas.
-- Generación de código visual: Draw.io, HTML, CSS y JavaScript a partir de imágenes o videos.
-- Razonamiento STEM y matemáticas con análisis causal y respuestas basadas en evidencia.
-- Reconocimiento visual amplio (celebridades, anime, productos, monumentos, flora y fauna).
-- Comprensión de texto a la par de LLMs puros, con fusión texto-visión sin pérdida.
-- Capacidad de agente y razonamiento multi-paso (heredada del modelo base).
-- Modo "thinking" disponible en la edición Thinking del modelo base (no confirmado en esta variante Instruct).
+- Generación de texto y razonamiento multimodal (imagen + texto).
+- Comprensión de vídeo de larga duración con indexación a nivel de segundo.
+- OCR robusto en 32 idiomas, con soporte para baja iluminación, desenfoque, inclinación y caracteres raros o antiguos.
+- Percepción espacial avanzada: posicionamiento de objetos, puntos de vista, oclusiones, grounding 2D y 3D.
+- Agente visual: operación de GUIs de PC y móvil, reconocimiento de elementos, invocación de herramientas.
+- Generación de código visual: Draw.io, HTML, CSS, JS a partir de imágenes o vídeos.
+- Razonamiento STEM y matemáticas con análisis causal.
+- Reconocimiento visual amplio (celebricades, anime, productos, monumentos, flora y fauna).
+- Soporte de tool calling y function calling (heredado del modelo base).
+- Capacidades de agente y razonamiento multi-paso.
+- Comportamiento de rechazo reducido (4/100 refusals frente a 100/100 del original).
 
 ## Casos de uso
 
-- **Automatización de atención al cliente con soporte visual**: el modelo puede procesar capturas de pantalla o fotos enviadas por el usuario (por ejemplo, errores de una app o productos dañados) y responder en conversaciones multi-turno gracias a su ventana de 256K tokens, manteniendo el historial completo de la interacción.
-- **Agente de automatización de GUIs**: reconocimiento de elementos de interfaz en escritorio y móvil, comprensión de la función de cada control e invocación de herramientas para completar tareas de automatización de flujos de trabajo.
-- **Generación de código a partir de mockups**: conversión de imágenes o videos de diseños en código Draw.io, HTML, CSS o JavaScript, útil en pipelines de prototipado rápido.
-- **Procesamiento de documentos con OCR multilingüe**: extracción de texto de documentos escaneados en 32 idiomas, incluyendo manuscritos o caracteres raros, con análisis de estructura de documentos largos.
-- **Análisis de video de vigilancia o deportes**: localización de eventos con marcas temporales a nivel de segundo y razonamiento sobre dinámicas espaciales y temporales en videos de horas de duración.
-- **Asistencia en robótica y IA encarnada**: grounding 3D y percepción espacial para razonamiento sobre posiciones, oclusiones y puntos de vista en entornos físicos.
-- **Evaluación de contenido sin restricciones**: al eliminar los rechazos, es adecuado para investigación sobre seguridad, red-teaming y análisis de contenido sensible donde el modelo base bloquearía las respuestas.
-- **Razonamiento STEM asistido por imagen**: resolución de problemas de matemáticas y ciencias a partir de diagramas, gráficos o ecuaciones manuscritas.
+- Investigación de seguridad y red-teaming: evaluar cómo la ablación de direcciones de rechazo afecta a las capacidades del modelo y a su propensión a generar contenido sensible, comparando con el modelo base.
+- Análisis de documentos escaneados multilingües: el OCR en 32 idiomas y el parseo de estructura de documentos largos permiten extraer información de contratos, facturas o archivos históricos con caracteres raros.
+- Automatización de tareas en GUI: como agente visual, puede identificar elementos de interfaz, invocar herramientas y completar flujos de trabajo en escritorio o móvil.
+- Generación de prototipos de interfaz a partir de capturas: convierte imágenes o vídeos en código Draw.io, HTML, CSS o JS para acelerar el diseño front-end.
+- Análisis de vídeo de vigilancia o deportivo: con contexto de 256K tokens y alineación temporal, puede localizar eventos concretos en grabaciones de horas de duración.
+- Asistencia en robótica y IA encarnada: el grounding 3D y la percepción espacial permiten interpretar escenas y planificar acciones sobre objetos.
+- Generación creativa sin restricciones: escritura de ficción, guiones o contenido editorial donde los filtros del modelo original resultan limitantes.
 
 ## Benchmarks y rendimiento
 
-La información proporcionada incluye únicamente métricas del proceso de ablación, no benchmarks estándar (MMLU, HumanEval, GSM8K, etc.):
+El autor reporta únicamente métricas del proceso de ablación, no benchmarks estándar de capacidades:
 
 | Metrica | Este modelo | Modelo original (Qwen3-VL-8B-Instruct) |
 |---|---|---|
-| Rechazos (Refusals) | 4/100 | 100/100 |
-| Divergencia KL | 0.0319 | 0 (por definición) |
+| Refusals | 4/100 | 100/100 |
+| KL divergence | 0.0319 | 0 (por definición) |
 
-El modelo base publica gráficas de rendimiento multimodal y de texto puro en su model card, pero los valores numéricos no están disponibles en la información proporcionada.
+No se han publicado resultados de benchmarks de capacidades (MMLU, HumanEval, GSM8K, etc.) en la información disponible para esta versión modificada. El modelo base Qwen3-VL-8B-Instruct incluye gráficas de rendimiento multimodal y de texto puro en su model card, pero no se reproducen valores numéricos en la información proporcionada.
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia**: en bf16, los 8.767M de parámetros requieren aproximadamente 17.5 GB solo para pesos, más overhead de activaciones y KV cache (que crece con el contexto; a 256K tokens el KV cache puede ser muy grande). En cuantización de 8 bits, alrededor de 9 GB; en 4 bits, alrededor de 5 GB.
-- **GPU recomendadas**: A100 40GB/80GB, H100, L40S para despliegue en producción con contexto largo. Para contexto corto, RTX 4090 (24 GB) permite bf16 con margen ajustado.
-- **Consumer GPU**: cabe en RTX 4090 en bf16 para contextos moderados; en RTX 3090/4080 con cuantización 8 bits o 4 bits. En GPUs de 12-16 GB requiere cuantización agresiva.
-- **Opciones de despliegue**: transformers (recomendado con flash_attention_2 para ahorro de memoria en escenarios multi-imagen y video), vLLM, TGI y llama.cpp/Ollama (si se generan cuantizaciones GGUF, no documentadas en la ficha). El tag `endpoints_compatible` sugiere compatibilidad con endpoints de Hugging Face.
-- **Latencia y throughput**: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 17,5 GB para los pesos, más overhead de activaciones y caché KV (el repositorio ocupa 17,6 GB).
+- Con cuantización a 8 bits: aproximadamente 9-10 GB de VRAM; a 4 bits: aproximadamente 5-6 GB.
+- GPU recomendadas: A100 40GB/80GB, H100, L40S para despliegue en producción; RTX 4090 (24 GB) para inferencia en bfloat16 con contexto moderado.
+- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) en bfloat16 con contexto limitado, y en GPUs de 12-16 GB con cuantización.
+- Opciones de despliegue: transformers (recomendado con flash_attention_2), vLLM, TGI. No se confirma soporte de llama.cpp/Ollama para la arquitectura qwen3_vl en la información disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rechazos | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Refusals | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| HyperFX/Qwen3-VL-8B-Instruct-heretic | 8.77B | 256K (1M expandible) | 4/100 | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3-VL-8B-Instruct | 8.77B | 256K (1M expandible) | 100/100 | Apache 2.0 | Hugging Face |
-| Qwen3-VL-4B-Instruct | ~4B | 256K (1M expandible) | no disponible | Apache 2.0 | Hugging Face |
-| Qwen3-VL MoE (variantes) | no disponible | 256K (1M expandible) | no disponible | Apache 2.0 | Hugging Face |
+| HyperFX/Qwen3-VL-8B-Instruct-heretic | 8.767M | 256K (1M ampliable) | 4/100 | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3-VL-8B-Instruct | 8.767M | 256K (1M ampliable) | 100/100 | Apache 2.0 | Hugging Face |
+| Qwen3-VL-4B-Instruct | ~4B | 256K (1M ampliable) | No disponible | Apache 2.0 | Hugging Face |
 
-La comparativa directa más relevante es con el modelo base: misma arquitectura, mismo tamaño y misma licencia, pero con la tasa de rechazos reducida de 100/100 a 4/100 y una divergencia KL de 0.0319. No se dispone de datos de benchmarks comparativos con otros VLMs de la misma categoría (como Llama 3.2 Vision o InternVL) en la información proporcionada.
+La comparativa principal es frente al modelo base del que deriva: misma arquitectura, mismos parámetros y misma licencia, con la única diferencia de la ablación de rechazos y una divergencia KL de 0.0319. No se dispone de datos de benchmarks comparativos de capacidades entre ambas versiones en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Sesgos y contenido**: al ser una versión "uncensored/abliterated", el modelo puede generar contenido que el original rechazaría; no se han documentado evaluaciones de seguridad posteriores a la ablación.
-- **Riesgo de alucinación**: la ablación puede degradar ligeramente la fidelidad en tareas sensibles; la divergencia KL de 0.0319 indica cambios moderados en la distribución de salida respecto al base.
-- **Restricciones de licencia**: Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento del modelo tras la ablación.
-- **Idiomas**: no se especifican los idiomas soportados en esta variante; se hereda el soporte multilingüe y OCR en 32 idiomas del modelo base, pero sin confirmación explícita.
-- **Contexto largo**: aunque el contexto nativo es de 256K tokens, el coste de KV cache en bf16 puede ser prohibitivo en GPUs consumer para contextos cercanos al máximo.
-- **Reproducibilidad**: el proceso de ablación es reproducible según el autor, pero los parámetros ARA documentados son específicos de esta versión de Heretic (v2.1.0).
-- **Caveat de producción**: el modelo no ha sido validado en producción por el autor; se recomienda evaluar en el caso de uso concreto antes de desplegarlo.
+- Los filtros de seguridad han sido alterados deliberadamente: el modelo puede generar contenido sensible, ofensivo o inexacto sin filtrado.
+- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad tras la ablación; la divergencia KL de 0.0319 indica cambios en la distribución de salida que podrían afectar a la precisión.
+- La ablación se aplica entre las capas 1 y 31; no se documenta el impacto en tareas específicas de razonamiento o visión.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor declara el modelo "as-is" para investigación y uso personal, sin garantía, y responsabiliza al usuario del cumplimiento legal.
+- Idiomas soportados no documentados explícitamente para esta versión; el OCR del modelo base cubre 32 idiomas.
+- No se confirma soporte en formatos GGUF ni en motores de inferencia ligeros como llama.cpp u Ollama.
+- El modelo tiene muy baja adopción (99 descargas, 1 like) y fue creado en diciembre de 2026, por lo que carece de validación comunitaria extensa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/HyperFX/Qwen3-VL-8B-Instruct-heretic
 - Modelo base: https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct
-- Heretic: https://heretic-project.org
-- Chat Qwen: https://chat.qwenlm.ai/
-- Paper Qwen3-VL (arXiv:2505.09388): https://arxiv.org/abs/2505.09388
-- Paper Qwen2.5-VL (arXiv:2502.13923): https://arxiv.org/abs/2502.13923
-- Paper Qwen2-VL (arXiv:2409.12191): https://arxiv.org/abs/2409.12191
-- Paper Qwen-VL (arXiv:2308.12966): https://arxiv.org/abs/2308.12966
+- Heretic (herramienta de ablación): https://heretic-project.org
+- Qwen Chat: https://chat.qwenlm.ai/
+- Paper Qwen3-VL: https://arxiv.org/abs/2505.09388
+- Paper Qwen2.5-VL: https://arxiv.org/abs/2502.13923
+- Paper Qwen2-VL: https://arxiv.org/abs/2409.12191
+- Paper Qwen-VL: https://arxiv.org/abs/2308.12966

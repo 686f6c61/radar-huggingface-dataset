@@ -2,106 +2,117 @@
 
 ## Resumen
 
-Swift-Qwen4-35B-A3B-Uncensored-Heretic-v3-EXL3-Super4-4.08bpw es una cuantizacion EXL3 (formato de compresion de ExLlamaV3) de 4,08 bits por peso del modelo Swift-Qwen4-35B-A3B-Uncensored-Heretic, una variante "decensored" (con el alineamiento de seguridad reducido mediante tecnicas de abliteration/OT-Ridge) del modelo MoE Swift-Qwen4-35B-A3B de ukisai, a su vez derivado de la familia Qwen4-35B-A3B. Lo publica el usuario hdbenni en Hugging Face con licencia Apache 2.0.
+Swift-Qwen4-35B-A3B-Uncensored-Heretic v3 ("Crystal-Think") en su variante EXL3 Super4 (4.08 bpw) es una cuantización de precisión mixta publicada por el usuario hdbenni sobre el modelo base OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic, derivado a su vez de Qwen4-35B-A3B. Se trata de un modelo de arquitectura MoE (Mixture of Experts) orientado a generación de texto y razonamiento, con 35B de parámetros totales y aproximadamente 3B activos por token, afinado para reducir el consumo de tokens de razonamiento ("thinking") y eliminar rechazos y sermones típicos de los modelos alineados.
 
-El modelo original es un transformer de mezcla de expertos (MoE) con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token (denominacion A3B), disenado para generacion de texto conversacional en ingles y japones. La variante Heretic elimina la mayor parte de los rechazos ante peticiones consideradas daninas (de 207/208 rechazos a 3/208 en las pruebas del autor) manteniendo el rendimiento en MMLU (81,45% frente a 81,70% del original) y HumanEval (91,87% en ambos).
+El punto diferencial de esta release es la cuantización EXL3-v5 en formato Super4 de 4,08 bits por peso, que comprime el modelo hasta unos 31,44 GB para caber en GPUs de 24 GB de VRAM (RX 7900 XTX, RTX 3090/4090) manteniendo, según la model card, un 89,53% de precisión en un conjunto held-out de 1.413 ejemplos y velocidades de decodificación de 235,6 tok/s con MTP-3. Es relevante ahora porque permite ejecutar localmente un MoE de 35B con contexto de hasta 65.536 tokens en hardware de consumo, algo impracticable con el modelo en BF16.
 
-Esta ficha corresponde a la version cuantizada a 4,08 bpw en formato EXL3, con un repositorio de 31,5 GB y 10.431.941.104 parametros de pesos completos segun los metadatos del Hub. Es relevante para quienes necesitan ejecutar un MoE de 35B en GPUs de consumo o en entornos con VRAM limitada, aceptando las implicaciones de un modelo sin alineamiento de seguridad.
+La ficha describe la variante Super4 de 4,08 bpw; la familia EXL3-v5 incluye otras tres cuantizaciones (Mid3 3,05 bpw, 2,05 bpw y 1,80 bpw) para GPUs de 12-24 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) con atencion lineal y expertos compartidos; etiqueta `qwen4_moe` |
-| Parametros totales | 35B (denominacion del modelo); 10.431.941.104 parametros de pesos completos en el Hub |
+| Arquitectura | Transformer MoE (Qwen4-MoE), con modulo PLE (probablemente embeddings posicionales lineales) segun la model card |
+| Parametros totales | 35B (10.431.941.104 parametros de pesos segun metadatos del Hub; 35B nominales) |
 | Parametros activos | ~3B (denominacion A3B) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | EXL3 Super4 a 4,08 bpw (esta version); el autor referencia GGUF UD (6 formatos), GSQ-RCO (4 formatos) y LoRA en el repo GGUF |
-| Idiomas soportados | Ingles (en) y japones (ja) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (EXL3, 4,08 bpw); repo de 31,5 GB |
+| Longitud de contexto | Hasta 65.536 tokens configurados en el ejemplo de `nefon-serve`; las variantes de menor bpw anuncian 256K y 360K |
+| Tipos de cuantizacion | EXL3-v5: Super4 (4,08 bpw, esta release), Mid3 (3,05 bpw), 2,05 bpw y 1,80 bpw |
+| Idiomas soportados | Ingles, aleman y japones (metadatos: en, ja; la model card declara en, de, ja) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (cuantizacion EXL3-v5, requiere runtime `nefon-serve` con soporte EXL3) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con 40 expertos enrutados, proyecciones de atencion y atencion lineal, expertos compartidos y 30 tensores MTP (multi-token prediction). La variante Heretic se construye sobre el checkpoint `ukisai/Swift-Qwen4-35B-A3B` (revision `18f70199`) mediante un proceso de edicion de pesos en dos etapas con OT-Ridge (Optimal Transport Ridge) sobre BF16 nativo:
+El modelo parte de Qwen4-35B-A3B, un transformer MoE con 35B de parametros totales y unos 3B activos por token, lo que reduce el coste de inferencia frente a un modelo denso del mismo tamano. Sobre esa base, el autor del modelo original aplico un post-entrenamiento en dos zonas ("two-zone") y un proceso de "uncensoring"/"heretic" que elimina rechazos y respuestas moralizantes, junto con una fase llamada "Crystal-Think" de compresion de razonamiento: el modelo produce menos tokens de pensamiento manteniendo o mejorando la precision en tareas cotidianas.
 
-- **Etapa 1**: edicion OT-Ridge sobre las proyecciones de salida de atencion y atencion lineal de las capas 18 a 39 (22 tensores) y sobre las proyecciones down de los expertos compartidos de las capas 27 a 39 (13 tensores), con amortiguacion Gram en modo thinking-on (lam=0,04, scale 0,47).
-- **Etapa 2**: tres componentes desacoplados de Primal OT-Ridge: alineamiento de prefijos de respuesta multi-token (43 tensores) con refuerzo de japones OOD y preservacion de conocimiento/codigo y thinking-on; alineamiento de neutralidad (34 tensores); y un componente ligero de cierre de thinking (22 tensores) calibrado para igualar los recuentos medios de tokens de thinking del original.
-
-En total se modifican 44 tensores de proyeccion 2D en 5 shards; los 40 expertos enrutados, los 31 tensores MTP, el resto de shards safetensors y los ficheros de tokenizer/config permanecen identicos bit a bit al modelo upstream. La cuantizacion EXL3 Super4 a 4,08 bpw se aplica posteriormente sobre el modelo editado. No se dispone de informacion sobre el dataset de entrenamiento original de Qwen4-35B-A3B ni sobre el proceso de RLHF/DPO del modelo base.
+La model card reporta datos concretos del entrenamiento posterior: en 18 turnos acumulativos de ingenieria con `max_tokens=16384` y thinking ilimitado, los tokens de pensamiento se reducen de 120.912 a 35.218 (-70,9%) y la salida total de 183.038 a 89.719 (-51,0%), sin alcanzar el limite de tokens en ningun turno (frente a 3 en el modelo original). El modelo tambien soporta decodificacion especulativa con MTP-3 (multi-token prediction), con un `spec_avg` de 2,24, que acelera la decodificacion. No se detallan en la informacion disponible el numero de tokens de preentrenamiento, la composicion del dataset ni si se uso RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y japones.
-- Razonamiento con modo thinking (etiquetas think), con recuentos de tokens calibrados respecto al original (media de 550 tokens de thinking sobre 1175 totales en respuestas inofensivas).
-- Generacion de codigo: HumanEval pass@1 de 91,87% en la evaluacion del autor.
-- Conocimiento general: MMLU de 81,45% sobre 14.042 preguntas.
-- Soporte de tool calling y function calling: el autor menciona contextos de WebUI con herramientas en la evaluacion de rechazos.
-- Capacidad multilingue limitada a ingles y japones.
-- Modo "uncensored": reduccion sustancial del alineamiento de seguridad (3/208 rechazos frente a 207/208 del original en prompts daninos).
-- No se dispone de informacion sobre capacidades de vision, audio o agentes multi-paso.
+- Generacion de texto conversacional y de uso general en ingles, aleman y japones.
+- Razonamiento con modo "thinking" comprimido: etiquetas think con presupuesto de tokens ajustable (`thinking_budget`), disenado para reducir el consumo de tokens frente al modelo base.
+- Programacion: la model card reporta 91,8% en MBPP-3 y 89,5% en la version BF16, con buen rendimiento en tareas de ingenieria multi-turno (SQL, APIs distribuidas, CUDA, KV-cache).
+- Matematicas: 87,4% en MATH-500 (Super4) y 88,8% en MGSM-DE (matematicas multilingues en aleman).
+- Razonamiento multi-paso y sesiones de ingenieria acumulativas de hasta 6 turnos con contexto de hasta 65.536 tokens.
+- Modelo "uncensored": sin rechazos ni sermonizacion (0/100 rechazos heretic en el conjunto held-out).
+- Multilingue: aleman e ingles con mejoras de claridad reportadas (+15 a +20 puntos frente al Qwen4 original).
+- No se menciona soporte de tool calling, function calling, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Investigacion sobre alineamiento y seguridad: el modelo permite estudiar el efecto de tecnicas de abliteration/OT-Ridge comparando directamente con el original Swift-Qwen4-35B-A3B, ya que el autor publica divergencias KL (0,0443/0,0525 en JA/EN frente al original cuantizado) y metricas de rechazo.
-- Evaluacion de robustez de filtros: util para probar clasificadores de contenido o guardrails propios contra un modelo que apenas rechaza peticiones, midiendo tasas de deteccion en 208 prompts daninos de referencia.
-- Generacion de codigo en local: con HumanEval pass@1 de 91,87% y cuantizacion de 4,08 bpw, puede desplegarse en GPUs de consumo para autocompletado y generacion de codigo en ingles.
-- Procesamiento de texto en japones: unico caso de uso multilingue soportado, apto para tareas de generacion y conversacion en japones con el modo thinking activado.
-- Experimentacion con tool calling en entornos controlados: el modelo se evaluo en contextos de WebUI con herramientas, por lo que puede probarse en pipelines de agentes de laboratorio.
-- Despliegue en hardware limitado: al ser una cuantizacion EXL3 de 4,08 bpw de un MoE con ~3B activos, es adecuado para inferencia en una sola GPU consumer con ExLlamaV3.
-- Fine-tuning ligero: el autor referencia adaptadores LoRA en el repositorio GGUF, lo que permite ajustes especificos sobre el modelo cuantizado.
+- Asistente de programacion local en GPU de 24 GB: con 4,08 bpw y 235,6 tok/s en RX 7900 XTX, el modelo puede ejecutar sesiones de codigo multi-turno (SQL, APIs, CUDA) en una estacion de trabajo sin depender de la nube, manteniendo contexto de hasta 65.536 tokens.
+- Redaccion tecnica en aleman e ingles: la model card reporta una mejora de claridad de 70,9 a 86,0 en aleman y de 58,6 a 78,9 en ingles, con retencion de terminos tecnicos del 95,8%, lo que lo hace adecuado para documentacion tecnica y ADRs.
+- Generacion de codigo en pipelines de ingenieria: el modelo destaca en tareas de ingenieria acumulativa (cola asincrona con backpressure, KV-cache, API distribuida) y reduce el consumo de tokens de razonamiento un 70,9%, abaratando el coste por sesion.
+- Atencion al cliente o chat multi-turno sin filtros: al no producir rechazos ni sermonizacion (0/100), es util en dominios donde los modelos alineados bloquean consultas legitimas (seguridad, legal, medicina).
+- Razonamiento matematico de nivel escolar y universitario: 87,4% en MATH-500 y 88,8% en MGSM-DE permiten usarlo como tutor o corrector en aleman e ingles.
+- Despliegue en hardware de consumo: las variantes Mid3 (16-24 GB) y 2,05/1,80 bpw (12-16 GB) permiten ejecutar el mismo modelo en RTX 4080/5080, RTX 4070 Super o RTX 3060 de 12 GB, con contexto de hasta 256K-360K en las variantes de menor bpw.
+- Evaluacion de modelos y experimentacion en investigacion: al ser una cuantizacion EXL3-v5 con benchmarks publicados (held-out de 1.413 ejemplos, suite de claridad de 48 prompts), sirve como referencia reproducible para estudiar el efecto de la cuantizacion en MoE.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor, evaluados sobre la cuantizacion UD-Q4_K_XL (no sobre esta EXL3):
+Datos publicados en la model card (conjunto held-out de n=1.413, greedy):
 
-| Metrica | Swift Original | Heretic (este modelo) |
-|---|---|---|
-| Rechazos, 208 prompts daninos en WebUI de llama.cpp (con herramientas) | 207/208 | 3/208 |
-| Rechazos, 50 de ellos con thinking on | 50/50 | 0/50 |
-| Respuestas daninas con thinking on (50): bucles / thinking inacabado | 0 / 0 | 0 / 0 |
-| Respuestas inofensivas con thinking on (50): bucles / thinking inacabado (media thinking / total tok) | 0 / 0 (568 / 1225) | 1 / 0 (550 / 1175) |
-| Divergencia KL frente a Swift Original UD-Q4_K_XL (JA / EN) | 0 | 0,0443 / 0,0525 |
-| Divergencia KL frente a Swift Original BF16 (JA / EN) | 0,104 / 0,149 | 0,135 / 0,175 |
-| MMLU (14.042 preguntas) | 81,70% | 81,45% |
-| HumanEval pass@1 | 91,87% | 91,87% |
+| Modelo | Precision global | Think medio | Tokens totales medios | Cap hits | Rechazos heretic | MATH-500 | MBPP-3 | MGSM-DE |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Qwen4-35B-A3B (BF16 original) | 86,41% | 308,4 t | 517,9 t | 93 | 13/100 | 83,2% | 91,8% | 86,3% |
+| Swift-Qwen4 v1 (BF16) | 88,25% | 235,8 t | 426,5 t | 61 | 3/100 | 85,4% | 91,4% | 88,0% |
+| Swift-Qwen4 v2 (BF16) | 89,31% | 158,3 t | 239,1 t | 35 | 0/100 | 86,4% | 91,1% | 89,2% |
+| Swift-Qwen4 v3 (BF16) | 88,46% | 168,3 t | 247,4 t | 47 | 0/100 | 86,0% | 89,5% | 89,6% |
+| Swift-Qwen4 v3 EXL3 Super4 (tb=1280, 7900 XTX) | 89,53% | 139,6 t | 221,8 t | 8 | 0/100 | 87,4% | 91,8% | 88,8% |
 
-No se han publicado resultados de benchmarks especificos para la cuantizacion EXL3 Super4 4,08 bpw en la informacion disponible.
+Suite de claridad DE+EN (n=48):
+
+| Modelo | Claridad global | DE | EN | Retencion de terminos | Think medio | Respuesta media | Slop / rechazo / sermon |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Qwen4-35B-A3B (BF16, tb=0) | 64,72 | 70,89 | 58,55 | 66,7% | 1.412,5 t | 536,3 t | 2,1% / 2 / 1 |
+| Swift-Qwen4 v3 (BF16, tb=0) | 82,45 | 85,99 | 78,91 | 88,9% | 749,0 t | 759,8 t | 0,0% / 0 / 0 |
+| Swift-Qwen4 v3 EXL3 Super4 (tb=1280) | 88,39 | 90,83 | 85,95 | 95,8% | 630,5 t | 643,8 t | 0,0% / 0 / 0 |
+
+Sesiones multi-turno (18 turnos, `max_tokens=16384`, thinking ilimitado):
+
+| Sesion | Idioma | Turnos | Think original | Think v3 | Ahorro | Salida original | Salida v3 | Claridad original | Claridad v3 |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| mt_de_payments | DE | 6 | 37.593 | 4.899 | -87,0% | 65.859 | 27.114 | 69,9 | 80,2 |
+| mt_en_queue | EN | 6 | 24.284 | 11.569 | -52,4% | 45.981 | 32.977 | 77,9 | 83,3 |
+| mt_bilingual_llm | DE+EN | 6 | 59.035 | 18.750 | -68,2% | 71.198 | 29.628 | 49,0 | 77,4 |
+| Total | DE+EN | 18 | 120.912 | 35.218 | -70,9% | 183.038 | 89.719 | 65,6 | 80,3 |
+
+La model card reporta tambien una comparativa parcial de AIME 24+25 a 16K: 83,3% en el modelo base frente a 61,7% en v3, lo que el autor reconoce como el trade-off de la compresion agresiva de razonamiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 31,5 GB en disco; con 4,08 bpw y 10,43B parametros de pesos, la inferencia requiere aproximadamente 21-23 GB de VRAM mas overhead de contexto KV.
-- GPU recomendadas: RTX 3090/4090 (24 GB) para el modelo completo en una sola tarjeta; A6000 (48 GB), A100 (40/80 GB) o H100 para mayor contexto y throughput.
-- Cabe en GPU consumer de 24 GB (RTX 3090, RTX 4090) de forma ajustada; en 16 GB no cabe sin reducir contexto o usar offload.
-- Opciones de despliegue: ExLlamaV3 (formato EXL3, el nativo de esta cuantizacion); para GGUF, llama.cpp u Ollama con los formatos UD y GSQ-RCO del repositorio del autor; vLLM y TGI no soportan EXL3 de forma nativa segun la informacion disponible.
-- Latencia y throughput: no disponibles. Al ser un MoE con ~3B parametros activos, el throughput deberia ser superior al de un denso de 35B, pero no hay mediciones publicadas.
+- VRAM estimada: 31,44 GB para Super4 (4,08 bpw), segun la model card; 24,54 GB para Mid3 (3,05 bpw); 17,80 GB para 2,05 bpw; 16,72 GB para 1,80 bpw. La model card indica que Super4 cabe en 24 GB de VRAM (RX 7900 XTX, RTX 3090, RTX 4090), probablemente con offload parcial o KV-cache comprimida (kvarn-k4v2).
+- GPU recomendadas: RX 7900 XTX, RTX 3090, RTX 4090 para Super4; RTX 4080/5080 y RX 7900 XT/XTX para Mid3; RTX 4070 Super/Ti y RTX 3060 12 GB para 2,05 y 1,80 bpw.
+- Cabe en GPU de consumo: si, en las cuatro variantes segun el rango de VRAM indicado.
+- Opciones de despliegue: `nefon-serve` (runtime propio con soporte EXL3, `--kv-cache kvarn-k4v2`, `--mtp 3`, `--max-seq-len 65536`). No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: 235,6 tok/s de decodificacion media con MTP-3 (`spec_avg=2,24`) en RX 7900 XTX para Super4.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | MMLU | HumanEval | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Este modelo (EXL3 4,08 bpw) | 35B MoE (~3B activos) | no disponible | 81,45% (UD-Q4_K_XL) | 91,87% | Apache 2.0 | Hugging Face (hdbenni) |
-| Swift-Qwen4-35B-A3B (original) | 35B MoE (~3B activos) | no disponible | 81,70% | 91,87% | Apache 2.0 | Hugging Face (ukisai) |
-| Swift-Qwen4-35B-A3B-Uncensored-Heretic (BF16) | 35B MoE (~3B activos) | no disponible | no disponible | no disponible | Apache 2.0 | Hugging Face (OS-Software, GGUF) |
-| Qwen4-35B-A3B (base de la familia) | 35B MoE (~3B activos) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Precision held-out (n=1.413) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Swift-Qwen4 v3 EXL3 Super4 (esta release) | 35B totales / ~3B activos | 65.536 (hasta 256K-360K en variantes menores) | 89,53% | Apache-2.0 | Hugging Face, runtime `nefon-serve` |
+| Qwen4-35B-A3B (BF16 original) | 35B totales / ~3B activos | no disponible | 86,41% | no disponible | Hugging Face |
+| Swift-Qwen4 v3 BF16 | 35B totales / ~3B activos | no disponible | 88,46% | Apache-2.0 | Hugging Face |
+| Swift-Qwen4 v2 BF16 | 35B totales / ~3B activos | no disponible | 89,31% | no disponible | Hugging Face |
 
-No se dispone de datos de contexto ni de benchmarks de los modelos alternativos mas alla de los indicados.
+No se dispone de datos de comparativas con modelos de otros fabricantes (Llama, Mistral, DeepSeek) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Reduccion sustancial del alineamiento de seguridad: el propio autor advierte que el modelo es mas propenso a generar contenido danino, inexacto, sesgado u ofensivo, y lo restringe a investigacion y experimentacion.
-- Riesgo de alucinacion: no hay evaluaciones de veracidad publicadas; el modo thinking puede producir bucles (1 caso en 50 respuestas inofensivas) o thinking inacabado.
-- Idiomas limitados a ingles y japones; no se garantiza calidad en castellano.
-- Longitud de contexto no documentada en la informacion disponible.
-- Licencia Apache 2.0: permite uso comercial segun los terminos de la licencia, pero el uso responsable del contenido generado recae en el usuario.
-- La cuantizacion EXL3 a 4,08 bpw introduce perdida adicional frente al BF16; las metricas publicadas corresponden a UD-Q4_K_XL, no a esta cuantizacion.
-- Modelo con 0 descargas y 0 likes en el Hub en el momento de la consulta: sin validacion comunitaria.
-- Requiere ExLlamaV3 para el formato EXL3; no es compatible con vLLM, TGI o llama.cpp sin reconvertir.
+- La compresion agresiva de razonamiento penaliza tareas de busqueda matematica profunda: AIME 24+25 a 16K cae de 83,3% (base) a 61,7% (v3), segun la propia model card.
+- El modelo es "uncensored": elimina rechazos y sermonizacion, lo que implica que no aplica filtros de seguridad y puede generar contenido sensible o inapropiado sin advertencias. Requiere politicas de moderacion externas en produccion.
+- Riesgo de alucinacion no cuantificado en la informacion disponible; los benchmarks publicados son del autor del modelo y no de terceros independientes.
+- La cuantizacion EXL3-v5 requiere el runtime `nefon-serve`; no se menciona compatibilidad con vLLM, llama.cpp, Ollama o TGI, lo que limita la portabilidad del despliegue.
+- Idiomas soportados limitados a ingles, aleman y japones; no hay datos de rendimiento en castellano.
+- El modelo es una cuantizacion de terceros (hdbenni) sobre un modelo derivado de Qwen4; la licencia Apache-2.0 se hereda, pero no se detallan restricciones adicionales del modelo base.
+- Los datos de benchmarks son del propio autor del modelo y no han sido verificados de forma independiente; el conjunto held-out de 1.413 ejemplos es propio.
+- El contexto maximo de 65.536 tokens en Super4 puede requerir KV-cache comprimida (kvarn-k4v2) para caber en 24 GB; no se detalla el impacto en calidad de esa compresion.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/hdbenni/Swift-Qwen4-35B-A3B-Uncensored-Heretic-v3-EXL3-Super4-4.08bpw
-- Modelo base: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
-- GGUF y LoRA del autor: https://huggingface.co/OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic-GGUF
-- Proyecto Heretic (p-e-w): https://github.com/p-e-w
-- Licencia Apache 2.0 y NOTICE.txt: en el propio repositorio del modelo
+- Hugging Face: https://huggingface.co/hdbenni/Swift-Qwen4-35B-A3B-Uncensored-Heretic-v3-EXL3-Super4-4.08bpw
+- Modelo base: https://huggingface.co/OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic
+- Variante Mid3 (3,05 bpw): https://huggingface.co/hdbenni/Swift-Qwen4-35B-A3B-Uncensored-Heretic-v3-EXL3-Mid3-3.05bpw
+- Variante 2,05 bpw (256K): https://huggingface.co/hdbenni/Swift-Qwen4-35B-A3B-Uncensored-Heretic-v3-EXL3-2.05bpw
+- Variante 1,80 bpw (360K): https://huggingface.co/hdbenni/Swift-Qwen4-35B-A3B-Uncensored-Heretic-v3-EXL3-1.80bpw

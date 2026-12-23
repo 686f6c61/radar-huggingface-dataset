@@ -2,49 +2,52 @@
 
 ## Resumen
 
-Kokoro-82M-v1.0-ONNX-HeadTTS es una exportación a ONNX del modelo de síntesis de voz Kokoro-82M de hexgrad, adaptada por el usuario met4citizen para su uso en HeadTTS, un proyecto de generación de habla con sincronización labial (visemas y timestamps). El modelo original es un TTS ligero de 82 millones de parámetros, diseñado para ofrecer calidad de voz cercana a modelos mucho más grandes con un coste computacional mínimo.
+Kokoro-82M-v1.0-ONNX-HeadTTS es una exportación a ONNX del modelo de síntesis de voz Kokoro-82M (hexgrad), adaptada por met4citizen para su uso con la librería transformers.js y el proyecto HeadTTS. Se trata de un modelo text-to-speech de 82 millones de parámetros con licencia Apache 2.0, orientado a la generación de audio en navegador y entornos web mediante ONNX Runtime y WebGPU.
 
-Esta versión concreta está empaquetada para transformers.js y ONNX Runtime, de modo que puede ejecutarse tanto en navegador como en entornos Node.js sin necesidad de GPU dedicada. Incluye marcas de tiempo por token que permiten alinear el audio con la animación de un avatar, lo que la hace relevante para aplicaciones interactivas de agentes conversacionales con representación visual.
+La aportación principal de esta variante es la reescritura de las operaciones `ConvTranspose` del vocoder como inserción de ceros seguida de convolución ordinaria, con el objetivo de mejorar la compatibilidad con el execution provider WebGPU de ONNX Runtime. El modelo conserva las marcas de tiempo (timestamps) del modelo base `onnx-community/Kokoro-82M-v1.0-ONNX-timestamped`, lo que permite sincronizar el audio con animaciones de cabeza y boca en HeadTTS.
 
-El modelo soporta inglés (variantes americana y británica) con 28 voces diferenciadas por género y acento, y se distribuye bajo licencia Apache 2.0, lo que facilita su integración en productos comerciales. Su tamaño reducido (82M de parámetros, repositorio de 1,4 GB) y la resiliencia a la cuantización lo convierten en una opción práctica para despliegues en el borde.
+Es relevante porque demuestra que un TTS de calidad puede ejecutarse íntegramente en el cliente (navegador) sin servidor de inferencia, con un peso de repositorio de 2,9 GB y soporte para múltiples voces en inglés americano y británico.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | TTS neural basado en el modelo Kokoro-82M (arquitectura de síntesis de voz con encoder de texto y decoder de audio); detalles internos no disponibles en la información proporcionada |
-| Parametros totales | 82M (según el nombre del modelo base) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | El modelo base es resiliente a la cuantización; tipos concretos no disponibles |
-| Idiomas soportados | Inglés (variantes americana y británica) |
+| Arquitectura | TTS neuronal con vocoder (operaciones ConvTranspose reescritas como inserción de ceros + convolución); arquitectura interna detallada no disponible |
+| Parámetros totales | 82M (según nombre del modelo base Kokoro-82M) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo TTS, no de lenguaje) |
+| Tipos de cuantización | ONNX; cuantizaciones específicas no disponibles |
+| Idiomas soportados | inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (exportación para transformers.js) |
+| Formato de pesos | ONNX |
+| Librería | transformers.js |
+| Tamaño del repositorio | 2,9 GB |
+| Modelo base | hexgrad/Kokoro-82M |
 
 ## Arquitectura y entrenamiento
 
-La información proporcionada no detalla la arquitectura interna del modelo más allá de que se trata de un sistema de text-to-speech de 82M de parámetros basado en Kokoro-82M. La versión aquí descrita es una exportación a ONNX del modelo `onnx-community/Kokoro-82M-v1.0-ONNX-timestamped`, que a su vez deriva de `hexgrad/Kokoro-82M`. El autor indica que las modificaciones respecto a la versión timestamped están "por definir", por lo que no se especifican cambios técnicos concretos.
+El modelo deriva de `hexgrad/Kokoro-82M` y de la versión `onnx-community/Kokoro-82M-v1.0-ONNX-timestamped`. La modificación técnica principal afecta al vocoder: las operaciones `ConvTranspose` se sustituyen por inserción de ceros seguida de convolución ordinaria, transformando los pesos de convolución para preservar el cálculo matemático original, manteniendo los sesgos y ajustando el padding para conservar la alineación y longitud de salida. Esto mejora la compatibilidad con el execution provider WebGPU de ONNX Runtime.
 
-No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. La model card menciona que el modelo es resiliente a la cuantización, lo que sugiere que el entrenamiento o la arquitectura permiten reducir la precisión de los pesos sin degradar significativamente la calidad del audio. La característica diferencial de esta variante es la inclusión de timestamps por token, necesarios para la sincronización labial en HeadTTS.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. El modelo conserva las marcas de tiempo del modelo base timestamped, lo que habilita la sincronización labial y de cabeza en HeadTTS.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en inglés con 28 voces predefinidas: 10 femeninas y 9 masculinas americanas, y 4 femeninas y 4 masculinas británicas.
-- Generación de marcas de tiempo (timestamps) por token para alineación con animación labial.
-- Ejecución en navegador y en Node.js mediante transformers.js y ONNX Runtime.
-- Compatible con el proyecto HeadTTS para avatares parlantes.
-- No se mencionan capacidades de clonación de voz, control de emoción, ni soporte multilingüe más allá del inglés.
-- No se mencionan tool calling, agentes ni razonamiento multi-paso (no aplica a un modelo TTS).
+- Síntesis de voz (text-to-speech) a partir de texto en inglés.
+- Generación de marcas de tiempo (timestamps) para sincronización con animaciones (HeadTTS).
+- Múltiples voces predefinidas: americanas (femeninas y masculinas) y británicas (femeninas y masculinas), con nombres como af_heart, am_adam, bf_alice, bm_george, entre otras.
+- Ejecución en navegador mediante transformers.js y ONNX Runtime con WebGPU.
+- Compatibilidad con el proyecto HeadTTS para avatares animados.
+- No soporta tool calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje).
 
 ## Casos de uso
 
-- Avatares parlantes en navegador: el modelo genera audio con timestamps que HeadTTS usa para sincronizar la boca de un avatar 3D o 2D en tiempo real, sin necesidad de servidor GPU.
-- Asistentes de voz embebidos en aplicaciones web: al ejecutarse con transformers.js, puede integrarse en una página sin backend, ofreciendo respuestas habladas en inglés con latencia baja.
-- Generación de audiolibros y narración de contenido: las 28 voces permiten asignar timbres distintos a personajes o secciones, con calidad suficiente para producción amateur o prototipado.
-- Pruebas de accesibilidad: convertir texto dinámico en voz para usuarios con discapacidad visual en aplicaciones web, aprovechando la ejecución local y la licencia permisiva.
-- Prototipado de agentes conversacionales: integrar el TTS en un pipeline de agente para obtener respuestas habladas rápidas en entornos de desarrollo sin infraestructura de inferencia dedicada.
-- Educación y e-learning: generar locuciones para cursos o tutoriales en inglés con voces americanas y británicas, exportando el audio desde Node.js en un pipeline de CI.
-- Demos interactivas de bajo coste: al ser un modelo de 82M y resiliente a cuantización, puede desplegarse en dispositivos de borde o en contenedores pequeños para demos de voz.
+- Avatares animados en web: el modelo genera audio con timestamps que HeadTTS usa para sincronizar movimientos de cabeza y boca, permitiendo agentes conversacionales con animación en el navegador.
+- Asistentes de voz en el cliente: al ejecutarse con transformers.js y WebGPU, puede integrarse en aplicaciones web sin servidor de inferencia, reduciendo latencia y costes de infraestructura.
+- Accesibilidad web: lectura en voz alta de contenido dinámico en inglés dentro de páginas web, con múltiples voces para personalizar la experiencia.
+- Narración de contenido educativo: generación de audio para cursos, tutoriales o documentación en inglés con voces americanas y británicas.
+- Prototipado de interfaces conversacionales: pruebas rápidas de UX de voz en navegador sin desplegar infraestructura de TTS.
+- Generación de audio para vídeos y demos: creación de locuciones en inglés para contenido multimedia en pipelines de producción ligeros.
+- Integración en extensiones o aplicaciones de escritorio basadas en web tech: al ser ONNX, puede ejecutarse en entornos Electron o similares.
 
 ## Benchmarks y rendimiento
 
@@ -52,34 +55,35 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; por el tamaño de 82M de parámetros, es plausible ejecutarlo en CPU, pero no se confirma.
-- GPU recomendadas: no disponibles; el modelo está orientado a ejecución en ONNX Runtime, incluyendo CPU y navegador.
-- Cabe en GPU consumer: previsiblemente sí por el tamaño reducido, pero no se aportan datos concretos.
-- Opciones de despliegue: transformers.js, ONNX Runtime (navegador y Node.js), integración con HeadTTS.
+- VRAM estimada para inferencia: no disponible de forma explícita; el modelo base tiene 82M de parámetros y el repositorio ocupa 2,9 GB (incluye múltiples voces y variantes ONNX).
+- GPU recomendadas: no disponible; el objetivo declarado es WebGPU en navegador, por lo que GPUs integradas o dedicadas con soporte WebGPU son suficientes.
+- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU con soporte WebGPU; no se especifican modelos concretos.
+- Opciones de despliegue: transformers.js, ONNX Runtime (WebGPU), y el proyecto HeadTTS.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| Kokoro-82M-v1.0-ONNX-HeadTTS | 82M | No disponible | Inglés | Apache 2.0 | ONNX | Variante con timestamps para HeadTTS |
-| hexgrad/Kokoro-82M | 82M | No disponible | Inglés | Apache 2.0 | No disponible | Modelo base original |
-| onnx-community/Kokoro-82M-v1.0-ONNX-timestamped | 82M | No disponible | Inglés | Apache 2.0 | ONNX | Base directa de esta variante |
-| Otros TTS open source (p. ej. Piper, Coqui) | No disponible | No disponible | Variable | Variable | Variable | No se dispone de datos comparativos en la información proporcionada |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Kokoro-82M-v1.0-ONNX-HeadTTS | 82M | no disponible | no disponible | Apache 2.0 | Hugging Face (ONNX) |
+| hexgrad/Kokoro-82M | 82M | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| onnx-community/Kokoro-82M-v1.0-ONNX-timestamped | 82M | no disponible | no disponible | Apache 2.0 | Hugging Face |
+
+No se dispone de datos de rendimiento comparativo en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés (americano y británico); no hay soporte para castellano ni otros idiomas.
-- No se dispone de información sobre sesgos en las voces o en la pronunciación de nombres propios.
-- Riesgo de alucinación no aplica en el mismo sentido que en modelos de lenguaje, pero pueden existir errores de pronunciación o prosodia en textos complejos.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y de las voces incluidas.
-- Las modificaciones respecto a la versión timestamped están "por definir", lo que introduce incertidumbre sobre el comportamiento exacto de esta exportación.
-- No se proporcionan datos de benchmarks ni de latencia, por lo que la evaluación de calidad debe realizarse empíricamente.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica una adopción muy limitada y poca validación comunitaria.
+- Solo soporta inglés; no hay soporte multilingüe declarado.
+- No es un modelo de lenguaje: no realiza razonamiento, tool calling ni generación de texto.
+- Riesgo de artefactos o pronunciación incorrecta en texto fuera de dominio o nombres propios; no se documentan evaluaciones de calidad.
+- La licencia Apache 2.0 permite uso comercial, pero deben respetarse las condiciones de atribución.
+- El repositorio es grande (2,9 GB) por incluir múltiples voces y variantes ONNX; el despliegue en navegador puede requerir descargas considerables.
+- La compatibilidad con WebGPU depende del navegador y del soporte del execution provider; no se garantiza en todos los entornos.
+- No se dispone de información sobre sesgos demográficos o de género en las voces.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/met4citizen/Kokoro-82M-v1.0-ONNX-HeadTTS
-- Proyecto HeadTTS: https://github.com/met4citizen/HeadTTS
 - Modelo base: https://huggingface.co/hexgrad/Kokoro-82M
-- Base directa: https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX-timestamped
+- Modelo ONNX timestamped: https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX-timestamped
+- Proyecto HeadTTS: https://github.com/met4citizen/HeadTTS

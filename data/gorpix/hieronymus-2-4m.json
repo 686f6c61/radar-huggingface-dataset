@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "gorpix/Hieronymus-2.4M",
+  "slug": "gorpix-hieronymus-2-4m",
+  "author": "gorpix",
+  "url": "https://huggingface.co/gorpix/Hieronymus-2.4M",
+  "created_at": "2026-12-23T03:34:48.000Z",
+  "updated_at": "2026-12-23T03:42:12.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "hieronymus-2.4m",
+    "tiny",
+    "retro-computing",
+    "windows-3.1",
+    "text-generation",
+    "en",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2436674,
+  "parameters_human": "2.4M",
+  "storage_bytes": 31239144,
+  "storage_human": "31 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

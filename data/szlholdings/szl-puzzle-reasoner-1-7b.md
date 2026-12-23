@@ -1,84 +1,95 @@
 # SZLHOLDINGS/SZL-Puzzle-Reasoner-1.7B
 
 ## Resumen
-SZL-Puzzle-Reasoner-1.7B es un adaptador LoRA (QLoRA con rsLoRA) publicado por SZLHOLDINGS sobre el modelo base Qwen/Qwen3-1.7B. No es un modelo entrenado desde cero, sino un ajuste fino supervisado (SFT) orientado a la resolución de puzles de razonamiento, entrenado sobre el dataset propio SZLHOLDINGS/reasoning-puzzles-sft-v1. El adaptador se distribuye en formato PEFT (safetensors) y requiere cargar el modelo base para su uso.
 
-El entrenamiento documentado en la model card es muy acotado: 242 filas de datos, 300 pasos, batch 2x4, longitud máxima de secuencia 1536, learning rate 1e-4 y aproximadamente 9,7 épocas sobre un único nodo con GPU NVIDIA RTX A6000. La pérdida de entrenamiento registrada es de 0,182. El resultado es un adaptador pequeño (repo de 0,1 GB) pensado como experimento de "resurrección" de un modelo base pequeño, no como un modelo de propósito general.
+SZL-Puzzle-Reasoner-1.7B (nombre de visualizacion: Watuchi Puzzle-Reasoner-1.7B) es un adaptador LoRA, concretamente QLoRA con rsLoRA, desarrollado por SZL Holdings sobre el modelo base Qwen/Qwen3-1.7B. No es un modelo completo, sino un adaptador PEFT que se carga sobre Qwen3-1.7B y que ha sido entrenado para tareas de razonamiento tipo rompecabezas (puzzles) mediante ajuste supervisado (SFT) sobre el dataset SZLHOLDINGS/reasoning-puzzles-sft-v1.
 
-Su relevancia es limitada y muy específica: sirve como ejemplo de adaptación de bajo coste de Qwen3-1.7B para tareas de razonamiento estructurado, y como artefacto reproducible con recibos de entrenamiento y evaluación publicados. No debe confundirse con un modelo de razonamiento de gran escala; sus capacidades reales están acotadas por el tamaño del base (1,7B parámetros) y por el volumen mínimo del dataset de ajuste.
+El adaptador se entrena con rango r=16, alpha=32, sobre las proyecciones q/k/v/o y gate/up/down del transformer, durante 300 pasos con learning rate 1e-4, batch 2x4 y longitud maxima de secuencia de 1536 tokens. El repositorio ocupa aproximadamente 0,1 GB, lo que confirma que solo contiene los pesos del adaptador y no el modelo base completo. Su relevancia actual es limitada: se trata de un experimento interno de una campana de "resurreccion" de SZL Holdings, con 182 descargas y sin validacion externa publicada, pero resulta interesante como ejemplo de adaptador especializado en razonamiento de bajo coste sobre un modelo de 1.7B.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3) con adaptador LoRA (rsLoRA) sobre q/k/v/o y gate/up/down |
-| Parametros totales | 1,7B en el modelo base; el adaptador LoRA añade un conjunto reducido de parámetros (r=16, alpha=32) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 1536 tokens durante el entrenamiento; contexto nativo del base Qwen3-1.7B no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | base cargado en 4-bit durante el entrenamiento (QLoRA); cuantizaciones de inferencia no documentadas |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer (adaptador PEFT sobre Qwen/Qwen3-1.7B; QLoRA con rsLoRA) |
+| Parametros totales | No disponible para el adaptador; el modelo base Qwen3-1.7B tiene 1.7B |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada; el entrenamiento uso max_seq 1536 |
+| Tipos de cuantizacion | No disponible (el entrenamiento cargo el base en 4-bit; el adaptador se distribuye en safetensors) |
+| Idiomas soportados | No disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT); requiere el base Qwen/Qwen3-1.7B |
+| Formato de pesos | safetensors (repositorio PEFT) |
 
 ## Arquitectura y entrenamiento
-El adaptador se aplica sobre Qwen3-1.7B, un transformer decoder-only de la familia Qwen3. El ajuste emplea QLoRA: el base se carga en 4 bits y se entrenan adaptadores rsLoRA de rango 16 y alpha 32 insertados en las proyecciones de atención (q, k, v, o) y en las capas MLP (gate, up, down). La semilla documentada es 20260721 y el esquema de entrenamiento es 300 pasos con batch efectivo de 8 (2x4), learning rate 1e-4 y longitud máxima de secuencia 1536.
 
-Los datos de entrenamiento provienen de SZLHOLDINGS/reasoning-puzzles-sft-v1 (train.jsonl, sha256 a36c52576e0f02cf...), con 242 filas y aproximadamente 9,69 épocas. El entrenamiento se ejecutó en un nodo con GPU RTX A6000 (49.140 MiB) y duró 458,6 segundos, con pérdida final de 0,182. No se documenta RLHF, DPO ni innovaciones de decodificación; el proceso es un SFT estándar sobre un corpus pequeño.
+El adaptador se aplica sobre Qwen3-1.7B, un transformer denso de 1.7B parametros. El metodo de ajuste es QLoRA: el modelo base se carga cuantizado en 4-bit y se entrenan adaptadores de bajo rango con rsLoRA (rank-stabilized LoRA). La configuracion concreta es r=16, alpha=32, aplicada a las proyecciones de atencion q/k/v/o y a las proyecciones del MLP gate/up/down, con semilla 20260721.
+
+El entrenamiento se realizo sobre el dataset SZLHOLDINGS/reasoning-puzzles-sft-v1 (archivo train.jsonl, sha256 a36c52576e0f02cf...), con 242 filas, 300 pasos, learning rate 1e-4, batch 2x4 y max_seq 1536. La perdida de entrenamiento final registrada es 0.1823, con una duracion de 458,64 segundos y 9,69 epocas sobre una NVIDIA RTX A6000. No se documenta uso de RLHF, DPO ni datos adicionales fuera de ese corpus de 242 ejemplos.
 
 ## Capacidades
-- Generación de texto conversacional (pipeline text-generation) sobre el base Qwen3-1.7B.
-- Razonamiento sobre puzles y problemas estructurados, objetivo declarado del ajuste.
-- Herencia de las capacidades del base Qwen3-1.7B (generación, código básico, matemáticas elementales), aunque no se documentan métricas específicas.
-- Soporte de tool calling: no documentado para este adaptador.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingües: no documentadas.
-- Capacidades especiales (modo thinking, visión, audio): no documentadas.
+
+- Generacion de texto conversacional (pipeline text-generation).
+- Razonamiento orientado a rompecabezas y problemas logicos, segun el dataset de entrenamiento.
+- Ajuste de estilo y comportamiento sobre el modelo base Qwen3-1.7B mediante adaptador PEFT.
+- Capacidades heredadas del modelo base Qwen3-1.7B (no documentadas de forma especifica en la informacion disponible).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
+- Modo thinking: no disponible.
 
 ## Casos de uso
-- Experimentación académica con QLoRA: el adaptador sirve como referencia reproducible de ajuste de bajo coste sobre Qwen3-1.7B, con recibos de entrenamiento y evaluación publicados.
-- Prototipado de resolución de puzles: para validar pipelines de razonamiento estructurado en entornos de investigación con recursos limitados, dado el reducido tamaño del adaptador.
-- Evaluación de técnicas rsLoRA: permite comparar rango 16 frente a otras configuraciones sobre el mismo base y dataset.
-- Base para ajustes posteriores: al ser un adaptador PEFT, puede combinarse o continuar entrenándose con nuevos corpus específicos.
-- Demostraciones docentes: ilustra el flujo completo QLoRA (carga 4-bit, adaptadores, recibos) en un caso real con GPU consumer/prosumer.
-- Pruebas de integración con la librería PEFT: útil para verificar la carga de adaptadores sobre Qwen3-1.7B en pipelines de text-generation.
+
+- Prototipado de razonamiento logico en bajo coste: el adaptador se carga sobre Qwen3-1.7B en una GPU de consumo y permite experimentar con resolucion de rompecabezas sin desplegar un modelo grande.
+- Investigacion academica sobre QLoRA y rsLoRA: sirve como caso reproducible de ajuste de bajo rango con recibos de entrenamiento verificables (training_receipt.json).
+- Evaluacion de adaptadores PEFT en pipelines de investigacion: al ser un adaptador de 0,1 GB, se puede intercambiar y comparar con otros adaptadores sobre el mismo base.
+- Generacion de datos sinteticos de puzzles: el modelo puede usarse para producir variantes de problemas logicos que luego se filtren manualmente.
+- Educacion y demostraciones: util para mostrar en talleres como un adaptador pequeno modifica el comportamiento de un modelo base de 1.7B.
+- Base para fine-tuning adicional: el adaptador puede servir de punto de partida para experimentos de SFT sobre tareas de razonamiento especificas.
 
 ## Benchmarks y rendimiento
-La model card documenta una evaluación propia ("estate-battery-6probe") con resultado 4/6 (4 aciertos de 6 sondas), ejecutada en RTX A6000. No se publican resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
-| Conjunto de evaluación | Resultado | Filas | Notas |
-|---|---|---|---|
-| estate-battery-6probe | 4/6 | 6 | Medido en RTX A6000; sin comparación con otros modelos |
-| Entrenamiento (loss) | 0,182 | 242 | 300 pasos, ~9,69 épocas |
+La model card incluye un archivo de evaluacion (evaluations/estate-battery-6probe.json) con el resultado de una bateria de 6 sondas:
+
+| Conjunto de sondas | Resultado | Detalle |
+|---|---|---|
+| estate-battery-6probe | 4/6 | score=4, pass=4, n=6; GPU NVIDIA RTX A6000; base Qwen/Qwen3-1.7B |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: el base Qwen3-1.7B en 4 bits ocupa del orden de 1-2 GB; en FP16, alrededor de 3,5-4 GB. El adaptador añade una cantidad marginal.
-- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para el base en cuantización; el entrenamiento documentado usó RTX A6000 (48 GB).
-- Cabe en GPU consumer: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4090 o superiores, siempre que se cuantice el base.
-- Opciones de despliegue: PEFT + transformers; llama.cpp/Ollama requerirían fusionar el adaptador con el base y convertir a GGUF (no documentado). vLLM y TGI no documentados para este adaptador.
-- Latencia y throughput: no disponibles en la información proporcionada.
+
+- VRAM estimada para inferencia: no disponible de forma explicita; al cargar el base Qwen3-1.7B en 4-bit y el adaptador de 0,1 GB, el consumo es reducido y cabe en GPU de consumo.
+- GPU recomendadas: el entrenamiento se realizo en NVIDIA RTX A6000 (49140 MiB). Para inferencia, cualquier GPU con suficiente VRAM para Qwen3-1.7B (por ejemplo, RTX 3060 12 GB, RTX 4090, A100, H100).
+- Cabe en GPU de consumo: si, siempre que se cargue el base en cuantizacion 4-bit o 8-bit.
+- Opciones de despliegue: PEFT con transformers; el modelo base Qwen3-1.7B es compatible con vLLM, llama.cpp, Ollama y TGI, aunque el adaptador requiere cargarse via PEFT o fusionarse con el base.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SZL-Puzzle-Reasoner-1.7B | 1,7B + adaptador LoRA | 1536 (entrenamiento) | apache-2.0 | Hugging Face | Adaptador específico para puzles; evaluación propia 4/6 |
-| Qwen/Qwen3-1.7B (base) | 1,7B | no disponible | apache-2.0 | Hugging Face | Modelo base sin ajuste; capacidades generales |
-| Adaptadores LoRA comunitarios sobre Qwen3-1.7B | 1,7B + LoRA | variable | variable | Hugging Face | Comparación no disponible por falta de datos |
+| SZL-Puzzle-Reasoner-1.7B (adaptador) | Base 1.7B + adaptador r=16 | No disponible (entrenado con 1536) | 4/6 en bateria interna de 6 sondas | apache-2.0 | Hugging Face (182 descargas) |
+| Qwen/Qwen3-1.7B (base) | 1.7B | No disponible en esta ficha | No disponible en esta ficha | No disponible en esta ficha | Hugging Face |
+| Adaptadores LoRA genericos sobre Qwen3-1.7B | Base 1.7B + adaptador | Depende del adaptador | No disponible | Variable | Hugging Face |
+
+No se dispone de datos suficientes para una comparativa cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
-- Dataset de entrenamiento muy reducido (242 filas) y solo 300 pasos: riesgo alto de sobreajuste y de generalización limitada fuera del dominio de puzles.
-- No hay datos publicados sobre sesgos, alucinación o robustez; el adaptador hereda los sesgos del base Qwen3-1.7B.
-- Contexto de entrenamiento limitado a 1536 tokens; usos con contextos más largos no están validados.
-- Idiomas soportados no documentados; no se garantiza un rendimiento multilingüe.
-- La model card indica explícitamente "Not deployed; training completion is not deployment approval": no hay validación para producción.
-- Evaluación propia de solo 6 sondas (4/6), insuficiente para inferir calidad general.
-- Licencia apache-2.0 permite uso comercial, pero la ausencia de benchmarks estándar desaconseja su uso en producción sin evaluación adicional.
-- El nombre "1.7B" se refiere al base; el adaptador en sí es un conjunto de pesos LoRA de pequeño tamaño.
+
+- El adaptador se entrena con solo 242 filas y 300 pasos, por lo que su generalizacion fuera del dominio de puzzles es muy limitada.
+- La model card indica explicitamente "Not deployed; training completion is not deployment approval": no hay aprobacion de despliegue.
+- Riesgo de alucinacion: no evaluado en la informacion disponible.
+- Sesgos conocidos: no documentados.
+- Idiomas soportados: no disponibles; el comportamiento multilingue no esta verificado.
+- La licencia apache-2.0 del adaptador no exime de revisar la licencia del modelo base Qwen3-1.7B antes de uso comercial.
+- El resultado 4/6 proviene de una bateria interna de 6 sondas, no de benchmarks estandar, y no es comparable con metricas publicas.
+- El repositorio contiene etiquetas y recibos de una campana interna (W28T9, szl-estate) sin validacion externa.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/SZLHOLDINGS/SZL-Puzzle-Reasoner-1.7B
 - Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
 - Dataset: https://huggingface.co/datasets/SZLHOLDINGS/reasoning-puzzles-sft-v1
-- Organización: https://huggingface.co/SZLHOLDINGS
-- Repositorio GitHub de la organización: https://github.com/szl-holdings
-- Recibos de evaluación y entrenamiento: disponibles en el propio repositorio del modelo (evaluations/estate-battery-6probe.json, training_receipt.json, training_receipt.unsloth.json)
+- Organizacion: https://huggingface.co/SZLHOLDINGS
+- GitHub de la organizacion: https://github.com/szl-holdings
+- Recibo de evaluacion: https://huggingface.co/SZLHOLDINGS/SZL-Puzzle-Reasoner-1.7B/blob/1f93cc1c06a002b0e7e48d4cd4f64852cc220531/evaluations/estate-battery-6probe.json
+- Recibo de entrenamiento: https://huggingface.co/SZLHOLDINGS/SZL-Puzzle-Reasoner-1.7B/blob/1f93cc1c06a002b0e7e48d4cd4f64852cc220531/training_receipt.json

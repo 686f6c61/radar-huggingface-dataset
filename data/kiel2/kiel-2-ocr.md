@@ -2,86 +2,87 @@
 
 ## Resumen
 
-Kiel-2-OCR es un modelo de vision-lenguaje (VLM) especializado en extraccion de texto y analisis de documentos, desarrollado por KielTech. Se construye mediante un ajuste fino con adaptadores LoRA sobre Qwen/Qwen2.5-VL-3B-Instruct, un modelo base de 3.000 millones de parametros orientado a tareas de imagen-texto. El modelo esta disenado para tareas de OCR de alta precision, parsing de documentos, extraccion de tablas y reconocimiento de texto en imagenes complejas.
+Kiel-2-OCR es un modelo de visión-lenguaje (VLM) especializado en OCR y extracción de texto de documentos, desarrollado por KielTech mediante ajuste fino con LoRA sobre la arquitectura Qwen/Qwen2.5-VL-3B-Instruct. Su propósito es el parseo de documentos con diseños complejos, extracción de tablas, reconocimiento de texto manuscrito y lectura de bloques densos de texto en imágenes, facturas, recibos y formularios.
 
-El modelo resuelve el problema de la extraccion automatica de informacion estructurada a partir de documentos no estructurados (facturas, recibos, formularios, capturas de PDF y notas manuscritas). Su relevancia radica en que combina la capacidad de comprension visual de un VLM moderno con un ajuste especifico para tareas documentales, manteniendo un tamano contenido que permite su despliegue en hardware de consumo.
+El modelo se distribuye bajo licencia Apache 2.0, con pesos en formatos safetensors y GGUF, lo que facilita tanto su uso con la librería transformers como su despliegue en entornos con llama.cpp u Ollama. Al heredar la arquitectura de Qwen2.5-VL-3B, incorpora capacidad de conversación multimodal y procesamiento de instrucciones en formato chat.
 
-El repositorio ocupa 1,9 GB y se distribuye en formatos safetensors y GGUF, lo que facilita tanto la inferencia con la libreria transformers como el despliegue en entornos locales mediante herramientas compatibles con GGUF. La licencia Apache 2.0 permite uso comercial sin restricciones significativas.
+Su relevancia actual radica en que ofrece una alternativa ligera (3B parámetros) y de código abierto para tareas de document AI que normalmente requieren modelos de mayor tamaño, manteniendo la compatibilidad con endpoints y pipelines estándar de Hugging Face.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Vision-Language Model (VLM) basado en Qwen2.5-VL; ajuste fino con LoRA/PEFT |
-| Parametros totales | No disponible de forma verificada (modelo base Qwen2.5-VL-3B-Instruct de 3B) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Vision-Language Model basado en Qwen2.5-VL-3B-Instruct (transformer multimodal) |
+| Parámetros totales | 3B (heredados del modelo base; no se especifica el recuento exacto tras el ajuste LoRA) |
+| Parámetros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF disponible; cuantizaciones concretas no especificadas |
-| Idiomas soportados | Multilingue (ingles y los idiomas soportados por Qwen); lista concreta no disponible |
+| Tipos de cuantización | No disponible (se distribuyen pesos safetensors y GGUF) |
+| Idiomas soportados | Multilingüe: inglés y los idiomas soportados por Qwen (no se detalla la lista completa) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-Kiel-2-OCR parte de la arquitectura Qwen2.5-VL-3B-Instruct, un transformer multimodal que combina un codificador visual con un modelo de lenguaje para tareas de imagen-texto. El ajuste se realiza mediante adaptadores de bajo rango (LoRA) utilizando el framework TRL de Hugging Face, lo que implica un entrenamiento de tipo PEFT (Parameter-Efficient Fine-Tuning) que modifica un subconjunto reducido de pesos del modelo base.
+Kiel-2-OCR se construye mediante ajuste fino con adaptadores de bajo rango (LoRA) sobre el modelo Qwen/Qwen2.5-VL-3B-Instruct, utilizando el framework TRL de Hugging Face. La arquitectura subyacente es un transformer multimodal de 3B parámetros que combina un codificador visual con un modelo de lenguaje para tareas de imagen-a-texto.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset utilizado en el ajuste fino, ni si se emplearon tecnicas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o mecanismos de atencion lineal. El modelo hereda las capacidades nativas de Qwen2.5-VL, incluyendo su procesador multimodal y la plantilla de chat para conversaciones imagen-texto.
+No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La model card indica únicamente el método de ajuste (PEFT/LoRA) y el framework empleado (TRL), sin detallar hiperparámetros ni datos de entrenamiento.
 
 ## Capacidades
 
-- Extraccion de texto (OCR) de imagenes, capturas de PDF, recibos, facturas y formularios.
-- Comprension de estructuras de layout complejas, incluyendo bloques de texto densos.
-- Reconocimiento de notas manuscritas.
-- Extraccion de tablas y datos clave-valor.
-- Generacion de texto conversacional en tareas de imagen-texto (pipeline image-text-to-text).
-- Soporte multilingue heredado de Qwen2.5-VL (ingles y los idiomas soportados por el modelo base).
-- Capacidad de mantener conversaciones multi-turno con contenido visual, segun la plantilla de chat documentada.
-- No se documenta soporte explicito de tool calling, function calling, agentes o modos de razonamiento extendido.
+- Extracción automática de texto de documentos estructurados y no estructurados (capturas de PDF, recibos, facturas, formularios).
+- Lectura de diseños complejos, notas manuscritas y bloques densos de texto.
+- Comprensión de tablas y extracción de datos clave-valor.
+- Conversación multimodal en formato chat (pipeline image-text-to-text).
+- Procesamiento multilingüe (inglés y los idiomas soportados por Qwen).
+- Compatibilidad con endpoints estándar de Hugging Face.
+- No se documentan capacidades de tool calling, agentes o modo de razonamiento extendido en la información disponible.
 
 ## Casos de uso
 
-- Digitalizacion de facturas y recibos: el modelo puede recibir la imagen de una factura y extraer campos clave como importes, fechas y datos del emisor, gracias a su ajuste especifico en extraccion de datos clave-valor y tablas.
-- Procesamiento de formularios en papel: permite automatizar la captura de datos de formularios escaneados o fotografiados, extrayendo los campos rellenos a mano o impresos mediante OCR multilingue.
-- Extraccion de tablas de informes: el modelo puede interpretar tablas en documentos tecnicos o financieros y devolver su contenido en texto estructurado, aprovechando su capacidad de comprension de layout.
-- Conversion de capturas de PDF a texto: util para pipelines de ingestion documental donde se necesita convertir paginas de PDF renderizadas como imagen a texto plano o Markdown.
-- Lectura de notas manuscritas: aplicable en entornos de digitalizacion de apuntes, actas o registros manuscritos, donde el modelo reconoce texto no impreso.
-- Automatizacion de back-office: integracion en flujos de procesamiento documental para clasificar y extraer informacion de documentos entrantes, reduciendo la revision manual.
-- Asistencia en investigacion documental: extraccion rapida de citas y fragmentos de texto de imagenes de articulos o libros para su posterior analisis.
+- Digitalización de facturas y recibos: el modelo extrae texto y campos clave-valor de imágenes de documentos financieros, aprovechando su ajuste específico en OCR y comprensión de tablas para alimentar sistemas contables o ERP.
+- Procesamiento de formularios escaneados: se emplea para leer campos manuscritos e impresos en formularios administrativos, reduciendo la necesidad de transcripción manual en flujos de back-office.
+- Extracción de tablas en informes: el modelo puede identificar y transcribir estructuras tabulares en capturas de PDF o informes, facilitando la conversión a formatos estructurados como CSV o JSON.
+- Automatización de atención al cliente con documentos adjuntos: integrado en un pipeline multimodal, permite interpretar imágenes enviadas por usuarios (por ejemplo, comprobantes o capturas) y responder con la información extraída.
+- Digitalización de archivos históricos o manuscritos: su capacidad para leer notas manuscritas lo hace adecuado para proyectos de preservación documental con volúmenes moderados.
+- Preprocesamiento en pipelines de document AI: como modelo ligero de 3B parámetros, puede actuar como primera etapa de extracción de texto antes de pasar la información a un LLM de mayor tamaño para razonamiento o clasificación.
+- Verificación de documentos en procesos KYC: extracción de datos de documentos de identidad o comprobantes de domicilio en flujos de validación automatizada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma verificada; al tratarse de un modelo derivado de Qwen2.5-VL-3B-Instruct, se espera que en precision float16 requiera del orden de 6-8 GB de VRAM, aunque este dato no esta confirmado en la informacion proporcionada.
-- GPU recomendadas: no disponibles en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada; el tamano del repositorio (1,9 GB) y la disponibilidad de GGUF sugieren viabilidad en GPU de consumo, pero no se especifican modelos concretos.
-- Opciones de despliegue: transformers (documentado en la model card); GGUF disponible, lo que habilita potencialmente llama.cpp y Ollama, aunque no se documenta explicitamente.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: al tratarse de un modelo de 3B parámetros, se estima un consumo aproximado de 6-8 GB en precisión fp16, y menor en cuantizaciones GGUF (no se proporcionan cifras oficiales).
+- GPU recomendadas: no se especifican en la información disponible; por tamaño, cabría en GPUs consumer como RTX 3060 12 GB, RTX 4070, RTX 4090, así como en A100 o H100 para despliegues de mayor throughput.
+- Cabe en GPU consumer: sí, previsiblemente en GPUs con 8 GB o más de VRAM en cuantización, aunque no se confirma oficialmente.
+- Opciones de despliegue: transformers (con Qwen2_5_VLForConditionalGeneration y AutoProcessor), llama.cpp u Ollama mediante los pesos GGUF distribuidos, y endpoints compatibles de Hugging Face.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Enfoque |
 |---|---|---|---|---|
-| Kiel-2-OCR | No verificado (base 3B) | No disponible | Apache 2.0 | Hugging Face (safetensors, GGUF) |
-| Qwen2.5-VL-3B-Instruct (base) | 3B | No disponible | Apache 2.0 | Hugging Face |
-| Alternativas OCR/VLM de 3B | No disponible | No disponible | No disponible | No disponible |
+| Kiel-2-OCR | 3B (base Qwen2.5-VL-3B) | No disponible | Apache 2.0 | OCR y document AI ajustado con LoRA |
+| Qwen2.5-VL-3B-Instruct | 3B | No disponible en la información | Apache 2.0 | VLM generalista multimodal |
+| Otros modelos OCR open source de tamaño similar | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos suficientes para comparar el rendimiento de Kiel-2-OCR con alternativas concretas de la misma categoria.
+La comparativa se limita al modelo base, ya que no se dispone de datos de benchmarks ni de otros modelos OCR comparables en la información proporcionada. Kiel-2-OCR se diferencia de Qwen2.5-VL-3B-Instruct por su ajuste específico para tareas de OCR y extracción documental.
 
 ## Limitaciones y advertencias
 
 - Hereda las limitaciones nativas de la arquitectura Qwen2.5-VL.
-- El rendimiento en esquemas tecnicos muy densos o texto de baja resolucion depende en gran medida de la resolucion de entrada configurada durante la inferencia.
-- Riesgo de alucinacion inherente a los modelos de lenguaje y vision-lenguaje; la extraccion de texto debe validarse en entornos de produccion.
-- No se documentan sesgos conocidos especificos del ajuste fino.
-- La lista concreta de idiomas soportados no esta disponible; se indica multilingue segun Qwen.
+- El rendimiento en esquemas técnicos muy densos o texto de baja resolución depende en gran medida de la resolución de entrada configurada durante la inferencia.
+- No se documentan sesgos conocidos específicos del ajuste.
+- Riesgo de alucinación inherente a los modelos de lenguaje y visión-lenguaje, especialmente en texto ambiguo o de baja calidad.
+- No se detalla la lista completa de idiomas soportados ni el rendimiento por idioma.
 - La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar las condiciones del modelo base Qwen2.5-VL-3B-Instruct.
-- El recuento de parametros no esta verificado; no se debe inferir el tamano de pesos ni la VRAM a partir del mismo.
-- No se documenta soporte de tool calling ni de agentes, lo que limita su uso en pipelines que requieran esas capacidades.
+- La información sobre longitud de contexto, cuantizaciones y benchmarks es escasa, lo que limita la evaluación previa a producción.
+- El repositorio tiene 440 descargas y 0 likes en el momento de la consulta, lo que indica una adopción limitada y poca validación comunitaria.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/kiel2/Kiel-2-OCR
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-VL-3B-Instruct
+- Repositorio alternativo citado en la model card: https://huggingface.co/kieltech-models/Kiel-2-OCR
+- Imagen de ejemplo usada en la model card: https://huggingface.co/datasets/huggingface/documentation-images/resolve/main/transformers/tasks/car.jpg

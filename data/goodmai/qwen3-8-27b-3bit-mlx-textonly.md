@@ -2,53 +2,50 @@
 
 ## Resumen
 
-Qwen3.8-27B-3bit-MLX-TextOnly es una cuantizacion de 3 bits en formato MLX del modelo Qwen/Qwen3.8-27B, publicada por el usuario goodmai. Se trata de una conversión derivada (el autor original de la cuantización es lukaskremla) pensada para ejecutar el modelo en Apple Silicon mediante la librería mlx-lm, sin dependencia de Python en el caso del runtime Basalt que promociona la model card. La variante TextOnly elimina la torre de visión del modelo base y conserva únicamente las capacidades texto a texto.
+Qwen3.8-27B-3bit-MLX-TextOnly es una cuantizacion de 3 bits en formato MLX del modelo base Qwen/Qwen3.8-27B, publicada por el usuario goodmai a partir de una conversion previa de lukaskremla. El proceso elimina la torre de vision del modelo original y conserva unicamente las capacidades de texto a texto, lo que reduce el tamano del repositorio a 11,8 GB en safetensors. Esta pensada para ejecutarse en Apple Silicon mediante la libreria mlx-lm (version 0.31.2 usada en la conversion) y el runtime Basalt.
 
-El modelo base es un transformer de la familia Qwen3.8 con 26.895.993.856 parámetros reales según los safetensors (etiquetado comercialmente como 27B). La cuantización es de tipo weight-only, con esquema affine RTN (round-to-nearest), group-size 64 y 3 bits, lo que reduce el repositorio a 11,8 GB. La licencia es Apache 2.0, lo que facilita su uso comercial.
+La relevancia de esta ficha radica en que permite ejecutar un modelo de 27.000 millones de parametros en equipos con memoria unificada de gama alta (Mac con Apple Silicon) gracias a la cuantizacion weight-only affine de 3 bits con group-size 64 y cuantizacion RTN (round-to-nearest). Al ser una cuantizacion derivada, hereda del modelo base las capacidades declaradas en sus etiquetas: conversacion, razonamiento, uso de herramientas, contexto largo y multilingue, aunque la model card no aporta detalles cuantitativos sobre arquitectura, ventana de contexto ni idiomas concretos.
 
-Su relevancia actual radica en que permite desplegar un modelo de ~27B en hardware de consumo Apple con un footprint de memoria contenido, a costa de una pérdida de precisión propia de una cuantización tan agresiva (3 bits). Está orientada a generación de texto, razonamiento, uso de herramientas y contexto largo, según los tags declarados.
+El modelo se distribuye bajo licencia Apache 2.0 y su uso principal es la inferencia local de texto en macOS con chips de la serie M de Apple, sin dependencia de Python si se utiliza Basalt.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3.8, tag qwen3_5); detalles internos no disponibles |
-| Parametros totales | 26.895.993.856 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (el tag indica long-context, sin cifra) |
+| Arquitectura | no disponible (modelo base Qwen/Qwen3.8-27B; etiqueta qwen3_5) |
+| Parametros totales | no disponible (el recuento de parametros del repo no esta verificado; el nombre indica 27B) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (etiqueta long-context, sin cifra) |
 | Tipos de cuantizacion | 3 bits, weight-only, affine, RTN, group-size 64 |
-| Idiomas soportados | no disponible (el tag indica multilingual, sin lista) |
+| Idiomas soportados | no disponible (etiqueta multilingual) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX) |
-| Tamano del repositorio | 11,8 GB |
-| Libreria | mlx (mlx-lm 0.31.2 para la conversion) |
-| Modalidad | solo texto (torre de vision eliminada) |
+| Formato de pesos | safetensors (formato MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantizacion del checkpoint Qwen/Qwen3.8-27B, convertido a formato MLX con mlx-lm 0.31.2. La arquitectura subyacente es un transformer de la familia Qwen3.8 (el tag qwen3_5 sugiere una generacion intermedia dentro de esa linea), con 26.895.993.856 parametros. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo original, ya que la model card de esta cuantizacion no los detalla.
+No se dispone de informacion sobre la arquitectura interna del modelo base Qwen/Qwen3.8-27B en la documentacion proporcionada: no se indica si es un transformer denso o MoE, ni el numero de capas, cabezas de atencion o dimensiones. La etiqueta `qwen3_5` sugiere que el modelo base pertenece a la familia Qwen 3.5, pero no se confirma en la model card.
 
-La innovacion tecnica de esta publicacion es la cuantizacion en si: weight-only de 3 bits con esquema affine y group-size 64, aplicada mediante RTN. Este enfoque reduce drasticamente el peso en disco y en memoria (11,8 GB) frente al modelo en precision completa, a cambio de una degradacion de calidad que no se documenta con metricas en la model card. La variante TextOnly elimina explicitamente la torre de vision, de modo que solo conserva el pipeline texto a texto. La model card menciona ademas la existencia de cabezas MTP (multi-token prediction) descargables por separado en una coleccion aparte, lo que sugiere soporte de decodificacion especulativa en el ecosistema, aunque no se detalla su integracion en este repositorio.
+Respecto al proceso de cuantizacion, la model card indica que la conversion a MLX se realizo con mlx-lm 0.31.2 desde Qwen/Qwen3.8-27B, aplicando cuantizacion weight-only de tipo affine con group-size 64 y 3 bits mediante redondeo al mas cercano (RTN). Se elimino la torre de vision del modelo original, conservando solo las capas de texto. No se mencionan datos de entrenamiento, tokens procesados, tecnicas de RLHF/DPO ni innovaciones como decodificacion especulativa; la model card menciona que las cabezas MTP (multi-token prediction) se distribuyen por separado en una coleccion del autor original.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno.
-- Razonamiento (tag reasoning); no se especifica si emplea etiquetas think ni un modo de pensamiento explicito.
-- Uso de herramientas y function calling (tag tool-use).
-- Contexto largo (tag long-context), sin cifra concreta publicada.
-- Capacidades multilingues declaradas por tag, sin lista de idiomas.
-- Solo texto: no procesa imagenes, audio ni video (la torre de vision fue eliminada).
-- No se documentan capacidades de agente multi-paso, matemáticas o codigo de forma explicita, aunque son plausibles en un modelo de esta familia; no confirmadas en la informacion disponible.
+- Generacion de texto conversacional, segun la etiqueta `conversational`.
+- Razonamiento, segun la etiqueta `reasoning`.
+- Uso de herramientas (tool calling / function calling), segun la etiqueta `tool-use`.
+- Contexto largo, segun la etiqueta `long-context` (sin cifra concreta disponible).
+- Capacidades multilingues, segun la etiqueta `multilingual` (sin lista de idiomas disponible).
+- Capacidad de texto a texto unicamente: la torre de vision fue eliminada en esta cuantizacion.
+- Compatible con servidores locales que exponen API OpenAI (`/v1/*`), Anthropic (`/v1/messages`) y MCP mediante Basalt.
 
 ## Casos de uso
 
-- Asistente conversacional local en macOS: desplegado con mlx-lm o Basalt en un Mac con Apple Silicon, permite mantener conversaciones multi-turno sin conexion a la nube, gracias a su footprint de 11,8 GB.
-- Automatizacion de tareas de texto en estaciones de trabajo Apple: resumen, reescritura y clasificacion de documentos en local, sin enviar datos a terceros, aprovechando la licencia Apache 2.0.
-- Integracion en pipelines de herramientas: el tag tool-use sugiere que puede invocar funciones en flujos de automatizacion (por ejemplo, consultas a APIs internas), aunque la calidad a 3 bits debe validarse en cada caso.
-- Prototipado rapido de aplicaciones de razonamiento: util para equipos que quieran evaluar el comportamiento de un modelo de ~27B en un portatil antes de pasar a un despliegue en servidor con el modelo completo.
-- Procesamiento de documentos largos: el tag long-context permite experimentar con resumenes y extraccion sobre textos extensos, siempre que se verifique la ventana real soportada.
-- Base para experimentos de cuantizacion: investigadores pueden comparar la calidad de esta variante de 3 bits frente al modelo original o a cuantizaciones de 4 y 8 bits para estudiar el impacto de la compresion.
-- Despliegue en entornos con restricciones de memoria: escenarios donde no cabe una version de mayor precision pero se necesita un modelo de gran tamano, aceptando el compromiso de calidad.
+- Asistente conversacional local en macOS: el modelo puede gestionar conversaciones multi-turno en un Mac con Apple Silicon usando mlx-lm o Basalt, aprovechando la cuantizacion de 3 bits para reducir el uso de memoria unificada a unos 11,8 GB de pesos.
+- Automatizacion de agentes con tool calling: al soportar la etiqueta `tool-use` y exponer una API compatible con OpenAI y Anthropic en Basalt, puede integrarse en flujos de agentes que invocan funciones locales o remotas.
+- Razonamiento en local sin conexion: adecuado para tareas de analisis y generacion de texto en entornos sin acceso a la nube, donde la privacidad y la ausencia de coste por token son prioritarias.
+- Procesamiento de documentos largos: la etiqueta `long-context` sugiere utilidad en resumenes y preguntas sobre documentos extensos, aunque no se dispone de la longitud exacta de contexto.
+- Generacion de codigo asistida en editor local: puede integrarse como backend de texto en herramientas de desarrollo que consuman una API OpenAI-compatible local.
+- Servidor MCP para integracion con herramientas: Basalt permite exponer el modelo mediante MCP (`basalt serve --mcp`), lo que facilita conectarlo a clientes de agentes que hablan este protocolo.
+- Evaluacion de cuantizaciones en investigacion: util para comparar el impacto de la cuantizacion de 3 bits frente al modelo base en tareas de texto, al haberse eliminado la vision.
 
 ## Benchmarks y rendimiento
 
@@ -56,39 +53,44 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: el repositorio ocupa 11,8 GB en disco; en inferencia se necesita al menos esa cantidad mas overhead de runtime, por lo que se recomienda un Mac con 16 GB de memoria unificada como minimo y 24-32 GB para trabajar con contexto largo con holgura.
-- Hardware objetivo: Apple Silicon (series M1, M2, M3, M4 y posteriores) mediante MLX. No es un formato pensado para GPU NVIDIA.
-- GPU consumer: no aplica en el sentido habitual; el equivalente es memoria unificada de Apple. No se ha validado su ejecucion en CUDA con esta cuantizacion.
-- Opciones de despliegue: mlx-lm (libreria declarada), Basalt v0.11.0 (runtime Swift para macOS 27+ promocionado en la model card), y potencialmente otras herramientas compatibles con MLX.
-- Latencia y throughput: no disponibles; dependen del chip Apple concreto y de la longitud de contexto.
+- VRAM/memoria unificada estimada: el tamano del repositorio es de 11,8 GB en safetensors, por lo que se requiere al menos esa cantidad de memoria unificada mas el overhead de ejecucion (KV cache y buffers de mlx-lm). No se dispone de una cifra oficial de VRAM.
+- GPU recomendadas: Apple Silicon exclusivamente, ya que el formato es MLX. No es compatible directamente con GPUs NVIDIA o AMD sin reconversion.
+- Equipos consumer: pensado para Mac con Apple Silicon de gama alta con memoria unificada suficiente (al menos 16 GB, preferiblemente 24 GB o mas para dejar margen a la KV cache y al sistema). No cabe en GPUs consumer NVIDIA en formato MLX.
+- Opciones de despliegue: mlx-lm 0.31.2 o superior, y Basalt v0.11.0 o v0.23.0 (macOS 27+, Swift 6.4, sin Python). El comando de ejemplo es `basalt serve --model goodmai/Qwen3.8-27B-3bit-MLX-TextOnly --rest`.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Plataforma |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| goodmai/Qwen3.8-27B-3bit-MLX-TextOnly | 26,9B | no disponible | 3 bits MLX | Apache 2.0 | Apple Silicon |
-| lukaskremla/Qwen3.8-27B-3bit-MLX | no disponible | no disponible | 3 bits MLX | Apache 2.0 (presumible) | Apple Silicon |
-| Qwen/Qwen3.8-27B (base) | 26,9B (aprox.) | no disponible | precision completa | Apache 2.0 (presumible) | GPU/servidor |
+| goodmai/Qwen3.8-27B-3bit-MLX-TextOnly | no disponible (nombre indica 27B) | no disponible | 3 bits MLX, weight-only, affine, RTN, group-size 64 | Apache 2.0 | Hugging Face, formato MLX |
+| lukaskremla/Qwen3.8-27B-3bit-MLX-TextOnly | no disponible | no disponible | 3 bits MLX | no disponible en la informacion | Hugging Face, formato MLX (fuente upstream) |
+| lukaskremla/Qwen3.8-27B-3bit-MLX | no disponible | no disponible | 3 bits MLX con vision | no disponible en la informacion | Hugging Face, formato MLX |
+| Qwen/Qwen3.8-27B | no disponible | no disponible | pesos originales | no disponible en la informacion | Hugging Face |
 
-La diferencia principal frente a la variante con vision es la eliminacion de la torre visual; frente al modelo base, la reduccion de tamano a costa de precision. No se dispone de datos de rendimiento comparativo para establecer diferencias de calidad.
+La comparativa se limita a las variantes de la misma familia citadas en la model card; no se dispone de datos de benchmarks ni de especificaciones detalladas de los modelos alternativos para establecer una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 3 bits con RTN puede degradar de forma notable la calidad en razonamiento, matematicas y codigo; no se aportan metricas que cuantifiquen esa perdida.
-- No procesa imagenes: la torre de vision ha sido eliminada deliberadamente.
-- No se especifican los idiomas soportados ni la longitud exacta de contexto, lo que dificulta planificar su uso en produccion.
-- La model card advierte de que Hugging Face puede mostrar recuentos de parametros incorrectos para cuantizaciones MLX; el dato fiable es el de los safetensors (26.895.993.856).
-- Riesgo de alusiones y sesgos heredados del modelo base, no documentados en esta ficha.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen/Qwen3.8-27B por si hubiera terminos adicionales.
-- Dependencia del ecosistema Apple/MLX: no es portable directamente a CUDA sin reconversion.
-- El repositorio tiene muy poca traccion (158 descargas, 0 likes) y fue creado en noviembre de 2026; no hay evidencia de validacion por la comunidad.
+- Es una cuantizacion de 3 bits: la perdida de precision frente al modelo base puede degradar tareas de razonamiento, matematicas y generacion de codigo, aunque no se aportan mediciones.
+- No dispone de vision: la torre de vision fue eliminada deliberadamente, por lo que no puede procesar imagenes.
+- El recuento de parametros mostrado por Hugging Face puede ser incorrecto, segun advierte la propia model card (bug de visualizacion comun en cuantizaciones MLX).
+- Exclusivo de Apple Silicon y del ecosistema MLX; no es portable a CUDA sin reconversion.
+- No se dispone de informacion sobre sesgos, tasas de alucinacion, idiomas concretos soportados ni longitud exacta de contexto.
+- La licencia Apache 2.0 permite uso comercial, pero la model card advierte de que cada repositorio de modelo lleva su propia licencia de pesos; conviene verificar la del modelo base Qwen/Qwen3.8-27B.
+- El modelo se publica con 0 likes y 95 descargas en el momento de la consulta, lo que indica una adopcion muy limitada y ausencia de validacion comunitaria.
+- Las cabezas MTP se distribuyen por separado; no estan incluidas en este repositorio.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/goodmai/Qwen3.8-27B-3bit-MLX-TextOnly
+- Hugging Face: https://huggingface.co/goodmai/Qwen3.8-27B-3bit-MLX-TextOnly
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Cuantizacion origen (con vision): https://huggingface.co/lukaskremla/Qwen3.8-27B-3bit-MLX
+- Fuente upstream (text-only): https://huggingface.co/lukaskremla/Qwen3.8-27B-3bit-MLX-TextOnly
+- Variante con vision: https://huggingface.co/lukaskremla/Qwen3.8-27B-3bit-MLX
 - Coleccion de cuantizaciones MLX (vision, text-only y MTP): https://huggingface.co/collections/lukaskremla/qwen-38-27b-mlx-quants-vision-text-only-and-mtp
-- Runtime Basalt (release v0.11.0): https://github.com/goodmai/basalt/releases/tag/v0.11.0
-- Sitio de Basalt: https://bas-alt.vercel.app
-- Demo de ejecucion: https://goodmai-run-with-basalt.static.hf.space/?model=goodmai%2FQwen3.8-27B-3bit-MLX-TextOnly&role=chat
+- Basalt v0.11.0 (GitHub): https://github.com/goodmai/basalt/releases/tag/v0.11.0
+- Basalt v0.23.0 (GitHub): https://github.com/goodmai/basalt/releases/tag/v0.23.0
+- Sitio web de Basalt: https://bas-alt.vercel.app
+- Agent Index (llms.txt): https://bas-alt.vercel.app/llms.txt
+- ModelScope Index: https://www.modelscope.ai/models/goodmai/Basalt
+- Lanzador de un clic: https://goodmai-run-with-basalt.static.hf.space/

@@ -2,107 +2,119 @@
 
 ## Resumen
 
-OpenInline Go FIM 7B LoRA es un adaptador LoRA de bajo rango (161,5 MB de pesos) publicado por OpenInline sobre el modelo base Qwen/Qwen2.5-Coder-7B. Su proposito es especializar ese modelo base en autocompletado de codigo Go mediante la tecnica fill-in-the-middle (FIM): dado el texto que hay a ambos lados del cursor, el adaptador predice una insercion corta de codigo Go. La version publicada es la v0.3.0, entrenada sobre los datasets OpenInline/OpenInline-FIM y sumpterc/go-fix-sft.
+OpenInline Go FIM 7B LoRA es un adaptador PEFT (LoRA) de 161,5 MB que se monta sobre el modelo base Qwen/Qwen2.5-Coder-7B sin modificarlo, y que especializa al modelo para autocompletado de codigo Go en modo fill-in-the-middle (FIM). Lo desarrolla OpenInline, un proyecto que publica tambien una extension de VS Code y un servidor local de inferencia, con el objetivo de ofrecer sugerencias de insercion en el cursor sin depender de servicios en la nube ni de suscripciones.
 
-El modelo esta pensado para integrarse en el editor (extension OpenInline para VS Code) y ejecutarse en local contra un servidor compatible con la API `/v1`, de modo que las peticiones de autocompletado no salen de la maquina del desarrollador. Al ser un adaptador PEFT, no sustituye al modelo base: se carga encima de una revision concreta de Qwen2.5-Coder-7B (revision `0396a76181e127dfc13e5c5ec48a8cee09938b02`) y se puede activar o desactivar sin modificar los pesos del base.
+El adaptador recibe el codigo partido en prefijo y sufijo mediante las etiquetas especiales de FIM del tokenizador de Qwen (`fim_prefix`, `fim_suffix`, `fim_middle`) y predice una insercion corta en el punto del cursor. La version documentada es la v0.3.0, entrenada con los datasets OpenInline/OpenInline-FIM y sumpterc/go-fix-sft, y se distribuye bajo licencia Apache 2.0. Su relevancia practica radica en que permite activar y desactivar la capacidad de autocompletado Go sobre el mismo modelo base, con un coste de almacenamiento minimo y ejecucion local en Apple silicon o GPU.
 
-Su relevancia radica en que ofrece un flujo de autocompletado especializado en Go con licencia Apache 2.0, con variantes derivadas publicadas en BF16, MLX 8-bit, MLX 4-bit y GGUF, y con una evaluacion propia (OpenInline Quality Score) que mide tanto la calidad de la insercion como la latencia percibida en el editor.
+Al ser un adaptador y no un modelo completo, sus parametros totales y activos no se publican de forma independiente: hereda la arquitectura y el tamano del modelo base Qwen2.5-Coder-7B.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre Qwen2.5-Coder-7B (transformer decoder-only) |
-| Parametros totales | No disponible (adaptador de 161,5 MB en safetensors; el modelo base tiene 7B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base Qwen2.5-Coder-7B) |
-| Tipos de cuantizacion | BF16, MLX 8-bit, MLX 4-bit y GGUF (variantes derivadas publicadas por el autor) |
-| Idiomas soportados | No disponible (orientado a codigo Go; el modelo base es multilingue) |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Qwen2.5-Coder-7B |
+| Parametros totales | No disponible (adaptador de 161,5 MB; el modelo base tiene 7B) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base) |
+| Tipos de cuantizacion | Adaptador en BF16; el proyecto publica variantes del modelo en BF16, MLX-8bit, MLX-4bit y GGUF |
+| Idiomas soportados | No disponible (especializado en codigo Go) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT); variantes derivadas en BF16, MLX y GGUF |
+| Formato de pesos | safetensors (PEFT: `adapter_model.safetensors`) |
+| Libreria | peft |
+| Tamano del repositorio | 0,2 GB |
+| Modelo base | Qwen/Qwen2.5-Coder-7B (revision `0396a76181e127dfc13e5c5ec48a8cee09938b02`) |
+| Version del adaptador | v0.3.0 |
+| Pipeline | text-generation |
+| Descargas / likes | 89 descargas, 0 likes |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA de rango bajo cargado mediante PEFT sobre Qwen2.5-Coder-7B. No se reentrena el modelo completo: se anaden matrices de bajo rango a las capas del transformer base para especializarlo en una tarea concreta, el fill-in-the-middle en Go. El prompt FIM utiliza los tokens especiales `<|fim_prefix|>`, `<|fim_suffix|>` y `<|fim_middle|>`, de modo que el modelo recibe el prefijo y el sufijo del codigo alrededor del cursor y genera la insercion intermedia.
+El adaptador es un LoRA de bajo rango aplicado sobre Qwen2.5-Coder-7B, un transformer decoder-only de 7.000 millones de parametros. No se modifica el modelo base: el adaptador se carga con `PeftModel.from_pretrained` y se aplica a todas las peticiones dirigidas a ese modelo base. La tarea concreta es fill-in-the-middle: el prompt se construye con las etiquetas especiales de FIM (`fim_prefix`, `fim_suffix`, `fim_middle`) y el modelo genera unicamente los tokens de la insercion, que en el ejemplo de la model card es `' b'` para completar `return a + b`.
 
-El adaptador se entreno con los datasets OpenInline/OpenInline-FIM y sumpterc/go-fix-sft, orientados a completado de codigo Go y a correccion de codigo Go respectivamente. La model card no detalla el numero de tokens de entrenamiento, la composicion exacta de los datasets ni si se aplicaron tecnicas de RLHF o DPO; esos datos no estan disponibles. La evaluacion publicada se realizo con decodificacion greedy, limite de 128 tokens y 600 prompts de desarrollo sobre una base MLX 8-bit, lo que indica un enfoque de evaluacion centrado en la insercion exacta en el editor mas que en benchmarks academicos generales.
+El entrenamiento se realizo con dos datasets: OpenInline/OpenInline-FIM y sumpterc/go-fix-sft. La model card no detalla el numero de tokens, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO; esos datos no estan disponibles. La evaluacion publicada se hizo con decodificacion greedy, limite de 128 tokens y 600 prompts de desarrollo sobre una base MLX 8-bit, con un sistema de puntuacion propio (OpenInline Quality Score v0.1) que mide decisiones correctas del editor en una mezcla ponderada de tareas, de 0 a 100, y una variante OQS-250 que solo cuenta aciertos completados en menos de 250 ms.
 
 ## Capacidades
 
-- Autocompletado de codigo Go en modo fill-in-the-middle: predice una insercion corta a partir del prefijo y el sufijo que rodean al cursor.
-- Generacion de texto y codigo heredada del modelo base Qwen2.5-Coder-7B.
-- Soporte de los tokens especiales FIM (`<|fim_prefix|>`, `<|fim_suffix|>`, `<|fim_middle|>`) para la tarea de completado.
-- Integracion con la extension OpenInline para VS Code mediante un servidor local compatible con `/v1` y la plantilla `qwen`.
-- Activacion y desactivacion del adaptador sin modificar los pesos del modelo base.
-- Capacidades multilingues y de razonamiento: no disponibles de forma especifica en la informacion proporcionada; dependen del modelo base.
-- Tool calling, agentes y vision: no disponibles en la informacion proporcionada para este adaptador.
+- Autocompletado de codigo Go en modo fill-in-the-middle: predice una insercion corta a partir del texto a ambos lados del cursor.
+- Generacion de texto condicionada por prefijo y sufijo mediante las etiquetas FIM del tokenizador de Qwen.
+- Insercion de identificadores, expresiones y condiciones en codigo Go, segun las categorias evaluadas en la model card (huecos naturales, identificadores, ediciones y hechos soportados).
+- Integracion con el editor mediante la extension OpenInline para VS Code y un servidor local compatible con el endpoint `/v1`.
+- Compatibilidad con el ecosistema PEFT/transformers: carga con `PeftModel.from_pretrained` sobre el modelo base en BF16.
+- Variantes de despliegue publicadas: BF16, MLX-8bit, MLX-4bit y GGUF.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento.
 
 ## Casos de uso
 
-- Autocompletado en el editor para desarrolladores Go: el adaptador inserta expresiones, condiciones o llamadas a partir del contexto a ambos lados del cursor, con la ventaja de que la peticion se resuelve en local contra un servidor `/v1` sin salir a la nube.
-- Asistente de codigo en VS Code con extension OpenInline: se conecta el editor al endpoint local con la plantilla `qwen` y se selecciona el modelo base como modelo para Go en la configuracion rapida.
-- Relleno de huecos en funciones Go: dado un esqueleto con un hueco entre llaves o tras un operador, el modelo completa la expresion intermedia (por ejemplo, `return a + b` a partir de `return a +`).
-- Correccion de codigo Go: el adaptador se entreno tambien con sumpterc/go-fix-sft, por lo que puede emplearse en tareas de arreglo de fragmentos de Go, siempre verificando el resultado.
-- Despliegue en Apple Silicon: las variantes MLX 8-bit y MLX 4-bit permiten ejecutar el autocompletado en portatiles con chip Apple mediante oMLX, adjuntando el adaptador a la base Qwen2.5-Coder-7B.
-- Despliegue con llama.cpp u Ollama: la variante GGUF publicada por el autor permite servir el modelo en entornos sin GPU dedicada o con VRAM limitada.
-- Evaluacion comparativa de calidad de autocompletado: el autor publica el OpenInline Quality Score (OQS) y OQS-250 sobre 2.096 casos Go puntuados, util para medir decisiones correctas del editor y latencia por debajo de 250 ms.
+- Autocompletado en el editor para desarrollo en Go: el adaptador se conecta a la extension OpenInline de VS Code contra un servidor local, de modo que las sugerencias aparecen en el cursor sin enviar codigo a la nube.
+- Completado de funciones y expresiones en proyectos Go: dado un prefijo y un sufijo, el modelo inserta la expresion que falta (por ejemplo, el segundo operando de una suma) manteniendo la sintaxis del lenguaje.
+- Asistencia offline en equipos portatiles Apple silicon: con la variante MLX-8bit o MLX-4bit y el adaptador adjunto en oMLX, el autocompletado se ejecuta en local sin suscripcion ni servicio externo.
+- Reparacion y edicion de codigo Go: la model card evalua la categoria de ediciones, por lo que el adaptador puede proponer cambios concretos en lineas existentes cuando se le presenta el contexto adecuado.
+- Integracion en pipelines internos de desarrollo: al exponerse como servidor local con endpoint `/v1`, puede conectarse a herramientas que consuman una API compatible con OpenAI para tareas de completado de codigo.
+- Evaluacion y ajuste de calidad de autocompletado: el proyecto publica un sistema de puntuacion reproducible (OQS y OQS-250) y conjuntos de prompts, util para comparar versiones del adaptador antes de desplegarlo.
+- Despliegue en entornos con requisitos de privacidad: al ejecutarse en local con pesos abiertos y licencia Apache 2.0, encaja en equipos donde el codigo no puede salir de la maquina.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una comparativa interna entre versiones del adaptador (v0.2.0 frente a v0.3.0) sobre 600 prompts de desarrollo con decodificacion greedy y limite de 128 tokens, ejecutada sobre una base MLX 8-bit:
+La model card publica una comparacion entre versiones del adaptador con 600 prompts de desarrollo, decodificacion greedy, limite de 128 tokens y una base MLX 8-bit. Los resultados son:
 
 | Check | v0.2.0 | v0.3.0 | Cambio |
 |---|---:|---:|---:|
-| Natural gaps | 89 / 200 | 93 / 200 | +4 |
-| Identifiers | 85 / 96 | 86 / 96 | +1 |
-| Edits | 30 / 42 | 28 / 42 | −2 |
-| Supported facts | 56 / 144 | 52 / 144 | −4 |
-| Unwanted offers (menor es mejor) | 0 / 21 | 1 / 21 | +1 |
+| Huecos naturales | 89 / 200 | 93 / 200 | +4 |
+| Identificadores | 85 / 96 | 86 / 96 | +1 |
+| Ediciones | 30 / 42 | 28 / 42 | −2 |
+| Hechos soportados | 56 / 144 | 52 / 144 | −4 |
+| Ofertas no deseadas (menor es mejor) | 0 / 21 | 1 / 21 | +1 |
 
-Los 97 prompts restantes cubren 17 huecos cortos, ocho comprobaciones basicas y 72 casos de informacion ausente. Ademas, el autor menciona una comparativa de desarrollo con el 7B MLX 8-bit sobre 2.096 casos Go puntuados y el OpenInline Quality Score v0.1 (OQS) y OQS-250, pero la tabla de resultados de esa comparativa no aparece completa en la informacion proporcionada. No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+Los 97 prompts restantes cubren 17 huecos cortos, ocho comprobaciones basicas y 72 casos con informacion ausente. La model card indica que el adaptador v0.3.0 acerto en los 72 prompts de informacion ausente (es decir, genero sugerencia en todos ellos), lo que se presenta como un motivo para verificar las propuestas.
+
+Tambien se menciona una comparacion de desarrollo con 2.096 casos Go puntuados mediante OQS y OQS-250 sobre una base MLX 8-bit, pero la tabla de resultados aparece truncada en la informacion disponible; no se dispone de las cifras completas ni de los modelos comparados.
 
 ## Requisitos de hardware
 
-- El adaptador en si ocupa 161,5 MB en safetensors; el consumo real de VRAM lo determina el modelo base Qwen2.5-Coder-7B.
-- Con el base en BF16 (aproximadamente 14-16 GB de pesos) se requiere una GPU con al menos 16 GB de VRAM para inferencia comoda; con cuantizacion de 8 bits el requisito baja a unos 8-9 GB y con 4 bits a unos 5-6 GB.
-- GPU recomendadas: A100, H100 o L40S para servicio de alto rendimiento; RTX 4090 o RTX 3090 para estaciones de trabajo; en consumer de gama media, las variantes MLX 4-bit y GGUF 4-bit permiten ejecutar en equipos con 8-12 GB de VRAM.
-- En Apple Silicon, las variantes MLX 8-bit y MLX 4-bit estan pensadas para ejecutarse con oMLX; en el ejemplo de la model card se uso una base MLX 8-bit.
-- Opciones de despliegue: PEFT con transformers y torch (ejemplo oficial), oMLX en Apple Silicon, llama.cpp u Ollama con la variante GGUF, y servidores compatibles con `/v1` para conectar la extension de VS Code.
-- Latencia y throughput: el autor define OQS-250 como la metrica que cuenta una decision correcta solo si el editor la completa en menos de 250 ms, lo que indica que el objetivo de latencia por insercion es inferior a 250 ms; no se proporcionan cifras de throughput en tokens por segundo.
+- VRAM estimada para inferencia: no disponible de forma explicita. Depende del modelo base Qwen2.5-Coder-7B: en BF16 ronda los 14-16 GB, en 8 bits unos 8 GB y en 4 bits unos 4-5 GB. El adaptador anade solo 161,5 MB.
+- GPU recomendadas: no disponibles en la informacion proporcionada. El proyecto documenta ejecucion en Apple silicon con MLX (8-bit y 4-bit) y en CPU con BF16 directo mediante transformers.
+- Cabe en GPU de consumo: si, en funcion de la cuantizacion del modelo base; la model card no detalla modelos concretos de GPU.
+- Opciones de despliegue: transformers + peft, MLX (variantes MLX-8bit y MLX-4bit), GGUF (variante publicada) y servidor local de OpenInline con endpoint `/v1`.
+- Latencia y throughput: el proyecto define OQS-250 como metrica de aciertos completados en menos de 250 ms, pero no publica cifras de latencia o throughput por hardware en la informacion disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OpenInline Go FIM 7B LoRA | Adaptador sobre base 7B | No disponible | Fill-in-the-middle en Go | Apache 2.0 | Hugging Face (LoRA, BF16, MLX 8/4-bit, GGUF) |
-| Qwen2.5-Coder-7B (base) | 7B | No disponible | Generacion de codigo general | Apache 2.0 | Hugging Face |
-| Variantes FIM de Qwen2.5-Coder | 7B | No disponible | FIM generico en varios lenguajes | Apache 2.0 | Hugging Face |
+| OpenInline Go FIM 7B LoRA (v0.3.0) | Adaptador sobre 7B | No disponible | FIM para Go | Apache 2.0 | Hugging Face, VS Code, MLX, GGUF |
+| Qwen2.5-Coder-7B (base) | 7B | No disponible en la informacion | Modelo de codigo general | Apache 2.0 | Hugging Face |
+| OpenInline Go FIM 7B BF16 | 7B | No disponible | FIM para Go, pesos completos | Apache 2.0 | Hugging Face |
+| OpenInline Go FIM 7B MLX-8bit / MLX-4bit | 7B | No disponible | FIM para Go, cuantizado para Apple silicon | Apache 2.0 | Hugging Face |
+| OpenInline Go FIM 7B GGUF | 7B | No disponible | FIM para Go, formato GGUF | Apache 2.0 | Hugging Face |
 
-La comparativa se limita a lo que la informacion proporcionada permite afirmar: el adaptador se diferencia del base Qwen2.5-Coder-7B en que esta especializado en Go y en FIM, y en que puede activarse o desactivarse sobre la misma base. No hay datos suficientes en la informacion disponible para comparar rendimiento con otras alternativas concretas.
+Las variantes BF16, MLX y GGUF del propio proyecto son las alternativas directas al adaptador LoRA: ofrecen el mismo comportamiento sin necesidad de cargar un adaptador, a cambio de un mayor tamano de descarga. No se dispone de comparativas con otros modelos de autocompletado FIM en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El adaptador fallo en los 72 prompts de informacion ausente de la evaluacion del autor: acerto en todos ellos, lo que indica que tiende a inventar identificadores, operandos o condiciones cuando falta contexto. Hay que verificar siempre el codigo sugerido.
-- Una sugerencia puede cambiar el comportamiento del programa aunque compile: el autor documenta un caso en inferencia BF16 directa en CPU donde el adaptador amplio una comprobacion de cadena vacia para cubrir espacios en blanco.
-- Diferencias entre backends: con la base MLX 8-bit se obtuvo la condicion prevista, pero el flujo MLX probado elimino un espacio inicial en una expresion `return`. Conviene revisar los limites de token antes de insertar texto.
-- La evaluacion v0.3.0 mejora en huecos naturales e identificadores respecto a v0.2.0, pero empeora en ediciones (−2) y hechos soportados (−4), y aparece una sugerencia no deseada sobre codigo completo (1 de 21).
-- El adaptador debe cargarse sobre la revision exacta del modelo base indicada (`0396a76181e127dfc13e5c5ec48a8cee09938b02`); usar otra revision puede degradar el comportamiento.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen2.5-Coder-7B tambien es Apache 2.0, por lo que no hay restricciones adicionales conocidas; aun asi, conviene revisar los terminos del modelo base.
-- No hay datos publicados sobre sesgos, idiomas soportados ni evaluaciones academicas independientes en la informacion proporcionada.
-- El modelo esta orientado a inserciones cortas (limite de 128 tokens en la evaluacion); no esta pensado para generar funciones completas ni para tareas de razonamiento general.
+- Riesgo de alucinacion en codigo: la model card advierte de que el adaptador v0.3.0 genero sugerencia en los 72 prompts de informacion ausente, por lo que conviene verificar identificadores, operandos y condiciones contra el codigo circundante. Una sugerencia puede compilar y aun asi cambiar el comportamiento.
+- Sensibilidad a la cuantizacion y al backend: con inferencia BF16 directa en CPU, el adaptador amplio una comprobacion de cadena vacia para cubrir espacios en blanco, cambiando el comportamiento; la base MLX 8-bit dio la condicion prevista. En el flujo MLX probado se perdio un espacio inicial en una expresion de retorno.
+- Fronteras de tokens: hay que revisar los limites de token antes de insertar texto, segun la propia model card.
+- Regresiones entre versiones: frente a v0.2.0, la v0.3.0 mejoro en huecos naturales e identificadores, pero empeoro en ediciones (−2) y hechos soportados (−4), y aumento las ofertas no deseadas de 0 a 1 sobre 21.
+- Dependencia del modelo base: el adaptador exige cargar la revision concreta de Qwen2.5-Coder-7B indicada en la model card; no es un modelo autonomo.
+- Cobertura limitada a Go: no hay evidencia de capacidades multilingues ni de otros lenguajes en la informacion disponible.
+- Licencia: Apache 2.0, permisiva para uso comercial, pero sujeta a las condiciones del modelo base Qwen2.5-Coder-7B.
+- Datos de entrenamiento no detallados: no se especifican tokens, composicion del dataset ni tecnicas de alineacion, lo que dificulta evaluar sesgos y cobertura.
+- Uso en produccion: el proyecto se presenta como una extension opcional de VS Code con servidor local; no se documentan garantias de latencia ni de estabilidad para entornos productivos.
 
 ## Enlaces
 
-- Hugging Face (adaptador LoRA): https://huggingface.co/OpenInline/Qwen2.5-Coder-7B-Go-FIM-LoRA
-- Variante BF16: https://huggingface.co/OpenInline/Qwen2.5-Coder-7B-Go-FIM-BF16/tree/v0.3.0
-- Variante MLX 8-bit: https://huggingface.co/OpenInline/Qwen2.5-Coder-7B-Go-FIM-MLX-8bit/tree/v0.3.0
-- Variante MLX 4-bit: https://huggingface.co/OpenInline/Qwen2.5-Coder-7B-Go-FIM-MLX-4bit/tree/v0.3.0
-- Variante GGUF: https://huggingface.co/OpenInline/Qwen2.5-Coder-7B-Go-FIM-GGUF/tree/v0.3.0
+- Modelo en Hugging Face: https://huggingface.co/OpenInline/Qwen2.5-Coder-7B-Go-FIM-LoRA
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-7B
+- Variante BF16: https://huggingface.co/OpenInline/Qwen2.5-Coder-7B-Go-FIM-BF16
+- Variante MLX-8bit: https://huggingface.co/OpenInline/Qwen2.5-Coder-7B-Go-FIM-MLX-8bit
+- Variante MLX-4bit: https://huggingface.co/OpenInline/Qwen2.5-Coder-7B-Go-FIM-MLX-4bit
+- Variante GGUF: https://huggingface.co/OpenInline/Qwen2.5-Coder-7B-Go-FIM-GGUF
 - Checksums: https://huggingface.co/OpenInline/Qwen2.5-Coder-7B-Go-FIM-LoRA/blob/main/SHA256SUMS
-- Documentacion de OpenInline: https://docs.openinline.dev/
-- Guia de conexion de VS Code: https://docs.openinline.dev/getting-started/
+- Documentacion: https://docs.openinline.dev/
+- Guia de inicio: https://docs.openinline.dev/getting-started/
 - Uso del LoRA con oMLX: https://docs.openinline.dev/providers/omlx/#use-the-lora-with-an-existing-base
 - Repositorio GitHub: https://github.com/OpenInline/OpenInline
-- Evaluacion OQS: https://github.com/OpenInline/training/blob/773b9c1f09379879b29e418204706fb2be6daf05/docs/evaluation/oqs.md
-- Extension VS Code: https://marketplace.visualstudio.com/items?itemName=nick-rose-gh.openinline
+- Documentacion de evaluacion (OQS): https://github.com/OpenInline/training/blob/773b9c1f09379879b29e418204706fb2be6daf05/docs/evaluation/oqs.md
+- Extension en Visual Studio Marketplace: https://marketplace.visualstudio.com/items?itemName=nick-rose-gh.openinline
+- Dataset OpenInline-FIM: https://huggingface.co/datasets/OpenInline/OpenInline-FIM
+- Dataset go-fix-sft: https://huggingface.co/datasets/sumpterc/go-fix-sft

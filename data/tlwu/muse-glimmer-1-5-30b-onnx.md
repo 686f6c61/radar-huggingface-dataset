@@ -2,101 +2,114 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-ONNX es un paquete cuantizado en formato ONNX Runtime GenAI del modelo base meta-models/Muse-Glimmer-1.5-30B, publicado por el usuario tlwu. Se distribuye como un artefacto listo para inferencia en GPU NVIDIA mediante el execution provider CUDA de ONNX Runtime, con pesos cuantizados en INT4 GPTQ (bloque 32), cabeza LM en INT8 y cache KV en INT8. El paquete es solo texto: el codificador de percepcion del modelo original no se ha exportado.
+Muse-Glimmer-1.5-30B-ONNX es un paquete de cuantizacion en formato ONNX Runtime GenAI del modelo base meta-models/Muse-Glimmer-1.5-30B, publicado por el usuario tlwu. El repositorio empaqueta los pesos del modelo objetivo en INT4 (GPTQ, bloque 32) junto con un borrador de decodificacion especulativa (DFlash 2, tambien INT4) para ejecucion en GPU NVIDIA mediante el execution provider CUDA de ONNX Runtime GenAI. El objetivo del paquete es servir un modelo de 30.000 millones de parametros con contexto de 256K tokens dentro de un limite de 30 GiB de VRAM.
 
-La relevancia de este artefacto radica en que permite ejecutar un modelo de 30.000 millones de parametros con una ventana de contexto de 256.000 tokens dentro de unos 30 GiB de memoria GPU, gracias a la cuantizacion agresiva y al uso de CUDA graphs. Segun las mediciones del autor en una NVIDIA H200, el paquete alcanza 151 tokens/s en decodificacion y un pico de VRAM de entre 21,8 y 24,4 GiB para una peticion de 256K tokens, con una divergencia KL media de 0,0153 respecto al modelo en BF16.
+La relevancia de este repositorio es practica: no es un modelo nuevo, sino un artefacto de despliegue optimizado. Combina cuantizacion INT4 de todas las proyecciones del decoder y del LM head, cache KV en INT8 con escalas calibradas por canal, grafos CUDA y verificacion de 16 filas en un solo paso, lo que permite velocidades de decodificacion de entre 417 y 655 tokens por segundo en una H200. El modelo es solo de texto: el encoder de percepcion del modelo base no se exporta.
 
-El repositorio ocupa 18,4 GB y se publica bajo licencia Apache 2.0. No consta informacion sobre idiomas soportados ni sobre el proceso de entrenamiento del modelo base en la informacion disponible.
+El repositorio incluye dos variantes de paquete, `int4_dflash2` e `int4_ubtree`, que comparten los mismos pesos objetivo y difieren en el mecanismo de borrador especulativo. La licencia declarada es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base transformer, detalles no especificados) |
-| Parametros totales | 30B (segun el nombre del modelo base) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer decoder-only con atencion GQA (13 capas globales mencionadas en la model card); detalles completos de la arquitectura base no disponibles |
+| Parametros totales | 30B (segun el nombre del modelo; desglose no disponible) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | 256K tokens |
-| Tipos de cuantizacion | INT4 GPTQ (bloque 32) en proyecciones del decodificador, LM head INT8, cache KV INT8 con escalas por canal calibradas |
+| Tipos de cuantizacion | INT4 GPTQ (simetrica, bloque 32) en decoder y LM head; cache KV INT8 con escalas por canal; borrador INT4 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (onnxruntime-genai), pesos MatMulNBits prepacked en layout CUDA SM80 fpA_intB |
+| Formato de pesos | ONNX (paquetes onnxruntime-genai), prepacked en layout CUDA SM80 fpA_intB |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base meta-models/Muse-Glimmer-1.5-30B: no se especifica si es un transformer denso, un MoE o una arquitectura hibrida, ni el numero de tokens de entrenamiento, la composicion del dataset o si se aplicaron tecnicas de RLHF o DPO. El paquete ONNX conserva el decodificador de texto completo pero omite el codificador de percepcion, por lo que la inferencia es exclusivamente textual.
+El modelo base es un transformer decoder-only de 30B parametros con atencion GQA y capas globales (la model card menciona 13 capas globales al justificar la cache KV INT8). El paquete ONNX no reentrena el modelo: exporta y cuantiza los pesos del checkpoint original. La cuantizacion es INT4 simetrica con bloque 32 mediante GPTQ, con codigos calibrados parcialmente sobre respuestas generadas por el propio modelo; todas las proyecciones del decoder y el LM head estan en INT4, y la proyeccion gate/up del MLP aplica SwiGLU fusionado en su epilogo (`MatMulNBits` con `activation="swiglu"`).
 
-La innovacion tecnica destacable de este artefacto es la cuantizacion: todas las proyecciones del decodificador usan INT4 con codigos GPTQ calibrados parcialmente con respuestas generadas por el propio modelo; la cabeza LM usa INT8 con activaciones FP16; y la cache KV usa INT8 con escalas por canal calibradas. Los pesos MatMulNBits estan prepacked en el layout CUDA SM80 fpA_intB. El paquete requiere builds de ONNX Runtime y ONNX Runtime GenAI con el operador SandwichNorm y soporte de output-gate en PagedAttention (rama tlwu/glimmer), y aprovecha CUDA graphs para reducir la latencia de decodificacion.
+La innovacion principal es la decodificacion especulativa acoplada al runtime. El borrador DFlash 2 propone 15 tokens por ronda y el modelo objetivo los verifica en un unico paso de 16 filas, manteniendo la distribucion de salida del objetivo. La variante `int4_ubtree` sustituye el borrador por un arbol de tokens de 15 nodos construido con un selector de bigramas UBTree sobre el backbone de DFlash 2, verificado en las mismas 16 filas. Los pesos se entregan prepacked en el layout CUDA SM80 fpA_intB y la ejecucion usa grafos CUDA. No se dispone de datos sobre el numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto en modo solo texto (sin vision, audio ni percepcion multimodal).
-- Razonamiento de varios pasos con "reasoning effort high" configurable, segun la metodologia de evaluacion del autor.
-- Generacion de codigo, evaluada con LiveCodeBench v6 (91,4% en 160 problemas).
-- Conocimiento general y razonamiento academico, evaluado con MMLU-Pro (85,5% en 200 preguntas).
-- Ventana de contexto de 256.000 tokens, adecuada para documentos largos y conversaciones multi-turno extensas.
-- No consta soporte explicito de tool calling, function calling ni agentes en la informacion disponible.
-- Capacidades multilingues: no disponible.
+- Generacion de texto en un unico turno y en conversaciones multi-turno, con ventana de 256K tokens.
+- Razonamiento extenso con modo de esfuerzo alto (reasoning effort high), con hasta 8192 tokens nuevos en las evaluaciones reportadas.
+- Generacion de codigo, evaluada con LiveCodeBench v6 (90,9% en `int4_dflash2`).
+- Conocimiento general y razonamiento academico, evaluado con MMLU-Pro (85,0% en 200 preguntas).
+- Decodificacion especulativa integrada en el runtime, con ganancias de 2,6x a 4x en velocidad de decodificacion frente al mismo objetivo sin borrador.
+- Capacidad multimodal: no incluida. El encoder de percepcion del modelo base no se exporta; el paquete es solo de texto.
+- Soporte de tool calling, function calling y agentes: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponibles.
 
 ## Casos de uso
 
-- Analisis de repositorios y documentacion extensa: con 256K tokens de contexto, el modelo puede ingerir codebases completos o manuales tecnicos y responder preguntas sobre ellos en una sola pasada, sin necesidad de recuperacion fragmentada.
-- Generacion de codigo en produccion: el rendimiento de 91,4% en LiveCodeBench v6 lo hace adecuado para autocompletado, generacion de tests y revision de codigo en pipelines de CI/CD, siempre que se integre via ONNX Runtime GenAI.
-- Asistentes de razonamiento tecnico: el modo de razonamiento con esfuerzo alto permite resolver problemas matematicos y de logica complejos, util en herramientas de analisis y soporte experto.
-- Despliegue en infraestructura con VRAM limitada: al caber en unos 30 GiB, puede ejecutarse en GPUs de gama profesional (A100 40GB, L40S, H100) donde un modelo de 30B en BF16 no cabria con contexto largo.
-- Procesamiento por lotes de documentos largos: la ventana de 256K y el throughput de 135-152 tokens/s permiten resumir, clasificar o extraer informacion de contratos, informes o articulos extensos.
-- Evaluacion y benchmarking interno: el paquete incluye metricas de fidelidad (KLD 0,0153, Top-1 96,3%) que permiten comparar el impacto de la cuantizacion frente al modelo BF16 en tareas propias.
-- Servicio de chat de un solo turno o multi-turno en entornos con CUDA graphs: la latencia reducida de decodificacion lo hace viable para aplicaciones interactivas.
+- Servicio de chat de larga duracion: con 256K tokens de contexto y un pico de 25,3 GiB de VRAM, el paquete permite mantener conversaciones o documentos extensos en una sola GPU dentro de un limite de 30 GiB, algo inviable con el modelo en BF16.
+- Asistentes de programacion en produccion: el 90,9% en LiveCodeBench v6 y la decodificacion a 417-655 tok/s en trazas de razonamiento lo hacen adecuado para autocompletado y generacion de codigo con baja latencia percibida.
+- Procesamiento de repositorios y documentos largos: el contexto de 256K permite analizar codebases o contratos completos sin troceado agresivo, con cache KV INT8 para contener el consumo de memoria.
+- Razonamiento por lotes en servidor: con cuatro peticiones concurrentes el rendimiento agregado se mantiene (3,9-4,1 tokens por ronda en `int4_dflash2`, 4,3-5,0 en `int4_ubtree`), lo que permite servir varias consultas por GPU.
+- Evaluacion comparativa de tecnicas de decodificacion especulativa: el repositorio incluye dos borradores (DFlash 2 y UBTree) sobre los mismos pesos, util para medir el impacto de la estrategia de verificacion en velocidad y calidad.
+- Despliegue en entornos con ONNX Runtime GenAI: equipos que ya usan el stack de Microsoft pueden integrar el paquete sin convertir pesos a otro formato, aprovechando el execution provider CUDA.
+- Analisis de codigo con ventana completa: la combinacion de contexto de 256K y evaluacion en LiveCodeBench v6 lo hace apto para tareas de revision y correccion de parches sobre ficheros grandes.
 
 ## Benchmarks y rendimiento
 
-Datos medidos por el autor en una NVIDIA H200 (141 GB), un proceso por GPU:
+Resultados medidos en NVIDIA H200 (141 GB), un proceso por GPU, segun la model card:
 
-| Metrica | Resultado |
+| Paquete | Tamano | KLD | Top-1 | MMLU-Pro 200 | LiveCodeBench v6 | Decode tok/s | VRAM pico (256K) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `int4_dflash2` | 19,6 GB | 0,0161 | 96,1% | 85,0% (170) | 90,9% (159) | 417-655 (razonamiento) | 25,3 GiB |
+| `int4_ubtree` | 19,6 GB | 0,0161 | 96,1% | 85,0% (170) | 90,3% (158) | 1,05x (T=1) / 1,16x (greedy) frente a `int4_dflash2` | 25,3 GiB |
+
+Datos adicionales de la model card:
+
+| Metrica | Valor |
 |---|---|
-| KLD (vs. BF16) | 0,0153 |
-| Top-1 (acuerdo de argmax) | 96,3% |
-| MMLU-Pro (200 preguntas) | 85,5% (171 aciertos) |
-| LiveCodeBench v6 (160 problemas) | 91,4% |
-| Decode tok/s (peticion unica, CUDA graphs) | 151 |
-| SPEED-Bench v1.1, concurrencia 1, prompts cortos | 152 tok/s por peticion |
-| SPEED-Bench v1.1, contexto de 98K tokens | 135 tok/s |
-| Pico de VRAM, peticion de 256K | 21,8 GiB (embedding en CPU) / 24,4 GiB (embedding en GPU) |
+| Objetivo sin borrador (decode) | 162 tok/s |
+| Objetivo con DFlash 2 (decode en razonamiento) | 417-655 tok/s (2,6x-4x) |
+| SPEED-Bench v1.1 output throughput (geomean) | 255 tok/s con borrador frente a 125 tok/s sin borrador |
+| Objetivo en BF16 (MMLU-Pro) | 86,0% |
+| Construccion todo INT8 (MMLU-Pro) | 85,5% |
+| Checkpoint INT4 de Meta (W4A16, mejor caso) | KLD 0,032; MMLU-Pro 82,5% (165); LiveCodeBench 92,0% (161) |
+| Construccion anterior (8 filas, XQA, LM head INT8, sin SwiGLU fusionado) | SPEED-Bench output 228 tok/s frente a 255 tok/s |
 
-Metodologia: KLD sobre 21.806 posiciones de wikitext-2, codigo y tres respuestas de razonamiento generadas por el modelo; MMLU-Pro con decodificacion greedy y hasta 8192 tokens nuevos; LiveCodeBench v6 con una muestra por problema (temperatura 1,0, top_k 20, top_p 0,95) y evaluador oficial. El autor indica que en MMLU-Pro el paquete iguala una build de referencia todo-INT8 (85,5%) y que una variante con proyecciones de atencion INT8 reduce la KLD a 0,0117 a costa de un 10% menos de velocidad de decodificacion, no publicada porque ambas superan los controles de calidad.
+La metodologia de KLD usa 21.806 posiciones (8192 tokens de wikitext-2, 8192 de codigo y tres respuestas de razonamiento generadas por el modelo). MMLU-Pro 200 usa 200 preguntas equiespaciadas con decodificacion greedy. LiveCodeBench v6 usa los 175 problemas del 4 de enero al 6 de abril de 2025 con un rollout por problema (temperatura 1.0, top_k 20, top_p 0.95).
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 18,3 GB de pesos; pico medido de 21,8 GiB con embedding en CPU y 24,4 GiB con embedding en GPU para una peticion de 261.000 tokens mas 128 tokens nuevos.
-- GPU recomendadas: NVIDIA H200 (medicion de referencia), H100, A100 40GB y L40S son candidatas por VRAM; el layout CUDA SM80 fpA_intB apunta a Ampere o superior.
-- GPU de consumo: no se han publicado mediciones en RTX 4090 u otras consumer; con 24 GB (RTX 4090) el margen seria muy ajustado para contexto de 256K, aunque podria caber con contextos menores.
-- Despliegue: exclusivamente ONNX Runtime GenAI con el execution provider CUDA (rama tlwu/glimmer con SandwichNorm y PagedAttention output-gate). No hay pesos GGUF ni soporte documentado para vLLM, llama.cpp u Ollama en este paquete.
-- Latencia y throughput: 151 tokens/s en decodificacion con peticion unica y CUDA graphs; 152 tokens/s en prompts cortos y 135 tokens/s a 98K de contexto (SPEED-Bench v1.1, concurrencia 1).
+- VRAM estimada: 25,3 GiB de pico para una peticion de 261.000 tokens mas 128 tokens nuevos, dentro de un limite de 30 GiB; el paquete pesa 19,6 GB en disco.
+- GPU recomendadas: NVIDIA H200 (141 GB) es la plataforma de medida. El requisito real es una GPU con al menos 30 GiB disponibles y soporte del execution provider CUDA de ONNX Runtime GenAI.
+- GPU de consumo: no cabe en GPUs consumer de 24 GB (RTX 4090) con contexto de 256K; con contextos mucho menores el pico de memoria no esta documentado.
+- Opciones de despliegue: ONNX Runtime GenAI con el plugin CUDA (unico runtime soportado por estos paquetes). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 417-655 tok/s en decodificacion de razonamiento con un request; unos 260 tok/s en un ensayo libre; 255 tok/s de output en SPEED-Bench v1.1 (geomean) frente a 125 tok/s sin borrador; hasta 1,16x adicional con `int4_ubtree` en modo greedy.
+- Nota: `int4_ubtree` requiere un cambio en ONNX Runtime sobre el PR #34714.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Calidad (MMLU-Pro) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-ONNX (este) | 30B | 256K | ONNX INT4 GPTQ | Apache 2.0 | Solo texto; 151 tok/s en H200; requiere ONNX Runtime GenAI |
-| meta-models/Muse-Glimmer-1.5-30B (base) | 30B | no disponible | BF16 (presumible) | no disponible | Incluye codificador de percepcion; referencia de calidad BF16 |
-| Alternativas de 30B en otros formatos | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la informacion proporcionada |
+| Muse-Glimmer-1.5-30B-ONNX (`int4_dflash2`) | 30B | 256K | 85,0% (200 preguntas) | Apache 2.0 | ONNX Runtime GenAI, solo texto |
+| Muse-Glimmer-1.5-30B-INT4 (Meta) | 30B | no disponible | 82,5% (165) | no disponible en la informacion | Checkpoint INT4 con QAD, W4A16 |
+| Muse-Glimmer-1.5-30B en BF16 | 30B | 256K | 86,0% | no disponible en la informacion | Pesos Hugging Face |
 
-No se dispone de informacion sobre modelos comparables de la misma categoria en la documentacion facilitada; la unica comparacion documentada es contra el modelo base en BF16 mediante KLD y Top-1.
+La comparativa se limita a variantes del mismo modelo base, que son las unicas referenciadas en la informacion disponible. Frente al checkpoint INT4 de Meta, el paquete ONNX obtiene mejor KLD (0,0161 frente a 0,032) y mejor MMLU-Pro. No se dispone de datos de modelos de otros fabricantes para comparar.
 
 ## Limitaciones y advertencias
 
-- Solo texto: el codificador de percepcion del modelo base no se ha exportado, por lo que no hay capacidades de vision, audio ni multimodalidad.
-- Riesgo de alucinacion: no se han publicado tasas de alucinacion; como cualquier modelo generativo de 30B, puede producir contenido plausible pero incorrecto, especialmente en contextos muy largos.
-- Idiomas soportados no disponibles: no se puede garantizar el rendimiento en castellano u otros idiomas distintos del ingles.
-- Dependencia de builds especificos: requiere ONNX Runtime y ONNX Runtime GenAI con el operador SandwichNorm y soporte PagedAttention output-gate de la rama tlwu/glimmer; no funciona con versiones estandar sin esos cambios.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar la licencia y condiciones del modelo base meta-models/Muse-Glimmer-1.5-30B, no disponible en la informacion.
-- Calidad de cuantizacion: la KLD de 0,0153 y el Top-1 de 96,3% implican una pequena degradacion frente a BF16; en tareas sensibles a la precision conviene validar con evaluaciones propias.
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta, lo que sugiere que el paquete no ha sido ampliamente validado por la comunidad.
-- Sin soporte documentado de tool calling ni agentes; si se necesitan, habria que implementarlos externamente.
-- Requiere GPU NVIDIA con soporte CUDA SM80 o superior; no hay ruta de despliegue en CPU documentada.
+- El paquete es solo de texto: el encoder de percepcion del modelo base no se exporta, por lo que no hay capacidades de vision.
+- La decodificacion especulativa mantiene la distribucion del objetivo, pero la cuantizacion INT4 introduce una divergencia medida de KLD 0,0161 frente al BF16; el Top-1 de acuerdo es del 96,1%.
+- La velocidad depende de la tasa de aceptacion de borradores: 417-655 tok/s en trazas de razonamiento pero unos 260 tok/s en texto libre.
+- El contexto de 256K exige al menos 30 GiB de VRAM; en GPUs de 24 GB no es viable con esa ventana.
+- La variante `int4_ubtree` necesita un cambio en ONNX Runtime sobre el PR #34714, lo que complica su despliegue frente a `int4_dflash2`.
+- Los resultados de LiveCodeBench v6 se basan en un unico rollout por problema, con ruido de muestreo apreciable (la model card documenta una segunda ejecucion con 156 frente a 161).
+- La cuantizacion se calibro parcialmente sobre respuestas del propio modelo, lo que puede sesgar la evaluacion hacia su distribucion.
+- Licencia Apache 2.0: permite uso comercial, pero no se documentan los terminos del modelo base ni de los datos de entrenamiento.
+- Sesgos conocidos, idiomas soportados y riesgos de alucinacion: no disponibles en la informacion proporcionada.
+- Repositorio con 86 descargas y 0 likes; es un artefacto de terceros, no una publicacion oficial de Meta.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/tlwu/Muse-Glimmer-1.5-30B-ONNX
+- Repositorio Hugging Face: https://huggingface.co/tlwu/Muse-Glimmer-1.5-30B-ONNX
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
+- Borrador DFlash 2: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-assistant
+- Borrador UBTree: https://huggingface.co/tlwu/Muse-Glimmer-1.5-30B-UBTree
+- Checkpoint INT4 de Meta: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4
 - ONNX Runtime GenAI: https://github.com/microsoft/onnxruntime-genai
-- Paquete int4_gptq_kv8: https://huggingface.co/tlwu/Muse-Glimmer-1.5-30B-ONNX/tree/main/int4_gptq_kv8
+- Subpaquete `int4_dflash2`: ./int4_dflash2/README.md
+- Subpaquete `int4_ubtree`: ./int4_ubtree/README.md

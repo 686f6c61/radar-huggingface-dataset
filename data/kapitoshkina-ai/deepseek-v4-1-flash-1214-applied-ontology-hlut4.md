@@ -2,93 +2,94 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-Applied-Ontology-HLUT4 es un checkpoint derivado por el usuario kapitoshkina-ai a partir del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214 (licencia MIT). Se trata de un finetune que superpone una capa compacta de pesos (applied_ontology_overlay.safetensors, 8.192 bytes, 675.840 parametros) sobre los shards base cuantizados en WHT128-HLUT4, manteniendolos bit-identicos mediante deduplicacion Xet CAS. El modelo es multimodal (image-text-to-text), con arquitectura MoE y un contexto declarado de 1M tokens.
+DeepSeek-V4.1-Flash-1214-Applied-Ontology-HLUT4 es un fine-tune de la familia DeepSeek-V4.1-Flash-1214 publicado por el usuario kapitoshkina-ai, orientado a despliegue en instalaciones reguladas y aisladas de red (air-gapped). El modelo se presenta como una infraestructura de metrología computacional con precisión acotada, con arquitectura MoE (Mixture of Experts) y una ventana de contexto declarada de 1.048.576 tokens con caché KV en BF16 sin pérdida. El repositorio ocupa 503,2 GB y se distribuye en formato safetensors con cuantización de 4 bits.
 
-La propuesta del autor es un despliegue de alta garantia orientado a entornos regulados: inferencia determinista, compilacion reproducible, cero egreso de red (zero-egress), ejecucion bare-metal en C++17 sin Python y firmas post-cuanticas NIST FIPS 205 (SLH-DSA-SHA2-256s). La capa de ontologia aplicada se deriva mediante proyeccion de subespacio segura (Dumitrescu Cap. 5) y condicionamiento Radon-Nikodym, con una divergencia KL reportada de 0,000148 nats y una coincidencia greedy top-1 del 100,00 % frente al modelo base.
+La propuesta técnica del autor se centra en eliminar la dependencia de Python en tiempo de inferencia (runtime en C++17 compilado, sin librerías de red salientes) y en aplicar una cuantización basada en la retícula E8 de Gosset junto con codificación entrópica rANS, denominada E8-RANS4 y E8-RANS3. La model card indica que este repositorio concreto (slug HLUT4) está congelado como línea base histórica y ha sido sustituido por checkpoints posteriores de la misma familia.
 
-El modelo es relevante para equipos que necesitan un LLM multimodal de contexto largo con requisitos de trazabilidad, reproducibilidad y cumplimiento normativo (ISO/IEC, FDA QMSR, NIST), aunque su ecosistema de ejecucion es propietario (libreria bespoke-dsv41-cpp17) y no los runners estandar.
+Es relevante ahora porque ejemplifica una tendencia de despliegue on-premise para dominios regulados (clínico, semiconductores, propiedad intelectual), donde el autor argumenta que las alternativas habituales obligan a enviar datos a APIs en la nube o a usar cuantizaciones de baja precisión que degradan la fiabilidad. No obstante, buena parte de las afirmaciones de la model card (certificaciones, verificaciones formales, estándares) no están respaldadas por documentación verificable en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE multimodal (deepseek_v41) con MLA, CED-Attention, CSA2-Attention, SwiGLU10, DeepSeek-ViT y Engram |
-| Parametros totales | 763B logicos (segun el titulo de la model card); 781,69B en shards base; el repo declara 792.461.135.340 en la variante WHT128-HLUT4 |
+| Arquitectura | MoE (Mixture of Experts) sobre transformer, según tags; detalles internos no disponibles |
+| Parametros totales | 782B según el título de la model card; recuento sin verificar |
 | Parametros activos | no disponible |
-| Longitud de contexto | 1M tokens (1m-context, 1m-prefill) |
-| Tipos de cuantizacion | W4A16 (4-bit pesos, 16-bit activaciones), WHT128-HLUT4, acumulador FP32; variantes RAREBAL-LDLQ |
-| Idiomas soportados | en, zh |
+| Longitud de contexto | 1.048.576 tokens (1M), con caché KV en BF16 declarada sin pérdida |
+| Tipos de cuantizacion | 4 bits; esquemas propietarios E8-RANS4 (~4,0 bpw) y E8-RANS3 (~3,0 bpw); WHT128-HLUT4 (retirado) |
+| Idiomas soportados | Inglés (en) y chino (zh) según metadatos; la model card solo lista en |
 | Licencia | MIT |
-| Formato de pesos | safetensors (shards base + applied_ontology_overlay.safetensors de 8.192 B) |
+| Formato de pesos | safetensors |
+| Modelo base | deepseek-ai/DeepSeek-V4.1-Flash-1214 |
+| Librería | bespoke-dsv41-cpp17 |
+| Tamaño del repositorio | 503,2 GB |
+| Pipeline | text-generation |
+| Descargas / likes | 122 / 1 |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del base DeepSeek-V4.1-Flash-1214: un transformer MoE multimodal con atencion MLA, CED-Attention y CSA2-Attention, activacion SwiGLU10, un modulo de vision DeepSeek-ViT y un componente Engram de 196,6B parametros. El checkpoint aplica cuantizacion WHT128-HLUT4 (transformada de Walsh-Hadamard de 128 puntos combinada con cuantizacion Lloyd-Max y LDLQ) sobre los 15.744 expertos, con acumulador FP32 y decodificacion especulativa DSPark.
+La información disponible describe una arquitectura MoE (etiqueta `moe`) derivada de DeepSeek-V4.1-Flash-1214 mediante fine-tuning. La model card menciona además los componentes `dspark`, una ventana de contexto de 1M tokens y una caché KV en BF16 sin pérdida. No se proporcionan detalles sobre el número de parámetros activos, el número de expertos, la composición del dataset de entrenamiento, el número de tokens vistos ni si se aplicaron técnicas de alineación como RLHF o DPO.
 
-El entrenamiento del base no se detalla en la informacion disponible (no hay datos de tokens, composicion del dataset ni si hubo RLHF/DPO). El finetune consiste en una superposicion de ontologia aplicada de 675.840 parametros derivada con proyeccion de subespacio segura (Dumitrescu Cap. 5, Teorema 5.3, Eq. 5.67 y Eq. 5.113), con errores de ortogonalidad del orden de 1e-18 y una puerta de condicionamiento gap_I. En tiempo de ejecucion se aplica un modo Radon-Nikodym OP-1..OP-5 con cabeceras .kvblk v2 CRC32C de 128 bytes. El autor reporta delta_KLD de 0,000148 nats y 100,00 % de coincidencia greedy top-1 sobre un vocabulario de 129.280 tokens en forward-pass real.
+La innovación técnica que el autor destaca es la cuantización mediante la retícula E8 de Gosset combinada con codificación entrópica rANS (E8-RANS4 y E8-RANS3), presentada como alternativa a las cuantizaciones de baja precisión convencionales. El autor afirma que el runtime ejecuta binarios C++17 compilados sin dependencias de Python ni librerías de red salientes, con enlaces estáticos y montajes de pesos en solo lectura. También se citan verificaciones en Lean 4 y firmas post-cuánticas NIST FIPS 205 (SLH-DSA-SHA2-256s). Ninguno de estos extremos cuenta con evidencia verificable en la información proporcionada, por lo que deben tratarse como afirmaciones del autor pendientes de auditoría.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multimodal (image-text-to-text) con contexto de hasta 1M tokens.
-- Procesamiento de imagenes mediante DeepSeek-ViT integrado en el pipeline.
-- Razonamiento multi-paso y agentes, con decodificacion especulativa DSPark.
-- Soporte de tool calling / function calling: no disponible de forma explicita en la informacion.
-- Capacidades multilingues limitadas a ingles y chino (en, zh).
-- Inferencia determinista y reproducible (reproducible-builds, full-relro, zero-egress, zero-pii, air-gapped).
-- Firmas post-cuanticas NIST FIPS 205 SLH-DSA-SHA2-256s para verificacion de integridad.
-- Modo de ontologia aplicada con condicionamiento Radon-Nikodym (OP-1..OP-5).
+- Generación de texto y conversación multi-turno (pipeline `text-generation`, tag `conversational`).
+- Razonamiento de largo alcance gracias a la ventana de contexto declarada de 1.048.576 tokens.
+- Capacidad multilingüe limitada a inglés y chino según los metadatos del repositorio.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades de visión: la model card menciona "vision towers" preservadas en BF16, pero no se detalla el soporte multimodal.
+- Modo de razonamiento extendido (thinking): no disponible en la información proporcionada.
+- Ejecución en runtime C++17 sin Python, orientada a entornos air-gapped con bind exclusivo a 127.0.0.1.
 
 ## Casos de uso
 
-- Documentacion clinica regulada: el modelo puede procesar historiales e imagenes medicas en un entorno air-gapped con inferencia determinista y trazabilidad ISO 13485 / IEC 62304, adecuado para equipos de traduccion clinica que requieren reproducibilidad auditada.
-- Analisis de imagenes medicas con contexto largo: la ventana de 1M tokens permite adjuntar series de imagenes y texto clinico extenso en una sola pasada, con la capa de ontologia aplicada condicionando la salida a un vocabulario controlado.
-- Sistemas de alta garantia en infraestructura critica: el despliegue bare-metal C++17 sin Python y con zero-egress encaja en entornos OT/IT aislados donde no se permite trafico saliente ni dependencias interpretadas.
-- Verificacion de cadena de suministro de software: las firmas SLH-DSA y los manifiestos CycloneDX 1.5 permiten firmar y verificar artefactos de inferencia en pipelines de CI/CD regulados.
-- Procesamiento de documentacion tecnica bilingue (en/zh): util en entornos industriales o de fabricacion avanzada con documentacion en ingles y chino, con contexto largo para manuales extensos.
-- Cumplimiento normativo y auditoria: el modelo puede generar resumenes y clasificaciones sobre expedientes regulatorios (FDA QMSR, ISO 42001) con salidas deterministas y registros reproducibles.
-- Investigacion en metrologia clinica: la combinacion de cuantizacion W4A16 con acumulador FP32 y errores de ortogonalidad del orden de 1e-18 permite experimentos de metrologia de matrices y estabilidad numerica.
+- Despliegue en hospitales y laboratorios clínicos con requisitos de confidencialidad: el modelo puede ejecutarse íntegramente en hardware propio sin salida de red, lo que encaja con entornos donde no está permitido enviar registros de pacientes a APIs externas. La ventana de 1M tokens permite procesar historiales clínicos extensos en una sola pasada.
+- Análisis de documentación regulatoria y farmacéutica: con contexto de 1M tokens se pueden cargar prospectos, expedientes y normativas completas para tareas de extracción y verificación de polaridad de advertencias, escenario que el autor cita explícitamente (chequeos de seguridad de fármacos).
+- Revisión de código y propiedad intelectual en casas de diseño de semiconductores: el despliegue air-gapped evita la fuga de diseños confidenciales, y el contexto largo permite analizar repositorios completos o especificaciones extensas.
+- Asistencia a la investigación en entornos con datos sensibles: investigadores que trabajan con datos no publicables pueden usar el modelo en local para resúmenes, extracción de entidades y generación de borradores sin exponer los datos.
+- Procesamiento de documentos legales o contractuales de gran extensión: la ventana de 1M tokens permite analizar contratos o expedientes completos sin troceado agresivo, reduciendo pérdida de contexto entre fragmentos.
+- Evaluación comparativa de cuantizaciones en metrología computacional: el repositorio incluye variantes E8-RANS4 y E8-RANS3 con precisiones declaradas de ~4,0 y ~3,0 bpw, lo que permite medir el impacto de la cuantización sobre la calidad de salida en un mismo modelo base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-El autor reporta unicamente metricas internas del finetune: delta_KLD de 0,000148 nats y 100,00 % de coincidencia greedy top-1 sobre un vocabulario de 129.280 tokens, junto con errores de ortogonalidad de 8,81e-18 y 1,56e-18 y error LDL^T de 1,78e-18. No hay datos de MMLU, HumanEval, GSM8K ni comparativas publicas.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona verificaciones internas (por ejemplo, 8/8 chequeos de polaridad de seguridad de fármacos y reproducción de metrología entre cuatro familias de silicio según ISO 5725-2), pero no se aportan tablas con métricas estándar como MMLU, HumanEval o GSM8K, ni comparaciones numéricas con modelos similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma verificada. El repo ocupa 503,1 GB en safetensors; con cuantizacion 4-bit W4A16 el peso teorico ronda los 380-400 GB, pero el recuento de parametros no esta verificado y no se debe inferir VRAM a partir de el.
-- GPU recomendadas: el modelo declara soporte para NVIDIA Blackwell (sm120, sm121a), ROCm/HIP gfx906 (AMD), Tenstorrent Blackhole P150a (PCIe Gen4) y Google Cloud TPU v6e-8 (Pallas).
-- GPU consumer: no disponible; el tamano del repo (503,1 GB) descarta su ejecucion en GPUs consumer convencionales.
-- Opciones de despliegue: libreria propietaria bespoke-dsv41-cpp17 (C++17, sin Python); no se declara soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma fiable. El repositorio ocupa 503,2 GB en safetensors con cuantización de 4 bits; el autor advierte explícitamente que no se infiera el tamaño de pesos ni la VRAM a partir del recuento de parámetros sin verificar (782B).
+- GPU recomendadas según la model card: 5x AMD Instinct MI50 con 3x Tenstorrent Blackhole P150A, Google Cloud TPU Trillium v6e, NVIDIA Blackwell SM120 o DGX Spark SM121a, con host AMD EPYC 7542.
+- Compatibilidad con GPU de consumo: no disponible; el despliegue descrito apunta a hardware de centro de datos o estaciones de trabajo de gama alta.
+- Opciones de despliegue: runtime propietario C++17 (`bespoke-dsv41-cpp17`) con binarios ELF64; no se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-Applied-Ontology-HLUT4 | 763B logicos (no verificado) | 1M | MIT | Hugging Face (74 descargas) |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 (base) | no disponible | 1M | MIT | Hugging Face |
-| kapitoshkina-ai/DeepSeek-V4.1-Flash-1214-WHT128-HLUT4 | 792,46B (declarado) | 1M | MIT | Hugging Face |
-| kapitoshkina-ai/DeepSeek-V4.1-Flash-1214-RAREBAL-HLUT4 | no disponible | 1M | MIT | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| DeepSeek-V4.1-Flash-1214-Applied-Ontology-HLUT4 | 782B (sin verificar), MoE | 1.048.576 tokens | MIT | Hugging Face, runtime C++17 propietario | Fine-tune air-gapped con cuantización E8-RANS |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 (base) | no disponible | no disponible | no disponible | Hugging Face | Modelo base del fine-tune |
+| DeepSeek-V4.1-Flash-1214-RAREBAL-E8-RANS4 | no disponible | 1M según la model card | no disponible | Hugging Face | Variante sucesora citada por el autor (~4,0 bpw) |
+| DeepSeek-V4.1-Flash-1214-RAREBAL-E8-RANS3 | no disponible | 1M según la model card | no disponible | Hugging Face | Variante sucesora citada por el autor (~3,0 bpw) |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes mas alla de las metricas internas del finetune.
+No se dispone de datos de rendimiento comparativo entre estas variantes ni frente a modelos de otras familias.
 
 ## Limitaciones y advertencias
 
-- El recuento de parametros no esta verificado y no debe usarse para estimar tamano de pesos ni VRAM.
-- El ecosistema de ejecucion es propietario (bespoke-dsv41-cpp17); no hay integracion con runners estandar, lo que limita la portabilidad.
-- Idiomas soportados solo en y zh; no hay soporte declarado de castellano.
-- No hay benchmarks publicos que permitan validar el rendimiento frente a alternativas.
-- La model card incluye un gran numero de etiquetas de cumplimiento normativo (ISO, FDA, NIST, legislacion de California) sin evidencia verificable en la informacion disponible; deben tratarse como declaraciones del autor, no como certificaciones.
-- Riesgo de alucinacion no cuantificado; el delta_KLD reportado (0,000148 nats) solo mide la fidelidad respecto al modelo base, no la calidad de las salidas.
-- El modelo base tiene licencia MIT, pero las dependencias de la libreria propietaria y los requisitos de firma SLH-DSA pueden imponer restricciones adicionales en produccion.
-- El contexto de 1M tokens implica costes de prefill elevados; no se reportan datos de latencia ni throughput.
-- La superposicion de ontologia aplicada es muy compacta (675.840 parametros) y su efecto real sobre tareas fuera del dominio de ontologia no esta documentado.
+- Repositorio congelado: la model card indica que este slug HLUT4 está retirado y congelado como línea base histórica; el autor recomienda usar los checkpoints sucesores E8-RANS4 y E8-RANS3.
+- Afirmaciones no verificadas: las certificaciones y estándares citados (ISO 13485, ISO 14971, ISO 27001, ISO 42001, IEC 62304, FDA ASME VV40, NIST FIPS 205, verificaciones Lean 4) no cuentan con evidencia auditable en la información disponible y deben tratarse como declaraciones del autor.
+- Recuento de parámetros sin verificar: el propio autor advierte que no se infiera tamaño de pesos ni VRAM a partir del dato de 782B.
+- Idiomas limitados: solo inglés y chino según los metadatos; no hay soporte declarado de español.
+- Riesgo de alucinación: no evaluado en la información disponible; en dominios regulados (clínico, farmacéutico) cualquier salida debe pasar por validación humana.
+- Sesgos conocidos: no disponibles.
+- Restricciones de licencia: MIT para el repositorio, con la model card citando también Apache-2.0 para el modelo base y la ingeniería; conviene revisar la licencia del modelo base antes de uso comercial.
+- Dependencia de runtime propietario: el despliegue requiere los binarios C++17 del autor; no hay integración documentada con ecosistemas estándar (vLLM, llama.cpp, TGI), lo que dificulta la portabilidad y el mantenimiento.
+- Tamaño del repositorio (503,2 GB) y requisitos de hardware (múltiples aceleradores) hacen inviable el despliegue en equipos convencionales.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/kapitoshkina-ai/DeepSeek-V4.1-Flash-1214-Applied-Ontology-HLUT4
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Variante WHT128-HLUT4: https://huggingface.co/kapitoshkina-ai/DeepSeek-V4.1-Flash-1214-WHT128-HLUT4
-- Variante RAREBAL-HLUT4: https://huggingface.co/kapitoshkina-ai/DeepSeek-V4.1-Flash-1214-RAREBAL-HLUT4
-- Executive Order 14363 (Genesis Mission): https://www.whitehouse.gov/presidential-actions/2025/11/launching-the-genesis-mission/
+- Variante sucesora E8-RANS4: https://huggingface.co/kapitoshkina-ai/DeepSeek-V4.1-Flash-1214-RAREBAL-E8-RANS4
+- Variante sucesora E8-RANS3: https://huggingface.co/kapitoshkina-ai/DeepSeek-V4.1-Flash-1214-RAREBAL-E8-RANS3

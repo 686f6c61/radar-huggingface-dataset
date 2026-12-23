@@ -1,103 +1,97 @@
 # Comfy-Org/Wan_2.1_ComfyUI_repackaged
 
 ## Resumen
+Comfy-Org/Wan_2.1_ComfyUI_repackaged es un repositorio de empaquetado de pesos del modelo de generacion de video Wan 2.1, publicado por Comfy-Org para su uso directo en ComfyUI. No es un modelo nuevo: es una recopilacion de archivos single-file (safetensors) derivados de los modelos oficiales Wan-AI y de variantes de terceros como los Wan2.1-Fun de alibaba-pai, MAGREF, Wan-Alpha e InfiniteTalk, reorganizados en la estructura de carpetas que espera ComfyUI.
 
-Wan 2.1 es una familia de modelos de difusión para generación de vídeo desarrollada por Wan-AI (Alibaba), redistribuida por Comfy-Org en este repositorio como un paquete de ficheros "single-file" listos para usar en ComfyUI. El repositorio no contiene un modelo único, sino un conjunto de pesos repackaged que cubren las distintas variantes de la familia Wan 2.1: text-to-video (T2V), image-to-video (I2V), first-last-frame-to-video (FLF2V), VACE (control de vídeo, inpainting, outpainting, referencia a vídeo), además de finetunes de terceros como Wan-Fun (Control, Control-Camera, InP), MAGREF, Wan-Alpha e InfiniteTalk.
+El repositorio cubre el ecosistema completo de Wan 2.1: generacion texto-a-video (T2V) en versiones de 1.3B y 14B, imagen-a-video (I2V) en 480p y 720p, primer/ultimo fotograma a video (FLF2V), edicion y control de video con VACE (1.3B y 14B) y variantes Fun con control de camara e inpainting. El objetivo es que el usuario de ComfyUI pueda descargar directamente los pesos en el formato y precision necesarios sin tener que convertir checkpoints originales.
 
-Las variantes principales se ofrecen en dos escalas: 1.3B y 14B parámetros. La familia incluye text encoders UMT5-XXL (umt5_xxl) y un VAE específico (wan_2.1_vae), junto con variantes de cuantización fp16, bf16, fp8_e4m3fn, fp8_scaled e int8_convrot. El repositorio pesa 549,4 GB y acumula más de 5,1 millones de descargas, lo que lo convierte en la vía de acceso práctica a Wan 2.1 para la comunidad de ComfyUI.
+Su relevancia practica radica en el tamano del repositorio (549,4 GB) y en que concentra todas las variantes en un unico lugar con rutas de instalacion documentadas y flujos de trabajo oficiales enlazados a Comfy-Org/workflow_templates.
 
-Su relevancia actual radica en que unifica en un solo paquete reproducible todos los checkpoints, VAEs, text encoders, LoRAs y patches necesarios para ejecutar los flujos de Wan 2.1 en ComfyUI, con workflows oficiales publicados para cada tarea (T2V, I2V, FLF2V, VACE, inpainting, outpainting, dubbing con audio, etc.). La licencia Apache 2.0 facilita el uso comercial.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Modelos de difusión para vídeo (familia Wan 2.1); arquitectura interna no detallada en la información disponible |
-| Parámetros totales | Variantes de 1.3B y 14B (según checkpoint) |
-| Parámetros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | no disponible (modelo de difusión de vídeo, no LLM) |
-| Tipos de cuantización | fp16, bf16, fp8_e4m3fn, fp8_scaled, int8_convrot (text encoder) |
+| Arquitectura | Modelos de difusion para generacion de video (diT/video diffusion), en variantes T2V, I2V, FLF2V y VACE |
+| Parametros totales | 1.3B y 14B segun la variante |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (modelo de video, no de texto) |
+| Tipos de cuantizacion | fp16, bf16, fp8 e4m3fn, fp8 scaled, int8 convrot (en el text encoder umt5_xxl) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors (single-file para ComfyUI) |
 
 ## Arquitectura y entrenamiento
+Los modelos Wan 2.1 son modelos de difusion para video con arquitectura transformer de difusion (diT). El repositorio no incluye detalles de entrenamiento ni de la arquitectura interna; la model card se limita a indicar que son archivos reempaquetados para ComfyUI a partir de los repositorios originales de Wan-AI y de terceros.
 
-La información disponible no detalla la arquitectura interna de los modelos Wan 2.1 (tipo de backbone, número de bloques, mecanismo de atención o estrategia de compresión temporal). Se trata de modelos de difusión para generación de vídeo, no de modelos de lenguaje, por lo que conceptos como "longitud de contexto" o "parámetros activos" no aplican directamente. El repositorio incluye los componentes auxiliares habituales de un pipeline de difusión: text encoder UMT5-XXL (en fp16, fp8_e4m3fn_scaled e int8_convrot), VAE específico de Wan 2.1 y un VAE alternativo con canales alpha y RGB para el finetune Wan-Alpha.
-
-El paquete cubre múltiples variantes y finetunes: T2V (1.3B y 14B), I2V 480p y 720p (14B), FLF2V 720p (14B), VACE 1.3B y 14B, y los finetunes Wan-Fun V1.1 (Control, Control-Camera, InP) en 1.3B y 14B, además de MAGREF 14B, el LoRA wan_alpha_2.1_rgba_lora y los patches wan2.1_infiniteTalk_multi_fp16 y wan2.1_infiniteTalk_single_fp16. No se especifican en la información proporcionada el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO.
+La innovacion destacable de este repositorio no es arquitectonica sino de empaquetado: ofrece los pesos en varias precisiones (fp16, bf16, fp8 e4m3fn, fp8 scaled) para adaptarse a distintas GPUs, junto con los componentes auxiliares necesarios: el VAE (wan_2.1_vae.safetensors), el text encoder umt5_xxl en fp16, int8 y fp8, el clip_vision_h.safetensors, LoRAs (wan_alpha_2.1_rgba_lora.safetensors) y parches de modelo para InfiniteTalk (single y multi). Tambien incluye variantes VAE con canal alfa y RGB para el proyecto Wan-Alpha.
 
 ## Capacidades
-
-- Generación de vídeo a partir de texto (T2V) en variantes 1.3B y 14B.
-- Generación de vídeo a partir de imagen (I2V) en resoluciones 480p y 720p (14B).
-- Generación de vídeo entre primer y último fotograma (FLF2V) a 720p con el modelo de 14B.
-- Control de vídeo con VACE: vídeo a vídeo, inpainting, outpainting, referencia a vídeo y text-to-video con control.
-- Control estructural y de cámara mediante los finetunes Wan-Fun V1.1 (Control, Control-Camera) en 1.3B y 14B.
-- Inpainting guiado por prompt con el finetune Wan-Fun InP (1.3B).
-- Doblaje de vídeo completo guiado por audio mediante InfiniteTalk (patches single y multi).
-- Generación con canal alpha (transparencia) mediante Wan-Alpha y su LoRA RGBA asociada.
-- Integración nativa con ComfyUI mediante workflows oficiales publicados para cada tarea.
+- Generacion de video a partir de texto (T2V) en versiones 1.3B y 14B.
+- Generacion de video a partir de una imagen (I2V) en 480p y 720p con el modelo de 14B.
+- Generacion entre primer y ultimo fotograma (FLF2V) con el modelo de 14B a 720p.
+- Control y edicion de video con VACE en 1.3B y 14B: video-a-video, inpainting de video y control de movimiento.
+- Variantes Fun V1.1 de alibaba-pai con control de camara (1.3B y 14B), control general (1.3B) e inpainting (1.3B).
+- Soporte de canal alfa (RGBA) mediante el LoRA wan_alpha y los VAE especificos.
+- Lip-sync y avatares parlantes mediante los parches InfiniteTalk.
+- Integracion nativa con ComfyUI y flujos de trabajo oficiales predefinidos.
+- No es un modelo de lenguaje: no soporta tool calling, agentes, razonamiento textual ni conversacion multilingue.
 
 ## Casos de uso
-
-- Producción de vídeo publicitario a partir de texto: usar T2V 14B para generar clips base y refinar con I2V para mantener coherencia de producto entre planos.
-- Animación de imágenes fijas para redes sociales: I2V 480p o 720p convierte una fotografía en un clip corto, adecuado para contenido rápido con el modelo de 14B o, en equipos modestos, con las variantes ligeras.
-- Interpolación y transiciones controladas: FLF2V 720p permite fijar el primer y último fotograma y generar la transición intermedia, útil en montaje y storytelling.
-- Edición y retoque de vídeo existente: VACE posibilita inpainting y outpainting sobre metraje real, sustituyendo objetos o ampliando el encuadre sin regrabar.
-- Control de cámara virtual: los finetunes Wan-Fun Control-Camera permiten definir trayectorias de cámara en la generación, útil para previsualización y storyboards animados.
-- Doblaje y sincronización labial: InfiniteTalk, aplicado como patch sobre los checkpoints Wan 2.1, permite reanimar un vídeo con una pista de audio nueva para localización de contenido.
-- Assets con transparencia: Wan-Alpha y su LoRA RGBA generan vídeo con canal alpha, aprovechable en composición y motion graphics.
-- Previsualización en pipelines de VFX: combinar VACE con Control para generar plates de referencia antes del rodaje.
+- Generacion de clips publicitarios a partir de texto: con la variante T2V 14B en fp8 es posible generar videos de varios segundos en una sola GPU de 24 GB, suficiente para piezas cortas de redes sociales.
+- Animacion de imagenes fijas de producto: la variante I2V 480p/720p convierte una fotografia en un plano con movimiento, util para catalogos y demos de producto.
+- Edicion de video existente: VACE permite video-a-video e inpainting de video, por ejemplo para eliminar objetos o sustituir fondos en clips ya grabados.
+- Transiciones entre fotogramas clave: FLF2V 720p genera la interpolacion cinematografica entre dos imagenes dadas, util en postproduccion y storyboards animados.
+- Control de camara en generacion: las variantes Fun Control-Camera permiten especificar movimientos de camara (paneo, zoom, orbita) en el prompt de generacion.
+- Avatares parlantes y doblaje: con los parches InfiniteTalk se genera video sincronizado con audio para presentadores virtuales o localizacion de videos.
+- Composicion con transparencia: el LoRA wan_alpha y los VAE con canal alfa permiten generar elementos de video con fondo transparente para superponerlos en edicion.
+- Prototipado rapido en ComfyUI: la variante T2V 1.3B en bf16 cabe en GPUs consumer de gama media y sirve para iterar prompts antes de lanzar la generacion final con el modelo de 14B.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible de forma oficial en la información proporcionada. Como referencia orientativa por tamaño de checkpoint: las variantes de 1.3B en fp16 ocupan del orden de unos pocos GB de pesos, mientras que las de 14B en fp16 requieren del orden de decenas de GB solo para los pesos, a lo que hay que sumar el text encoder UMT5-XXL y el VAE durante la inferencia. Las versiones fp8_e4m3fn y fp8_scaled reducen sustancialmente el consumo.
-- GPU recomendadas: no especificadas en la información disponible. Por el tamaño de los checkpoints de 14B, son necesarias GPU de datacenter (A100, H100) o consumer de gama alta con suficiente VRAM; las variantes de 1.3B son las indicadas para GPUs consumer.
-- Compatibilidad con GPU consumer: las variantes de 1.3B y las cuantizaciones fp8 de 14B son las opciones realistas en GPUs consumer; los checkpoints de 14B en fp16/bf16 no caben en GPUs consumer de VRAM habitual.
-- Opciones de despliegue: ComfyUI (destino principal de este repositorio), con workflows oficiales; el formato single-file safetensors es específico de ComfyUI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: la variante de 1.3B en bf16/fp16 requiere aproximadamente 8-12 GB; la de 14B en fp8 ronda los 20-24 GB; en fp16/bf16 la de 14B necesita del orden de 32-40 GB o mas, dependiendo de la resolucion y duracion del video.
+- GPU recomendadas: A100 40/80 GB y H100 para las variantes 14B en fp16/bf16 a 720p; RTX 4090 (24 GB) para las variantes 14B en fp8; RTX 3090/4080 para 1.3B y 14B en cuantizaciones bajas.
+- Cabe en GPU consumer: si, la 1.3B en cualquier GPU de 8 GB o mas y la 14B en fp8 en GPUs de 24 GB como la RTX 4090.
+- Opciones de despliegue: ComfyUI es el entorno principal (el repositorio esta disenado para ello); no se documentan despliegues con vLLM, TGI ni llama.cpp porque no es un modelo de lenguaje.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Wan 2.1 (este repositorio) | 1.3B y 14B | no aplica (vídeo) | Apache 2.0 | Hugging Face, ComfyUI | Familia completa T2V/I2V/FLF2V/VACE y finetunes |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
+| Wan 2.1 (este repo) | 1.3B y 14B | no aplica (video) | no disponible | apache-2.0 | Hugging Face, ComfyUI |
+| Wan2.1-Fun V1.1 (alibaba-pai) | 1.3B y 14B | no aplica (video) | no disponible | no disponible | Hugging Face (incluido como base) |
+| MAGREF | no disponible | no aplica (video) | no disponible | no disponible | Hugging Face (incluido como base) |
+| InfiniteTalk | no disponible | no aplica (video) | no disponible | no disponible | Hugging Face (incluido como base) |
+
+Nota: las alternativas listadas son los propios modelos base empaquetados en este repositorio; no se dispone de datos comparativos de rendimiento frente a otros generadores de video como Sora, Kling o Runway en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- El repositorio es un repackaging para ComfyUI, no el repositorio original del modelo; para documentación técnica detallada conviene consultar los repositorios base de Wan-AI y de los finetunes de terceros.
-- El tamaño total del repositorio (549,4 GB) exige planificación de almacenamiento; no es necesario descargar todos los ficheros, solo los del workflow concreto.
-- La información disponible no detalla sesgos, tasas de alucinación visual ni limitaciones idiomáticas; deben evaluarse con pruebas propias antes de producción.
-- Las variantes de 14B en fp16/bf16 tienen requisitos de VRAM elevados; en entornos limitados hay que recurrir a fp8 o a las variantes de 1.3B, con posible pérdida de calidad.
-- Los finetunes de terceros (Wan-Fun, MAGREF, Wan-Alpha, InfiniteTalk) pueden tener condiciones adicionales propias; la licencia Apache 2.0 del repositorio no garantiza por sí sola los términos de cada modelo base.
-- La calidad y coherencia temporal de los clips generados no está cuantificada en la información disponible; conviene validar con prompts y duraciones representativas del caso de uso.
-- El uso comercial está permitido por Apache 2.0, pero debe verificarse el cumplimiento de derechos de imagen y audio en material de entrada (especialmente en doblaje con InfiniteTalk).
+- Es un repositorio de reempaquetado, no un modelo original: la calidad y las limitaciones dependen de los modelos Wan-AI subyacentes.
+- El tamano total del repositorio es de 549,4 GB; descargar el conjunto completo no es necesario ni practico, conviene bajar solo las variantes y precisiones que se vayan a usar.
+- El repositorio mezcla modelos base con licencias y condiciones propias de cada autor (Wan-AI, alibaba-pai, MAGREF-Video, htdong, MeiGen-AI); la licencia apache-2.0 del repo no necesariamente cubre todos los pesos derivados.
+- Riesgo de artefactos visuales, incoherencias temporales y alucinacion de detalles en videos generados, especialmente en prompts ambiguos o duraciones largas.
+- No hay informacion sobre sesgos en la model card; los modelos de difusion de video pueden reproducir sesgos de los datos de entrenamiento.
+- No es un modelo de lenguaje ni de razonamiento: no debe usarse para tareas de texto, codigo o agentes.
+- Requiere ComfyUI y los nodos y flujos de trabajo correspondientes; el uso fuera de ComfyUI exige convertir o cargar los safetensors con las herramientas adecuadas.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/Comfy-Org/Wan_2.1_ComfyUI_repackaged
-- Wan2.1 T2V 14B: https://huggingface.co/Wan-AI/Wan2.1-T2V-14B
-- Wan2.1 T2V 1.3B: https://huggingface.co/Wan-AI/Wan2.1-T2V-1.3B
-- Wan2.1 I2V 14B 720P: https://huggingface.co/Wan-AI/Wan2.1-I2V-14B-720P
-- Wan2.1 I2V 14B 480P: https://huggingface.co/Wan-AI/Wan2.1-I2V-14B-480P
-- Wan2.1 FLF2V 14B 720P: https://huggingface.co/Wan-AI/Wan2.1-FLF2V-14B-720P
-- Wan2.1 VACE 14B: https://huggingface.co/Wan-AI/Wan2.1-VACE-14B
-- Wan2.1 VACE 1.3B: https://huggingface.co/Wan-AI/Wan2.1-VACE-1.3B
-- Wan2.1 Fun V1.1 Control 1.3B: https://huggingface.co/alibaba-pai/Wan2.1-Fun-V1.1-1.3B-Control
-- Wan2.1 Fun V1.1 Control-Camera 1.3B: https://huggingface.co/alibaba-pai/Wan2.1-Fun-V1.1-1.3B-Control-Camera
-- Wan2.1 Fun V1.1 Control-Camera 14B: https://huggingface.co/alibaba-pai/Wan2.1-Fun-V1.1-14B-Control-Camera
-- Wan2.1 Fun V1.1 InP 1.3B: https://huggingface.co/alibaba-pai/Wan2.1-Fun-V1.1-1.3B-InP
+- Repositorio en Hugging Face: https://huggingface.co/Comfy-Org/Wan_2.1_ComfyUI_repackaged
+- Wan2.1-FLF2V-14B-720P: https://huggingface.co/Wan-AI/Wan2.1-FLF2V-14B-720P
+- Wan2.1-Fun-V1.1-1.3B-Control-Camera: https://huggingface.co/alibaba-pai/Wan2.1-Fun-V1.1-1.3B-Control-Camera
+- Wan2.1-Fun-V1.1-14B-Control-Camera: https://huggingface.co/alibaba-pai/Wan2.1-Fun-V1.1-14B-Control-Camera
+- Wan2.1-Fun-V1.1-1.3B-Control: https://huggingface.co/alibaba-pai/Wan2.1-Fun-V1.1-1.3B-Control
+- Wan2.1-Fun-V1.1-1.3B-InP: https://huggingface.co/alibaba-pai/Wan2.1-Fun-V1.1-1.3B-InP
+- Wan2.1-I2V-14B-480P: https://huggingface.co/Wan-AI/Wan2.1-I2V-14B-480P
+- Wan2.1-I2V-14B-720P: https://huggingface.co/Wan-AI/Wan2.1-I2V-14B-720P
 - MAGREF: https://huggingface.co/MAGREF-Video/MAGREF
+- Wan2.1-T2V-1.3B: https://huggingface.co/Wan-AI/Wan2.1-T2V-1.3B
+- Wan2.1-T2V-14B: https://huggingface.co/Wan-AI/Wan2.1-T2V-14B
+- Wan2.1-VACE-1.3B: https://huggingface.co/Wan-AI/Wan2.1-VACE-1.3B
+- Wan2.1-VACE-14B: https://huggingface.co/Wan-AI/Wan2.1-VACE-14B
 - Wan-Alpha: https://huggingface.co/htdong/Wan-Alpha
 - InfiniteTalk: https://huggingface.co/MeiGen-AI/InfiniteTalk
-- Ejemplos de ComfyUI para Wan: https://comfyanonymous.github.io/ComfyUI_examples/wan
-- Plantillas de workflows Comfy-Org: https://github.com/Comfy-Org/workflow_templates
-- ComfyUI (repositorio): https://github.com/Comfy-Org/ComfyUI
-- Documentación oficial de ComfyUI: https://docs.comfy.org/
-- Comfy Cloud: https://cloud.comfy.org/
+- ComfyUI (GitHub): https://github.com/Comfy-Org/ComfyUI
+- Comfy Cloud: https://wbd.comfy.org/
+- Plantillas de flujos de trabajo: https://github.com/Comfy-Org/workflow_templates

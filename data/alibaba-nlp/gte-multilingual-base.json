@@ -181,11 +181,10 @@
     "license:apache-2.0",
     "model-index",
     "endpoints_compatible",
-    "deploy:azure",
     "region:us"
   ],
   "likes": 395,
-  "downloads_30d": 16964091,
+  "downloads_30d": 17043435,
   "trending_score": 0,
   "parameters": 305369089,
   "parameters_human": "305.4M",

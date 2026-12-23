@@ -2,52 +2,47 @@
 
 ## Resumen
 
-Stanza para khoekhoe (naq) es un paquete de modelos linguisticos de la suite Stanza, desarrollada por el grupo Stanford NLP. No se trata de un modelo generativo ni de un LLM, sino de un conjunto de modelos de etiquetado de secuencias (token-classification) y analisis linguistico entrenados especificamente para el khoekhoe, una lengua khoisan hablada principalmente en Namibia. El repositorio contiene los pesos correspondientes a la version 1.16.0 de Stanza, empaquetados para su uso directo con la libreria homonima.
+Stanza para khoekhoe (codigo ISO `naq`) es el paquete de modelos linguisticos que la suite Stanza de Stanford NLP publica para el procesamiento del khoekhoe, una lengua khoisan hablada en Namibia. El repositorio, alojado en Hugging Face bajo el identificador `stanfordnlp/stanza-naq`, contiene los modelos entrenados para tareas de etiquetado de secuencias (token classification) dentro del pipeline de Stanza y se distribuye con licencia Apache 2.0.
 
-El modelo resuelve tareas de procesamiento del lenguaje natural de tipo pipeline clasico: tokenizacion, lematizacion, etiquetado POS, analisis de dependencias y reconocimiento de entidades nombradas, todo ello para un idioma de bajos recursos. Su relevancia radica en que el khoekhoe cuenta con muy pocas herramientas computacionales disponibles, y Stanza ofrece una via estandarizada y reproducible para procesarlo dentro de un ecosistema ampliamente utilizado en investigacion linguistica y digital humanities.
+El modelo resuelve la ausencia de herramientas de analisis linguistico para una lengua de bajos recursos: permite tokenizar, etiquetar morfosintacticamente y reconocer entidades sobre texto en khoekhoe mediante la interfaz unificada de Stanza, que expone un pipeline coherente entre lenguas. Su relevancia actual radica en que forma parte de la version 1.16.0 de Stanza, un conjunto de herramientas ampliamente usado en investigacion linguistica computacional y en proyectos de documentacion de lenguas minorizadas.
 
-El repositorio ocupa aproximadamente 0,2 GB y se distribuye bajo licencia Apache 2.0. La model card es generada automaticamente por el script `hugging_stanza.py`, por lo que no incluye detalles sobre composicion del corpus de entrenamiento ni metricas de evaluacion especificas para este idioma.
+El repositorio ocupa aproximadamente 0,5 GB e incluye los pesos del modelo junto con los recursos auxiliares necesarios para cargarlo desde la libreria `stanza`. No se han publicado datos detallados sobre arquitectura interna, numero de parametros ni corpus de entrenamiento en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de modelos neuronales de etiquetado de secuencias (token-classification) de Stanza; arquitectura interna no detallada en la informacion disponible |
+| Arquitectura | no disponible (pipeline de etiquetado de secuencias de Stanza) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos distribuidos para la libreria stanza, sin variantes GGUF/cuantizadas publicadas) |
-| Idiomas soportados | khoekhoe (codigo ISO 639-3: naq) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | khoekhoe (`naq`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | pesos PyTorch gestionados por la libreria stanza (repo de 0,2 GB); no se publican safetensors ni GGUF |
+| Formato de pesos | no disponible (repositorio de la libreria `stanza`, ~0,5 GB) |
 
 ## Arquitectura y entrenamiento
 
-Stanza es una coleccion de herramientas de analisis linguistico que encadena modelos neuronales para tokenizacion, lematizacion, etiquetado de partes de la oracion, analisis de dependencias y reconocimiento de entidades. Cada idioma dispone de un paquete de pesos propio; el de khoekhoe corresponde a la version 1.16.0 de la suite y se carga a traves de la API de Stanza indicando el codigo de idioma `naq`.
+La informacion disponible no detalla la arquitectura concreta del modelo. Stanza emplea habitualmente redes neuronales recurrentes y transformers para sus modulos de tokenizacion, etiquetado de partes de la oracion, lematizacion, analisis de dependencias y reconocimiento de entidades, pero la model card de `stanfordnlp/stanza-naq` no especifica que combinacion se usa en esta lengua ni el tamano de la red.
 
-La informacion disponible no detalla el numero de tokens de entrenamiento, la composicion del corpus, ni si se aplicaron tecnicas de ajuste fino supervisado especificas. La model card indica unicamente que el repositorio y la tarjeta se generaron de forma automatica mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`, sin documentar innovaciones tecnicas particulares para este idioma.
+Tampoco se documentan el numero de tokens de entrenamiento, la composicion del corpus (procedencia, anotadores, calidad de las anotaciones) ni si se aplicaron tecnicas de ajuste fino supervisado o aprendizaje por transferencia desde otras lenguas. El unico dato de versionado es que el modelo corresponde a la version 1.16.0 de Stanza y que la model card se genero automaticamente con el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`, actualizado el 20 de diciembre de 2026.
 
 ## Capacidades
 
-- Tokenizacion de texto en khoekhoe.
-- Segmentacion de oraciones.
-- Lematizacion.
-- Etiquetado de partes de la oracion (POS tagging).
-- Analisis morfologico y de rasgos gramaticales, segun la cobertura del paquete para el idioma.
-- Analisis de dependencias sintacticas.
-- Reconocimiento de entidades nombradas (NER), en la medida en que el paquete incluya el modelo correspondiente.
-- Procesamiento por pipeline configurable mediante la libreria Stanza.
-- No dispone de generacion de texto, razonamiento, codigo, matematicas, vision ni tool calling: es un modelo discriminativo de etiquetado.
+- Etiquetado de secuencias (token classification) sobre texto en khoekhoe, tarea principal declarada en el pipeline del repositorio.
+- Integracion en el pipeline multilingue de Stanza, que encadena tokenizacion, analisis morfosintactico y reconocimiento de entidades cuando los modulos correspondientes estan disponibles para la lengua.
+- Procesamiento de texto en khoekhoe (`naq`), una lengua de bajos recursos sin soporte en la mayoria de suites NLP comerciales.
+- Interfaz programatica mediante la libreria `stanza` de Stanford NLP, con carga directa desde Hugging Face.
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, vision, tool calling ni modo de razonamiento extendido (etiquetas think).
 
 ## Casos de uso
 
-- Anotacion linguistica de corpus en khoekhoe: el pipeline permite generar automaticamente capas de POS, lemas y dependencias sobre textos recopilados, acelerando la creacion de treebanks y corpus anotados para investigacion.
-- Documentacion y preservacion de lenguas minorizadas: investigadores pueden procesar materiales en khoekhoe y obtener analisis gramatical estructurado para estudios de documentacion linguistica.
-- Busqueda y recuperacion de informacion en textos khoekhoe: la tokenizacion y el etiquetado permiten indexar y filtrar documentos por categorias gramaticales o entidades.
-- Analisis de corpus para linguistica comparada: al compartir la interfaz de Stanza con decenas de otros idiomas, facilita estudios tipologicos con pipelines homogeneos.
-- Extraccion de entidades en textos historicos o etnograficos: el componente NER, si esta incluido en el paquete, permite localizar nombres de personas, lugares y organizaciones en documentacion en khoekhoe.
-- Preprocesamiento para tareas posteriores de NLP: la salida del pipeline (tokens, lemas, dependencias) puede alimentar modelos estadisticos o de aprendizaje automatico que requieran texto normalizado y analizado.
-- Ensenanza asistida de la lengua: herramientas didacticas que muestren analisis gramatical de oraciones en khoekhoe para estudiantes y docentes.
+- Documentacion linguistica de campo: investigadores que transcriben grabaciones en khoekhoe pueden pasar los textos por el pipeline de Stanza para obtener segmentacion en tokens y etiquetas morfosintacticas, acelerando la anotacion manual de corpus.
+- Construccion de corpus anotados para lenguas khoisan: el modelo sirve como preanotador en flujos de anotacion asistida, reduciendo el coste de etiquetar manualmente textos en `naq`.
+- Busqueda y recuperacion de informacion en textos khoekhoe: el etiquetado de tokens y entidades permite indexar nombres propios y terminos relevantes en archivos historicos o etiquetas de audio.
+- Investigacion comparativa tipologica: al compartir la misma interfaz que el resto de lenguas de Stanza, los resultados en khoekhoe pueden compararse directamente con los de otras lenguas del repositorio en estudios de tipologia cuantitativa.
+- Ensenanza y preservacion del idioma: instituciones educativas en Namibia pueden usar el pipeline para analizar textos didacticos y generar glosas morfologicas de apoyo.
+- Integracion en aplicaciones de archivo comunitario: proyectos de revitalizacion linguistica pueden incorporar Stanza en herramientas de catalogacion de material en khoekhoe, siempre que se valide la calidad de las anotaciones antes de publicarlas.
 
 ## Benchmarks y rendimiento
 
@@ -55,36 +50,32 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precision; el repositorio completo ocupa 0,2 GB, por lo que la huella en memoria es reducida y cabe en GPU consumer de gama baja.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de memoria libre es suficiente en la practica; tambien puede ejecutarse en CPU para cargas moderadas.
-- Cabe en GPU consumer: si, incluidas GTX 1050, RTX 2060, RTX 3060 y superiores.
-- Opciones de despliegue: libreria `stanza` (Python) como via principal; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo generativo.
-- Latencia y throughput: no disponibles; dependen del hardware y de la longitud del texto, pero al ser modelos pequenos la inferencia en CPU es viable para lotes pequenos.
+- VRAM estimada para inferencia: no disponible; el repositorio ocupa aproximadamente 0,5 GB, por lo que el modelo cabe con holgura en GPU de consumo, pero no se especifica el consumo real en memoria.
+- GPU recomendadas: no disponibles en la documentacion; por el tamano del paquete, cualquier GPU con al menos unos pocos GB de memoria libre deberia ser suficiente.
+- Cabe en GPU de consumo: si, previsiblemente en tarjetas como RTX 3060 o superiores, aunque no hay cifras oficiales.
+- Opciones de despliegue: la libreria `stanza` de Stanford NLP (carga directa desde Hugging Face); no se documentan exportaciones a GGUF, vLLM, TGI ni Ollama.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma | Tipo | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Stanza naq (este modelo) | khoekhoe | Pipeline linguistico (token-classification) | no disponible | Apache 2.0 | Hugging Face, libreria stanza |
-| Stanza para otros idiomas de bajos recursos | varios | Pipeline linguistico | no disponible | Apache 2.0 | Hugging Face, libreria stanza |
-| spaCy para lenguas minorizadas | varios | Pipeline linguistico | no disponible | MIT (libreria) | pip, modelos por idioma |
-| UDPipe | multilingue | Pipeline linguistico | no disponible | CC BY-NC-SA (modelos UD) | Repositorio UFAL |
+| Modelo | Lengua | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| `stanfordnlp/stanza-naq` | khoekhoe (`naq`) | token classification | Apache 2.0 | Hugging Face, libreria `stanza` |
+| Otros paquetes de Stanza para lenguas de bajos recursos | segun lengua | token classification y pipeline linguistico | Apache 2.0 | Hugging Face, libreria `stanza` |
+| Modelos especificos de lenguas khoisan fuera de Stanza | no disponible | no disponible | no disponible | no disponible |
 
-La comparacion se limita a herramientas de analisis linguistico, ya que no existen LLM generativos publicos especificos para khoekhoe en la informacion disponible.
+No se dispone de datos de rendimiento comparativo entre `stanza-naq` y alternativas para khoekhoe en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Cobertura limitada al khoekhoe: no procesa otros idiomas y su calidad depende del corpus disponible para una lengua de bajos recursos.
-- Riesgo de errores en textos fuera de dominio: al entrenarse con datos posiblemente escasos, la precision en vocabulario tecnico, nombres propios o variantes dialectales puede degradarse.
-- Sesgos: no documentados en la model card; es probable que reflejen los sesgos del corpus de origen, no especificado.
-- Alucinacion: no aplica en el sentido generativo, pero el etiquetado puede producir analisis incorrectos que deben validarse manualmente en contextos criticos.
-- Licencia Apache 2.0: permite uso comercial y modificacion, pero conviene revisar las condiciones de los datos de entrenamiento originales, no detalladas.
-- Model card auto-generada: carece de informacion sobre metricas, composicion del corpus y limitaciones especificas, lo que dificulta una evaluacion rigurosa previa a produccion.
-- Sin soporte documentado para cuantizacion ni despliegue en servidores de inferencia genericos; el uso esta ligado a la libreria stanza.
+- La model card no documenta sesgos conocidos, pero al tratarse de un modelo entrenado sobre corpus limitados de una lengua de bajos recursos, es probable que su cobertura lexica y morfologica sea reducida y que los errores se concentren en variantes dialectales o en texto fuera de dominio.
+- Riesgo de alucinacion: no aplica en el sentido generativo, pero si existe riesgo de etiquetados incorrectos en tokens ambiguos o desconocidos; conviene validar manualmente en usos criticos.
+- Limitaciones de contexto e idioma: el modelo solo cubre khoekhoe (`naq`); no se documenta el tratamiento de texto mixto con ingles u otras lenguas presentes en Namibia.
+- Restricciones de licencia: Apache 2.0 permite uso comercial y modificacion con atribucion; no obstante, la licencia del modelo no exime de respetar los derechos sobre los corpus de entrenamiento subyacentes, que no se detallan.
+- Caveat para produccion: la model card se genero automaticamente y carece de informacion sobre calidad, metricas o versionado de datos; antes de desplegar el modelo en un producto conviene evaluar su precision en el dominio concreto de uso.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/stanfordnlp/stanza-naq
-- Web oficial de Stanza: https://stanfordnlp.github.io/stanza
+- Sitio web de Stanza: https://stanfordnlp.github.io/stanza
 - Repositorio GitHub de Stanza: https://github.com/stanfordnlp/stanza
-- Repositorio de modelos para Hugging Face: https://github.com/stanfordnlp/huggingface-models

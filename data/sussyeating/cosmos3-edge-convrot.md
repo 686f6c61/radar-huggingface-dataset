@@ -2,125 +2,131 @@
 
 ## Resumen
 
-Cosmos3-Edge-ConvRot es un conjunto de checkpoints cuantizados del modelo NVIDIA Cosmos3-Edge, publicado por el usuario SUSSYEATING. Se trata de una cuantización post-entrenamiento mediante la técnica ConvRot, que aplica rotaciones de canales para reducir el error de cuantización en pesos y activaciones. El repositorio ofrece tres niveles de precisión: INT8, INT6 e INT4, todos con el mismo ancho de bit en las 336 capas lineales MoT del modelo (168 de comprensión y 168 de generación), sin capas de respaldo en precisión mixta.
+Cosmos3-Edge-ConvRot es un conjunto de checkpoints cuantizados del modelo nvidia/Cosmos3-Edge, publicado por el usuario SUSSYEATING. Se trata de una cuantización post-entrenamiento mediante la técnica ConvRot, disponible en tres niveles de precisión: INT8 (int8_tensorwise), INT6 (w6a8_int8) e INT4 (asym_w4a8_int8). El modelo base es un modelo ómnimodal de NVIDIA que combina un pipeline de difusión (generación de imagen, vídeo y dinámicas de acción) con un modelo de razonamiento multimodal tipo VLM.
 
-El modelo base es omnimodal: cubre generación de imagen a vídeo, texto a imagen, dinámica de acciones (forward e inverse dynamics) y razonamiento multimodal con etiquetas think. Esta versión cuantizada permite ejecutar todas esas modalidades en GPUs de consumo con menos VRAM que el checkpoint BF16 original (6,74 GB de transformer), manteniendo una fidelidad alta según las métricas publicadas por el autor.
+La relevancia de esta ficha radica en que reduce el tamaño del transformer BF16 original (6,74 GB) hasta un 60,1% en la variante INT4 (2,69 GB), manteniendo una fidelidad alta frente al baseline en las cinco modalidades evaluadas. Cada checkpoint único en formato safetensors alimenta tanto el pipeline de generación de Diffusers como el modelo de comprensión multimodal de Transformers, y se integra en ComfyUI mediante un nodo personalizado incluido en el repositorio, sin requerir ramas de git de diffusers o transformers.
 
-El interés actual reside en que reduce el peso del transformer de 6,74 GB a entre 3,92 GB (INT8) y 2,69 GB (INT4), lo que facilita el despliegue en tarjetas de 24 GB o menos sin renunciar a las capacidades de generación y comprensión del modelo original.
+El repositorio tiene un tamaño total de 10,0 GB, con 110 descargas y 0 likes en el momento de la consulta, y se distribuye bajo la licencia openmdw1.1-license.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal MoT (Mixture of Transformers), con 336 capas lineales (168 de comprensión y 168 de generación) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
+| Arquitectura | Modelo ómnimodal basado en transformer MoT (Mixture of Transformers) con 336 capas lineales (168 de Understanding y 168 de Generation); combina difusión y VLM |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | INT8 (`int8_tensorwise`), INT6 (`w6a8_int8`), INT4 (`asym_w4a8_int8`) |
+| Tipos de cuantizacion | INT8 (int8_tensorwise), INT6 (w6a8_int8), INT4 (asym_w4a8_int8) |
 | Idiomas soportados | no disponible |
-| Licencia | openmdw1.1-license (license: other) |
-| Formato de pesos | safetensors |
+| Licencia | openmdw1.1-license (other) |
+| Formato de pesos | safetensors (single-file); librería diffusion-single-file |
 
 ## Arquitectura y entrenamiento
 
-El modelo base, nvidia/Cosmos3-Edge, emplea una arquitectura MoT (Mixture of Transformers) con dos ramas diferenciadas: una de comprensión multimodal (VLM) y otra de generación (difusión para imagen y vídeo). El checkpoint cuantizado conserva las 336 capas lineales del transformer original, con cuantización uniforme por nivel (336/336 capas en cada tier) y sin capas en precisión mixta.
+El modelo base nvidia/Cosmos3-Edge emplea una arquitectura MoT (Mixture of Transformers) con 336 capas lineales, divididas en 168 capas para la parte de Understanding (comprensión multimodal tipo VLM) y 168 capas para la parte de Generation (difusión para imagen y vídeo). La cuantización ConvRot aplicada en esta ficha es estrictamente de un solo ancho de bits en las 336 capas, sin capas de reserva en precisión mixta, lo que garantiza coherencia en el esquema de cuantización.
 
-La cuantización se realiza mediante ConvRot, una técnica de rotación de canales aplicada antes de la cuantización que reduce la magnitud de los valores atípicos y, por tanto, el error introducido al pasar a enteros de 8, 6 o 4 bits. Los kernels de ejecución son los de `comfy-kitchen` sobre CUDA, y el cargador incluido (`cosmos3_convrot.py`) permite usar el mismo checkpoint tanto con la pipeline de Diffusers (`Cosmos3OmniPipeline`) como con el modelo de razonamiento multimodal de Transformers (`Cosmos3EdgeForConditionalGeneration`). No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+Cada checkpoint cuantizado conserva las funcionalidades del modelo original: pipeline de generación y dinámicas en Diffusers (Image-to-Video, Text-to-Image, Action Forward Dynamics, Action Inverse Dynamics) y modelo de razonamiento multimodal en Transformers (VLM Understanding con y sin modo de razonamiento, con etiquetas think). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo base. La innovación técnica destacable es el método ConvRot de cuantización, que permite reducir el peso del transformer BF16 de 6,74 GB a 3,92 GB (INT8), 3,40 GB (INT6) y 2,69 GB (INT4) con degradación controlada.
 
 ## Capacidades
 
-- Generación de texto a imagen (Text-to-Image) con resoluciones como 640×640 y 832×480.
-- Generación de imagen a vídeo (Image-to-Video) con secuencias de 121 y 49 fotogramas.
-- Razonamiento multimodal (VLM Understanding), con y sin etiquetas think.
-- Forward dynamics de acciones (Action Forward Dynamics), orientado a robótica (por ejemplo, UMI con 32 fotogramas).
-- Inverse dynamics de acciones (Action Inverse Dynamics), orientado a conducción autónoma con trayectorias de 9 dimensiones.
-- Pipeline any-to-any: el mismo checkpoint sirve para generación y comprensión.
-- Soporte de cuantización INT8, INT6 e INT4 con kernels CUDA nativos.
-- No se dispone de información sobre tool calling, function calling, agentes o capacidades multilingües.
+- Generación de texto a imagen (Text-to-Image) en resoluciones como 640x640 y 832x480.
+- Generación de vídeo a partir de imagen (Image-to-Video) con secuencias de hasta 121 fotogramas.
+- Generación de texto a vídeo (Text-to-Video) mediante el pipeline de difusión.
+- Comprensión multimodal (VLM Understanding) con razonamiento en modo think y sin él.
+- Respuesta a preguntas visuales (VQA).
+- Dinámicas de acción para robótica: Action Forward Dynamics (UMI) y Action Inverse Dynamics (conducción autónoma).
+- Pipeline any-to-any: entrada y salida en múltiples modalidades.
+- Integración en ComfyUI mediante nodo personalizado ComfyUI-Cosmos3, sin dependencias de ramas git de diffusers o transformers.
+- Ejecución en Python directo mediante cosmos3_convrot.py con kernels CUDA nativos de comfy-kitchen.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte multilingüe: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Generación de vídeo a partir de una imagen en GPUs de consumo: con INT8 el pico de VRAM en I2V a 832×480 y 121 fotogramas es de 10,47 GB, frente a 13,28 GB del BF16, lo que permite ejecutarlo en tarjetas de 12-16 GB.
-- Prototipado de texto a imagen en local: el tier INT4 ocupa 2,69 GB de pesos y un pico de 5,70 GB en T2I, adecuado para equipos con GPUs de gama media.
-- Robótica y planificación de acciones: el modo Action Forward Dynamics mantiene una similitud coseno de 0,99994 en INT8 y 0,99643 en INT4 respecto al BF16, útil para simular trayectorias de manipuladores UMI.
-- Conducción autónoma y predicción de trayectorias: el modo Action Inverse Dynamics alcanza un error absoluto medio de 0,00140 en INT8 y 0,00287 en INT4, suficiente para evaluación offline de políticas.
-- Razonamiento multimodal con etiquetas think: el tier INT6 mantiene un 98,1 % de acuerdo top-1 con el BF16, adecuado para tareas de comprensión visual en entornos con VRAM limitada.
-- Evaluación comparativa de cuantizaciones: el repositorio incluye métricas por modalidad que permiten elegir el tier según el compromiso entre calidad y VRAM (INT8 para máxima fidelidad, INT4 para máximo ahorro).
-- Despliegue en pipelines de Diffusers y Transformers: el cargador `cosmos3_convrot.py` permite integrar el checkpoint en flujos existentes sin reentrenar.
+- Generación de vídeo a partir de imagen en producción creativa: el modelo puede animar una imagen fija en secuencias de hasta 121 fotogramas (por ejemplo, escenas costeras o urbanas) con una fidelidad de coseno de 0,9936 (INT8) frente al baseline BF16, lo que permite integrarlo en pipelines de creación de contenido sin GPU de gama alta.
+- Generación de imágenes para prototipado rápido: con Text-to-Image en 640x640 y 832x480, la variante INT8 alcanza un SSIM medio de 0,9077 y un PSNR de 23,06 dB en 9,7 s, adecuado para iteración de conceptos visuales en herramientas de diseño.
+- Robótica y planificación de acciones: las modalidades Action Forward Dynamics (UMI, 32 fotogramas) y Action Inverse Dynamics (conducción autónoma, trayectorias de 9 dimensiones) permiten simular y predecir dinámicas de acción con un error MAE de 0,00140 en INT8, útil en entornos de investigación en robótica.
+- Asistente multimodal con razonamiento: el modo VLM Understanding con etiquetas think permite responder preguntas visuales complejas con un acuerdo top-1 del 97,8% en INT8, adecuado para sistemas de análisis de imágenes con explicación del razonamiento.
+- Despliegue en ComfyUI para flujos de trabajo creativos: el nodo personalizado ComfyUI-Cosmos3 permite usar los checkpoints en flujos estándar de ComfyUI sin instalar ramas de desarrollo de diffusers o transformers, lo que simplifica la adopción en estudios pequeños.
+- Inferencia en GPU de consumo: la variante INT4 reduce el pico de VRAM a 9,29 GB en Image-to-Video de 121 fotogramas y a 5,70 GB en Text-to-Image, lo que permite ejecutar el modelo en GPUs consumer de 12-16 GB como la RTX 4080 o RTX 4090.
+- Evaluación comparativa de cuantizaciones: los tres niveles (INT8, INT6, INT4) permiten a investigadores medir el compromiso entre tamaño, VRAM y fidelidad en las cinco modalidades evaluadas, con métricas publicadas en metrics/cosmos3_edge_eval_summary.json.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados por el autor comparan cada tier con el baseline BF16 en NVIDIA L4 de 24 GB.
+Los resultados se obtuvieron en una NVIDIA L4 de 24 GB, comparando cada nivel de cuantización frente al baseline BF16 en cinco modalidades.
 
-Razonamiento multimodal (6 sondas, con y sin etiquetas think):
+### Razonamiento multimodal / VLM Understanding (6 sondas: think y plano)
 
-| Tier | KL medio | Acuerdo top-1 | VRAM pico |
+| Tier | Mean KL | Top-1 Agreement | Peak VRAM |
 |---|---|---|---|
-| BF16 | referencia | referencia | 5,46 GB |
-| INT8 | 0,00308 | 97,8 % | 4,13 GB |
-| INT6 | 0,00560 | 98,1 % | 3,89 GB |
-| INT4 | 0,04436 | 92,6 % | 3,53 GB |
+| BF16 Baseline | ref | ref | 5,46 GB |
+| INT8 ConvRot | 0,00308 | 97,8% | 4,13 GB |
+| INT6 ConvRot | 0,00560 | 98,1% | 3,89 GB |
+| INT4 ConvRot | 0,04436 | 92,6% | 3,53 GB |
 
-Image-to-Video (832×480, 121f oficial y 49f no visto):
+### Image-to-Video (832x480, 121f oficial y 49f no vista)
 
-| Tier | Cos oficial | SSIM oficial | PSNR oficial | LPIPS oficial | Tiempo 121f/49f | VRAM pico |
+| Tier | Oficial 121f Cos / SSIM / PSNR / LPIPS | No vista 49f Cos / SSIM / PSNR / LPIPS | Tiempo (121f / 49f) | Peak VRAM |
+|---|---|---|---|---|
+| BF16 Baseline | ref | ref | 119,8 s / 44,3 s | 13,28 GB |
+| INT8 ConvRot | 0,99360 / 0,7819 / 24,92 dB / 0,0775 | 0,99789 / 0,9271 / 29,39 dB / 0,0186 | 111,0 s / 41,2 s | 10,47 GB |
+| INT6 ConvRot | 0,99431 / 0,8143 / 25,43 dB / 0,0731 | 0,99762 / 0,9227 / 28,86 dB / 0,0195 | 111,8 s / 41,7 s | 10,02 GB |
+| INT4 ConvRot | 0,98535 / 0,6700 / 21,29 dB / 0,1464 | 0,99699 / 0,9075 / 27,85 dB / 0,0234 | 111,7 s / 41,7 s | 9,29 GB |
+
+### Text-to-Image (3 escenas: 640x640 y 832x480)
+
+| Tier | Cosine Mean | SSIM Mean | PSNR Mean | LPIPS Mean | Tiempo | Peak VRAM |
 |---|---|---|---|---|---|---|
-| BF16 | referencia | referencia | referencia | referencia | 119,8 s / 44,3 s | 13,28 GB |
-| INT8 | 0,99360 | 0,7819 | 24,92 dB | 0,0775 | 111,0 s / 41,2 s | 10,47 GB |
-| INT6 | 0,99431 | 0,8143 | 25,43 dB | 0,0731 | 111,8 s / 41,7 s | 10,02 GB |
-| INT4 | 0,98535 | 0,6700 | 21,29 dB | 0,1464 | 111,7 s / 41,7 s | 9,29 GB |
+| BF16 Baseline | ref | ref | ref | ref | 7,6 s | 9,70 GB |
+| INT8 ConvRot | 0,98388 | 0,90768 | 23,06 dB | 0,0599 | 9,7 s | 6,89 GB |
+| INT6 ConvRot | 0,97052 | 0,84342 | 20,04 dB | 0,1191 | 10,7 s | 6,43 GB |
+| INT4 ConvRot | 0,94692 | 0,70972 | 16,58 dB | 0,2294 | 10,7 s | 5,70 GB |
 
-Text-to-Image (3 escenas, 640×640 y 832×480):
+### Action Forward Dynamics (UMI, 32f) y Action Inverse Dynamics (AV, 9-dim x 2 clips)
 
-| Tier | Cos medio | SSIM medio | PSNR medio | LPIPS medio | Tiempo | VRAM pico |
-|---|---|---|---|---|---|---|
-| BF16 | referencia | referencia | referencia | referencia | 7,6 s | 9,70 GB |
-| INT8 | 0,98388 | 0,90768 | 23,06 dB | 0,0599 | 9,7 s | 6,89 GB |
-| INT6 | 0,97052 | 0,84342 | 20,04 dB | 0,1191 | 10,7 s | 6,43 GB |
-| INT4 | 0,94692 | 0,70972 | 16,58 dB | 0,2294 | 10,7 s | 5,70 GB |
-
-Action Forward Dynamics (UMI, 32f) y Action Inverse Dynamics (AV, 9-dim × 2 clips):
-
-| Tier | AFD Cos / SSIM / PSNR / LPIPS | AID Cos / MAE / RMSE | Tiempo AID |
+| Tier | AFD Cos / SSIM / PSNR / LPIPS | AID Trajectory Cos / MAE / RMSE | AID Time |
 |---|---|---|---|
-| BF16 | referencia | referencia | 42,6 s |
-| INT8 | 0,99994 / 0,9968 / 46,46 dB / 0,0012 | 0,999993 / 0,00140 / 0,00193 | 39,1 s |
-| INT6 | 0,99978 / 0,9904 / 41,74 dB / 0,0032 | 0,999992 / 0,00154 / 0,00211 | 39,3 s |
-| INT4 | 0,99643 / 0,9215 / 30,37 dB / 0,0312 | 0,999976 / 0,00287 / 0,00396 | 39,3 s |
+| BF16 Baseline | ref | ref | 42,6 s |
+| INT8 ConvRot | 0,99994 / 0,9968 / 46,46 dB / 0,0012 | 0,999993 / 0,00140 / 0,00193 | 39,1 s |
+| INT6 ConvRot | 0,99978 / 0,9904 / 41,74 dB / 0,0032 | 0,999992 / 0,00154 / 0,00211 | 39,3 s |
+| INT4 ConvRot | 0,99643 / 0,9215 / 30,37 dB / 0,0312 | 0,999976 / 0,00287 / 0,00396 | 39,3 s |
 
 ## Requisitos de hardware
 
-- VRAM pico medida en NVIDIA L4 de 24 GB: 13,28 GB (BF16 I2V), 10,47 GB (INT8 I2V), 9,29 GB (INT4 I2V); en T2I el pico va de 9,70 GB (BF16) a 5,70 GB (INT4); en comprensión multimodal de 5,46 GB a 3,53 GB.
-- GPU recomendadas: NVIDIA L4 (referencia de las métricas), A100, H100 y GPUs de consumo con 12-16 GB para los tiers INT8 e INT4 en I2V; para T2I y comprensión, GPUs de 8 GB pueden ser suficientes en INT4.
-- Cabe en GPU de consumo: sí, en tarjetas de 12 GB o más para I2V con INT8/INT4; en 8 GB para T2I y razonamiento multimodal con INT4.
-- Opciones de despliegue: Diffusers con `Cosmos3OmniPipeline`, Transformers con `Cosmos3EdgeForConditionalGeneration`, y kernels CUDA de `comfy-kitchen`; el cargador `cosmos3_convrot.py` gestiona la carga de los checkpoints cuantizados.
-- Latencia y throughput: en L4, I2V 121f tarda 111,0 s (INT8) frente a 119,8 s (BF16); I2V 49f tarda 41,2 s (INT8) frente a 44,3 s (BF16); T2I tarda 9,7 s (INT8) frente a 7,6 s (BF16); AFD/AID tarda 39,1 s (INT8) frente a 42,6 s (BF16).
+- VRAM estimada en inferencia (medida en NVIDIA L4 de 24 GB):
+  - VLM Understanding: 3,53 GB (INT4) a 4,13 GB (INT8), frente a 5,46 GB del BF16.
+  - Image-to-Video 121f: 9,29 GB (INT4) a 10,47 GB (INT8), frente a 13,28 GB del BF16.
+  - Text-to-Image: 5,70 GB (INT4) a 6,89 GB (INT8), frente a 9,70 GB del BF16.
+- GPU recomendadas: NVIDIA L4 (24 GB) es la referencia de evaluación; por VRAM, la variante INT4 cabe en GPUs consumer de 12 GB o superiores (RTX 3060 12 GB, RTX 4070, RTX 4080, RTX 4090) para todas las modalidades, y la INT8 requiere al menos ~11 GB para Image-to-Video.
+- Cabe en GPU consumer: sí, especialmente las variantes INT6 e INT4 en tarjetas de 12-16 GB; la INT8 en tarjetas de 12 GB con margen ajustado para vídeo de 121 fotogramas.
+- Opciones de despliegue: ComfyUI con el nodo personalizado ComfyUI-Cosmos3 (sin ramas git de diffusers o transformers), Python directo mediante cosmos3_convrot.py con kernels CUDA de comfy-kitchen, y los pipelines estándar de Diffusers y Transformers para el modelo base.
+- Latencia y throughput: en L4, Image-to-Video 121f tarda 111,0 s (INT8) / 111,8 s (INT6) / 111,7 s (INT4) frente a 119,8 s del BF16; 49f tarda 41,2-41,7 s frente a 44,3 s del BF16. Text-to-Image tarda 9,7-10,7 s frente a 7,6 s del BF16. AID tarda 39,1-39,3 s frente a 42,6 s del BF16.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Cosmos3-Edge-ConvRot (este) | no disponible | no disponible | openmdw1.1-license | Hugging Face, 10,0 GB de repo |
-| nvidia/Cosmos3-Edge (BF16) | no disponible | no disponible | openmdw1.1-license | Hugging Face |
-| Otras cuantizaciones de Cosmos3-Edge | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Cosmos3-Edge-ConvRot (INT8/INT6/INT4) | no disponible (transformer BF16 de 6,74 GB) | no disponible | Fidelidad alta frente a BF16 (Cos > 0,98 en T2I INT8) | openmdw1.1-license | Hugging Face, 110 descargas |
+| nvidia/Cosmos3-Edge (BF16) | no disponible (6,74 GB el transformer) | no disponible | Referencia baseline | openmdw1.1-license | Hugging Face (modelo base) |
+| Otras cuantizaciones de Cosmos3-Edge | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de información sobre modelos comparables de otros autores en la documentación proporcionada.
+No se dispone de información sobre modelos comparables de otros autores en la documentación proporcionada; la comparativa se limita al modelo base BF16 del que derivan estos checkpoints.
 
 ## Limitaciones y advertencias
 
-- El tier INT4 muestra una degradación notable en T2I (SSIM 0,70972 frente a 0,90768 en INT8) y en I2V (PSNR 21,29 dB frente a 24,92 dB en INT8); para producción se recomienda INT8 o INT6.
-- El acuerdo top-1 en razonamiento multimodal baja al 92,6 % en INT4, frente al 97,8 % en INT8.
-- No se dispone de información sobre sesgos conocidos, riesgo de alucinación ni limitaciones de contexto o idioma.
-- La licencia openmdw1.1-license debe revisarse antes de uso comercial; el campo `license` figura como `other`.
-- El repositorio tiene 0 descargas y 0 likes, y fue creado en diciembre de 2026; no hay evidencia de validación por parte de la comunidad.
-- Requiere GPU CUDA y los kernels `comfy-kitchen`; no se indica soporte para CPU ni para otras aceleradoras.
-- El autor del checkpoint cuantizado (SUSSYEATING) no es NVIDIA; conviene verificar la reproducibilidad de las métricas publicadas.
+- La cuantización INT4 introduce una degradación notable en Text-to-Image (SSIM medio 0,70972 frente a 0,90768 en INT8) y en Image-to-Video oficial 121f (PSNR 21,29 dB frente a 24,92 dB en INT8), por lo que no es recomendable para producción cuando la fidelidad visual es crítica.
+- El modo VLM Understanding en INT4 reduce el acuerdo top-1 al 92,6% frente al 97,8% en INT8, lo que puede afectar a tareas de razonamiento sensibles.
+- No se dispone de información sobre sesgos conocidos, riesgo de alucinación ni limitaciones de idioma del modelo base.
+- La licencia openmdw1.1-license (other) debe revisarse antes de uso comercial; no se detallan en la información disponible las restricciones específicas de uso comercial.
+- El repositorio tiene 110 descargas y 0 likes, con fecha de creación en diciembre de 2026, lo que indica una adopción muy limitada y ausencia de validación comunitaria extensa.
+- La integración en ComfyUI depende del nodo personalizado incluido; no se garantiza compatibilidad con versiones futuras de ComfyUI ni con flujos que requieran ramas de desarrollo de diffusers o transformers.
+- El tamaño del repo (10,0 GB) incluye los tres checkpoints y material de comparación; el despliegue en producción debe seleccionar un único checkpoint según el compromiso tamaño/fidelidad.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/SUSSYEATING/Cosmos3-Edge-ConvRot
+- Hugging Face: https://huggingface.co/SUSSYEATING/Cosmos3-Edge-ConvRot
 - Modelo base: https://huggingface.co/nvidia/Cosmos3-Edge
 - Licencia: https://openmdw.ai/license/1-1/
-- Diffusers (rama principal): https://github.com/huggingface/diffusers
-- Cargador incluido: `cosmos3_convrot.py` en el repositorio
-- Métricas completas: `metrics/cosmos3_edge_eval_summary.json` en el repositorio
+- Métricas completas: metrics/cosmos3_edge_eval_summary.json (en el repositorio)
+- Nodo ComfyUI: ComfyUI-Cosmos3/ (en el repositorio)
+- Script Python: cosmos3_convrot.py (en el repositorio)

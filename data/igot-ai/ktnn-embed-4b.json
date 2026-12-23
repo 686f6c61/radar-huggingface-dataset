@@ -1,0 +1,274 @@
+{
+  "schema": 2,
+  "id": "igot-ai/ktnn-embed-4b",
+  "slug": "igot-ai-ktnn-embed-4b",
+  "author": "igot-ai",
+  "url": "https://huggingface.co/igot-ai/ktnn-embed-4b",
+  "created_at": "2026-12-07T02:31:42.000Z",
+  "updated_at": "2026-12-23T00:22:30.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "sentence-similarity",
+  "library": "sentence-transformers",
+  "languages": [
+    "vi"
+  ],
+  "tags": [
+    "sentence-transformers",
+    "safetensors",
+    "qwen3",
+    "embedding",
+    "retrieval",
+    "matryoshka",
+    "vietnamese",
+    "audit",
+    "sentence-similarity",
+    "vi",
+    "dataset:igot-ai/ktnn-embed-data",
+    "base_model:Qwen/Qwen3-Embedding-4B",
+    "base_model:finetune:Qwen/Qwen3-Embedding-4B",
+    "model-index",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 5,
+  "trending_score": 0,
+  "parameters": 4021774336,
+  "parameters_human": "4.02B",
+  "storage_bytes": 16110030492,
+  "storage_human": "16.1 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-Embedding-4B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "golden1k (768 dims, no instruction)",
+      "metric": null,
+      "value": 0.8431
+    },
+    {
+      "task": null,
+      "dataset": "golden1k (768 dims, no instruction)",
+      "metric": null,
+      "value": 0.8178
+    },
+    {
+      "task": null,
+      "dataset": "golden1k (768 dims, no instruction)",
+      "metric": null,
+      "value": 0.9408
+    },
+    {
+      "task": null,
+      "dataset": "golden1k (2560 dims, instruction)",
+      "metric": null,
+      "value": 0.8441
+    },
+    {
+      "task": null,
+      "dataset": "golden1k (2560 dims, instruction)",
+      "metric": null,
+      "value": 0.8191
+    },
+    {
+      "task": null,
+      "dataset": "golden1k (2560 dims, instruction)",
+      "metric": null,
+      "value": 0.9422
+    },
+    {
+      "task": null,
+      "dataset": "golden1k_big (768 dims, no instruction)",
+      "metric": null,
+      "value": 0.7272
+    },
+    {
+      "task": null,
+      "dataset": "golden1k_big (768 dims, no instruction)",
+      "metric": null,
+      "value": 0.6985
+    },
+    {
+      "task": null,
+      "dataset": "golden1k_big (768 dims, no instruction)",
+      "metric": null,
+      "value": 0.8395
+    },
+    {
+      "task": null,
+      "dataset": "golden1k_big (2560 dims, instruction)",
+      "metric": null,
+      "value": 0.7416
+    },
+    {
+      "task": null,
+      "dataset": "golden1k_big (2560 dims, instruction)",
+      "metric": null,
+      "value": 0.7142
+    },
+    {
+      "task": null,
+      "dataset": "golden1k_big (2560 dims, instruction)",
+      "metric": null,
+      "value": 0.8543
+    },
+    {
+      "task": null,
+      "dataset": "golden2 (768 dims, no instruction)",
+      "metric": null,
+      "value": 0.6609
+    },
+    {
+      "task": null,
+      "dataset": "golden2 (768 dims, no instruction)",
+      "metric": null,
+      "value": 0.664
+    },
+    {
+      "task": null,
+      "dataset": "golden2 (768 dims, no instruction)",
+      "metric": null,
+      "value": 0.7799
+    },
+    {
+      "task": null,
+      "dataset": "golden2 (2560 dims, instruction)",
+      "metric": null,
+      "value": 0.6897
+    },
+    {
+      "task": null,
+      "dataset": "golden2 (2560 dims, instruction)",
+      "metric": null,
+      "value": 0.6841
+    },
+    {
+      "task": null,
+      "dataset": "golden2 (2560 dims, instruction)",
+      "metric": null,
+      "value": 0.8162
+    },
+    {
+      "task": null,
+      "dataset": "test_NhatKy (768 dims, no instruction)",
+      "metric": null,
+      "value": 0.8761
+    },
+    {
+      "task": null,
+      "dataset": "test_NhatKy (768 dims, no instruction)",
+      "metric": null,
+      "value": 0.8565
+    },
+    {
+      "task": null,
+      "dataset": "test_NhatKy (768 dims, no instruction)",
+      "metric": null,
+      "value": 0.9383
+    },
+    {
+      "task": null,
+      "dataset": "test_NhatKy (2560 dims, instruction)",
+      "metric": null,
+      "value": 0.8828
+    },
+    {
+      "task": null,
+      "dataset": "test_NhatKy (2560 dims, instruction)",
+      "metric": null,
+      "value": 0.8649
+    },
+    {
+      "task": null,
+      "dataset": "test_NhatKy (2560 dims, instruction)",
+      "metric": null,
+      "value": 0.9388
+    },
+    {
+      "task": null,
+      "dataset": "test_BCKT (768 dims, no instruction)",
+      "metric": null,
+      "value": 0.9147
+    },
+    {
+      "task": null,
+      "dataset": "test_BCKT (768 dims, no instruction)",
+      "metric": null,
+      "value": 0.8903
+    },
+    {
+      "task": null,
+      "dataset": "test_BCKT (768 dims, no instruction)",
+      "metric": null,
+      "value": 0.9885
+    },
+    {
+      "task": null,
+      "dataset": "test_BCKT (2560 dims, instruction)",
+      "metric": null,
+      "value": 0.9182
+    },
+    {
+      "task": null,
+      "dataset": "test_BCKT (2560 dims, instruction)",
+      "metric": null,
+      "value": 0.8943
+    },
+    {
+      "task": null,
+      "dataset": "test_BCKT (2560 dims, instruction)",
+      "metric": null,
+      "value": 0.9904
+    },
+    {
+      "task": null,
+      "dataset": "test_other (768 dims, no instruction)",
+      "metric": null,
+      "value": 0.8883
+    },
+    {
+      "task": null,
+      "dataset": "test_other (768 dims, no instruction)",
+      "metric": null,
+      "value": 0.8708
+    },
+    {
+      "task": null,
+      "dataset": "test_other (768 dims, no instruction)",
+      "metric": null,
+      "value": 0.9425
+    },
+    {
+      "task": null,
+      "dataset": "test_other (2560 dims, instruction)",
+      "metric": null,
+      "value": 0.8978
+    },
+    {
+      "task": null,
+      "dataset": "test_other (2560 dims, instruction)",
+      "metric": null,
+      "value": 0.8797
+    },
+    {
+      "task": null,
+      "dataset": "test_other (2560 dims, instruction)",
+      "metric": null,
+      "value": 0.9545
+    }
+  ],
+  "sources": []
+}

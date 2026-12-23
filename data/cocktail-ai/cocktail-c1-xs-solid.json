@@ -5,9 +5,9 @@
   "author": "Cocktail-AI",
   "url": "https://huggingface.co/Cocktail-AI/Cocktail-C1-XS-Solid",
   "created_at": "2026-11-28T05:04:34.000Z",
-  "updated_at": "2026-11-28T05:11:00.000Z",
-  "license": "apache-2.0",
-  "license_family": "oss",
+  "updated_at": "2026-12-23T01:15:45.000Z",
+  "license": "mitnc-strict",
+  "license_family": "unknown",
   "pipeline_tag": null,
   "library": null,
   "languages": [],
@@ -22,13 +22,13 @@
     "custom_code",
     "base_model:sensenova/SenseNova-Loop-9B",
     "base_model:quantized:sensenova/SenseNova-Loop-9B",
-    "license:apache-2.0",
+    "license:other",
     "endpoints_compatible",
     "region:us",
     "conversational"
   ],
-  "likes": 0,
-  "downloads_30d": 914,
+  "likes": 1,
+  "downloads_30d": 916,
   "trending_score": 0,
   "parameters": 9656254576,
   "parameters_human": "9.66B",
@@ -58,22 +58,22 @@
     {
       "title": "Cocktail : 570 recettes de cocktails faciles, classiques et sans alcool",
       "url": "https://www.cocktail.fr/",
-      "snippet": "1 day ago · Un cocktail, c’est un mélange : un ou plusieurs alcools, quelque chose qui adoucit (sucre, sirop, liqueur), souvent un …Read more"
+      "snippet": "1 day ago · Quel cocktail servir à un apéritif entre amis ? Les cocktails longs et peu forts se boivent plus facilement en groupe : …Read more"
     },
     {
       "title": "Recettes de cocktails : avec ou sans alcool",
       "url": "https://www.cocktail.fr/recettes/",
-      "snippet": "17 hours ago · Cocktail à la liqueur Cocktail Vodka Cocktail Rhum Cocktails sans alcool Cocktail Gin Cocktail Classique Cocktail à la …Read more"
+      "snippet": "Dec 14, 2026 · Cocktail à la liqueur Cocktail Vodka Cocktail Rhum Cocktails sans alcool Cocktail Classique Cocktail Gin Cocktail à la …Read more"
     },
     {
       "title": "Cocktails Classiques : La Liste Complète",
       "url": "https://www.cocktailmag.fr/magazine/cocktails-classiques",
-      "snippet": "Liste complète des 100 cocktails classiques, historiques et modernes, devenus les plus populaires et connus au monde par Cocktail …Read more"
+      "snippet": "Nov 27, 2026 · Liste complète des 100 cocktails classiques, historiques et modernes, devenus les plus populaires et connus au …Read more"
     },
     {
-      "title": "20 cocktails faciles à préparer pour impressionner à l'apéro au mois d ...",
-      "url": "https://www.cuisineaz.com/diaporamas/20-cocktails-faciles-a-preparer-pour-impressionner-5697/interne/1.aspx",
-      "snippet": "Aug 3, 2025 · Rien de tel qu’un cocktail maison pour transformer une soirée ordinaire en un moment inoubliable. Trouver le bon …Read more"
+      "title": "Recettes faciles pour un cocktail avec ou sans alcool - Destination ...",
+      "url": "https://www.destinationcocktails.fr/",
+      "snippet": "Destination Cocktails, des centaines de recettes faciles et détaillées de cocktails classiques, tendances avec et sans alcool : …Read more"
     }
   ]
 }

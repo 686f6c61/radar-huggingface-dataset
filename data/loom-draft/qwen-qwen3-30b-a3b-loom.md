@@ -2,131 +2,115 @@
 
 ## Resumen
 
-`loom-draft/Qwen-Qwen3-30B-A3B-loom` es un paquete de despliegue en formato Loom (programas `.loom` mas una tarjeta `model.json`) generado por `loom-port` a partir del checkpoint GGUF sin modificar `Qwen/Qwen3-30B-A3B-GGUF`, en su variante `Qwen3-30B-A3B-Q4_K_M.gguf`. No es un modelo nuevo ni un fine-tune de pesos: es una reempaquetado del Qwen3-30B-A3B original para el runtime Loom, orientado a GPUs AMD (ROCm/hrx-system) y, segun las etiquetas del repo, a equipos Strix Halo.
+Qwen-Qwen3-30B-A3B-loom es un paquete de despliegue en formato Loom (programas `.loom` y una tarjeta `model.json`) generado por loom-port a partir del checkpoint GGUF sin modificar Qwen/Qwen3-30B-A3B-GGUF, concretamente la variante Q4_K_M. El autor del repositorio es loom-draft y el objetivo no es un nuevo modelo de lenguaje, sino un runtime alternativo para ejecutar Qwen3-30B-A3B sobre GPUs AMD, en particular Strix Halo, con un servidor compatible con la API de OpenAI.
 
-El interes practico esta en que permite ejecutar Qwen3-30B-A3B (arquitectura MoE de Qwen, con 30B parametros totales y del orden de 3B activos por token, segun la nomenclatura A3B) mediante un servidor compatible con la API de OpenAI (`/v1/chat/completions`) sobre hardware AMD, con cifras de rendimiento comparadas frente a llama.cpp ROCm. La generacion se hizo con `loom-port` sin intervencion de un LLM en el bucle, por lo que los pesos subyacentes son los del GGUF original.
+El modelo subyacente, Qwen3-30B-A3B, es un transformer de tipo Mixture of Experts de la familia Qwen3 con 30.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token. El paquete Loom permite servirlo con `loom-serve` o con Lemonade, ofreciendo una alternativa a llama.cpp ROCm en hardware AMD. Es relevante porque publica mediciones reproducibles frente a llama.cpp en Strix Halo a 85 W, aunque se trata de un runtime en estado de borrador y con puertas de corrección sin evidencia.
 
-Es relevante ahora como ejemplo temprano de empaquetado de modelos GGUF para el ecosistema Loom y como referencia de rendimiento en Strix Halo, aunque se trata de un "draft runtime": las versiones publicadas de `hrx-loom 0.3.0` y Lemonade todavia no pueden servir estos programas y hace falta compilar `loom-serve` desde el commit concreto de `loom-port`.
+La licencia declarada es MIT. El repositorio tiene un tamaño de 0,0 GB, lo que indica que no almacena los pesos directamente, sino los artefactos de compilación y la configuración del preset.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer (heredada de Qwen3-30B-A3B; no se detalla en la informacion disponible) |
-| Parametros totales | 30B (segun el identificador Qwen3-30B-A3B) |
-| Parametros activos | ~3B (segun el identificador A3B; no confirmado en la model card) |
-| Longitud de contexto | 40.960 tokens por peticion (preset Loom); llama.cpp de referencia configurado con `-c 65536` |
+| Arquitectura | Transformer Mixture of Experts (modelo base Qwen3-30B-A3B); el paquete Loom contiene kernels y preset de ejecución |
+| Parametros totales | 30.000 millones (modelo base) |
+| Parametros activos | Aproximadamente 3.000 millones (modelo base MoE) |
+| Longitud de contexto | 40.960 tokens por petición (preset Loom); el GGUF base soporta hasta 65.536 según los argumentos de llama.cpp usados en la comparativa |
 | Tipos de cuantizacion | Q4_K_M (GGUF de origen) |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF de origen, empaquetado como programas `.loom` + `model.json` |
-| Tamano del repo | 0,0 GB (sin pesos en el repo; solo el paquete Loom) |
-| Modelo base | Qwen/Qwen3-30B-A3B-GGUF |
-| Backend | ROCm / hrx-system (Loom), GPU AMD |
-| Concurrencia | 1 peticion concurrente |
-| Maximo de tokens de salida | 4.096 (preset `max_tokens`) |
-| Tool calling | no determinado |
-| Modo razonamiento / thinking | no determinado |
-| Decodificacion especulativa | no aplicable (sin cabeza MTP en el GGUF ni drafter publicado) |
-| Entrada de imagen / audio | no aplicable |
+| Formato de pesos | GGUF (Qwen3-30B-A3B-Q4_K_M.gguf) más artefactos Loom (`.loom` y `model.json`) |
 
 ## Arquitectura y entrenamiento
 
-El paquete no introduce cambios en los pesos: reproduce el checkpoint `Qwen3-30B-A3B-Q4_K_M.gguf` de Qwen, un modelo de mezcla de expertos (MoE) de la familia Qwen3 con 30.000 millones de parametros totales y aproximadamente 3.000 millones activos por token. La model card no aporta detalles propios sobre datos de entrenamiento, composicion del dataset ni fases de RLHF o DPO; esos datos corresponden al modelo base de Qwen y no se documentan aqui.
+El modelo subyacente es Qwen3-30B-A3B, un transformer con capas de mezcla de expertos (MoE) de 30.000 millones de parámetros totales y unos 3.000 millones activos por token. El paquete Loom no modifica los pesos: toma el GGUF Q4_K_M publicado por Qwen y genera, mediante loom-port, un conjunto de programas `.loom` y una tarjeta `model.json` que describen cómo ejecutar el modelo sobre el runtime hrx-system de ROCm.
 
-La innovacion tecnica del repo es de infraestructura, no de modelado: `loom-port` (commit `c78994a957`) genera kernels y programas `.loom` contra `ROCm/hrx-system` (`4804a0259e`), con backports de runtime propios. El servidor `loom-serve` expone una API estilo OpenAI, con opciones como `completion_spin_ns=4294967295` (espera activa de finalizaciones de GPU, consumiendo CPU mientras hay trabajo en vuelo) y `--pool_backing=fixed` (reserva fija del pool de memoria en lugar de crecimiento elastico). El benchmark se midio con la espera activa activada y sin decodificacion especulativa en ninguno de los dos motores.
+La generación se realizó con loom-port en el commit `85a695125d`, compilado contra ROCm/hrx-system en el commit `cffb8e5e85` con backports del runtime. No se ha utilizado ningún LLM en el bucle de generación. El paquete se publica como borrador: las versiones publicadas de hrx-loom 0.3.0 y Lemonade todavía no pueden servirlo, y es necesario compilar `loom-serve` desde el mismo commit de loom-port. No se dispone de información sobre el dataset de entrenamiento, el número de tokens, ni sobre si el modelo base empleó RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato chat mediante `/v1/chat/completions`.
-- Razonamiento y codigo: capacidades heredadas del modelo base Qwen3-30B-A3B, no verificadas de forma independiente en este paquete.
-- Ventana de contexto efectiva de 40.960 tokens por peticion en el preset servido.
-- Salida limitada a 4.096 tokens por defecto (`max_tokens` del preset).
-- Concurrencia de una sola peticion simultanea.
-- Tool calling: estado "no determinado" en la model card.
-- Modo razonamiento / thinking: estado "no determinado"; no se especifica si las etiquetas think del modelo base se preservan o procesan.
-- Muestreo (temperatura, top-p, etc.): estado "no determinado".
-- Sin soporte de entrada de imagen ni de audio (no aplicable).
-- Sin decodificacion especulativa (no aplicable).
-- Idiomas: no disponible.
+- Generación de texto conversacional a través de un endpoint compatible con OpenAI (`/v1/chat/completions`).
+- Contexto de hasta 40.960 tokens por petición según el preset Loom.
+- Límite de 4.096 tokens de salida por petición (preset `max_tokens`).
+- Concurrencia de una única petición simultánea.
+- Tool calling: no determinado en la model card del paquete.
+- Razonamiento o modo thinking: no determinado en la model card del paquete.
+- Decodificación especulativa: no aplicable (el GGUF no incluye cabeza MTP y no hay drafter publicado para este modelo exacto).
+- Entrada de imagen: no aplicable.
+- Entrada o salida de audio: no aplicable.
+- Capacidades multilingües: no disponibles en la información del repositorio.
 
 ## Casos de uso
 
-- Inferencia local en equipos AMD Strix Halo: el paquete esta pensado para ejecutar un MoE de 30B en Q4_K_M sobre APUs Strix Halo con ROCm, con un rendimiento de decodificacion de 85,3 tok/s en prompt corto y 74,6 tok/s tras 2k tokens de contexto, lo que lo hace viable para asistentes interactivos en local.
-- Procesado de documentos largos: con 40.960 tokens de contexto y un prefill de 1.398 tok/s para documentos de 1k y 621,5 tok/s para 32k, resulta adecuado para resumir, extraer o responder preguntas sobre documentos extensos en una sola pasada.
-- Evaluacion de runtimes AMD: sirve como banco de pruebas para comparar Loom frente a llama.cpp ROCm (b1411) con el mismo GGUF, el mismo runner y los mismos prompts, tal como documenta la model card.
-- Integracion con clientes compatibles con OpenAI: al exponer `/v1/chat/completions`, puede conectarse a clientes y frameworks que ya hablan el protocolo de OpenAI sin adaptadores adicionales.
-- Despliegue mediante Lemonade: una vez que una release de `hrx-loom` incluya el commit necesario, el flujo `lemonade pull loom-draft/Qwen-Qwen3-30B-A3B-loom` permite instalar y servir el modelo desde la interfaz de Lemonade.
-- Prototipado de pipelines de agentes y codigo: el modelo base Qwen3-30B-A3B es conocido por sus capacidades de codigo y razonamiento, de modo que el paquete puede usarse para experimentar con generacion de codigo y flujos multi-paso, siempre que se valide antes el soporte real de tool calling, que aqui figura como no determinado.
-- Servicio de chat de un solo usuario: con concurrencia de 1 peticion y 4.096 tokens de salida maxima, encaja en escenarios de asistente personal o estacion de trabajo individual mas que en servicios multiusuario.
+- Inferencia local en GPUs AMD Strix Halo: el paquete está diseñado para ejecutar Qwen3-30B-A3B Q4_K_M sobre el runtime Loom en hardware AMD con un límite de potencia de 85 W, ofreciendo una alternativa a llama.cpp ROCm con un servidor compatible con OpenAI.
+- Servicio de chat con API OpenAI: mediante `loom-serve` o Lemonade se expone `/v1/chat/completions`, lo que permite integrar el modelo en aplicaciones existentes que ya consumen la API de OpenAI sin cambios de cliente.
+- Procesamiento de documentos largos: con 40.960 tokens de contexto por petición, el modelo puede recibir documentos extensos en una sola llamada, aunque el rendimiento de prefill cae a 652,6 tok/s en documentos de 32k tokens.
+- Evaluación comparativa de runtimes: el repositorio publica mediciones reproducibles frente a llama.cpp ROCm `b1412` en el mismo runner, útil para equipos que comparan motores de inferencia en AMD.
+- Prototipado de despliegues en Lemonade: el flujo `lemonade pull loom-draft/Qwen-Qwen3-30B-A3B-loom` facilita probar el paquete dentro del ecosistema Lemonade, aunque con la limitación de que la versión publicada aún no lo sirve.
+- Integración en pipelines de CI para validación de kernels: el repositorio referencia puertas de corrección (`kernel_tests`, `golden`, `compare`, `kl`) y ejecuciones de DevLab Dispatch, lo que permite usar el paquete como caso de prueba de compilación y precisión numérica del runtime.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido en AMD DevLab Dispatch Strix Halo (runner X2-LA03-S02-D02), limite de potencia de 85 W, Loom frente a llama.cpp ROCm `llamacpp-rocm/b1411` con el mismo GGUF, runner, job y prompts. Valores en tokens por segundo (mediana de 3 sesiones):
+Mediciones publicadas en la model card, comparando Loom frente a llama.cpp ROCm `b1412` con el mismo GGUF, el mismo runner AMD DevLab Dispatch Strix Halo a 85 W y las mismas prompts. Valores en mediana de 3 sesiones.
 
 | Metrica | Loom | Margen vs mejor llama.cpp |
 |---|---|---|
-| Decode tok/s, prompt corto | 85,3 | +9 % |
-| Decode tok/s, contexto 2k | 74,6 | +3 % |
-| Decode tok/s, contexto 32k | 26,3 | -28 % |
-| Prefill tok/s, documento 1k | 1398,0 | -16 % |
-| Prefill tok/s, documento 2k | 1473,0 | -11 % |
-| Prefill tok/s, documento 8k | 1334,2 | -8 % |
-| Prefill tok/s, documento 16k | 938,2 | -17 % |
-| Prefill tok/s, documento 32k | 621,5 | -23 % |
-| 4 streams, decode agregado | no medido | no medido |
-| Decodificacion especulativa, tokens aceptados | no aplicable | no aplicable |
+| Decode tok/s, prompt corto | 87,5 | +12 % |
+| Decode tok/s, contexto 2k | 77,0 | +7 % |
+| Decode tok/s, contexto 32k | 26,8 | -27 % |
+| Prefill tok/s, documento 1k | 1591,8 | -4 % |
+| Prefill tok/s, documento 2k | 1668,7 | +2 % |
+| Prefill tok/s, documento 8k | 1455,3 | +1 % |
+| Prefill tok/s, documento 16k | 1023,7 | -9 % |
+| Prefill tok/s, documento 32k | 652,6 | -19 % |
+| 4 streams, decode agregado | No medido | No aplicable |
+| Decodificación especulativa, tokens aceptados | No aplicable | No aplicable |
 
-Notas de metodologia: margen calculado como (Loom / max(ROCm, Vulkan) - 1) x 100 %; un margen dentro de +-3 % se considera empate por ruido del mismo runner. llama.cpp se ejecuto con `-ngl 99 -cram 0 -c 65536 -np 1`. Loom se sirvio con espera activa (`completion_spin_ns=4294967295`). Sin barrido de ajuste en ninguno de los dos motores. Medicion del 2026-12-18. Roofline no calculado.
-
-Compuertas de correccion declaradas en la model card (todas sin evidencia): `kernel_tests` (tests unitarios de kernels generados frente a referencias) no superada; `golden` (referencia llama.cpp con tokens greedy y top-5 log-probs en prompts cortos y documentos de 1k a 32k) no superada; `compare` (comparacion token a token frente a llama.cpp) no superada; `kl` (proximidad de probabilidades al calculo exacto f32) sin resultado completo en la informacion disponible.
-
-No se han publicado resultados de benchmarks de calidad del modelo (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks de calidad del modelo (MMLU, HumanEval, GSM8K u otros) en la información disponible. Las puertas de corrección (`kernel_tests`, `golden`, `compare`, `kl`) figuran sin evidencia en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el checkpoint es Q4_K_M de un MoE de 30B, lo que en la practica ronda los 17-19 GB de pesos, pero la model card no publica la cifra y el repo no incluye pesos.
-- GPU objetivo: AMD Strix Halo (APU con memoria unificada), segun las etiquetas `strix-halo` y las mediciones en DevLab Dispatch.
-- Backend: ROCm via `hrx-system`; no se documenta soporte CUDA en esta ficha.
-- Cabe en GPU de consumo: si, en equipos con memoria unificada suficiente como Strix Halo; no se confirma para GPUs discretas concretas (RTX 4090, etc.) porque el paquete solo se ha probado en AMD.
-- Opciones de despliegue: `loom-serve` (compilado desde el commit `c78994a957` de `loom-port` con `bazel build -c opt --features=-thin_lto @hrx_system//loom/src/loom/tools/loom-serve`), `loom-fetch` para descargar (`pipx install "hrx-loom[hf]==0.3.0"`), y Lemonade (`lemonade pull loom-draft/Qwen-Qwen3-30B-A3B-loom`) cuando la release de `hrx-loom` incluya el commit necesario.
-- Latencia y throughput: ver tabla de benchmarks; 85,3 tok/s en decode corto y 1.398 tok/s de prefill en documento de 1k sobre Strix Halo a 85 W.
-- Concurrencia: 1 peticion simultanea; no hay datos de 4 streams (no medido).
+- VRAM estimada para inferencia: no disponible en la información proporcionada; el checkpoint es Q4_K_M de un MoE de 30.000 millones de parámetros totales.
+- GPU objetivo: AMD Strix Halo (mediciones en runners AMD DevLab Dispatch, por ejemplo X2-LA05-S01-D07).
+- GPU recomendadas: no disponibles; el paquete está orientado a AMD con ROCm y no se mencionan NVIDIA ni otras plataformas.
+- Cabe en GPU de consumo: no disponible; Strix Halo es una APU con memoria unificada, no una GPU discreta de consumo convencional.
+- Opciones de despliegue: `loom-serve` (compilado desde el commit `85a695125d` de loom-port) y Lemonade (con la limitación de que la versión publicada aún no sirve estos programas).
+- Latencia y throughput: decode de 87,5 tok/s con prompt corto y 26,8 tok/s con contexto de 32k; prefill entre 652,6 y 1668,7 tok/s según la longitud del documento.
+- Ajustes relevantes del runtime: `completion_spin_ns=4294967295` para espera activa de finalizaciones de GPU y `--pool_backing=fixed` para reservar el pool de memoria por adelantado.
+- Límite de potencia de las mediciones: 85 W.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen-Qwen3-30B-A3B-loom (este paquete) | 30B totales, ~3B activos (MoE) | 40.960 tokens por peticion | 85,3 tok/s decode corto en Strix Halo; sin benchmarks de calidad publicados | MIT | HF, runtime Loom en borrador |
-| Qwen/Qwen3-30B-A3B-GGUF (modelo base) | 30B totales, ~3B activos (MoE) | Configurable en llama.cpp (referencia con `-c 65536`) | Base de comparacion; llama.cpp ROCm b1411 usado como referencia | MIT (segun el paquete) | HF, ampliamente soportado por llama.cpp, vLLM y Ollama |
-| Qwen3-30B-A3B servido con llama.cpp ROCm | 30B totales, ~3B activos (MoE) | 65.536 tokens en la configuracion de referencia | Mejor en contexto largo (decode 32k +28 % frente a Loom) y prefill; peor en decode corto (-9 %) | MIT | Disponible hoy, sin compilacion desde commit |
-| Otros modelos comparables de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Qwen-Qwen3-30B-A3B-loom (Loom) | 30B totales, ~3B activos | 40.960 tokens por petición | Decode 87,5 tok/s (prompt corto) en Strix Halo | MIT | Repositorio HF con 86 descargas; runtime en borrador |
+| Qwen3-30B-A3B Q4_K_M con llama.cpp ROCm `b1412` | 30B totales, ~3B activos | 65.536 tokens (`-c 65536`) | Referencia de la comparativa; Loom queda entre -27 % y +12 % según la métrica | MIT (modelo base) | Ampliamente disponible |
+| Qwen3-30B-A3B GGUF original (Qwen/Qwen3-30B-A3B-GGUF) | 30B totales, ~3B activos | Hasta 65.536 tokens | No disponible en la información | MIT | Disponible en Hugging Face |
 
-La comparativa se limita al propio modelo base y a su ejecucion con llama.cpp, porque la informacion proporcionada no incluye otros modelos de la misma categoria.
+No se dispone de datos de benchmarks de calidad para comparar el rendimiento del modelo frente a alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Runtime en borrador: los programas provienen de `loom-port` `c78994a957` contra `ROCm/hrx-system` `4804a0259e`; las versiones publicadas de `hrx-loom 0.3.0` y Lemonade no pueden servirlos todavia. Hay que compilar `loom-serve` desde ese commit.
-- Sin evidencia de correccion: las compuertas `kernel_tests`, `golden`, `compare` y `kl` figuran como no superadas o sin evidencia en la model card; no hay verificacion publicada de que la salida coincida con la de llama.cpp.
-- Rendimiento inferior en contexto largo: decode a 32k un 28 % por debajo del mejor llama.cpp y prefill entre un 8 % y un 23 % por debajo en documentos de 1k a 32k.
-- Concurrencia limitada a una peticion; no apto para servicios multiusuario sin cambios.
-- Salida maxima de 4.096 tokens por defecto en el preset.
-- Tool calling, modo razonamiento y muestreo figuran como "no determinado": no deben asumirse en produccion sin pruebas propias.
-- Sin decodificacion especulativa: no hay cabeza MTP en el GGUF ni drafter publicado para este modelo exacto.
-- Sin soporte de imagen ni audio.
-- Idiomas no disponibles en la informacion proporcionada.
-- Riesgo de alucinacion y sesgos: no documentados en la model card; son los inherentes al modelo base Qwen3-30B-A3B, no evaluados aqui.
-- Licencia MIT declarada en el repo; conviene verificar las condiciones del modelo base Qwen3-30B-A3B antes de uso comercial.
-- Mediciones realizadas en runners DevLab Dispatch que difieren entre sesiones; los margenes dentro de +-3 % se consideran empate.
-- El repo no contiene pesos (tamano 0,0 GB): solo el paquete `.loom` y la tarjeta `model.json`.
+- Runtime en estado de borrador: los programas provienen de loom-port `85a695125d`; hrx-loom 0.3.0 y Lemonade publicados no pueden servirlos todavía y es necesario compilar `loom-serve` desde ese commit.
+- Puertas de corrección sin evidencia: `kernel_tests`, `golden`, `compare` y `kl` figuran como "no evidence" en la model card, por lo que no hay garantía publicada de equivalencia numérica con llama.cpp.
+- Concurrencia limitada a una petición simultánea, lo que restringe su uso en servicios con múltiples usuarios.
+- Límite de 4.096 tokens de salida por petición en el preset.
+- Rendimiento degradado en contextos largos: decode de 26,8 tok/s a 32k (-27 % frente a llama.cpp) y prefill de 652,6 tok/s a 32k (-19 %).
+- Sin decodificación especulativa: el GGUF no incluye cabeza MTP y no hay drafter publicado para este modelo.
+- Tool calling y modo de razonamiento no determinados en la model card del paquete.
+- Idiomas soportados no disponibles en la información del repositorio.
+- Riesgo de alucinación y sesgos: no se documentan en la información proporcionada; son atribuibles al modelo base Qwen3-30B-A3B.
+- Licencia MIT declarada en el paquete; no se detallan restricciones adicionales para uso comercial.
+- El repositorio tiene 0,0 GB, por lo que el usuario debe obtener los pesos GGUF por separado.
+- Las mediciones se realizaron en runners concretos de AMD DevLab Dispatch y pueden variar entre sesiones.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/loom-draft/Qwen-Qwen3-30B-A3B-loom
-- Modelo base en Hugging Face: https://huggingface.co/Qwen/Qwen3-30B-A3B-GGUF
+- Repositorio Hugging Face: https://huggingface.co/loom-draft/Qwen-Qwen3-30B-A3B-loom
+- Modelo base GGUF: https://huggingface.co/Qwen/Qwen3-30B-A3B-GGUF
 - Runtime Loom (ROCm/hrx-system): https://github.com/ROCm/hrx-system
 - Generador loom-port: https://github.com/loom-fun/loom-port
-- Commit de loom-port usado: https://github.com/loom-fun/loom-port/tree/c78994a9570a94d0da032681a66503a79bf138f7
-- Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/
-- Lemonade (servidor): https://lemonade-server.ai/docs/guide/install/
-- Ejecucion de referencia del benchmark: https://github.com/loom-fun/loom-port/actions/runs/50233590734
+- Commit de loom-port usado: https://github.com/loom-fun/loom-port/tree/85a695125d5336f3c8181ad08d9732ee4263f94f
+- Sitio del ecosistema Loom: https://loom-fun.github.io/loom-dev/
+- Lemonade: https://lemonade-server.ai/docs/guide/install/
+- Ejecución de DevLab Dispatch: https://github.com/loom-fun/loom-port/actions/runs/50633680636

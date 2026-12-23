@@ -2,97 +2,105 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-Uncensored-W4A16 es una cuantizacion a 4 bits de los pesos (W4A16) del modelo OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored, a su vez derivado de Meta's Muse Glimmer 1.5 30B con la direccion de rechazo eliminada (abliterated). El modelo lo publica el usuario felledsequoia en Hugging Face y esta pensado para servir con vLLM en GPUs Ampere o superiores mediante kernels Marlin, en formato `compressed-tensors`. La cuantizacion se aplica unicamente a las capas lineales del modelo de texto; el vision tower, los embeddings, el `lm_head` y las normalizaciones se mantienen en BF16.
+Muse-Glimmer-1.5-30B-Uncensored-W4A16 es una cuantización de 4 bits del modelo multimodal OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored, que a su vez deriva de Meta's Muse Glimmer 1.5 30B con la dirección de rechazo eliminada (abliterated). El modelo original es un transformer multimodal de 30.000 millones de parámetros con capacidad de entrada imagen-texto y una ventana de contexto de hasta 256.000 tokens. La cuantización la firma el usuario felledsequoia y emplea GPTQ con formato `compressed-tensors` para que vLLM lo sirva con kernels Marlin en GPU Ampere o superiores.
 
-El pipeline declarado es `image-text-to-text`, por lo que el modelo conserva capacidad multimodal (entrada de imagen y texto). El repo ocupa 22,2 GB frente a los 59,6 GB del modelo BF16 de origen, lo que permite desplegarlo en configuraciones de dos GPUs de consumo como 2x RTX 3090 con tensor parallelism 2. La edicion de "uncensoring" se realizo sobre los pesos BF16 originales y se propaga a traves de la cuantizacion, de modo que no requiere parches en tiempo de ejecucion.
-
-Es relevante porque combina tres cosas poco frecuentes a la vez: un modelo multimodal de 30B, una cuantizacion W4A16 lista para vLLM con kernels Marlin y decodificacion especulativa compatible con un drafter oficial (Muse-Glimmer-1.5-30B-assistant, DFlash-2). El autor publica mediciones de rendimiento y perplejidad del propio build.
+La relevancia de esta versión radica en que reduce el peso de los pesos de 59,6 GB en BF16 a 21 GB en int4, manteniendo en BF16 el vision tower, los embeddings, el `lm_head` y las capas de normalización. El ajuste de "uncensoring" se aplica sobre los pesos BF16 originales, por lo que se conserva tras la cuantización sin necesidad de parches en tiempo de ejecución. El modelo está pensado para despliegue en vLLM con decodificación especulativa mediante un modelo borrador DFlash-2 de Meta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) con vision tower; detalles internos no disponibles |
-| Parametros totales | 30B (segun el nombre del modelo; recuento no verificado) |
+| Arquitectura | Transformer multimodal (image-text-to-text); detalles internos de capas no disponibles |
+| Parametros totales | 30B (según nombre del modelo; no verificado) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 65536 tokens (segun el comando de ejemplo con `--max-model-len 65536`) |
-| Tipos de cuantizacion | int4 simetrico, group size 128, GPTQ W4A16 en capas lineales del modelo de texto; vision tower, embeddings, `lm_head` y norms en BF16 |
+| Longitud de contexto | 262.144 tokens (256k), según configuración de vLLM y notas del autor |
+| Tipos de cuantizacion | GPTQ W4A16 (int4 simétrico, group size 128) en capas lineales del modelo de texto; vision tower, embeddings, `lm_head` y norms en BF16 |
 | Idiomas soportados | no disponible |
-| Licencia | muse-glimmer-license (licencia "other" de Meta para Muse Glimmer 1.5) |
-| Formato de pesos | safetensors en formato `compressed-tensors` (GPTQ) |
+| Licencia | muse-glimmer-license (license: other), con USAGE_POLICY.md de Meta |
+| Formato de pesos | safetensors en formato `compressed-tensors` (compatible con vLLM/Marlin) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Meta's Muse Glimmer 1.5 30B, un modelo multimodal de tipo image-text-to-text. Sobre ese base, OpenUncensored aplico una edicion de "abliteration" (eliminacion de la direccion de rechazo) en los pesos BF16, y felledsequoia cuantizo despues esos pesos a int4 con GPTQ en formato `compressed-tensors`, dejando en BF16 el vision tower, los embeddings, el `lm_head` y las capas de normalizacion.
+El modelo base es Muse Glimmer 1.5 30B de Meta, un modelo multimodal de tipo image-text-to-text. La información disponible no detalla el número de capas, la composición del dataset de entrenamiento ni si se empleó RLHF o DPO. La model card sí indica que la versión cuantizada conserva 52 capas, de las cuales solo 13 mantienen KV cache de longitud completa, lo que permite sostener contextos de hasta ~550k tokens con 4,5 GiB de KV por tarjeta.
 
-La calibracion de la cuantizacion se realizo con 128 muestras de 2048 tokens de `HuggingFaceH4/ultrachat_200k` usando `llm-compressor` 0.16.0. El resultado son 21 GB de pesos frente a 59,6 GB del BF16 de origen. El autor no detalla la arquitectura interna (numero de capas, dimensiones, atencion, etc.) ni los datos de entrenamiento originales de Muse Glimmer 1.5; esa informacion no esta disponible en la model card proporcionada. Si se documenta el uso de decodificacion especulativa con el drafter oficial Muse-Glimmer-1.5-30B-assistant (metodo DFlash-2, 8 tokens especulativos).
+La cuantización se realizó con llm-compressor 0.16.0 usando GPTQ simétrico de 4 bits con group size 128 (W4A16) sobre todas las capas lineales del modelo de texto. La calibración empleó 128 muestras de 2.048 tokens de `HuggingFaceH4/ultrachat_200k`. El vision tower, los embeddings, el `lm_head` y las capas de normalización se mantuvieron en BF16. El ajuste de abliteration (eliminación de la dirección de rechazo) se aplicó en los pesos BF16 de origen, por lo que persiste tras la cuantización. El autor recomienda usar un modelo borrador DFlash-2 (`meta-models/Muse-Glimmer-1.5-30B-assistant`) con 8 tokens especulativos para acelerar la decodificación.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, con pipeline `image-text-to-text`.
-- Entrada multimodal: imagenes y texto (vision tower conservado en BF16).
-- Razonamiento con modo de esfuerzo configurable ("reasoning effort low" en las mediciones) y parser de razonamiento `muse_glimmer` en vLLM.
-- Tool calling / function calling: el comando de ejemplo activa `--tool-call-parser muse_glimmer` y `--enable-auto-tool-choice`.
-- Decodificacion especulativa con drafter DFlash-2 (8 tokens especulativos), compatible con vLLM.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Comportamiento de rechazo eliminado (uncensored/abliterated): el modelo no aplica las negativas tipicas del modelo original.
+- Generación de texto y razonamiento multi-turno con contexto de hasta 256k tokens.
+- Entrada multimodal de imagen y texto (pipeline `image-text-to-text`), con vision tower en BF16.
+- Razonamiento matemático y generación de código, con velocidades de decodificación medidas superiores en código y matemáticas que en prosa.
+- Soporte de tool calling y function calling mediante los parsers `muse_glimmer` de vLLM (`--tool-call-parser`, `--enable-auto-tool-choice`).
+- Modo de razonamiento configurable (`--reasoning-parser muse_glimmer`, "reasoning effort low" en las mediciones).
+- Soporte de agentes multi-paso y cargas de trabajo con prefix caching (repetición de turnos en conversaciones largas).
+- Comportamiento "uncensored": se ha eliminado la dirección de rechazo del modelo base, por lo que no aplica filtrado de contenido por defecto.
+- Decodificación especulativa compatible con DFlash-2 (8 tokens recomendados).
 
 ## Casos de uso
 
-- Atencion al cliente multimodal: el modelo puede gestionar conversaciones multi-turno con imagenes adjuntas (capturas, productos, documentos) gracias a su ventana de 65536 tokens y al pipeline image-text-to-text.
-- Asistente de codigo en produccion: con tool calling y parser dedicado, puede integrarse en pipelines de CI/CD para revision de codigo, generacion de parches o consulta de herramientas; las mediciones del autor reportan 151,5 tok/s en tareas de codigo con el drafter.
-- Analisis de documentos tecnicos con imagenes: extraccion y razonamiento sobre diagramas, tablas o capturas junto con texto largo, aprovechando el contexto de 64K tokens.
-- Despliegue en infraestructura de consumo: al ocupar 21 GB en int4, cabe en 2x RTX 3090 con tensor parallelism 2, lo que permite servir un modelo de 30B multimodal en hardware no empresarial.
-- Razonamiento matematico asistido: las mediciones del autor reportan 184,5 tok/s en tareas de matematicas con el drafter DFlash-2, adecuado para generacion de soluciones paso a paso.
-- Investigacion sobre alineacion y seguridad: al ser una variante abliterated, sirve como objeto de estudio para comparar comportamiento con y sin direccion de rechazo frente al modelo original de Meta.
-- Generacion de contenido sin filtros editoriales: casos donde el modelo base rechazaria peticiones legitimas (ficcion, analisis de temas sensibles) y se necesita un modelo sin esas negativas, bajo responsabilidad del usuario.
+- Atención al cliente automatizada: el modelo gestiona conversaciones multi-turno con contexto de hasta 256k tokens y prefix caching, lo que reduce a 0,6 s la repetición de un turno sobre una conversación de 54k tokens (frente a 54 s sin caché).
+- Generación de código en producción: con tool calling nativo y velocidades medidas de 109-187 tok/s en tareas de código y reescritura de ficheros, es adecuado para pipelines de CI/CD que requieran edición de código asistida.
+- Análisis de documentos extensos con imágenes: la ventana de 256k tokens y la entrada multimodal permiten procesar informes, capturas o diagramas junto con texto largo en una sola pasada.
+- Agentes autónomos multi-paso: el soporte de tool calling, reasoning parser y decodificación especulativa con DFlash-2 (hasta 173 tok/s en tareas de agente con profundidad 12) lo hace viable para bucles de agente con muchas llamadas.
+- Asistente de matemáticas y análisis técnico: las mediciones del autor muestran 152-184 tok/s en tareas matemáticas, útil para resolución de problemas y verificación de cálculos.
+- Despliegue en hardware de gama alta con dos GPU: con 21 GB de pesos y 4,5 GiB de KV por tarjeta, cabe en 2× RTX 3090 con tensor parallel 2, lo que permite servir el modelo en estaciones de trabajo con GPUs consumer de gama alta.
+- Procesamiento de conversaciones largas con memoria: el modelo puede mantener contexto de hasta ~550k tokens de KV por tarjeta gracias a que solo 13 de las 52 capas conservan KV de longitud completa.
 
 ## Benchmarks y rendimiento
 
-El autor publica mediciones propias en 2x RTX 3090, tensor parallel 2, 250 W por tarjeta, reloj limitado a 1400 MHz, un stream, temperatura 0, 600 tokens, reasoning effort low y drafter Muse-Glimmer-1.5-30B-assistant (DFlash-2, 8 tokens):
+Mediciones del autor en 2× RTX 3090, tensor parallel 2, 250 W por tarjeta, reloj limitado a 1400 MHz, un stream, temperatura 0, 600 tokens, reasoning effort low, con DFlash-2 (8 tokens) como borrador:
 
-| Build | Prosa (tok/s) | Codigo (tok/s) | Matematicas (tok/s) | Perplejidad, texto nuevo | Perplejidad, texto memorizado |
+| Build | Prose tok/s | Code tok/s | Maths tok/s | Perplejidad, texto nuevo | Perplejidad, texto memorizado |
 |---|---|---|---|---|---|
-| BF16 origen, FP8 al cargar, sin drafter | 38,7 | 37,5 | 29,1 | 7,196 | 1,347 |
-| Este build (GPTQ W4A16) + drafter DFlash-2 | 84,7 | 151,5 | 184,5 | 7,453 | 1,676 |
+| BF16 source, FP8 at load, sin drafter | 38,7 | 37,5 | 29,1 | 7,196 | 1,347 |
+| Esta versión (GPTQ W4A16) + DFlash-2 | 84,7 | 151,5 | 184,5 | 7,453 | 1,676 |
 
-La perplejidad se midio con `prompt_logprobs` de vLLM (menor es mejor). El "texto nuevo" son 2691 tokens de notas tecnicas escritas tras el lanzamiento del modelo; el autor indica que la cuantizacion int4 cuesta un 3,6% en esa metrica. El "texto memorizado" es una licencia y codigo de la stdlib de Python que el modelo probablemente vio textualmente; el autor senala que la cuantizacion penaliza mas el recuerdo de texto memorizado y que esa columna debe leerse como peor caso. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Carga de agente con contexto de 256k y prefix caching (mismo hardware, 400-800 tokens de salida, temperatura 0, media de dos ejecuciones):
+
+| Tarea | tok/s |
+|---|---|
+| Prosa | 87 |
+| Código (nuevo) | 109 |
+| Matemáticas | 152 |
+| Chat | 86 |
+| Reescritura de fichero fuente con un cambio | 187 |
+| Llamada a herramienta JSON citando rutas del contexto | 141 |
+| Prefill (~30k tokens de prompt) | 1.025 |
+
+Notas del autor: la cuantización int4 supone un coste de perplejidad del 3,6% en texto nuevo; en texto memorizado el impacto es mayor (1,347 → 1,676). Con prefix caching, un turno repetido sobre 54k tokens pasa de 54 s a 0,6 s. Un prompt de 161k tokens se completó en 190 s. Profundidad de borrador óptima: 8 tokens (12 es más rápido en agentes, 173 tok/s, pero más lento en texto nuevo, 99 tok/s).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 21 GB de pesos en int4, mas la KV cache en BF16 para el contexto configurado; el despliegue medido usa 2x RTX 3090 (24 GB cada una) con tensor parallelism 2.
-- GPU recomendadas: Ampere o superiores para los kernels Marlin de vLLM (RTX 3090, A100, H100, etc.). En Ampere hay que mantener la KV cache en BF16 porque el kernel de contexto DFlash de vLLM usa fp8 e4m3, que Ampere no soporta.
-- Cabe en GPU de consumo: si, en 2x RTX 3090 con tensor parallelism 2; no se documenta un despliegue en una sola GPU de consumo.
-- Opciones de despliegue: vLLM con soporte para Muse Glimmer (build especifico segun la guia de Meta), formato `compressed-tensors` con kernels Marlin; el autor no menciona llama.cpp, Ollama ni TGI.
-- Latencia y throughput: segun las mediciones del autor, 84,7 tok/s en prosa, 151,5 tok/s en codigo y 184,5 tok/s en matematicas con el drafter DFlash-2 en 2x RTX 3090 a 250 W y 1400 MHz.
+- VRAM estimada para inferencia: ~21 GB de pesos más KV cache. El autor reporta 4,5 GiB de KV por tarjeta para ~550k tokens con 13 capas de KV completo; para 256k de contexto se reservan 4.831.838.208 bytes (~4,5 GiB) por tarjeta en la configuración de ejemplo.
+- GPU recomendadas: el autor valida en 2× RTX 3090 (Ampere) con tensor parallel 2. Los kernels Marlin de vLLM requieren Ampere o superior; en Ampere el KV cache debe permanecer en BF16 porque el kernel de contexto DFlash usa fp8 e4m3, no soportado en Ampere.
+- Cabe en consumer GPU de gama alta: sí, en 2× RTX 3090; no se indica si cabe en una sola GPU de 24 GB (los 21 GB de pesos más KV lo harían muy justo).
+- Opciones de despliegue: vLLM con soporte de Muse Glimmer (build específico), `--tensor-parallel-size 2`, `--max-model-len 262144`, `--enable-prefix-caching`, `--language-model-only`, parsers `muse_glimmer` de razonamiento y tool calling, y decodificación especulativa DFlash-2. No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ver tabla de benchmarks (84,7-184,5 tok/s según tarea en 2× RTX 3090; prefill de ~30k tokens a 1.025 tok/s).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Este modelo (Muse-Glimmer-1.5-30B-Uncensored-W4A16) | 30B (no verificado) | 65536 | int4 GPTQ W4A16, compressed-tensors | muse-glimmer-license | Multimodal, abliterated, drafter DFlash-2 |
-| OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored | 30B (no verificado) | no disponible | BF16 | muse-glimmer-license | Modelo base sin cuantizar; 59,6 GB |
-| Meta Muse Glimmer 1.5 30B (original) | 30B (no verificado) | no disponible | BF16 | licencia de Meta | Modelo original con comportamiento de rechazo intacto |
-| Muse-Glimmer-1.5-30B-assistant | no disponible | no disponible | no disponible | licencia de Meta | Drafter DFlash-2 para decodificacion especulativa |
+| felledsequoia/Muse-Glimmer-1.5-30B-Uncensored-W4A16 | 30B (no verificado) | 256k | GPTQ W4A16, compressed-tensors | muse-glimmer-license | Cuantizado, uncensored, multimodal |
+| OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored | 30B (no verificado) | no disponible | BF16 | muse-glimmer-license | Modelo base sin cuantizar (59,6 GB) |
+| Meta Muse Glimmer 1.5 30B (original) | 30B (no verificado) | no disponible | BF16 | muse-glimmer-license | Modelo original con filtrado de rechazo |
 
-No se dispone de datos de benchmarks comparativos entre estas variantes en la informacion proporcionada.
+No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada, por lo que no se incluyen cifras de rendimiento comparativas.
 
 ## Limitaciones y advertencias
 
-- El modelo tiene el comportamiento de rechazo eliminado (abliterated); el autor declara que la responsabilidad de uso recae en el usuario y que se aplica la misma licencia y politica de uso que Meta's Muse Glimmer 1.5 (`LICENSE`, `USAGE_POLICY.md`).
-- Riesgo de alucinacion: no se han publicado evaluaciones especificas de fidelidad; la perplejidad en texto nuevo aumenta un 3,6% respecto al BF16 y en texto memorizado empeora de 1,347 a 1,676.
-- La cuantizacion int4 penaliza especialmente el recuerdo de texto memorizado, lo que puede afectar a tareas que dependan de reproducir contenido visto literalmente.
-- En Ampere es obligatorio mantener la KV cache en BF16; el kernel de contexto DFlash usa fp8 e4m3, no disponible en esa arquitectura.
-- Requiere un build de vLLM con soporte para Muse Glimmer (segun la guia de Meta); no hay constancia de soporte en llama.cpp, Ollama o TGI.
-- Idiomas soportados no disponibles; sesgos conocidos no documentados en la informacion proporcionada.
-- El recuento de parametros (30B) procede del nombre del modelo y no esta verificado.
-- El modelo se sirve con `--language-model-only` en el ejemplo del autor, lo que sugiere que el despliegue medido no usa el vision tower; la capacidad multimodal existe en los pesos pero no se documenta su rendimiento.
+- El modelo tiene el comportamiento de rechazo eliminado (abliterated): no aplica filtrado de contenido por defecto y el usuario es responsable del uso, según indica el autor.
+- La licencia es `muse-glimmer-license` (license: other) con `USAGE_POLICY.md` de Meta; es necesario revisar las restricciones de uso comercial antes de desplegarlo en producción.
+- La cuantización int4 degrada la perplejidad un 3,6% en texto nuevo y de forma más acusada en texto memorizado (1,347 → 1,676), lo que puede afectar a tareas de recuperación exacta de información.
+- Los idiomas soportados no están disponibles en la información; no se puede confirmar cobertura multilingüe.
+- El tamaño de 30B no está verificado por el recuento de parámetros del repo; el autor advierte que no se infiera tamaño de pesos ni VRAM a partir de él.
+- El despliegue requiere un build de vLLM con soporte específico de Muse Glimmer; en Ampere el KV cache debe mantenerse en BF16 (el kernel DFlash usa fp8 e4m3 no soportado en esas GPU).
+- Riesgo de alucinación no cuantificado en la información disponible; el autor no reporta evaluaciones de factualidad.
+- El modelo está orientado a `image-text-to-text`; el despliegue con `--language-model-only` desactiva la parte de visión.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/felledsequoia/Muse-Glimmer-1.5-30B-Uncensored-W4A16
 - Modelo base: https://huggingface.co/OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored
-- Drafter oficial: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-assistant
-- Licencia: LICENSE (referenciada en la model card, no se proporciona URL directa)
-- Politica de uso: USAGE_POLICY.md (referenciada en la model card, no se proporciona URL directa)
-- Guia de inicio de Meta para Muse Glimmer: referenciada en la model card, no se proporciona URL directa
+- Modelo borrador DFlash-2: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-assistant
+- Dataset de calibración: https://huggingface.co/datasets/HuggingFaceH4/ultrachat_200k

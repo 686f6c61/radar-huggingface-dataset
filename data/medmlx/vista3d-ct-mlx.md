@@ -2,104 +2,106 @@
 
 ## Resumen
 
-MedMLX/vista3d-ct-mlx es un repositorio de inferencia en formato MLX nativo para Apple Silicon que empaqueta los pesos del modelo VISTA-3D (NV-Segment-CT) de NVIDIA, un modelo fundacional de segmentación de imágenes médicas en 3D. El trabajo original corresponde a Yufan He y coautores en NVIDIA, publicado en CVPR 2025 (arXiv:2406.05285), y este repositorio lo adapta para su ejecución local en chips Apple Silicon mediante Metal y la librería MLX, sin necesidad de GPU NVIDIA ni de servicios en la nube.
+MedMLX/vista3d-ct-mlx es un repositorio de pesos del modelo VISTA-3D (NV-Segment-CT) de NVIDIA, reempaquetado por MedMLX para su ejecución nativa con MLX sobre Apple Silicon. No es un modelo nuevo: se trata de una conversión de los pesos originales de NVIDIA (nvidia/NV-Segment-CT) a un formato compatible con el framework MLX de Apple, orientada a la segmentación automática de volúmenes CT 3D completos en equipos con chip de Apple.
 
-El modelo resuelve la segmentación automática de volúmenes completos de tomografía computarizada (CT) en formato NIfTI, produciendo máscaras anatómicas de múltiples órganos y estructuras. VISTA-3D es un modelo unificado que combina segmentación automática de clases predefinidas con segmentación interactiva guiada por prompts, lo que lo convierte en una herramienta versátil para investigación en imagen médica. Su relevancia actual radica en que permite ejecutar un modelo fundacional médico de gran tamaño de forma local y privada en hardware de consumo Apple, un escenario históricamente limitado a estaciones de trabajo con GPUs dedicadas.
+El modelo resuelve la segmentación anatómica de imágenes médicas 3D: dado un volumen CT en formato NIfTI, produce máscaras de segmentación de estructuras anatómicas (órganos y clases predefinidas). VISTA-3D es un modelo fundacional de segmentación para imagen médica 3D presentado en CVPR 2025 por investigadores de NVIDIA, con capacidad de segmentar múltiples clases de forma unificada y de aceptar indicaciones (prompts) para seleccionar clases concretas.
 
-El repositorio ocupa 0,9 GB, está etiquetado como `image-segmentation`, usa la librería `mlx` y se distribuye bajo la licencia NVIDIA Open Model License. La model card indica explícitamente que es para investigación y educación, y que no está validado para uso clínico.
+Su relevancia actual radica en que permite ejecutar inferencia de imagen médica 3D localmente en Apple Silicon sin GPU NVIDIA, mediante MLX y Metal, lo que facilita prototipado e investigación en equipos de sobremesa y portátiles Mac. El repositorio ocupa 0,9 GB y declara explícitamente que no está validado para uso clínico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible en detalle; modelo fundacional de segmentación 3D (VISTA-3D / NV-Segment-CT) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible (modelo de visión 3D, no de texto) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles (etiqueta de idioma del repositorio) |
-| Licencia | NVIDIA Open Model License (`nvidia-open-model`) |
-| Formato de pesos | Pesos MLX nativos (repositorio de 0,9 GB); entrada en NIfTI (`.nii.gz`) |
-| Libreria | mlx |
-| Modelo base | nvidia/NV-Segment-CT |
-| Tamano del repositorio | 0,9 GB |
+| Arquitectura | no disponible (modelo fundacional de segmentación 3D; arquitectura detallada en el paper arXiv:2406.05285) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no aplica (modelo de segmentación de imagen, no de texto) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en |
+| Licencia | nvidia-open-model (NVIDIA Open Model License) |
+| Formato de pesos | pesos para MLX (librería mlx); tamaño del repo 0,9 GB |
 | Pipeline | image-segmentation |
-| Hardware objetivo | Apple Silicon (Metal) |
-| Python | 3.13 |
+| Entrada | volumen CT 3D en NIfTI (.nii.gz) |
+| Salida | máscara de segmentación anatómica |
+| Modelo base | nvidia/NV-Segment-CT |
+| Librería | mlx |
+| Plataforma | Apple Silicon (Metal), Python 3.13 |
 
 ## Arquitectura y entrenamiento
 
-La model card de este repositorio no describe la arquitectura interna ni el proceso de entrenamiento; remite al repositorio original de NVIDIA (`NVIDIA-Medtech/NV-Segment-CTMR`) y al paper arXiv:2406.05285. Según la información disponible, VISTA-3D es un modelo fundacional unificado para segmentación de imagen médica 3D, entrenado por NVIDIA, que soporta tanto segmentación automática de clases como segmentación interactiva mediante prompts. No se proporcionan en la información disponible datos sobre número de tokens, composición del dataset, ni si se empleó RLHF o DPO.
+La model card no describe la arquitectura interna del modelo; remite al paper original de VISTA-3D (arXiv:2406.05285, CVPR 2025) y al repositorio de NVIDIA (NVIDIA-Medtech/NV-Segment-CTMR) para los detalles de arquitectura, método de entrenamiento y datos. Este repositorio de MedMLX únicamente reempaqueta los pesos liberados por NVIDIA (revisión afb51518689f71e6abb367ee6301b2cd0225c66a) para ejecutarlos con MLX en Apple Silicon.
 
-La innovación de este repositorio concreto no está en el modelo sino en el empaquetado: adapta los pesos liberados por NVIDIA a MLX nativo para Apple Silicon, permitiendo inferencia local en Metal. La model card indica que los pesos se descargan en la primera ejecución en una revisión fijada, y que sin prompts el modelo segmenta todas las clases, mientras que se pueden seleccionar clases concretas (por ejemplo `classes="liver, spleen"`).
+No se proporcionan en la información disponible datos sobre número de tokens de entrenamiento, composición del dataset, ni si se emplearon técnicas de RLHF/DPO (no aplicables a un modelo de segmentación). Tampoco se detallan innovaciones técnicas específicas más allá de la naturaleza de modelo fundacional de segmentación 3D y la capacidad de segmentar todas las clases o un subconjunto seleccionado mediante el parámetro `classes`.
 
 ## Capacidades
 
-- Segmentación automática de volúmenes completos de CT en 3D a partir de archivos NIfTI (`.nii.gz`).
-- Segmentación de múltiples clases anatómicas; por defecto segmenta todas las clases disponibles.
-- Selección de clases específicas mediante el parámetro `classes` (por ejemplo, hígado o bazo).
-- Segmentación interactiva guiada por prompts (según la descripción del modelo original VISTA-3D).
-- Salida de máscaras de segmentación anatómica en 3D.
-- Ejecución local en Apple Silicon mediante MLX y Metal, con privacidad de datos al no requerir envío a la nube.
-- Integración mediante CLI de MedMLX y servidor MCP.
-- Uso como librería Python (`from mlx_segment_ct import run`).
-- No se indica soporte de tool calling, agentes, razonamiento multi-paso ni capacidades de texto generativo; es un modelo de visión/segmentación, no un LLM.
+- Segmentación automática de volúmenes CT 3D completos a partir de archivos NIfTI.
+- Segmentación de todas las clases por defecto, o de un subconjunto seleccionado pasando `classes="liver, spleen"` (ejemplo de la model card).
+- Modelo fundacional de segmentación unificada para imagen médica 3D (VISTA-3D).
+- Ejecución nativa en Apple Silicon mediante MLX y Metal.
+- Integración con la CLI de MedMLX y con un servidor MCP (`medmlx[segment,mcp]`).
+- API Python (`mlx_segment_ct.run`) para integración en pipelines.
+- Descarga de pesos fijada a una revisión concreta del repositorio.
+- No se documentan capacidades de generación de texto, razonamiento, código, tool calling ni multilingüismo; el idioma declarado es únicamente inglés.
 
 ## Casos de uso
 
-- Segmentación de órganos en investigación radiológica: el modelo procesa volúmenes CT completos en NIfTI y genera máscaras anatómicas, adecuado para estudios retrospectivos y análisis poblacionales donde se necesita automatizar la delineación de estructuras sin infraestructura de GPU dedicada.
-- Prototipado en equipos con Mac: investigadores que desarrollan pipelines de imagen médica pueden ejecutar la segmentación localmente en un Mac con Apple Silicon, evitando configurar entornos CUDA y facilitando la reproducibilidad.
-- Privacidad de datos clínicos en fase de investigación: al ejecutarse en local con MLX, los volúmenes CT no salen del dispositivo, lo que resulta adecuado para conjuntos de datos sensibles en entornos de investigación con requisitos de confidencialidad.
-- Selección dirigida de estructuras: mediante el parámetro `classes` (por ejemplo `liver, spleen`), se pueden segmentar solo los órganos de interés, reduciendo el coste computacional y simplificando la salida para tareas concretas de análisis.
-- Integración en flujos automatizados con MCP: el servidor MCP de MedMLX permite conectar el modelo a agentes o herramientas que orquesten tareas de procesamiento de imagen, útil para pipelines de investigación reproducibles.
-- Educación y docencia en imagen médica: al ser un modelo de código y pesos abiertos para investigación, sirve para demostrar conceptos de segmentación 3D y modelos fundacionales en cursos y talleres, con la advertencia de que no está validado clínicamente.
-- Evaluación comparativa de métodos de segmentación: el modelo puede usarse como referencia o baseline en estudios que comparen algoritmos de segmentación de CT en 3D.
+- Investigación en segmentación médica 3D: ejecutar VISTA-3D localmente en un Mac con Apple Silicon para experimentar con segmentación de CT sin depender de GPU NVIDIA, usando la API Python `run(model="mlx-segment-ct", image_path=..., output_dir=...)`.
+- Prototipado de pipelines de imagen médica: integrar la segmentación de órganos en scripts de procesamiento por lotes de volúmenes NIfTI, seleccionando clases concretas con el parámetro `classes`.
+- Educación y docencia: demostrar segmentación anatómica 3D en un portátil Mac durante clases o talleres, con instalación mediante `uv tool install` y descarga automática de pesos en el primer uso.
+- Herramientas de anotación asistida: generar máscaras iniciales de estructuras anatómicas que luego un especialista revise y corrija, acelerando flujos de etiquetado en investigación.
+- Integración con asistentes basados en MCP: exponer la segmentación como herramienta en un servidor MCP de MedMLX para que agentes o interfaces conversacionales lancen segmentaciones sobre volúmenes CT.
+- Evaluación comparativa de modelos de segmentación: usar los pesos reempaquetados para reproducir resultados de VISTA-3D en entornos Apple y comparar con otras implementaciones.
+- Desarrollo de aplicaciones de escritorio en macOS: incorporar segmentación CT on-device en aplicaciones locales aprovechando MLX y Metal, sin enviar datos de imagen a servicios externos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card de este repositorio no incluye métricas (Dice, Hausdorff, etc.) ni comparativas numéricas; cualquier dato de rendimiento habría que consultarlo en el paper original arXiv:2406.05285, que no se incluye en la información proporcionada.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas (Dice, Hausdorff, etc.) ni comparativas numéricas; remite al paper original de VISTA-3D (arXiv:2406.05285) para los resultados del modelo.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: Apple Silicon con Metal (la model card especifica "Apple Silicon · Metal · Python 3.13").
-- VRAM/tamaño de pesos: el repositorio ocupa 0,9 GB, por lo que el modelo es manejable en memoria unificada de equipos Apple Silicon; no se especifica el pico de memoria durante la inferencia.
-- GPU recomendadas: no se indican modelos concretos; el requisito es un chip Apple Silicon con soporte Metal. No se menciona compatibilidad con GPU NVIDIA, AMD u otras.
-- Cabe en hardware de consumo: sí, en equipos Apple Silicon; no se indica compatibilidad con GPUs de consumo de otras plataformas.
-- Opciones de despliegue: CLI de MedMLX (`medmlx run mlx-segment-ct ...`), servidor MCP de MedMLX, paquete Python `mlx-segment-ct>=0.5.0`, y descarga manual de pesos con `huggingface-hub` (`hf download MedMLX/vista3d-ct-mlx --revision ...`). No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Plataforma objetivo: Apple Silicon (chips Apple M) con Metal; Python 3.13.
+- Tamaño de pesos: repositorio de 0,9 GB, por lo que el modelo cabe en la memoria unificada de equipos Apple Silicon de gama media y alta.
+- VRAM/memoria unificada estimada: no disponible de forma explícita; el tamaño de los pesos (0,9 GB) sugiere que la inferencia es viable en configuraciones con varios GB de memoria unificada, aunque no se documenta el pico de memoria durante la segmentación de volúmenes 3D.
+- GPU recomendadas: no aplica GPU NVIDIA; el modelo está pensado para Apple Silicon. No se indican modelos concretos de chip (M1, M2, M3, M4) ni requisitos mínimos.
+- Opciones de despliegue: MLX (librería nativa), paquete `mlx-segment-ct>=0.5.0`, CLI de MedMLX (`medmlx run mlx-segment-ct ...`) y servidor MCP (`medmlx[segment,mcp]`).
 - Latencia y throughput: no disponibles en la información proporcionada.
+- Nota: la model card indica `inference: false` en los metadatos, aunque documenta instrucciones de ejecución; conviene verificar la compatibilidad en la práctica.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MedMLX/vista3d-ct-mlx | Segmentación CT 3D (MLX, Apple Silicon) | No disponible | No aplica (visión 3D) | NVIDIA Open Model License | Hugging Face, repo 0,9 GB |
-| nvidia/NV-Segment-CT (modelo base) | Segmentación CT 3D (original) | No disponible | No aplica (visión 3D) | NVIDIA Open Model License | Hugging Face (pesos originales) |
-| Otros modelos de segmentación médica 3D | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Tipo | Plataforma | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| MedMLX/vista3d-ct-mlx | Segmentación CT 3D (VISTA-3D reempaquetado) | Apple Silicon (MLX/Metal) | nvidia-open-model | Hugging Face (MedMLX) |
+| nvidia/NV-Segment-CT | Segmentación CT 3D (original) | GPU NVIDIA (framework original) | nvidia-open-model | Hugging Face (NVIDIA) |
+| Otras alternativas de segmentación 3D | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa más directa es con el modelo base original de NVIDIA, del que este repositorio es un repackaging para MLX. No se dispone en la información proporcionada de datos sobre alternativas comparables (por ejemplo, otros modelos fundacionales de segmentación médica 3D) ni de sus métricas, por lo que no se puede establecer una comparación cuantitativa.
+No se dispone en la información proporcionada de datos de parámetros, contexto ni rendimiento de los modelos comparados; la comparativa se limita a plataforma, licencia y disponibilidad. El modelo de este repositorio es funcionalmente equivalente al original de NVIDIA, diferenciándose únicamente en el runtime (MLX frente al framework original).
 
 ## Limitaciones y advertencias
 
-- Uso previsto exclusivamente para investigación y educación; la model card indica explícitamente "Not validated for clinical use" (no validado para uso clínico).
-- Licencia NVIDIA Open Model License: es necesario revisar sus términos para uso comercial; el repositorio la etiqueta como `license: other` con nombre `nvidia-open-model`.
-- El modelo está orientado a CT en 3D; no se indica soporte para otras modalidades de imagen (RM, rayos X, etc.) ni para texto generativo.
-- Idioma declarado: inglés; no se indica soporte multilingüe.
-- No se dispone de información sobre sesgos, tasas de alucinación (en el sentido de falsos positivos/negativos en segmentación) ni métricas de robustez en la información proporcionada.
-- La inferencia está limitada a Apple Silicon con MLX; no se indica compatibilidad con otras plataformas de hardware.
-- Los pesos se descargan en una revisión fijada; conviene verificar la revisión para reproducibilidad.
-- Al ser un repackaging de pesos de terceros, la responsabilidad sobre el método y los pesos recae en el modelo original de NVIDIA; se recomienda citar el paper original.
+- No validado para uso clínico: la model card indica explícitamente "For research and education. Not validated for clinical use."
+- Licencia NVIDIA Open Model License: es necesario revisar los términos completos (archivo LICENSE y NOTICE del repositorio) antes de cualquier uso comercial o redistribución.
+- Idioma declarado únicamente inglés; no se documenta soporte multilingüe (poco relevante en segmentación de imagen, pero relevante para etiquetas o documentación).
+- Dependencia de Apple Silicon y MLX: no es ejecutable en GPU NVIDIA ni en entornos Linux/Windows estándar sin adaptación.
+- Metadatos contradictorios: la model card incluye `inference: false`, lo que puede indicar que la integración con el pipeline de Hugging Face no está soportada aunque la ejecución local con MLX sí esté documentada.
+- Pesos fijados a una revisión concreta (cafcdc6e05973bb49f307f1f3d183dee15d3d626); cambios posteriores en el repositorio podrían no estar reflejados en la documentación.
+- No se documentan sesgos, tasas de alucinación ni métricas de error del modelo en esta ficha; deben consultarse en el paper original.
+- El repositorio es un reempaquetado de terceros (MedMLX) de pesos de NVIDIA; la responsabilidad sobre el modelo y su entrenamiento recae en NVIDIA.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/MedMLX/vista3d-ct-mlx
-- Página del modelo MedMLX: https://medmlx.org/models/mlx-segment-ct/
-- GitHub de MedMLX Segment-CT: https://github.com/MedMLX/mlx-segment-ct
-- Documentación de ejecución: https://github.com/MedMLX/mlx-segment-ct/blob/main/README.md#run
-- Paper MedMLX (medRxiv): https://doi.org/10.64898/2026.10.28.26366762
-- Paper original VISTA-3D (arXiv): https://arxiv.org/abs/2406.05285
-- Repositorio original NVIDIA: https://github.com/NVIDIA-Medtech/NV-Segment-CTMR
-- Pesos originales NVIDIA: https://huggingface.co/nvidia/NV-Segment-CT/tree/afb51518689f71e6abb367ee6301b2cd0225c66a
+- Repositorio Hugging Face: https://huggingface.co/MedMLX/vista3d-ct-mlx
+- Archivos del repositorio: https://huggingface.co/MedMLX/vista3d-ct-mlx/tree/main
 - Licencia: https://huggingface.co/MedMLX/vista3d-ct-mlx/blob/main/LICENSE
-- Avisos legales: https://huggingface.co/MedMLX/vista3d-ct-mlx/blob/main/NOTICE
-- Repositorio MedMLX (CLI y MCP): https://github.com/MedMLX/medmlx
-- DOI de la publicación CVPR: https://doi.org/10.1109/CVPR52734.2025.01943
+- Notices: https://huggingface.co/MedMLX/vista3d-ct-mlx/blob/main/NOTICE
+- Modelo base (NVIDIA): https://huggingface.co/nvidia/NV-Segment-CT/tree/afb51518689f71e6abb367ee6301b2cd0225c66a
+- Repositorio original NVIDIA: https://github.com/NVIDIA-Medtech/NV-Segment-CTMR
+- Paper original VISTA-3D: https://arxiv.org/abs/2406.05285
+- DOI del paper (CVPR 2025): https://doi.org/10.1109/CVPR52734.2025.01943
+- Página del modelo en MedMLX: https://medmlx.org/models/mlx-segment-ct/
+- Guía de inicio de MedMLX: https://medmlx.org/get-started/
+- GitHub de MedMLX: https://github.com/MedMLX/mlx-segment-ct
+- Repositorio medmlx: https://github.com/MedMLX/medmlx
+- Paper de MedMLX: https://doi.org/10.64898/2026.10.28.26366762
+- MedMLX en medRxiv: https://www.medrxiv.org/content/10.64898/2026.10.28.26366762v1

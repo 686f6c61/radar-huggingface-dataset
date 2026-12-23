@@ -52,5 +52,16 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "\"Nowadays\" vs \"today\" - English Language & Usage Stack Exchange",
+      "url": "https://english.stackexchange.com/questions/46771/nowadays-vs-today",
+      "snippet": "Oct 31, 2011 · I'm taking an English academic writing course. My teacher recommended using today as it is more accepted …"
+    },
+    {
+      "title": "grammaticality - 'During today' or 'During the day'? - English Language ...",
+      "url": "https://english.stackexchange.com/questions/43772/during-today-or-during-the-day",
+      "snippet": "Sep 30, 2011 · The instructions will be up during today. The instructions will be up during the day. Which one is correct?"
+    }
+  ]
 }

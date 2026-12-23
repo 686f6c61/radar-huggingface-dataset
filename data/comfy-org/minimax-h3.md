@@ -2,52 +2,51 @@
 
 ## Resumen
 
-MiniMax-H3 es un modelo generativo de vídeo (y audio) de la familia MiniMax, distribuido en este repositorio por Comfy-Org como un repackaging de un solo fichero (`diffusion-single-file`) listo para su uso en ComfyUI. El repositorio original pertenece a MiniMaxAI (`MiniMaxAI/MiniMax-H3`), y esta versión de Comfy-Org incluye los pesos del modelo de difusión en varias cuantizaciones, el text encoder Qwen3-VL-32B adaptado, VAEs de vídeo y audio, LoRAs de destilación (Turbo) y ControlNet, además de embeddings predefinidos para efectos visuales.
+MiniMax-H3 es un modelo de difusion multimodal para generacion de video y audio, desarrollado por MiniMaxAI. Este repositorio de Comfy-Org es un reempaquetado de los pesos originales en archivos unicos de difusion (diffusion-single-file) listos para usarse en ComfyUI, con cuantizaciones optimizadas y componentes auxiliares (VAEs, LoRAs, ControlNet, embeddings y workflows). El modelo base es MiniMaxAI/MiniMax-H3.
 
-El modelo resuelve tareas de generación de vídeo condicionada por texto, imagen y referencias: text-to-video (T2V), image-to-video (I2V), reference-to-video (R2V) y variantes con audio (los sufijos `fl2va` y `ref2va` sugieren "first-last to video+audio" y "reference to video+audio"). Es relevante porque integra generación conjunta de vídeo y audio en un único pipeline y porque su empaquetado para ComfyUI, con cuantizaciones int8/fp8/nvfp4 y LoRAs de pocos pasos, lo hace desplegable en hardware de consumo.
+El repositorio incluye variantes funcionales como `fl2va` (frame/latent to video+audio) y `ref2va` (reference to video+audio), junto con un text encoder basado en Qwen3-VL-32B cuantizado en `nvfp4_awq`, `int8_convrot` y `bf16`. Con mas de 36 millones de descargas y 2865 likes, es una de las distribuciones mas populares para generacion de video en el ecosistema ComfyUI. El tamano total del repositorio es de 545,8 GB.
 
-La arquitectura subyacente es un modelo de difusión (no un LLM), con un text encoder basado en Qwen3-VL-32B-Instruct y VAEs separados para vídeo y audio. El repositorio ocupa 545,1 GB en total, aunque cada fichero individual es sustancialmente menor y puede descargarse por separado según la variante y cuantización elegidas.
+Es relevante ahora porque ofrece un pipeline completo de generacion de video con audio sincronizado, con soporte para turbo LoRAs de 4 y 8 pasos que reducen drasticamente el coste de inferencia, y con cuantizaciones que permiten ejecutarlo en GPUs de consumo sin requerir hardware Blackwell.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | modelo de difusión para generación de vídeo (y audio); text encoder Qwen3-VL-32B-Instruct; VAE de vídeo y VAE de audio separados |
+| Arquitectura | Modelo de difusion (diffusion-single-file) con text encoder Qwen3-VL-32B |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (el text encoder Qwen3-VL-32B tiene su propio contexto, no especificado en la información disponible) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | bf16, int8_convrot, fp8_scaled, w6a8 (pruned), nvfp4_awq (text encoder) |
 | Idiomas soportados | no disponible |
-| Licencia | minimax-h3-community-license-agreement (`license: other`) |
-| Formato de pesos | safetensors (single-file para ComfyUI) |
+| Licencia | minimax-h3-community-license-agreement |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-MiniMax-H3 es un modelo de difusión orientado a la generación de vídeo, con variantes que incorporan audio de forma nativa (los ficheros `fl2va` y `ref2va`, frente a las variantes sin audio). El pipeline se compone de un text encoder Qwen3-VL-32B-Instruct (adaptado y cuantizado en este repo), un modelo de difusión principal y dos VAEs independientes: uno de vídeo (`minimax_h3_video_vae_int8_convrot`) y otro de audio (`minimax_h3_audio_vae_fp32`). Esta separación de VAEs confirma que el audio se decodifica como una modalidad distinta dentro del mismo proceso generativo.
+MiniMax-H3 es un modelo de difusion disenado para generacion conjunta de video y audio. El repositorio de Comfy-Org distribuye los pesos en formato single-file con variantes `fl2va` y `ref2va`, que corresponden a distintos modos de condicionamiento (frame/latent a video+audio y referencia a video+audio). El text encoder es Qwen3-VL-32B, un modelo de vision-lenguaje de 32B parametros, cuantizado en `nvfp4_awq` (sin requerir GPU Blackwell), `int8_convrot` (recomendado con PyTorch cu130) y `bf16`.
 
-El repositorio incluye variantes "pruned" del modelo de difusión, lo que indica que existe una versión reducida de parámetros con fines de eficiencia, y LoRAs de destilación Turbo (`minimax_h3_fl2v_turbo_4step_v1.0_768p`, `minimax_h3_fl2v_turbo_8step_v1.0`, `minimax_h3_ref2v_turbo_4step_v0.1`) que permiten generar en 4 u 8 pasos en lugar del muestreo completo, así como LoRAs "Pika H3 Flex" para las variantes con audio. También se distribuye un ControlNet Union (de alibaba-pai) para control estructural adicional. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF/DPO; estos datos no están disponibles en la información proporcionada.
+El pipeline incluye VAEs separados para audio (`minimax_h3_audio_vae_fp32`) y video (`minimax_h3_video_vae_int8_convrot`), un ControlNet union (`MiniMax-H3-Fun-Controlnet-Union`), un upscaler latente 3D y LoRAs turbo de 4 y 8 pasos que permiten reducir el numero de pasos de denoising. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de vídeo a partir de texto (text-to-video, workflow `video_minimax_h3_t2v`).
-- Generación de vídeo a partir de una imagen inicial (image-to-video, workflow `video_minimax_h3_i2v`).
-- Generación de vídeo a partir de imágenes de referencia (reference-to-video, workflow `video_minimax_h3_r2v`).
-- Generación conjunta de vídeo y audio en las variantes `fl2va` (first-last to video+audio) y `ref2va` (reference to video+audio).
-- Generación acelerada mediante LoRAs Turbo de 4 y 8 pasos, incluida una variante específica a 768p.
-- Control estructural adicional mediante ControlNet Union (`minimax_h3_fun_controlnet_union`).
-- Efectos visuales predefinidos mediante embeddings invocables en el prompt (`embedding:minimaxh3_art_is_explosion`, `minimaxh3_bullet_time`, `minimaxh3_fire_breath`, `minimaxh3_four_seasons`, `minimaxh3_kiss_camera`, `minimaxh3_spiral_ascent`, `minimaxh3_storm_magic`, `minimaxh3_truman_show`, `minimaxh3_blooming_flowers`, `minimaxh3_dark_magic`).
-- Comprensión multimodal de la referencia visual a través del text encoder Qwen3-VL-32B, que aporta capacidad de visión para interpretar las imágenes de entrada.
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso: no es un modelo de lenguaje agéntico, sino un modelo generativo de vídeo.
+- Generacion de video a partir de texto (text-to-video), imagen (image-to-video) y referencia (reference-to-video).
+- Generacion de audio sincronizado con el video (variantes `fl2va` y `ref2va`).
+- Control de movimiento y composicion mediante ControlNet union.
+- Upscaling latente 3D para resoluciones superiores.
+- Aceleracion mediante LoRAs turbo de 4 y 8 pasos.
+- Estilizacion mediante embeddings preentrenados (10 embeddings incluidos: `art_is_explosion`, `blooming_flowers`, `bullet_time`, `dark_magic`, `fire_breath`, `four_seasons`, `kiss_camera`, `spiral_ascent`, `storm_magic`, `truman_show`).
+- Integracion nativa con ComfyUI mediante workflows predefinidos.
+- No se dispone de informacion sobre tool calling, agentes, razonamiento multi-paso ni capacidades multilingues.
 
 ## Casos de uso
 
-- Producción de vídeo publicitario a partir de texto: el pipeline T2V permite generar clips directamente desde un prompt descriptivo, y las LoRAs Turbo de 4 pasos reducen el coste de iteración en fases de exploración creativa.
-- Animación de imágenes fijas para redes sociales: el flujo I2V toma una fotografía o ilustración como primer fotograma y genera movimiento coherente, útil para contenido de marketing con material gráfico existente.
-- Generación de vídeo con personaje consistente: el flujo R2V, alimentado con imágenes de referencia, mantiene la identidad visual del sujeto entre planos, aplicable a series cortas o avatares.
-- Vídeo con audio sincronizado: las variantes `fl2va` y `ref2va` generan imagen y sonido en un único paso, lo que sirve para prototipos de cortinillas, doblaje visual o contenido para formato vertical con banda sonora.
-- Efectos visuales cinematográficos: los embeddings incluidos (bullet time, fire breath, storm magic, truman show, entre otros) permiten aplicar transiciones y efectos complejos sin construir el prompt desde cero, útiles en previsualización de VFX.
-- Control de movimiento y composición: el ControlNet Union añade condicionamiento estructural sobre la generación, lo que facilita adaptar el resultado a un guion gráfico o a un layout predefinido en producción de animación.
-- Previsualización de storyboards en estudios de animación: combinando I2V con ControlNet se pueden generar animáticas rápidas a partir de bocetos antes de comprometer recursos de render final.
+- Generacion de video publicitario: usar los workflows text-to-video o image-to-video con embeddings de estilo para producir clips cortos con audio sincronizado, aprovechando los LoRAs turbo de 4 pasos para reducir el coste de inferencia en produccion.
+- Creacion de contenido para redes sociales: generar videos verticales a partir de una imagen de referencia (`ref2va`) manteniendo coherencia visual del sujeto entre planos.
+- Prototipado rapido de storyboards: convertir guiones en clips de video con audio para validar narrativas antes de la produccion final.
+- Efectos visuales y transiciones: aplicar embeddings como `bullet_time`, `dark_magic` o `storm_magic` para generar efectos cinematograficos sin postproduccion manual.
+- Control de movimiento en animacion: usar el ControlNet union para dirigir la trayectoria y composicion de la camara en escenas generadas.
+- Upscaling de video generado: emplear el upscaler latente 3D para aumentar la resolucion de clips producidos con los modelos base, manteniendo coherencia temporal.
+- Integracion en pipelines de ComfyUI: automatizar la generacion de video dentro de flujos de trabajo existentes mediante los nodos nativos y los archivos de workflow proporcionados.
 
 ## Benchmarks y rendimiento
 
@@ -55,39 +54,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. El repositorio completo ocupa 545,1 GB, pero cada fichero se descarga por separado; las variantes `pruned` y las cuantizaciones `int8_convrot`, `fp8_scaled` y `w6a8` reducen sustancialmente el peso frente a `bf16`.
-- El text encoder Qwen3-VL-32B en `nvfp4_awq` está diseñado para no requerir GPU Blackwell, según la model card, lo que amplía su compatibilidad.
-- Recomendación del autor: usar `int8_convrot` para los modelos de difusión si se dispone de PyTorch con CUDA 13.0; recurrir a `fp8_scaled` solo si no es posible usar `int8_convrot`.
-- GPU recomendadas: no disponible en la información proporcionada. No se especifican modelos concretos (A100, H100, RTX 4090, etc.).
-- Despliegue: el modelo está empaquetado específicamente para ComfyUI (`diffusion-single-file`), con workflows oficiales para T2V, I2V, R2V y Pika H3 Flex R2V. No se documentan opciones para vLLM, llama.cpp, Ollama o TGI, que no aplican a un modelo de difusión de este tipo.
-- Latencia y throughput: no disponibles. Las LoRAs Turbo de 4 y 8 pasos implican una reducción del número de pasos de muestreo respecto al pipeline completo, pero no se aportan cifras de tiempo por clip.
+- VRAM estimada: no disponible de forma exacta. El repositorio completo ocupa 545,8 GB, pero la inferencia requiere solo un subconjunto de archivos (modelo de difusion + text encoder + VAEs). Las variantes `pruned` y cuantizadas (`int8_convrot`, `fp8_scaled`, `w6a8`) reducen significativamente el consumo.
+- El text encoder Qwen3-VL-32B en `nvfp4_awq` no requiere GPU Blackwell, lo que amplia la compatibilidad.
+- Se recomienda `int8_convrot` con PyTorch cu130 para modelos de difusion; `fp8_scaled` solo si no es posible usar `int8_convrot`.
+- GPU recomendadas: no disponible. Por el tamano del text encoder (32B) y el modelo de difusion, se requiere al menos una GPU de gama alta; no se especifican modelos concretos.
+- Opciones de despliegue: ComfyUI (nativo, con workflows incluidos). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible. Los LoRAs turbo de 4 y 8 pasos estan disenados para reducir el numero de pasos de denoising, lo que implica menor latencia frente a la configuracion completa.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de rendimiento ni especificaciones de modelos alternativos de generación de vídeo con los que establecer una comparación rigurosa.
+No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. No disponible.
 
 ## Limitaciones y advertencias
 
-- La licencia es la `minimax-h3-community-license-agreement` (etiquetada como `other`), no una licencia open source estándar; es necesario revisar sus términos antes de cualquier uso comercial.
-- No se dispone de información sobre sesgos del modelo, composición del dataset de entrenamiento ni evaluación de seguridad.
-- Riesgo de alucinación visual: como todo modelo generativo de difusión, puede producir contenido incoherente, artefactos o anatomías incorrectas, especialmente en clips largos o prompts ambiguos.
-- No se documentan los idiomas soportados por el text encoder en el contexto de este pipeline, por lo que el comportamiento multilingüe de los prompts no está garantizado.
-- El tamaño del repositorio (545,1 GB) exige planificar el almacenamiento y descargar solo los ficheros necesarios; no es viable clonar el repo completo en la mayoría de entornos.
-- Las variantes `pruned` sacrifican capacidad del modelo a cambio de eficiencia; los resultados pueden diferir de las versiones completas.
-- El uso de `fp8_scaled` en lugar de `int8_convrot` se presenta como una solución de menor preferencia por parte del autor, lo que puede implicar compromisos de calidad o compatibilidad.
-- La información sobre requisitos de hardware y rendimiento es insuficiente para garantizar un despliegue en producción sin pruebas previas.
+- Licencia: minimax-h3-community-license-agreement. Es una licencia comunitaria con posibles restricciones para uso comercial; es necesario revisar el texto completo en el enlace de licencia antes de desplegar en produccion.
+- El repositorio es un reempaquetado para ComfyUI; los pesos originales y la documentacion completa estan en MiniMaxAI/MiniMax-H3.
+- No se dispone de informacion sobre sesgos, riesgo de alucinacion, limitaciones de contexto o idioma.
+- El tamano del repositorio (545,8 GB) implica requisitos significativos de almacenamiento; es necesario descargar solo los archivos necesarios para el caso de uso concreto.
+- La cuantizacion `nvfp4_awq` del text encoder esta convertida de un repositorio de terceros (cybermotaz/Qwen3-VL-32B-Instruct-NVFP4); conviene verificar su fidelidad frente al original.
+- El uso de embeddings y LoRAs de terceros (Pika, Kijai, LBH-123-AI) puede tener condiciones de licencia independientes.
+- No se dispone de informacion sobre el rendimiento real ni sobre la calidad de generacion frente a alternativas.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Comfy-Org/MiniMax-H3
-- Modelo original: https://huggingface.co/MiniMaxAI/MiniMax-H3
+- Repositorio Hugging Face: https://huggingface.co/Comfy-Org/MiniMax-H3
+- Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-H3
 - Licencia: https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE
-- Variante Turbo: https://huggingface.co/lightx2v/Minimax-h3-Turbo
+- MiniMax-H3 Turbo: https://huggingface.co/lightx2v/Minimax-h3-Turbo
 - ControlNet Union: https://huggingface.co/alibaba-pai/MiniMax-H3-Fun-Controlnet-Union
-- Versión experimental: https://huggingface.co/Kijai/MiniMax-H3-experimental
-- Text encoder cuantizado de origen: https://huggingface.co/cybermotaz/Qwen3-VL-32B-Instruct-NVFP4
+- Experimental: https://huggingface.co/Kijai/MiniMax-H3-experimental
+- Latent Upscaler: https://huggingface.co/LBH-123-AI/Minimax_h3_latent_Upscaler
+- Text encoder Qwen3-VL-32B NVFP4: https://huggingface.co/cybermotaz/Qwen3-VL-32B-Instruct-NVFP4
 - ComfyUI: https://github.com/Comfy-Org/ComfyUI
-- Workflow T2V: https://github.com/Comfy-Org/workflow_templates/blob/main/templates/video_minimax_h3_t2v.json
-- Workflow I2V: https://github.com/Comfy-Org/workflow_templates/blob/main/templates/video_minimax_h3_i2v.json
-- Workflow R2V: https://github.com/Comfy-Org/workflow_templates/blob/main/templates/video_minimax_h3_r2v.json
-- Workflow Pika H3 Flex R2V: https://github.com/Comfy-Org/workflow_templates/blob/main/templates/video_pika_h3_flex_ref2va.json
+- Workflow Image to Video: https://github.com/Comfy-Org/workflow_templates/blob/main/templates/video_minimax_h3_i2v.json
+- Workflow Reference to Video: https://github.com/Comfy-Org/workflow_templates/blob/main/templates/video_minimax_h3_r2v.json
+- Workflow Text to Video: https://github.com/Comfy-Org/workflow_templates/blob/main/templates/video_minimax_h3_t2v.json
+- Workflow Pika H3 Flex Reference to Video: https://github.com/Comfy-Org/workflow_templates/blob/main/templates/video_pika_h3_flex_ref2va.json

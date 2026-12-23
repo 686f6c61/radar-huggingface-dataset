@@ -2,83 +2,85 @@
 
 ## Resumen
 
-NemoChonk-Flash-422B-A24B-Preview-oQ3.5e-mtp es una cuantizacion mixta en formato MLX de un modelo de lenguaje de gran escala denominado NemoChonk-Flash-422B-A24B-Preview, publicado por el usuario scottlowry en Hugging Face. El checkpoint combina precisiones de 3, 4, 8 y 16 bits por peso mediante la herramienta oQ (oMLX v0.8.7), con un promedio efectivo de 4,112 bits por peso y un almacenamiento total de 208,479 GiB.
+NemoChonk-Flash-422B-A24B-Preview-oQ3.5e-mtp es una cuantización mixta de precisión del modelo base mistralai/NemoChonk-Flash-422B-A24B-Preview, publicada por el usuario scottlowry en Hugging Face. La cuantización se ha realizado con la herramienta oQ (oMLX v0.8.7) y está empaquetada en formato MLX, pensado para ejecución en hardware Apple Silicon. El checkpoint resultante ocupa 223,9 GB en disco (208,5 GiB) y combina distintos formatos de almacenamiento según la sensibilidad de cada tensor.
 
-El modelo subyacente tiene 435.472B parametros logicos en total, de los cuales 422.235B corresponden al modelo de lenguaje, 1.697B a un modulo de vision y 11.540B a una cabeza MTP (multi-token prediction). La nomenclatura "A24B" sugiere una arquitectura de mezcla de expertos con unos 24B parametros activos, aunque este dato no esta confirmado en la informacion disponible. La etiqueta de arquitectura `mistral_large5` apunta a una base de la familia Mistral Large.
+El modelo base es un modelo Mistral de gran escala con arquitectura MoE (422B parámetros totales, 24B activos según la nomenclatura A24B) y una cabeza MTP (multi-token prediction) de 11,54B parámetros, además de un módulo de visión de 1,697B parámetros. La cuantización reduce el peso efectivo a 4,112 bits por parámetro de media, lo que permite desplegar un modelo de este tamaño en equipos con memoria unificada de gama alta, algo inviable en BF16 (que requeriría más de 800 GB).
 
-Su relevancia radica en que permite ejecutar un modelo de cientos de miles de millones de parametros en hardware Apple Silicon mediante el ecosistema MLX, reduciendo el espacio de almacenamiento a unos 208 GiB gracias a la cuantizacion mixta. No obstante, el repositorio no incluye model card descriptiva, licencia, idiomas ni resultados de evaluacion.
+La relevancia de esta ficha radica en que muestra una estrategia de cuantización mixta real sobre un modelo MoE de frontera: mezcla capas en 3 bits afines (46,6% de los pesos), MXFP4 (49,2%), 8 bits (3,8%) y BF16/FP32 para las capas más críticas. Es un ejemplo útil para evaluar compromisos entre tamaño, calidad y requisitos de memoria en despliegues locales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (inferida de "A24B"); etiqueta de arquitectura `mistral_large5` |
-| Parametros totales | 435.472B logicos (422.235B LM + 1.697B vision + 11.540B MTP) |
-| Parametros activos | 24B (inferidos de la nomenclatura "A24B", no confirmado) |
+| Arquitectura | Transformer MoE con cabeza MTP y módulo de visión (según nomenclatura del modelo base Mistral) |
+| Parametros totales | 435,472B en el checkpoint cuantizado (422,235B lenguaje + 1,697B visión + 11,540B cabeza MTP) |
+| Parametros activos | 24B (según nomenclatura A24B del modelo base; no verificado en la información disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Mixta: affine 3-bit (grupo 64), MXFP4 (grupo 32), affine 8-bit (grupo 64), BF16; media efectiva 4,112 bits/peso |
+| Tipos de cuantizacion | Mixta: affine 3-bit grupo 64 (46,6%), MXFP4 grupo 32 (49,2%), affine 8-bit grupo 64 (3,8%), BF16 (0,44%); media efectiva 4,112 bits/peso |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | MLX safetensors (repositorio de 223,9 GB) |
+| Formato de pesos | MLX safetensors (librería mlx) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible solo describe el proceso de cuantizacion, no el entrenamiento del modelo base. El checkpoint se genero con oQ (oMLX v0.8.7), una herramienta de cuantizacion de precision mixta para MLX. La distribucion de pesos es la siguiente: 202.937B parametros (46,602 %) en affine 3-bit con grupo 64; 214.211B (49,191 %) en MXFP4 con grupo 32; 16.405B (3,767 %) en affine 8-bit con grupo 64; y 1.919B (0,441 %) en BF16. El promedio efectivo resultante es de 4,112 bits por peso.
+El modelo base es un transformer de tipo mixture-of-experts (MoE) de la familia Mistral, con 422,2B parámetros en el modelo de lenguaje y 24B parámetros activos por token según la nomenclatura A24B. Incluye un módulo de visión de 1,697B parámetros, lo que indica capacidades multimodales, y una cabeza MTP (multi-token prediction) de 11,54B parámetros, técnica que permite predecir varios tokens por paso y acelerar la decodificación especulativa. El checkpoint cuantizado suma 435,472B parámetros lógicos.
 
-El modelo incluye tres componentes: el modelo de lenguaje (422.235B parametros, 199.418 GiB), un modulo de vision (1.697B parametros, 3.161 GiB) y una cabeza MTP de prediccion multi-token (11.540B parametros, 5.900 GiB). La presencia de la cabeza MTP sugiere soporte para decodificacion especulativa o generacion multi-token, aunque no se detalla su funcionamiento. No hay informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+La cuantización aplicada por oQ (oMLX v0.8.7) es mixta y asigna precisión según el componente: los tensores más numerosos se almacenan en affine 3-bit con grupo 64 (3,50 bits efectivos, 82,7 GiB) y en MXFP4 con grupo 32 (4,25 bits efectivos, 106,0 GiB), mientras que un 3,8% de los pesos se mantiene en affine 8-bit con grupo 64 (8,50 bits efectivos, 16,2 GiB) y un 0,44% en BF16 (3,57 GiB). No se dispone de información sobre el dataset de entrenamiento, el número de tokens, ni si hubo RLHF, DPO u otras etapas de alineamiento en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: capacidades esperables de un modelo de lenguaje de 422B parametros, no verificadas en la informacion disponible.
-- Procesamiento de vision: el checkpoint incluye un modulo de vision de 1.697B parametros, lo que indica soporte multimodal de imagen.
-- Prediccion multi-token: la cabeza MTP de 11.540B parametros apunta a generacion acelerada mediante prediccion de varios tokens.
-- Soporte de tool calling y function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo de razonamiento extendido (etiquetas think): no disponible.
+- Generación de texto y razonamiento de gran escala, dado el tamaño del modelo base (422B parámetros totales, 24B activos).
+- Capacidades multimodales de visión, gracias al módulo de visión de 1,697B parámetros incluido en el checkpoint.
+- Decodificación acelerada mediante la cabeza MTP (multi-token prediction), que permite generar varios tokens por paso.
+- Ejecución en Apple Silicon mediante la librería MLX, con cuantización mixta optimizada para memoria unificada.
+- Capacidades de código, matemáticas y tool calling: no disponible en la información proporcionada (se infieren del modelo base, pero no se confirman).
+- Soporte multilingüe: no disponible.
 
 ## Casos de uso
 
-- Inferencia local en Apple Silicon: el formato MLX y la cuantizacion mixta de 4,112 bits/peso permiten cargar el modelo en equipos Mac con memoria unificada muy alta (a partir de unos 208 GiB), algo inviable con los pesos en BF16.
-- Analisis de documentos con imagenes: el modulo de vision integrado permite procesar capturas, diagramas o documentos escaneados junto con texto en una unica pasada.
-- Generacion acelerada con MTP: la cabeza de prediccion multi-token puede emplearse para reducir la latencia por token en tareas de generacion larga, como resumenes o redaccion.
-- Prototipado de investigacion en MLX: util para experimentar con modelos de escala de cientos de miles de millones de parametros en el ecosistema MLX sin necesidad de infraestructura CUDA.
-- Evaluacion de tecnicas de cuantizacion: el checkpoint sirve como referencia para estudiar el impacto de la cuantizacion mixta (3/4/8/16 bits) en la calidad de un modelo de gran escala.
-- Despliegue experimental de un asistente multimodal: combinando texto e imagen en un entorno local controlado, siempre que se verifique previamente la licencia del modelo base.
+- Inferencia local en equipos Apple Silicon de gama alta (Mac Studio o Mac Pro con 256 GB o más de memoria unificada): el checkpoint de 208,5 GiB cabe en estos sistemas y permite ejecutar un modelo MoE de 422B parámetros totales sin GPU dedicada, aprovechando MLX y la cuantización mixta.
+- Investigación sobre cuantización mixta: el checkpoint sirve como referencia reproducible para estudiar el impacto de asignar 3 bits, MXFP4, 8 bits y BF16 a distintos tensores de un MoE de gran escala, comparando calidad frente al modelo base.
+- Evaluación de decodificación especulativa con MTP: la cabeza MTP de 11,54B parámetros permite medir ganancias de throughput en generación autoregresiva frente a decodificación estándar.
+- Prototipado de asistentes multimodales en local: el módulo de visión de 1,697B parámetros habilita tareas de comprensión de imagen y texto sin enviar datos a la nube, útil en entornos con requisitos de privacidad.
+- Benchmarking de hardware Apple: con un modelo de 208,5 GiB se pueden caracterizar límites de ancho de banda de memoria y latencia por token en chips M-series de gama alta.
+- Docencia y experimentación en sistemas MoE: el desglose por componentes (lenguaje, visión, MTP) y por formatos de cuantización facilita explicar cómo se distribuye el presupuesto de memoria en un modelo de frontera.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: unos 208,5 GiB para los pesos en el formato cuantizado (223,9 GB de repositorio), mas el overhead de ejecucion (KV cache y buffers), por lo que se recomienda al menos 256 GiB de memoria unificada.
-- GPU recomendadas: no aplica CUDA; el formato MLX esta orientado a Apple Silicon (Mac Studio o Mac Pro con memoria unificada de 256 GiB o superior).
-- Cabe en GPU de consumo: no. Ni siquiera una RTX 4090 (24 GB) ni una A100/H100 de 80 GB pueden alojar los pesos completos.
-- Opciones de despliegue: MLX (libreria `mlx`), oMLX para la cuantizacion; no se indica soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- Almacenamiento: 223,9 GB en disco para el checkpoint completo (208,5 GiB).
+- Memoria para inferencia: al menos ~210-230 GB de memoria unificada o VRAM para cargar los pesos en memoria; el margen adicional depende de la longitud de contexto y del tamaño del KV cache.
+- GPU recomendadas: no aplica de forma nativa, ya que el formato es MLX (Apple Silicon). Para hardware NVIDIA sería necesario reconvertir los pesos a otro formato, no disponible en esta publicación.
+- Cabe en consumer GPU: no. El tamaño del checkpoint (208,5 GiB) excede la VRAM de cualquier GPU de consumo (RTX 4090 con 24 GB, por ejemplo).
+- Opciones de despliegue: MLX (librería nativa del checkpoint). No se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI en la información disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| NemoChonk-Flash-422B-A24B-Preview-oQ3.5e-mtp | 435.472B (24B activos inferidos) | no disponible | MLX safetensors | no disponible | Hugging Face (0 descargas) |
-| Modelo base NemoChonk-Flash-422B-A24B-Preview | 435.472B (24B activos inferidos) | no disponible | no disponible | no disponible | no disponible |
-| Mistral Large (familia referenciada por la etiqueta `mistral_large5`) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|---|
+| NemoChonk-Flash-422B-A24B-Preview-oQ3.5e-mtp (este) | 435,472B (cuantizado) | 24B (según nomenclatura) | no disponible | no disponible | MLX safetensors | Hugging Face, 148 descargas |
+| mistralai/NemoChonk-Flash-422B-A24B-Preview (base) | 422,235B lenguaje + visión + MTP | 24B (según nomenclatura) | no disponible | no disponible | safetensors (BF16 presumiblemente) | Hugging Face (modelo base referenciado) |
 
-No se dispone de datos suficientes para establecer una comparativa cuantitativa con alternativas de la misma categoria.
+No se dispone de información suficiente sobre otros modelos comparables de la misma categoría (MoE de ~400B parámetros con cuantización MLX) en la documentación proporcionada, por lo que la comparativa se limita al modelo base.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion agresiva (46,6 % de los pesos en 3 bits) puede degradar la calidad respecto al modelo original; no hay evaluaciones publicadas que lo confirmen.
-- No se especifica la licencia del modelo base ni del checkpoint, por lo que no se puede asumir uso comercial.
-- El repositorio tiene 0 descargas y 0 likes, y fue creado en diciembre de 2026; no hay evidencia de validacion por la comunidad.
-- La model card no documenta idiomas, contexto, sesgos ni riesgos de alucinacion.
-- El requisito de memoria (mas de 208 GiB) restringe el uso a equipos Apple de gama muy alta.
-- El formato MLX no es portable a GPUs NVIDIA/AMD sin conversion previa.
-- Los parametros activos (24B) y la arquitectura MoE son inferencias a partir del nombre, no datos confirmados.
+- La cuantización a una media de 4,112 bits/peso introduce pérdida de calidad frente al modelo base en BF16; el impacto exacto no está cuantificado en la información disponible.
+- El checkpoint está en formato MLX, por lo que no es directamente utilizable en GPUs NVIDIA ni en stacks como vLLM o TGI sin reconversión.
+- La licencia no está indicada en la ficha; antes de cualquier uso comercial es imprescindible verificar la licencia del modelo base mistralai/NemoChonk-Flash-422B-A24B-Preview.
+- No se especifican los idiomas soportados ni la longitud de contexto, datos críticos para planificar despliegues en producción.
+- El recuento de parámetros no está verificado según la propia ficha de Hugging Face; no deben inferirse tamaños de pesos ni requisitos de VRAM a partir de él de forma automática.
+- Riesgo de alucinación: no evaluado en la información disponible; al tratarse de un modelo de gran escala cuantizado, se recomienda validación en dominios sensibles.
+- Sesgos conocidos: no disponible.
+- El modelo tiene solo 148 descargas y 1 like, por lo que la validación comunitaria es muy limitada; conviene tratar el checkpoint como experimental.
+- La cabeza MTP añade 11,54B parámetros (6,3 GB) que solo son útiles si el runtime de MLX explota la decodificación especulativa; en caso contrario, representan sobrecoste de memoria.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/scottlowry/NemoChonk-Flash-422B-A24B-Preview-oQ3.5e-mtp
-- Herramienta de cuantizacion oQ: https://github.com/jundot/omlx
+- Hugging Face (checkpoint cuantizado): https://huggingface.co/scottlowry/NemoChonk-Flash-422B-A24B-Preview-oQ3.5e-mtp
+- Modelo base: https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview
+- Herramienta de cuantización oQ (oMLX): https://github.com/jundot/omlx

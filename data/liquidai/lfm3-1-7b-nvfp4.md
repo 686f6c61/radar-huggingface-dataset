@@ -2,89 +2,93 @@
 
 ## Resumen
 
-LFM3-1.7B-NVFP4 es la versión cuantizada en NVFP4 del modelo LFM3-1.7B de Liquid AI, una familia de modelos de lenguaje de tipo "liquid" (Liquid Foundation Models, generación 3). El modelo base cuenta con aproximadamente 1.728 millones de parámetros y está pensado para generación de texto conversacional. Esta variante concreta aplica cuantización de 4 bits con formato NVFP4 (W4A4 con bloques de 16 valores) sobre los pesos y activaciones de las capas feed-forward del transformer, manteniendo en BF16 la atención, las convoluciones, los embeddings, la cabeza de salida y las normalizaciones.
+LFM3-1.7B-NVFP4 es un checkpoint cuantizado en NVFP4 (formato de punto flotante de 4 bits nativo de las GPU Blackwell de NVIDIA) del modelo base LiquidAI/LFM3-1.7B, desarrollado por LiquidAI. El modelo está pensado para despliegue de alto rendimiento en hardware Ripple B300 mediante la implementación `Liquid4All/lmdeploy` (PR #85), con pesos de decodificación en streaming de 0,9735 GB y un roofline de 134,1 µs en B300.
 
-El objetivo de esta publicación es facilitar la inferencia en GPU con menor huella de memoria y mayor throughput que la versión BF16 original, sin alterar la configuración de sliding-window attention ni de RoPE. El repo pesa aproximadamente 1,8 GB, lo que lo hace viable en GPUs de consumo con suficiente VRAM. La licencia es lfm1.0 (etiquetada como "other"), lo que condiciona el uso comercial.
+La cuantización emplea una tubería `all_nvfp4_v2` que combina SmoothQuant, SmoothQuant W3/W2, GPTQ con bloques de 16 y búsqueda `s2`, junto con propagación secuencial de Hessian. El checkpoint mantiene un 94,01 % de acuerdo Top-1 respecto a la versión BF16, lo que lo hace relevante para servir el modelo en producción con requisitos de memoria y ancho de banda muy reducidos.
 
-La relevancia actual reside en que NVFP4 es un formato de cuantización de 4 bits optimizado para hardware NVIDIA Blackwell (y compatible con arquitecturas anteriores mediante emulación o kernels específicos), utilizado aquí mediante ModelOpt. Al ser un modelo pequeño (1,7B), encaja en escenarios de despliegue en el borde, asistentes locales y pipelines de bajo coste.
+El modelo tiene 1.234.922.240 parámetros según los metadatos del Hub, se distribuye en formato safetensors con código personalizado (`custom_code`) y requiere la librería `transformers`. Se recomienda emparejarlo con el drafter `LiquidAI/LFM3-1.7B-DFlash2-NVFP4` para decodificación especulativa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de tipo "liquid" (LFM3) con sliding-window attention; pesos FFN cuantizados en NVFP4, resto en BF16 |
-| Parametros totales | 1.728.801.536 (~1,7B) |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | NVFP4 (W4A4, bloques de 16 valores) para pesos y activaciones FFN; BF16 para atención, convoluciones, embeddings, output head y norms |
+| Arquitectura | no disponible (modelo base LFM3; familia Liquid Foundation Models) |
+| Parametros totales | 1.234.922.240 |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | NVFP4 (4 bits, block-16 GPTQ + SmoothQuant) |
 | Idiomas soportados | no disponible |
-| Licencia | lfm1.0 (etiquetada como "other" en Hugging Face) |
-| Formato de pesos | safetensors (repo de 1,8 GB, libreria transformers, custom_code, modelopt) |
+| Licencia | lfm1.0 |
+| Formato de pesos | safetensors (con `custom_code`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base LFM3-1.7B pertenece a la familia Liquid Foundation Models de tercera generación de Liquid AI, que combina capas de atención con sliding-window y componentes convolucionales dentro de un backbone de tipo transformer "liquid". La model card de esta variante NVFP4 no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO; esos datos corresponden al modelo base y no se reproducen aquí por no estar disponibles en la información proporcionada.
+No se dispone de detalles sobre la arquitectura interna del modelo base LFM3-1.7B en la información proporcionada; la familia LFM de LiquidAI se caracteriza por arquitecturas híbridas, pero no se confirma en los datos disponibles. El checkpoint aquí descrito es una cuantización NVFP4 del modelo base, no un entrenamiento nuevo.
 
-La innovación técnica destacable de esta publicación es la cuantización NVFP4 realizada con ModelOpt: los pesos y activaciones de las capas feed-forward se representan en 4 bits con bloques de 16 valores (W4A4), mientras que los componentes sensibles a precisión (atención, convoluciones, embeddings, output head y normalizaciones) permanecen en BF16. Los ajustes de sliding-window y RoPE se mantienen idénticos al modelo original, de modo que el comportamiento de contexto no se altera por la cuantización.
+El proceso de cuantización documentado en la model card es `all_nvfp4_v2`, que aplica SmoothQuant, SmoothQuant W3/W2, GPTQ con bloques de 16 y búsqueda `s2`, más propagación secuencial de Hessian. El script de conversión está en `Liquid4All/liquid_lfm` PR #1246 (`scripts/conversions/quantize_lfm3_nvfp4.py`). El resultado son pesos de decodificación en streaming de 0,9735 GB con un roofline de 134,1 µs en B300 y un 94,01 % de acuerdo Top-1 frente a BF16.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y otros idiomas (lista exacta de idiomas no disponible).
-- Razonamiento y respuestas multi-turno dentro de un pipeline de text-generation.
-- Soporte de tool calling / function calling en el servidor SGLang mediante `--tool-call-parser auto`.
-- Soporte de parsing de razonamiento (`--reasoning-parser auto`), lo que sugiere modo de razonamiento estructurado.
-- Integración con Transformers mediante `custom_code` (requiere `trust_remote_code`).
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
-- Capacidades multimodales (visión, audio): no disponibles en la información proporcionada.
+- Generación de texto (pipeline `text-generation`).
+- Decodificación especulativa mediante el drafter `LiquidAI/LFM3-1.7B-DFlash2-NVFP4`.
+- Inferencia optimizada para hardware Blackwell (Ripple B300) vía `Liquid4All/lmdeploy`.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible.
+- Capacidades especiales (modo thinking, visión, audio): no disponible.
 
 ## Casos de uso
 
-- Asistentes conversacionales locales: al ser un modelo de 1,7B cuantizado a NVFP4 (~1,8 GB de repo), puede ejecutarse en estaciones de trabajo con GPU de consumo para chatbots de soporte interno con baja latencia.
-- Despliegue en el borde o en entornos con VRAM limitada: la cuantización W4A4 reduce la huella frente a BF16, permitiendo servir el modelo en GPUs de 8-16 GB con margen para KV cache.
-- Pipelines de agentes con tool calling: el parser automático de SGLang permite exponer el modelo como backend de agentes que invocan funciones externas en flujos multi-paso.
-- Generación de texto en producción de bajo coste: al ser un modelo pequeño, el coste por token es bajo, adecuado para tareas de clasificación, resumen o extracción sobre grandes volúmenes.
-- Razonamiento estructurado con salida parseable: el `--reasoning-parser auto` facilita separar cadenas de pensamiento de la respuesta final en aplicaciones que requieren trazabilidad.
-- Prototipado rápido en investigación: el formato NVFP4 con ModelOpt permite comparar el impacto de la cuantización de 4 bits frente al modelo BF16 original con el mismo tokenizador y configuración de atención.
-- Servicio de inferencia con SGLang: una vez publicado el PR de soporte, el modelo puede desplegarse como endpoint HTTP compatible con OpenAI para integrarse en aplicaciones existentes.
+- Servicio de generación de texto de baja latencia en GPU Blackwell: el checkpoint NVFP4 reduce el peso de decodificación a 0,9735 GB y el roofline a 134,1 µs en B300, lo que permite servir el modelo con alto throughput en entornos con ancho de banda limitado.
+- Despliegue con decodificación especulativa: emparejado con `LFM3-1.7B-DFlash2-NVFP4`, se puede acelerar la generación en pipelines de producción que requieran menor latencia por token.
+- Inferencia en memoria reducida: al ocupar el checkpoint ~3,3 GB en el repo y 0,9735 GB de pesos de decodificación en streaming, es adecuado para entornos donde el presupuesto de VRAM es ajustado.
+- Evaluación comparativa de cuantización: sirve como referencia para medir la pérdida de calidad (94,01 % de acuerdo Top-1 frente a BF16) en tareas de generación de texto.
+- Integración en `lmdeploy`: el modelo está preparado para el PR #85 de `Liquid4All/lmdeploy`, por lo que encaja en stacks de serving basados en esa herramienta.
+- Prototipado con `transformers`: al cargarse con `custom_code`, puede usarse en flujos de experimentación con la librería `transformers` para validar el comportamiento del modelo antes de pasar a producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. Los únicos datos de rendimiento proporcionados son:
+
+| Metrica | Valor |
+|---|---|
+| Acuerdo Top-1 vs BF16 | 94,01 % |
+| Peso de decodificación en streaming | 0,9735 GB |
+| Roofline en B300 | 134,1 µs |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repo pesa ~1,8 GB; con overhead de runtime, activaciones y KV cache, se estima un consumo de 3-6 GB según longitud de contexto (estimación orientativa, no dato oficial).
-- GPU recomendadas: NVIDIA Blackwell (por el soporte nativo de NVFP4) y arquitecturas NVIDIA recientes compatibles con kernels NVFP4; se recomienda consultar la documentación de ModelOpt y SGLang.
-- Cabe en GPU de consumo: sí, previsiblemente en RTX 4090, RTX 4080, RTX 3090 y GPUs con 8 GB o más, siempre que el runtime soporte NVFP4.
-- Opciones de despliegue: SGLang (soporte en revisión en el PR sgl-project/sglang#46858), Transformers con `trust_remote_code`; llama.cpp, Ollama y TGI no están confirmados para este formato en la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma explícita; el checkpoint ocupa 3,3 GB en el repositorio y los pesos de decodificación en streaming 0,9735 GB.
+- GPU recomendadas: Ripple B300 (hardware objetivo declarado, con soporte NVFP4 nativo).
+- Compatibilidad con GPU consumer: no disponible; NVFP4 requiere GPU Blackwell.
+- Opciones de despliegue: `Liquid4All/lmdeploy` (PR #85), `transformers` con `custom_code`.
+- Latencia y throughput: roofline de 134,1 µs en B300 para los pesos de decodificación en streaming; no se proporcionan cifras de throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LFM3-1.7B-NVFP4 (este) | ~1,7B | no disponible | NVFP4 (W4A4) | lfm1.0 | Variante cuantizada para GPU con SGLang |
-| LFM3-1.7B (base) | ~1,7B | no disponible | BF16 | lfm1.0 | Referencia de precisión completa |
-| Alternativas de ~1,5-2B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
+| LiquidAI/LFM3-1.7B-NVFP4 | 1.234.922.240 | no disponible | NVFP4 | lfm1.0 | Hugging Face |
+| LiquidAI/LFM3-1.7B (BF16) | no disponible | no disponible | BF16 | lfm1.0 | Hugging Face |
+| LiquidAI/LFM3-1.7B-DFlash2-NVFP4 | no disponible | no disponible | NVFP4 | no disponible | Hugging Face |
+
+No se dispone de datos de benchmarks ni de contexto para establecer una comparativa de rendimiento con alternativas de otros fabricantes.
 
 ## Limitaciones y advertencias
 
-- Licencia lfm1.0: restricciones de uso comercial no detalladas en la información disponible; revisar LICENSE antes de producción.
-- La cuantización NVFP4 (W4A4) puede degradar ligeramente la calidad frente al modelo BF16, especialmente en tareas de precisión numérica o matemáticas.
-- Requiere kernels específicos de NVFP4; el soporte en SGLang está aún en revisión (PR #46858), por lo que el despliegue en producción depende de la disponibilidad del runtime.
-- Riesgo de alucinación inherente a modelos de 1,7B: menor fiabilidad factual que modelos de mayor tamaño.
-- Idiomas soportados no documentados en esta variante; verificar cobertura multilingüe en el modelo base.
-- Longitud de contexto no disponible en la información proporcionada.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- El modelo base es de tipo "liquid" con `custom_code`; requiere `trust_remote_code=True` en Transformers, lo que implica ejecutar código del autor.
+- La cuantización NVFP4 introduce una pérdida de calidad del 5,99 % en acuerdo Top-1 frente a BF16, lo que puede afectar a tareas sensibles a la precisión.
+- Requiere hardware Blackwell con soporte NVFP4; no es desplegable en GPU anteriores sin conversión.
+- La licencia `lfm1.0` puede imponer restricciones para uso comercial; debe revisarse antes de producción.
+- No se dispone de información sobre sesgos, riesgo de alucinación, idiomas soportados ni longitud de contexto.
+- El modelo depende de `custom_code`, lo que puede complicar la portabilidad entre frameworks.
+- No se han publicado benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/LiquidAI/LFM3-1.7B-NVFP4
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B
-- Blog de Liquid AI sobre LFM3: https://www.liquid.ai/blog/lfm3
-- Documentación: https://docs.liquid.ai/lfm/getting-started/welcome
-- Playground: https://playground.liquid.ai/
-- Consola/API: https://console.liquid.ai/dashboard
-- PR de soporte SGLang: https://github.com/sgl-project/sglang/pull/46858
-- Licencia: LICENSE en el repo de Hugging Face
+- Drafter recomendado: https://huggingface.co/LiquidAI/LFM3-1.7B-DFlash2-NVFP4
+- Organización LiquidAI en Hugging Face: https://huggingface.co/LiquidAI
+- Web de Liquid AI: https://liquidai.net/
+- Repositorio de cuantización: `Liquid4All/liquid_lfm` PR #1246 (`scripts/conversions/quantize_lfm3_nvfp4.py`)
+- Implementación de serving: `Liquid4All/lmdeploy` PR #85

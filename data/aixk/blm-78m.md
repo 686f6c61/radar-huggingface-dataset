@@ -2,52 +2,50 @@
 
 ## Resumen
 
-blm-78m es un modelo de generación de texto multilingüe ultracompacto de 78 millones de parámetros, publicado por el usuario aixk en Hugging Face. Según su model card, está diseñado para procesar cinco idiomas (coreano, inglés, japonés, chino simplificado y español) en entornos con recursos muy limitados, lo que lo sitúa en la categoría de modelos ligeros aptos para dispositivos de borde, CPU y GPUs de gama baja.
+`aixk/blm-78m` (también denominado baarlm-77m) es un modelo de generación de texto multilingüe ultracompacto de 77 millones de parámetros, publicado por el usuario aixk en Hugging Face. Está diseñado para funcionar en entornos con recursos muy limitados (CPU, dispositivos embebidos, GPUs de gama baja) manteniendo soporte para cinco idiomas: coreano, inglés, japonés, chino simplificado y español.
 
-El modelo se distribuye en formato safetensors y aparece etiquetado con la arquitectura lfm2, lo que sugiere que se basa en la familia de modelos Liquid Foundation Models de Liquid AI, aunque la model card no proporciona detalles explícitos sobre la arquitectura interna, los datos de entrenamiento ni el procedimiento de ajuste. Con 77.529.728 parámetros según los metadatos del Hub y un tamaño de repositorio de 2,1 GB, el modelo es relevante ahora como opción de bajo coste para prototipado multilingüe, clasificación y generación conversacional en contextos donde no es viable desplegar modelos de miles de millones de parámetros.
+La arquitectura declarada en los metadatos es `lfm2` (familia de modelos liquid foundation model) junto con la etiqueta `baarlm`, lo que sugiere un transformer compacto orientado a eficiencia. El tamaño del repositorio es de 2,1 GB, coherente con pesos en `safetensors` de precisión completa o mixta. Su relevancia radica en el nicho de modelos conversacionales extremadamente pequeños que pueden desplegarse en local sin infraestructura dedicada.
 
-La información pública disponible es escasa: la model card se limita a describir el tamaño, los idiomas soportados y enlaces al sitio web del autor, sin benchmarks, sin detalles de licencia y sin documentación técnica sobre el entrenamiento. Esta ficha refleja fielmente esa limitación y marca como "no disponible" todo dato no confirmado.
+La información pública disponible es escasa: no se detallan datos de entrenamiento, benchmarks ni licencia, por lo que esta ficha refleja únicamente lo verificable en los metadatos y la model card.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | lfm2 (según tag del Hub; detalles internos no disponibles) |
-| Parametros totales | 77.529.728 (aproximadamente 78M) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan variantes GGUF o cuantizadas) |
-| Idiomas soportados | coreano (ko), inglés (en), japonés (ja), chino simplificado (zh), español (es) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
-| Tamano del repositorio | 2,1 GB |
-| Pipeline | text-generation |
+| Arquitectura | Transformer de tipo `lfm2` (liquid foundation model), etiqueta `baarlm` |
+| Parámetros totales | 77.529.728 (~77,5 M) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible (pesos publicados en `safetensors`; el repo ocupa 2,1 GB) |
+| Idiomas soportados | Coreano (ko), inglés (en), japonés (ja), chino simplificado (zh), español (es) |
+| Licencia | No disponible |
+| Formato de pesos | `safetensors` |
 
 ## Arquitectura y entrenamiento
 
-El tag `lfm2` del Hub apunta a la familia Liquid Foundation Models 2 de Liquid AI, una arquitectura híbrida que combina capas de atención con capas de tipo SSM (state space model) para reducir el coste computacional en secuencias largas. No obstante, la model card de aixk/blm-78m no confirma explícitamente esta arquitectura ni describe cómo se ha adaptado al tamaño de 78M de parámetros, por lo que debe tratarse como una inferencia a partir de las etiquetas y no como un dato verificado.
+La model card y los metadatos indican que el modelo pertenece a la familia `lfm2` (liquid foundation model) y lleva la etiqueta `baarlm`, lo que apunta a un transformer compacto optimizado para inferencia en entornos de bajos recursos. Con 77,5 millones de parámetros totales, se trata de un modelo denso (no MoE) de tamaño comparable a modelos como GPT-2 small o SmolLM-135M, pero con soporte multilingüe declarado para cinco idiomas.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF, DPO u otras técnicas de alineación, ni sobre innovaciones técnicas específicas (decodificación especulativa, atención lineal, etc.). La model card se limita a indicar el tamaño, los cinco idiomas soportados y el objetivo de eficiencia en entornos con recursos restringidos.
+No se ha publicado información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni innovaciones técnicas concretas (decodificación especulativa, atención lineal, etc.). Tampoco se especifica la longitud de contexto ni los métodos de cuantización soportados oficialmente.
 
 ## Capacidades
 
-- Generación de texto multilingüe en coreano, inglés, japonés, chino simplificado y español.
-- Orientación conversacional, según la model card y las etiquetas del Hub.
-- Generación de texto de propósito general (pipeline `text-generation`).
-- No se documenta soporte de tool calling o function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta modo de razonamiento extendido (etiquetas think) ni capacidades de visión o audio.
-- No se documentan capacidades específicas de código o matemáticas.
+- Generación de texto conversacional multilingüe en coreano, inglés, japonés, chino simplificado y español.
+- Modelo etiquetado como `conversational`, orientado a diálogo multi-turno.
+- Diseño ultracompacto (77 M de parámetros) apto para ejecución en CPU y dispositivos con poca memoria.
+- No se documenta soporte de tool calling, function calling ni agentes.
+- No se documenta modo de razonamiento extendido ni etiquetas think.
+- No se documenta capacidad de visión, audio ni multimodalidad.
+- No se documenta soporte explícito de razonamiento matemático o generación de código.
 
 ## Casos de uso
 
-- Prototipado multilingüe de bajo coste: el modelo permite validar pipelines de generación en cinco idiomas con un consumo de memoria muy reducido, adecuado para pruebas de concepto antes de escalar a modelos mayores.
-- Generación de respuestas conversacionales en dispositivos de borde: con 78M de parámetros, puede ejecutarse en CPU o en GPUs de gama baja para asistentes locales con requisitos de privacidad.
-- Filtrado y clasificación de texto en varios idiomas: su tamaño permite desplegarlo como etapa previa de enrutamiento lingüístico o moderación en pipelines con alto volumen de peticiones.
-- Generación de texto en aplicaciones embebidas: integrable en aplicaciones móviles o sistemas con memoria limitada donde no caben modelos de miles de millones de parámetros.
-- Experimentación académica en modelos pequeños multilingües: útil como línea base para comparar técnicas de entrenamiento o destilación en cinco idiomas.
-- Generación de borradores o autocompletado en español y otros idiomas soportados: adecuado para tareas de baja exigencia donde la latencia y el coste importan más que la calidad máxima.
-- Servicio de generación de texto con cuantización y despliegue ligero: al distribuirse en safetensors, puede convertirse a formatos como GGUF para su uso con llama.cpp u Ollama, aunque el autor no documenta estas variantes.
+- Asistentes conversacionales en dispositivos embebidos: con 77 M de parámetros, el modelo puede ejecutarse en Raspberry Pi o móviles de gama baja para diálogos simples en los cinco idiomas soportados, sin depender de la nube.
+- Prototipado rápido de chatbots multilingües: útil para validar pipelines de diálogo (tokenización, plantillas de chat, evaluación) antes de escalar a modelos mayores.
+- Traducción básica entre los cinco idiomas declarados: aunque no se documenta calidad, el soporte multilingüe permite experimentar con tareas de traducción de frases cortas en entornos sin GPU.
+- Filtrado y clasificación de texto en producción de bajo coste: al ser tan pequeño, puede desplegarse como microservicio para etiquetado o moderación preliminar en varios idiomas.
+- Educación e investigación: modelo adecuado para estudiar el comportamiento de transformers pequeños multilingües, analizar sesgos y comparar curvas de escalado en entornos académicos con recursos limitados.
+- Generación de texto en aplicaciones offline: integrable en herramientas de escritorio o CLI que necesiten completar texto o mantener conversaciones sin conexión.
+- Base para fine-tuning ligero: su tamaño permite ajuste con LoRA en una única GPU consumer, sirviendo como punto de partida para tareas específicas de dominio en español o coreano.
 
 ## Benchmarks y rendimiento
 
@@ -55,35 +53,37 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precisión completa (FP32): aproximadamente 310 MB solo para pesos, más overhead de activaciones y KV cache; en FP16/BF16, alrededor de 155 MB de pesos.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es sobradamente suficiente; también funciona en GPUs de datacenter (A100, H100) aunque no las aprovecha.
-- Cabe en GPU consumer y en CPU: sí, es uno de sus principales atractivos; puede ejecutarse en Raspberry Pi o portátiles sin GPU dedicada.
-- Opciones de despliegue: al estar en safetensors, es compatible con bibliotecas como Transformers; para llama.cpp, Ollama o vLLM sería necesario convertir los pesos a los formatos correspondientes, algo no documentado por el autor.
-- Latencia y throughput estimados: no disponibles; con 78M de parámetros se espera una latencia muy baja en CPU y GPU, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia en FP16: aproximadamente 155 MB para los pesos (77,5 M × 2 bytes), más overhead de activaciones y KV cache; en la práctica, menos de 1 GB en la mayoría de configuraciones.
+- VRAM estimada en cuantización de 8 bits: ~80 MB de pesos; en 4 bits: ~40 MB.
+- Cabe holgadamente en cualquier GPU consumer (RTX 3060, RTX 4090, GTX 1650) e incluso en CPU.
+- GPU recomendadas: no requiere GPU dedicada; funciona en CPU y en GPUs de gama baja. Para mayor throughput, cualquier GPU con ≥2 GB de VRAM es suficiente.
+- Opciones de despliegue: al publicarse en `safetensors` con arquitectura `lfm2`, el despliegue dependerá del soporte de esa arquitectura en frameworks como Transformers, llama.cpp u Ollama; no se confirma compatibilidad oficial con vLLM o TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| aixk/blm-78m | 78M | no disponible | ko, en, ja, zh, es | no disponible | Hugging Face |
-| Qwen2.5-0.5B | 500M | 32K (según documentación pública) | multilingüe amplio | Apache 2.0 (según documentación pública) | Hugging Face |
-| SmolLM2-135M | 135M | 8K (según documentación pública) | principalmente inglés | Apache 2.0 (según documentación pública) | Hugging Face |
-| Gemma 2 2B | 2B | 8K (según documentación pública) | multilingüe | Gemma Terms (según documentación pública) | Hugging Face |
+| aixk/blm-78m | 77,5 M | No disponible | ko, en, ja, zh, es | No disponible | Hugging Face |
+| SmolLM-135M | 135 M | 2.048 tokens (versión base) | Principalmente inglés | Apache 2.0 | Hugging Face |
+| Qwen2.5-0.5B | 494 M | 32.768 tokens | Multilingüe amplio | Apache 2.0 | Hugging Face |
+| GPT-2 small | 124 M | 1.024 tokens | Inglés | MIT | Hugging Face |
 
-La comparativa debe tomarse con cautela: los datos de los modelos alternativos provienen de documentación pública general y no de una evaluación directa contra blm-78m, para el que no hay benchmarks publicados. blm-78m es el más pequeño de la lista y el único que declara soporte explícito de coreano y japonés junto con español, pero carece de licencia documentada y de métricas de calidad.
+El modelo de aixk es el más pequeño de la comparativa y el único con soporte declarado de cinco idiomas en ese rango de tamaño, pero carece de información pública sobre contexto, licencia y benchmarks que permitan una comparación rigurosa de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; no hay documentación sobre sesgos lingüísticos, culturales o de género.
-- Riesgo de alucinación: previsiblemente alto en un modelo de 78M de parámetros sin benchmarks publicados; no hay evaluaciones de fidelidad.
-- Limitaciones de contexto o idioma: la longitud de contexto no está documentada; el soporte de los cinco idiomas no está cuantificado con métricas por idioma.
-- Restricciones de licencia para uso comercial: la licencia no está disponible, por lo que no puede asumirse uso comercial sin consultar al autor.
-- Caveats para producción: la ausencia de benchmarks, de documentación de entrenamiento y de licencia explícita hace desaconsejable su uso en producción sin una evaluación propia previa.
-- El modelo tiene muy pocas descargas (85) y likes (1) en el momento de la consulta, lo que indica una validación comunitaria mínima.
-- La model card incluye enlaces al sitio web del autor y una dirección de contacto; no debe interpretarse como respaldo técnico ni como garantía de soporte.
+- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; conviene contactar con el autor antes de usarlo en producción.
+- Ausencia total de benchmarks: no hay evidencia publicada de calidad en MMLU, HumanEval, GSM8K ni tareas multilingües.
+- Longitud de contexto desconocida: limita el diseño de aplicaciones que requieran ventanas largas.
+- Al ser un modelo de 77 M de parámetros, es esperable una tasa elevada de alucinaciones y errores factuales, especialmente en tareas de razonamiento complejo.
+- Sesgos desconocidos: no se documenta la composición del dataset de entrenamiento ni procesos de alineación (RLHF/DPO).
+- Soporte multilingüe declarado pero no verificado: la calidad relativa entre los cinco idiomas no está documentada.
+- Riesgo de que la arquitectura `lfm2` no esté soportada en todos los frameworks de inferencia populares, lo que puede complicar el despliegue.
+- Modelo con muy pocas descargas (240) y un único like en el momento de la ficha: ecosistema y comunidad muy reducidos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/aixk/blm-78m
-- Sitio web oficial del autor: https://baar.uk/model/
-- Contacto indicado en la model card: admin@baar.uk
+- Hugging Face: https://huggingface.co/aixk/blm-78m
+- Sitio web oficial declarado en la model card: https://baar.uk/model/
+- Contacto del autor: admin@baar.uk

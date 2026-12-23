@@ -1,0 +1,77 @@
+{
+  "schema": 2,
+  "id": "At1uri/lsmc-american-exotics-pricing-engine",
+  "slug": "at1uri-lsmc-american-exotics-pricing-engine",
+  "author": "At1uri",
+  "url": "https://huggingface.co/At1uri/lsmc-american-exotics-pricing-engine",
+  "created_at": "2026-12-23T04:49:29.000Z",
+  "updated_at": "2026-12-23T04:49:36.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "tabular-regression",
+  "library": "numpy",
+  "languages": [],
+  "tags": [
+    "numpy",
+    "safetensors",
+    "lsmc_american_exotics_pricing",
+    "quantitative-finance",
+    "exotic-options",
+    "american-options",
+    "longstaff-schwartz",
+    "barrier-options",
+    "derivatives-pricing",
+    "tabular-regression",
+    "dataset:At1uri/lsmc-american-barrier-benchmarks",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 3477,
+  "parameters_human": "3477",
+  "storage_bytes": 14684,
+  "storage_human": "14684 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "American Early-Exercise Premium Prediction (bps of Strike)",
+      "dataset": "At1uri/lsmc-american-barrier-benchmarks",
+      "metric": "Out-of-Sample Information Coefficient (Pearson IC)",
+      "value": 0.9986
+    },
+    {
+      "task": "American Early-Exercise Premium Prediction (bps of Strike)",
+      "dataset": "At1uri/lsmc-american-barrier-benchmarks",
+      "metric": "High Early-Exercise Regime Accuracy",
+      "value": 95.93
+    },
+    {
+      "task": "American Early-Exercise Premium Prediction (bps of Strike)",
+      "dataset": "At1uri/lsmc-american-barrier-benchmarks",
+      "metric": "Prediction MAE (bps)",
+      "value": 5.446
+    },
+    {
+      "task": "American Early-Exercise Premium Prediction (bps of Strike)",
+      "dataset": "At1uri/lsmc-american-barrier-benchmarks",
+      "metric": "Prediction MSE (bps^2)",
+      "value": 67.337
+    }
+  ],
+  "sources": []
+}

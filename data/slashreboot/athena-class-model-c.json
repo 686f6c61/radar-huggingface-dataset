@@ -55,5 +55,26 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Quantized Models for slashreboot/athena-class-model-c",
+      "url": "https://huggingface.co/models?other=base_model%3Aquantized%3Aslashreboot%2Fathena-class-model-c",
+      "snippet": "vor 6 Tagen ... Edit Models filters. Main; Tasks; Libraries; Languages; Licenses; Other 1. Model Tree. Reset. slashreboot/athena-class-model-c."
+    },
+    {
+      "title": "Models - Hugging Face",
+      "url": "https://huggingface.co/models?p=0&sort=trending&search=ATHENA",
+      "snippet": "Featherless AI · Fireworks · fal · Cohere · CoreWeave · DigitalOcean. + 12 + 14 + ... slashreboot/athena-class-model-c-GGUF. Text Generation • 31B • Updated 3 ..."
+    },
+    {
+      "title": "Models - Hugging Face",
+      "url": "https://huggingface.co/models?p=59&sort=trending&search=gguf",
+      "snippet": "Models · grapeV-ai/Qwen4-35B-A3B-PLE-GGUF · slashreboot/athena-class-model-c-GGUF · KrynexLabs/SmolLM2-135M-GGUF · nectec/Pathumma-llm-text-qwen4-35b-a3b-4.1.0-GGUF."
+    },
+    {
+      "title": "Datasets - Hugging Face",
+      "url": "https://huggingface.co/datasets?other=long-context",
+      "snippet": "slashreboot/athena-class-model-c-DATASET. Preview • Updated 5 days ago • 693 ... ai-forever/LIBRA_old. Viewer • Updated May 5 • 13.1k • 374 • 6 · huuuyeah ..."
+    }
+  ]
 }

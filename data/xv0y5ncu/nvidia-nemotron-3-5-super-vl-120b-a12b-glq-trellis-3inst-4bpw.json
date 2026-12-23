@@ -67,5 +67,26 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Supermarchés Lidl à Paris - Votre supermarché à proximité",
+      "url": "https://www.lidl.fr/s/fr-FR/supermarches/paris/",
+      "snippet": "Trouver un supermarché Lidl à Paris. et découvrez toutes nos offres de la semaine et nos catalogues"
+    },
+    {
+      "title": "Supermarchés Lidl en France",
+      "url": "https://www.lidl.fr/s/fr-FR/supermarches/",
+      "snippet": "Trouver les offres et prospectus du supermarché Lidl le plus proche."
+    },
+    {
+      "title": "Lidl à Paris (75) : 19 magasins, adresses & horaires | supermarche.com",
+      "url": "https://supermarche.com/enseignes/lidl/paris-75",
+      "snippet": "19 magasins Lidl à Paris, Paris. Adresses, horaires d'ouverture, accès, géolocalisation."
+    },
+    {
+      "title": "Où se situe le supermarché le plus proche - Lidl",
+      "url": "https://service-client.lidl.fr/SelfServiceFR/s/article/Ou-se-situe-le-magasin-le-plus-proche",
+      "snippet": "Où se situe le supermarché le plus proche ? Vous trouverez ici les supermarchés les plus proches de votre localité. Avez-vous …"
+    }
+  ]
 }

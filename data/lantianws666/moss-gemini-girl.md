@@ -2,50 +2,56 @@
 
 ## Resumen
 
-MOSS Gemini Girl es un LoRA de personaje para la familia de modelos de generación de imágenes MOSS-Image, desarrollado por el usuario lantianws666. Se trata de un adaptador de bajo rango (rank 32) entrenado para reproducir de forma consistente un personaje original de estilo anime llamado Gemini Girl (Gemini 娘), una chica gato con rasgos muy específicos: orejas de gato azules, heterocromía (ojo derecho rosa-rojizo, ojo izquierdo ámbar), pelo largo ondulado con degradado de azul a arcoíris, cola única esponjosa multicolor y un traje escénico blanco e índigo con motivos de estrella. El modelo base es OpenMOSS-Team/MOSS-Image-Base.
+`moss-gemini-girl` es un LoRA de personaje para la familia de modelos de generacion de imagen MOSS-Image, publicado por el usuario lantianws666 en Hugging Face. No es un modelo base autonomo: es un adaptador de bajo rango (rank 32, alpha 32) que se aplica sobre `OpenMOSS-Team/MOSS-Image-Base` (o sobre la variante SFT, recomendada por el autor) para reproducir de forma consistente un personaje anime original llamado Gemini Girl (Gemini 娘), una chica con orejas de gato azules, pelo largo en degradado azul a arcoiris, heterocromia (ojo derecho rojo rosado, ojo izquierdo ambar) y un traje de escenario blanco e indigo con motivos de estrella.
 
-El LoRA resuelve el problema clásico de consistencia de personaje en generación texto-a-imagen: permite fijar la identidad visual de un personaje a través de múltiples escenas, poses y cambios de vestuario sin que el modelo deriva hacia variaciones no deseadas. Con solo 141,8 MiB de pesos, se aplica sobre el modelo base en tiempo de inferencia y no requiere reentrenar el modelo completo.
+El adaptador se entrena con 30 imagenes etiquetadas y un trigger word especifico (`moss_geminigirl`), e incorpora variantes de vestuario (cardigan lavanda, cazadora bomber verde azulado, vestido azul medianoche) para permitir cambios de ropa sin perder la identidad del personaje. Su relevancia practica es acotada pero clara: permite a ilustradores y desarrolladores de pipelines de imagen generar de forma reproducible un personaje concreto con consistencia de diseno, algo dificil de lograr solo con prompting sobre el modelo base.
 
-Es relevante porque MOSS-Image es una arquitectura reciente con codificador de texto Qwen3.5-9B y VAE flux2-vae, y este LoRA demuestra el flujo de trabajo típico de personalización sobre dicha familia: entrenamiento con pocas imágenes (30), captions asistidos por tagger automático (wd-eva02-large-tagger-v3) y un trigger word dedicado (`moss_geminigirl`). El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que se trata de un artefacto de publicación muy reciente y de nicho.
+El repositorio ocupa 0,2 GB, contiene un unico checkpoint safetensors de 141,8 MiB (1500 pasos, rank 32) y se distribuye bajo licencia Apache 2.0. Es un modelo de nicho, con 96 descargas y 0 likes en el momento de la consulta, orientado a un caso de uso muy especifico (character LoRA para anime).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusion MOSS-Image |
-| Parametros totales | no disponible (pesos del adaptador: 141,8 MiB, rank 32, alpha 32) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo texto-a-imagen) |
-| Tipos de cuantizacion | no disponible para el LoRA; el modelo base recomienda BF16 en texto y VAE |
-| Idiomas soportados | no disponible (prompts en ingles en los ejemplos; model card bilingue ingles/chino) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre un modelo de difusion text-to-image de la familia MOSS-Image |
+| Parametros totales | No disponible (adaptador LoRA; rank 32, alpha 32; checkpoint de 141,8 MiB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (no aplica a modelos de difusion; el texto se procesa con el text encoder Qwen3.5-9B) |
+| Tipos de cuantizacion | No disponible para el LoRA; el autor recomienda BF16 en el modelo base y en el text encoder, y evitar int8 en el text encoder |
+| Idiomas soportados | No disponible (prompts en ingles y chino en la model card) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (`moss_geminigirl_v1_1500.safetensors`) |
+| Modelo base | OpenMOSS-Team/MOSS-Image-Base (compatible tambien con MOSS-Image-SFT) |
+| Libreria | diffusers |
+| Pipeline | text-to-image |
+| Trigger word | `moss_geminigirl` |
+| VAE recomendado | flux2-vae (decodificacion en fp32 recomendada) |
+| Text encoder recomendado | Qwen3.5-9B BF16 |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 32 y alpha 32 aplicado sobre el modelo base OpenMOSS-Team/MOSS-Image-Base, un modelo de difusion texto-a-imagen de la familia MOSS-Image. La inferencia recomendada utiliza el codificador de texto Qwen3.5-9B en BF16 completo (el autor desaconseja int8) y el VAE flux2-vae con decodificacion en fp32. El sampler recomendado es flowmatch con shift 5.0 o Euler Simple, con CFG 3.0 y entre 30 y 50 pasos.
+El adaptador es un LoRA de rango 32 y alpha 32 entrenado sobre `OpenMOSS-Team/MOSS-Image-Base` con el esquema FlowMatch (el sampler recomendado es `flowmatch` con shift 5.0, o Euler Simple). El entrenamiento se realizo en BF16 tanto en el modelo base como en el text encoder, con un schedule de learning rate coseno de 1e-4 a 1e-6, a 1024 de resolucion, durante 1500 pasos (50 epocas) sobre un dataset de 30 imagenes.
 
-El entrenamiento se realizo sobre un dataset de 30 imagenes: 21 con el traje escénico de estrella característico, 3 con cardigan lavanda, 3 con cazadora bomber verde azulado y 3 con vestido azul medianoche. Se ejecutaron 1500 pasos (50 epocas) a resolucion 1024, con BF16 tanto en el modelo base como en el text encoder, programacion de learning rate coseno de 1e-4 a 1e-6 y FlowMatch. El captioning se genero con wd-eva02-large-tagger-v3 mas etiquetas manuales de anclaje de identidad, lo que explica que el LoRA soporte cambios de vestuario manteniendo los rasgos del personaje.
+El dataset se compone de 21 imagenes del traje de escenario canonico (blanco e indigo con motivos de estrella) y 9 imagenes repartidas en tres variantes de vestuario: 3 con cardigan lavanda, 3 con cazadora bomber verde azulado y 3 con vestido azul medianoche. El etiquetado se genero con `wd-eva02-large-tagger-v3` complementado con etiquetas manuales de anclaje de identidad (orejas, peinado, heterocromia, cola, accesorios), lo que explica que el LoRA mantenga la identidad del personaje al cambiar la ropa. No se documenta el uso de RLHF, DPO ni tecnicas de decodificacion especulativa, algo esperable en un adaptador de difusion.
 
 ## Capacidades
 
-- Generacion de imagenes de un personaje anime original con identidad visual consistente mediante el trigger word `moss_geminigirl`.
-- Reproduccion fiel de rasgos complejos: heterocromía, orejas de gato, ahoge en bucle, twin buns con trenzas, pelo degradado azul-arcoíris, cola única multicolor, accesorios de estrella.
-- Cambio de vestuario integrado: el entrenamiento incluye variantes de cardigan lavanda, cazadora bomber y vestido azul medianoche, por lo que el modelo puede alternar outfits manteniendo la identidad.
-- Poses complejas: el autor recomienda el checkpoint MOSS-Image-SFT para posturas sentadas y estructuras de piernas plegadas (wariza), con ajuste de SLG a `[24]`.
-- Composicion de escena: los ejemplos muestran fondos estelares, interiores (salon de marmol, sofa) y fondos realistas con lluvia de neon en estilo 2.5D.
-- Apilamiento con LoRA de estilo: compatible con LoRAs de estilo externos (por ejemplo, el autor cita un LoRA de estilo a peso 0.75, reduciendo el peso del personaje a 0.80).
-- No soporta tool calling, agentes, razonamiento multi-paso ni otras capacidades de modelos de lenguaje: es exclusivamente un adaptador de generacion de imagen.
+- Generacion text-to-image de un personaje anime concreto con alta consistencia de diseno mediante el trigger word `moss_geminigirl`.
+- Reproduccion fiel de atributos de identidad: orejas de gato azules puntiagudas, ahoge en bucle, dos moños trenzados azules, pelo largo ondulado azul a arcoiris, heterocromia (rojo rosado / ambar), horquilla de estrella iridiscente, pendiente de estrella dorada, gargantilla azul marino con ribete dorado, cola unica esponjosa arcoiris.
+- Cambio de vestuario integrado: el autor documenta variantes entrenadas (cardigan lavanda, cazadora bomber verde azulado, vestido azul medianoche) que se activan sustituyendo el bloque de ropa del prompt y manteniendo el bloque de identidad.
+- Detalles canonicos opcionales: top halter blanco corto con tiras cruzadas, liga en el muslo derecho con dije de estrella, cadena dorada en la cintura.
+- Compatibilidad con LoRA de estilo apilados (el autor cita V6-1500 a peso 0.75, bajando el LoRA de personaje a 0.80).
+- No soporta tool calling, agentes, razonamiento multi-paso, vision ni audio: es exclusivamente un adaptador de generacion de imagen.
+- Multilingue solo en la medida en que el text encoder (Qwen3.5-9B) entienda el prompt; la model card ofrece ejemplos en ingles y en chino.
 
 ## Casos de uso
 
-- Creacion de arte de personaje consistente para proyectos de ficcion: ilustraciones de una misma protagonista en distintas escenas y estados de animo, usando el bloque de identidad fijo y variando solo la descripcion de entorno y pose.
-- Diseno de variantes de vestuario: el modelo incorpora tres outfits alternativos entrenados, lo que permite generar hojas de personaje con cambios de ropa sin perder los rasgos faciales ni los accesorios de estrella.
-- Produccion de material para novelas visuales o juegos indie: generacion de sprites y CG de personaje con poses sentadas y complejas (wariza) apoyandose en el checkpoint SFT y SLG ajustado.
-- Ilustracion promocional de estilo anime: composiciones cinematograficas con iluminacion suave y particulas de luz, utiles para portadas, banners o arte de redes sociales.
-- Exploracion de estilo 2.5D: combinacion con LoRA de estilo y fondos fotorrealistas (por ejemplo, lluvia de neon) para obtener renders semirrealistas manteniendo el diseno del personaje.
-- Prototipado rapido de personajes para estudios pequenos: al ser un LoRA ligero de 141,8 MiB, se puede iterar en local sobre el modelo base sin infraestructura de entrenamiento dedicada.
-- Pruebas de investigacion sobre personalizacion: caso de estudio de entrenamiento con dataset minimo (30 imagenes) y captioning automatico para evaluar la fidelidad de identidad en modelos de difusion recientes.
+- Generacion de ilustraciones de personaje consistente para proyectos de ficcion o videojuego: usando el trigger word y el bloque de identidad, un ilustrador puede producir variaciones de pose, fondo e iluminacion manteniendo el diseno del personaje entre imagenes.
+- Creacion de hojas de personaje (character sheets) y material de referencia: el LoRA permite generar multiples vistas y expresiones del mismo personaje para documentar su diseno.
+- Prototipado rapido de merchandising o portadas: con resoluciones de 1216x1712 o 1024x1536 y 30-50 pasos, se obtienen imagenes listas para revision editorial en pocos minutos por imagen.
+- Cambio de vestuario en narrativa visual: las variantes entrenadas (cardigan, bomber, vestido) permiten ilustrar escenas cotidianas del personaje sin reentrenar, sustituyendo solo el bloque de ropa del prompt.
+- Integracion en pipelines de generacion por lotes con diffusers: al ser un LoRA en safetensors y libreria diffusers, se puede cargar programaticamente junto al modelo base para producir lotes de imagenes con parametros fijos (CFG 3.0, sampler flowmatch, SLG `[22]`).
+- Experimentacion con tecnicas de control de pose: el autor recomienda `MOSS-Image-SFT` para poses complejas (sentadas, wariza) y sugiere SLG `[24]` para piernas plegadas, lo que permite usar el LoRA en pruebas de control de postura.
+- Apilado con LoRA de estilo: combinado con adaptadores de estilo (por ejemplo V6-1500 a 0.75) se puede adaptar la estetica de las ilustraciones del personaje a distintos acabados visuales.
 
 ## Benchmarks y rendimiento
 
@@ -53,37 +59,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El LoRA en si ocupa 141,8 MiB, pero requiere cargar el modelo base MOSS-Image completo, cuyo tamano de parametros no se detalla en la informacion disponible.
-- El codificador de texto Qwen3.5-9B en BF16 completo implica aproximadamente 18 GB de VRAM solo para el text encoder; el autor desaconseja explicitamente la cuantizacion int8 del mismo.
-- El VAE flux2-vae se recomienda decodificar en fp32, lo que anade requisitos de memoria en la fase de decodificacion.
-- GPU recomendadas: no disponibles de forma explicita; por el perfil del text encoder de 9B en BF16, se requiere al menos una GPU de 24 GB o superior (RTX 4090, A100, H100) para ejecutar el pipeline completo en BF16.
-- No se confirma que quepa en GPUs consumer de gama media; la informacion disponible solo permite afirmar que el text encoder de 9B en BF16 excede la VRAM de la mayoria de tarjetas de 8-16 GB.
-- Opciones de despliegue: libreria diffusers (declarada en el repositorio); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de difusion de imagen.
-- Latencia y throughput: no disponibles.
+- El LoRA en si ocupa 141,8 MiB en safetensors; el requisito real de VRAM lo determina el modelo base MOSS-Image, cuyo tamano no se detalla en la informacion proporcionada.
+- El autor recomienda BF16 en el text encoder Qwen3.5-9B y evitar int8; esto implica cargar un text encoder de aproximadamente 9.000 millones de parametros, lo que condiciona la VRAM necesaria.
+- No se especifican GPU recomendadas (A100, H100, RTX 4090, etc.) en la informacion disponible.
+- No se indica si el pipeline completo cabe en GPU de consumo; el uso de un text encoder de 9B en BF16 sugiere que se requiere una GPU con VRAM alta o descarga de componentes a CPU/RAM.
+- Opciones de despliegue: libreria diffusers (unica documentada). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de difusion.
+- Latencia y throughput: no disponibles. El autor recomienda 30-50 pasos por imagen con CFG 3.0 y sampler flowmatch (shift 5.0), lo que da una referencia cualitativa del coste de inferencia.
 
 ## Comparativa con modelos similares
 
 | Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MOSS Gemini Girl (este) | LoRA de personaje sobre MOSS-Image | Adaptador 141,8 MiB, rank 32 | no aplica | Apache 2.0 | Hugging Face, diffusers |
-| MOSS-Image-Base (OpenMOSS-Team) | Modelo base texto-a-imagen | no disponible | no aplica | no disponible en la informacion | Hugging Face |
-| MOSS-Image-SFT (OpenMOSS-Team) | Checkpoint ajustado del modelo base | no disponible | no aplica | no disponible en la informacion | Hugging Face |
+| moss-gemini-girl (este) | LoRA de personaje para MOSS-Image | Adaptador rank 32 (141,8 MiB) | No aplica | Apache 2.0 | Hugging Face, diffusers |
+| OpenMOSS-Team/MOSS-Image-Base | Modelo base text-to-image | No disponible | No aplica | No disponible | Hugging Face |
+| MOSS-Image-SFT | Variante SFT del modelo base | No disponible | No aplica | No disponible | Hugging Face |
+| V6-1500 (lantianws666) | LoRA de estilo para MOSS-Image | No disponible | No aplica | No disponible | Hugging Face |
 
-No se dispone de datos de rendimiento ni de comparativas cuantitativas con otros LoRAs de personaje en la informacion proporcionada.
+La comparativa se limita a los artefactos de la misma familia MOSS-Image citados en la model card, ya que no se dispone de datos de modelos comparables de otras familias (por ejemplo LoRA de personaje para SDXL o FLUX) en la informacion proporcionada. La diferencia clave frente al modelo base es que este LoRA anade un personaje concreto con trigger word y variantes de vestuario, mientras que el base es un generador text-to-image generico.
 
 ## Limitaciones y advertencias
 
-- Compatibilidad exclusiva con MOSS-Image: el autor indica explicitamente que no es compatible con SDXL, SD1.5 ni FLUX.
-- Requiere el codificador de texto Qwen3.5-9B en BF16; el uso en int8 puede degradar la calidad y el autor lo desaconseja.
-- Dataset de entrenamiento muy reducido (30 imagenes), lo que puede limitar la generalizacion a poses, angulos o expresiones no vistas durante el entrenamiento.
-- Riesgo de sobreajuste al diseno canonico: el autor recomienda anadir "detail boosters" opcionales para maxima fidelidad, lo que sugiere que ciertos detalles (top cruzado, liga, cadena de cintura) no se reproducen de forma fiable sin refuerzo en el prompt.
-- La cola multicolor puede duplicarse o descontrolarse; el autor recomienda fijar siempre `single fluffy rainbow tail` en el prompt.
-- Las poses complejas (piernas plegadas, wariza) requieren el checkpoint SFT y ajuste manual de SLG; con el modelo Base pueden aparecer artefactos anatomicos.
-- Sesgos conocidos: no documentados en la informacion disponible; al ser un personaje anime femenino, hereda los sesgos estilisticos y de representacion del dataset de entrenamiento y del modelo base.
-- Restricciones de licencia: Apache 2.0 permite uso comercial del adaptador, pero el uso del modelo base MOSS-Image queda sujeto a su propia licencia, no detallada en esta informacion.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia de validacion por parte de la comunidad ni de pruebas independientes de calidad.
+- Solo es compatible con MOSS-Image; el autor indica explicitamente que no funciona con SDXL, SD1.5 ni FLUX.
+- Requiere el trigger word `moss_geminigirl` y un bloque de prompt de identidad detallado; sin ellos la fidelidad del personaje cae.
+- El dataset de entrenamiento es muy pequeno (30 imagenes), lo que limita la diversidad de poses, expresiones y angulos; el autor recomienda `MOSS-Image-SFT` para poses complejas y ajustar SLG a `[24]` en posturas plegadas.
+- Riesgo de deriva de identidad si se sube demasiado el peso del LoRA o si se apila con otros adaptadores sin ajustar pesos (el autor sugiere 0.85-0.90 en solitario y 0.80 al apilar).
+- La cola tiende a duplicarse o deformarse si no se incluye explicitamente `single fluffy rainbow tail` en el prompt.
+- El uso de int8 en el text encoder esta desaconsejado por el autor; la decodificacion del VAE en fp32 tambien es recomendada, lo que incrementa los requisitos de memoria.
+- Licencia Apache 2.0: permite uso comercial, pero el usuario debe verificar las condiciones del modelo base MOSS-Image y del text encoder Qwen3.5-9B, cuyas licencias no se detallan en la informacion disponible.
+- No hay datos de sesgos, tasas de alucinacion ni evaluaciones cuantitativas de calidad en la informacion proporcionada.
+- El personaje es de diseno original; no se documenta si reproduce propiedad intelectual de terceros.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/lantianws666/moss-gemini-girl
+- Hugging Face: https://huggingface.co/lantianws666/moss-gemini-girl
 - Modelo base: https://huggingface.co/OpenMOSS-Team/MOSS-Image-Base
+- LoRA de estilo citado (V6-1500): https://huggingface.co/lantianws666/V6-1500

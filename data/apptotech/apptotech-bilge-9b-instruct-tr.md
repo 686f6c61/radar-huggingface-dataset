@@ -2,92 +2,98 @@
 
 ## Resumen
 
-apptotech Bilge 9B Instruct TR es un ajuste fino por instrucciones en turco del modelo base Bilge-9B-base, desarrollado por TÜBİTAK BİLGEM. Lo publica el usuario apptotech como versión alfa (v1-alpha) orientada a conversación, resumen de texto y seguimiento de instrucciones en turco. Se construye sobre una arquitectura Qwen3 de aproximadamente 9.031 millones de parámetros, con adaptadores LoRA entrenados en dos fases y fusionados en los pesos finales.
+apptotech-Bilge-9B-Instruct-TR es un modelo de lenguaje de 9.031.693.312 parámetros, derivado mediante ajuste fino con LoRA (adaptador fusionado en los pesos) sobre el modelo base BILGEM-AI/Bilge-9B-base, desarrollado por TÜBİTAK BİLGEM. Lo publica el usuario apptotech y está orientado a conversación, resumen de texto y seguimiento de instrucciones en turco, con soporte secundario de inglés. Su arquitectura es de tipo transformer (etiqueta `qwen3` en el Hub), con pesos en formato safetensors y una licencia comunitaria propia, `bilge-community-1.0`.
 
-El modelo se distribuye en formato safetensors (18,1 GB de repositorio) y se carga con la librería transformers. Está etiquetado para turco e inglés, aunque la propia model card advierte de que el soporte de inglés es limitado. Su relevancia principal es cubrir el hueco de modelos instructivos en turco de tamaño medio (9B), un idioma con menos oferta de modelos abiertos que el inglés o el español.
+El objetivo declarado de la versión v1.1-alpha es reducir las alucinaciones sobre información factual de la propia organización apptotech (cargo, dirección, productos, hubs, enlaces) y conseguir que el modelo responda "no lo sé" cuando no dispone del dato, en lugar de inventarlo. El autor reporta 85 aciertos sobre 87 preguntas en una prueba de conocimiento institucional, con dos errores conocidos y un límite de memorización.
 
-La ficha debe leerse con cautela: la model card lo declara explícitamente como modelo de investigación y pruebas, no apto para producción, y señala que puede equivocarse sobre su propia identidad y sobre la actualidad de su conocimiento.
+Es relevante ahora porque ejemplifica el ecosistema de modelos soberanos en turco impulsado desde instituciones públicas (TÜBİTAK BİLGEM) y reutilizado por terceros mediante ajuste fino comunitario. No obstante, el propio autor lo etiqueta como versión alpha de investigación y desaconseja su uso en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Qwen3 (según tag `qwen3`); detalles internos no disponibles |
+| Arquitectura | Transformer (etiqueta `qwen3` en el Hub; detalles internos no disponibles) |
 | Parametros totales | 9.031.693.312 |
-| Parametros activos | No disponible (no se indica que sea MoE) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible en la model card; pesos publicados en BF16 (safetensors) |
-| Idiomas soportados | Turco (tr), inglés (en); el inglés con soporte limitado según el autor |
-| Licencia | bilge-community-1.0 (etiqueta `license: other`) |
-| Formato de pesos | safetensors (repo de 18,1 GB) |
+| Tipos de cuantizacion | No disponible (los pesos publicados están en BF16; el autor menciona que el archivo de pesos ocupa 18,06 GB) |
+| Idiomas soportados | Turco (tr) e inglés (en) |
+| Licencia | `bilge-community-1.0` (licencia comunitaria Bilge; enlace en la model card) |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo deriva de Bilge-9B-base (TÜBİTAK BİLGEM) y comparte la arquitectura de este, etiquetada como Qwen3 en los metadatos del Hub. Sobre esa base, apptotech aplicó un ajuste fino por instrucciones en dos fases mediante LoRA específicamente en turco, y después fusionó los adaptadores con los pesos base para obtener un único paquete desplegable.
+El modelo parte de BILGEM-AI/Bilge-9B-base, un modelo base de 9.031.693.312 parámetros de TÜBİTAK BİLGEM. Sobre él, apptotech realizó un ajuste fino con LoRA orientado a instrucciones y conversación en turco, y posteriormente fusionó el adaptador con los pesos base para distribuir un único paquete ejecutable. La model card indica que la plantilla de chat es ChatML, que el modo de razonamiento está desactivado y que el token de fin de secuencia es `<|im_end|>` con identificador 1 (de ahí `eos_token_id=[1]` en Transformers y `stop_token_ids=[1]` en vLLM).
 
-La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de alineación como RLHF o DPO. Tampoco se documentan innovaciones técnicas propias más allá de la fusión de LoRA. El chat template es ChatML, el modo de razonamiento está desactivado y el token de fin de secuencia es `<|im_end|>` con id 1, por lo que la generación debe detenerse con `eos_token_id=[1]` en transformers o `stop_token_ids=[1]` en vLLM.
+El entrenamiento de la versión v1.1-alpha se centró en datos factuales de apptotech extraídos de páginas públicas de apptotech.com, con el fin de corregir las invenciones detectadas en v1-alpha. No se dispone en la información proporcionada del número de tokens de entrenamiento, la composición del dataset, ni de si se aplicaron técnicas de RLHF o DPO. Tampoco se detallan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generación de texto en turco para conversación multi-turno mediante plantilla ChatML.
-- Seguimiento de instrucciones y tareas de resumen de texto (el autor lo orienta a resumen y seguimiento de instrucciones).
-- Generación de código básico en turco, con ejemplos de Python en la model card.
-- Transformación de notas de reunión en listas de tareas con responsables y fechas.
-- Extracción de información y respuesta restringida a un contexto dado (el ejemplo de vLLM pide responder solo según la nota).
-- Capacidad multilingüe limitada a turco e inglés, con inglés de calidad reducida según el propio autor.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento.
+- Generación de texto y conversación multi-turno en turco, con soporte de inglés.
+- Seguimiento de instrucciones: la model card muestra la conversión de notas de reunión en listas de tareas con responsable y día asignados.
+- Resumen de texto (capacidad declarada en la descripción del modelo).
+- Respuesta factual sobre la organización apptotech con comportamiento de abstención ("no lo sé") ante preguntas fuera de su conocimiento, según el autor.
+- Plantilla de chat ChatML con modo de razonamiento desactivado (no hay etiquetas think activas).
+- Compatibilidad con text-generation-inference y endpoints compatibles (según las etiquetas del Hub).
+- No se documentan capacidades de tool calling, function calling, agentes, visión, audio ni matemáticas avanzadas.
 
 ## Casos de uso
 
-- Asistente conversacional en turco para atención al cliente: el modelo maneja diálogos multi-turno con ChatML y respuestas deterministas si se fija temperatura 0; su tamaño 9B permite desplegarlo en una GPU de gama alta sin infraestructura distribuida.
-- Resumen de actas y notas de reunión: convierte texto libre en listas de acciones con responsable y fecha, como demuestra el ejemplo de la model card; útil para equipos que trabajan en turco.
-- Extracción de campos estructurados de documentos: el patrón de "responde solo según la nota" permite usarlo para extraer fechas, horas o datos faltantes indicando "no especificado", reduciendo invenciones si se controla la temperatura.
-- Generación de código auxiliar en turco: responde a preguntas de programación con fragmentos de Python, adecuado para asistentes de desarrollo internos en equipos turcos.
-- Prototipado de chatbots en investigación: al ser una versión alfa, encaja en entornos de evaluación y pruebas de calidad lingüística en turco antes de pasar a un modelo de producción.
-- Traducción y adaptación turco-inglés en tareas sencillas: aunque el inglés es limitado, puede servir para borradores internos y revisión humana posterior.
-- Clasificación y etiquetado de texto turco mediante prompts: con temperatura 0 y salidas acotadas, puede usarse para categorizar tickets o correos en un pipeline por lotes.
+- Asistente conversacional en turco para atención al cliente: el modelo está ajustado para instrucciones y conversación en turco, por lo que puede gestionar diálogos multi-turno en ese idioma con la plantilla ChatML indicada por el autor.
+- Resumen y extracción de tareas de notas de reunión: la propia model card demuestra la conversión de una nota en elementos de acción con responsable y fecha, un caso directamente aplicable a herramientas internas de productividad.
+- Base para prototipos de investigación en PLN turco: al ser un modelo abierto de 9B con licencia comunitaria, sirve para experimentar con ajuste fino adicional o evaluación comparativa en turco.
+- Chatbot de información institucional para organizaciones que quieran replicar el enfoque de "responder o abstenerse": el autor documenta el método de ajuste sobre datos factuales públicos para reducir alucinaciones en preguntas de dominio.
+- Evaluación académica de modelos soberanos: permite estudiar el rendimiento de la familia Bilge-9B tras un ajuste LoRA fusionado y comparar con el modelo base.
+- Despliegue experimental con vLLM o Transformers en entornos de laboratorio: el autor proporciona ejemplos de servidor vLLM local y de inferencia con `AutoModelForCausalLM`, adecuados para pruebas de concepto.
+- No se recomienda su uso en producción: el autor lo etiqueta explícitamente como versión alpha de investigación y ensayo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona una sección de "test sonuçları" en los enlaces internos, pero no incluye cifras de MMLU, HumanEval, GSM8K ni similares en el contenido proporcionado.
+La model card solo reporta una prueba interna de conocimiento institucional: 85 respuestas correctas de 87 preguntas sobre datos de apptotech, con dos errores conocidos y un límite de memorización. El autor indica además que las pruebas de capacidades generales no se volvieron a ejecutar en esta versión. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+
+| Prueba | Resultado | Notas |
+|---|---|---|
+| Conocimiento institucional apptotech | 85/87 correctas | Prueba interna del autor; dos errores conocidos |
+| Benchmarks generales | No disponible | No reejecutados en v1.1-alpha según la model card |
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16: los pesos ocupan 18,06 GB, por lo que la inferencia necesita al menos unos 20-24 GB de VRAM sumando caché KV y activaciones; con cuantización a 8 bits o 4 bits se reduciría a rangos aproximados de 10-12 GB y 6-8 GB respectivamente (estimación orientativa, no publicada por el autor).
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para BF16 con contexto moderado; GPUs de 16 GB solo con cuantización.
-- Cabe en GPU de consumo: sí, en RTX 4090 con BF16 y en GPUs de 16-24 GB con cuantización.
-- Opciones de despliegue: transformers (ejemplo oficial con `dtype="bfloat16"` y `device_map="auto"`), vLLM (ejemplo oficial con `vllm serve` y `stop_token_ids=[1]`) y text-generation-inference según los tags del Hub. No se documentan GGUF ni Ollama en la información disponible.
+- VRAM estimada para inferencia en BF16: el archivo de pesos ocupa 18,06 GB, por lo que se necesita al menos esa cantidad más memoria para entradas, respuestas y concurrencia; en la práctica, alrededor de 20-24 GB o más según longitud de contexto y número de peticiones simultáneas.
+- GPU recomendadas: no disponibles en la información proporcionada. Por tamaño de pesos, encajan GPU de 24 GB o más (por ejemplo, clase RTX 4090/A6000) en BF16, y GPU de centro de datos (A100, H100) para mayor concurrencia.
+- GPU de consumo: cabe en tarjetas de 24 GB en BF16; en tarjetas de 16 GB o menos sería necesario cuantizar, aunque el autor no publica versiones cuantizadas.
+- Opciones de despliegue: Transformers (ejemplo oficial con `dtype="bfloat16"` y `device_map="auto"`), vLLM (ejemplo oficial con `vllm serve`) y text-generation-inference (etiqueta del Hub). No se mencionan llama.cpp, Ollama ni GGUF.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| apptotech Bilge 9B Instruct TR | 9,03B | No disponible | tr, en | bilge-community-1.0 | Alfa, solo investigación; LoRA fusionado sobre Bilge-9B-base |
-| BILGEM-AI/Bilge-9B-base | 9B (según nombre) | No disponible | No disponible | No disponible | Modelo base del que deriva; sin ajuste por instrucciones documentado |
-| Qwen3 8B/9B (familia) | ~8-9B | No disponible | Multilingüe | Apache 2.0 (según familia Qwen) | Arquitectura de referencia del tag `qwen3`; no verificado en esta búsqueda |
-
-La comparación con alternativas concretas no está respaldada por datos de benchmarks en la información disponible; los datos de la familia Qwen3 deben verificarse en sus fichas oficiales antes de usarse.
+| apptotech-Bilge-9B-Instruct-TR | 9,03B | No disponible | tr, en | bilge-community-1.0 | Ajuste LoRA fusionado sobre Bilge-9B-base; alpha de investigación |
+| BILGEM-AI/Bilge-9B-base | 9,03B (según modelo derivado) | No disponible | No disponible | No disponible | Modelo base de TÜBİTAK BİLGEM del que deriva este |
+| Otras alternativas de 9B | No disponible | No disponible | No disponible | No disponible | No se dispone de datos comparables en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- Versión alfa de investigación: el autor indica explícitamente que no debe usarse en producción.
-- El modelo puede equivocarse sobre quién lo desarrolló y sobre la actualidad de su conocimiento; en el ejemplo de la model card responde que sus datos llegan hasta 2026, fecha no verificada.
-- Soporte de inglés limitado según el propio autor.
-- No es un modelo oficial de TÜBİTAK ni de TÜBİTAK BİLGEM, y no está aprobado, probado ni certificado por ellos; sus salidas no representan su opinión.
-- Licencia bilge-community-1.0: es necesario revisar el texto completo antes de cualquier uso comercial, ya que las condiciones no se detallan en la información disponible.
-- Longitud de contexto no documentada, lo que impide planificar cargas con textos largos o muchas peticiones concurrentes.
-- Riesgo de alucinación en datos ausentes del contexto; el autor recomienda comprobar que el modelo no invente información faltante.
-- El token de parada debe configurarse explícitamente (`eos_token_id=[1]` o `stop_token_ids=[1]`); de lo contrario la generación puede no terminar correctamente.
-- Repositorio con muy poca tracción (126 descargas, 1 like en el momento de la consulta), lo que reduce la evidencia comunitaria sobre su comportamiento.
+- Versión alpha de investigación: el autor indica explícitamente que no debe usarse en producción.
+- Alucinaciones: aunque v1.1-alpha reduce las invenciones sobre apptotech, persisten dos errores conocidos en la prueba institucional y un límite de memorización documentado por el autor.
+- Pruebas generales no reejecutadas: las evaluaciones de capacidades generales no se volvieron a correr en esta versión, por lo que su rendimiento fuera del dominio institucional es incierto.
+- Cobertura lingüística limitada a turco e inglés; no se documenta soporte de otros idiomas, incluido el español.
+- Longitud de contexto no disponible: no se puede planificar su uso en tareas de contexto largo sin verificarlo.
+- Licencia `bilge-community-1.0`: es una licencia comunitaria con condiciones propias; hay que revisar el texto enlazado antes de cualquier uso comercial.
+- No es un modelo oficial de TÜBİTAK ni de TÜBİTAK BİLGEM: el autor declara que no está aprobado, probado, certificado ni respaldado por dichas instituciones, y que sus salidas no representan su opinión.
+- Sin cuantizaciones publicadas: no hay versiones GGUF ni cuantizadas en la información disponible, lo que limita el despliegue en hardware modesto.
+- Modo de razonamiento desactivado: no hay etiquetas think activas, por lo que no se espera un modo de razonamiento explícito.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/apptotech/apptotech-Bilge-9B-Instruct-TR
-- Modelo base: https://huggingface.co/BILGEM-AI/Bilge-9B-base
-- Licencia (archivo en el repo): https://huggingface.co/apptotech/apptotech-Bilge-9B-Instruct-TR/blob/main/LICENSE
-- Licencia Bilge (sitio oficial): https://bilge.gov.tr/license
-- Archivos del repositorio: https://huggingface.co/apptotech/apptotech-Bilge-9B-Instruct-TR/tree/main
-- NOTICE: https://huggingface.co/apptotech/apptotech-Bilge-9B-Instruct-TR/blob/main/NOTICE
-- Fuentes de datos: https://huggingface.co/apptotech/apptotech-Bilge-9B-Instruct-TR/blob/main/DATA_SOURCES.md
-- Discusiones y feedback: https://huggingface.co/apptotech/apptotech-Bilge-9B-Instruct-TR/discussions
+- Hugging Face: https://huggingface.co/apptotech/apptotech-Bilge-9B-Instruct-TR
+- Archivos del repositorio: https://huggingface.co/apptotech/AppToTech-Bilge-9B-Instruct-TR/tree/main
+- Licencia: https://huggingface.co/apptotech/AppToTech-Bilge-9B-Instruct-TR/blob/main/LICENSE
+- Licencia Bilge: https://bilge.gov.tr/license
+- NOTICE: https://huggingface.co/apptotech/AppToTech-Bilge-9B-Instruct-TR/blob/main/NOTICE
+- Fuentes de datos: https://huggingface.co/apptotech/AppToTech-Bilge-9B-Instruct-TR/blob/main/DATA_SOURCES.md
+- Model card técnica: https://huggingface.co/apptotech/AppToTech-Bilge-9B-Instruct-TR/blob/main/MODEL_CARD.md
+- Discusiones y feedback: https://huggingface.co/apptotech/AppToTech-Bilge-9B-Instruct-TR/discussions
+- Etiqueta v1.1-alpha: https://huggingface.co/apptotech/AppToTech-Bilge-9B-Instruct-TR/tree/v1.1-alpha
+- Etiqueta v1.0-alpha: https://huggingface.co/apptotech/AppToTech-Bilge-9B-Instruct-TR/tree/v1.0-alpha
+- Modelo base: BILGEM-AI/Bilge-9B-base (referenciado en los metadatos del Hub)

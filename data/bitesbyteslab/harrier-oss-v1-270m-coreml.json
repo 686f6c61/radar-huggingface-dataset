@@ -45,8 +45,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "bitsbyteslab/harrier-oss-v1-270m-CoreML",
+  "renamed_at": "2026-12-23T02:47:07.911Z",
   "benchmarks": [],
   "sources": []
 }

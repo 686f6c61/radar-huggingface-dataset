@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 70,
+  "downloads_30d": 71,
   "trending_score": 0,
   "parameters": 8030261248,
   "parameters_human": "8.03B",
@@ -49,31 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Jeesup/svd-safety-l3_swift_remove50 · Hugging Face",
-      "url": "https://huggingface.co/Jeesup/svd-safety-l3_swift_remove50",
-      "snippet": "svd-safety-l3_swift_remove50 A Llama-2-7b-chat checkpoint compressed with SVD-LLM to 50.0% of dense parameters, then given a 0.0% parameter budget of restored SVD components selected by the unknown rule."
-    },
-    {
-      "title": "Jeesup/svd-safety-l3_swift_jbbsft1_remove50 · Hugging Face",
-      "url": "https://huggingface.co/Jeesup/svd-safety-l3_swift_jbbsft1_remove50",
-      "snippet": "Instructions to use Jeesup/svd-safety-l3_swift_jbbsft1_remove50 with libraries, inference providers, notebooks, and local apps. Follow these links to get started."
-    },
-    {
-      "title": "svd-safety-l3_swift_remove50 API & Inference Endpoint | FriendliAI",
-      "url": "https://friendli.ai/models/Jeesup/svd-safety-l3_swift_remove50",
-      "snippet": "Deploy svd-safety-l3_swift_remove50 with low-latency inference on FriendliAI. Get scalable API serving, high throughput, and production-grade reliability for AI agents."
-    },
-    {
-      "title": "Jeesup/svd-safety-l31_swift_remove50 - featherless.ai",
-      "url": "https://featherless.ai/models/Jeesup/svd-safety-l31_swift_remove50",
-      "snippet": "This model, svd-safety-l31_swift_remove50, is a research artifact derived from meta-llama/Llama-3.1-8B-Instruct. It has undergone significant compression using SVD-LLM, resulting in the removal of 50.0% of its dense parameters."
-    },
-    {
-      "title": "svd-safety-l3_swift_jbbsft1_remove50 - FriendliAI",
-      "url": "https://friendli.ai/models/Jeesup/svd-safety-l3_swift_jbbsft1_remove50",
-      "snippet": "Deploy svd-safety-l3_swift_jbbsft1_remove50 with low-latency inference on FriendliAI. Get scalable API serving, high throughput, and production-grade reliability for AI agents."
-    }
-  ]
+  "sources": []
 }

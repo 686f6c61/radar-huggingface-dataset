@@ -5,7 +5,7 @@
   "author": "Nanthasit",
   "url": "https://huggingface.co/Nanthasit/sakthai-coder-browser",
   "created_at": "2026-07-30T19:21:04.000Z",
-  "updated_at": "2026-12-21T21:37:55.000Z",
+  "updated_at": "2026-12-22T21:15:51.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -82,5 +82,11 @@
       "value": 0
     }
   ],
-  "sources": []
+  "sources": [
+    {
+      "title": "GitHub - ForbesLindesay/work-token: Simple proof of work generation …",
+      "url": "https://github.com/ForbesLindesay/work-token",
+      "snippet": "Simple proof of work generation and verification library based on hashcachgen. It works on node.js and in web browsers. The idea is …"
+    }
+  ]
 }

@@ -2,99 +2,93 @@
 
 ## Resumen
 
-Arabizi Sentiment LoRA on NileChat-4B es un adaptador LoRA de clasificación de sentimiento en tres clases (negativo, neutro, positivo) para texto en arabizi egipcio, es decir, árabe dialectal escrito con caracteres latinos y dígitos (por ejemplo, "3" para la letra ain o "7" para la ha). Lo desarrolla la usuaria de Hugging Face nancyahmed114 y se publica como adaptador PEFT sobre el modelo base MBZUAI-Paris/Nile-Chat-4B, un modelo de lenguaje de 4.000 millones de parámetros orientado a árabe y dialectos egipcios.
+`nancyahmed114/arabizi-sentiment-lora-nilechat2` es un adaptador LoRA (PEFT) sobre el modelo base `MBZUAI-Paris/Nile-Chat-4B` para clasificacion de sentimiento en tres clases (negativo, neutro, positivo) de texto escrito en *arabizi*, la romanizacion del arabe egipcio usada habitualmente en redes sociales y mensajeria. Lo publica el usuario `nancyahmed114` y esta pensado para resolver un problema muy concreto: el analisis de sentimiento en dialectos arabes escritos con caracteres latinos y cifras (por ejemplo, `3`, `7`), un dominio mal cubierto por los modelos de sentimiento en arabe estandar.
 
-El problema que resuelve es concreto: el arabizi es un registro muy informal, sin ortografía normalizada y escasamente representado en los corpus de análisis de sentimiento en árabe estándar. El adaptador ajusta el modelo base para emitir una etiqueta de sentimiento sobre este registro, con una mejora declarada por el autor de 0,781 a 0,909 en macro F1 y de 0,794 a 0,908 en exactitud respecto a la línea base.
-
-Es relevante por su tamaño reducido (repositorio de 0,2 GB, adaptador de rango 8) y por su enfoque de eficiencia: se entrena con cuantización de 4 bits NF4 y se sirve como adaptador sobre el modelo base cuantizado, lo que permite desplegarlo en hardware modesto. La información publicada es escasa: no hay pipeline declarado, ni licencia, ni detalles sobre el conjunto de datos de entrenamiento más allá del esquema de balanceo de clases.
+El adaptador ocupa 0,2 GB, se distribuye en formato safetensors bajo la libreria `peft` y se aplica sobre el checkpoint base cargado en 4 bits NF4 mediante BitsAndBytes. Segun la model card, mejora la linea base del modelo sin adaptar desde un Macro F1 de 0,799 hasta 0,948 y la exactitud de 0,799 a 0,947. Es relevante porque demuestra que un ajuste LoRA de rango bajo (r=8) sobre un modelo arabe de 4B puede resolver una tarea de clasificacion dialectal con muy poco coste de almacenamiento y entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer decoder-only causal (MBZUAI-Paris/Nile-Chat-4B) |
-| Parametros totales | No disponible para el adaptador; modelo base de 4B (4.000 millones) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer decoder-only `MBZUAI-Paris/Nile-Chat-4B` |
+| Parametros totales | No disponible (adaptador LoRA; el modelo base tiene 4B) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base, no declarada en la model card) |
-| Tipos de cuantizacion | 4 bits NF4 con BitsAndBytes (bnb_4bit_quant_type='nf4', compute dtype bfloat16); el adaptador se distribuye en safetensors |
-| Idiomas soportados | Árabe (ar), con foco en árabe egipcio en escritura arabizi |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | 4-bit NF4 con BitsAndBytes (configuracion de ejemplo en la model card); el adaptador en si son pesos LoRA en safetensors |
+| Idiomas soportados | Arabe (`ar`), con foco en arabe egipcio romanizado (arabizi) |
 | Licencia | No disponible |
-| Formato de pesos | Safetensors (adaptador PEFT/LoRA); el modelo base se carga aparte |
-| Rango LoRA | r=8, alpha=16 |
-| Modulos objetivo | q_proj, v_proj |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Configuracion LoRA | r=8, alpha=16, target `q_proj` + `v_proj` |
 | Tamano del repositorio | 0,2 GB |
-| Etiquetas de salida | 0 = negative, 1 = neutral, 2 = positive |
+| Libreria | peft |
+| Descargas / likes | 78 descargas, 1 like |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Nile-Chat-4B, un modelo causal de 4.000 millones de parámetros del que la model card no detalla la arquitectura interna más allá de su naturaleza transformer. El ajuste es un LoRA clásico de bajo rango: r=8, alpha=16, inyectado únicamente en las proyecciones q_proj y v_proj de la atención. El entrenamiento se realizó con cuantización de 4 bits NF4 mediante BitsAndBytes, lo que reduce la huella de memoria del modelo base durante el ajuste.
+El modelo es un adaptador LoRA de rango 8 y alpha 16 aplicado sobre las proyecciones `q_proj` y `v_proj` de las capas de atencion del modelo base `Nile-Chat-4B`, un modelo de lenguaje causal de 4.000 millones de parametros orientado al arabe. El adaptador se entrena con cuantizacion 4-bit NF4 de BitsAndBytes, lo que permite el ajuste con huella de memoria reducida, y se sirve junto al checkpoint base cuantizado en el mismo formato.
 
-Los detalles de entrenamiento declarados son cinco épocas con parada temprana y paciencia de 3, junto con un muestreo ponderado por frecuencia inversa calculado automáticamente a partir del recuento de clases del conjunto de entrenamiento, para compensar el desbalance entre negativo, neutro y positivo. No se especifica el número de ejemplos de entrenamiento, la composición del corpus, la procedencia de las anotaciones ni si hubo una fase de alineación adicional (RLHF o DPO); tampoco se documenta ninguna innovación técnica más allá del propio ajuste LoRA.
+El entrenamiento se realizo durante 4 epocas con parada temprana (paciencia 3) y muestreo ponderado por frecuencia inversa calculado automaticamente a partir del recuento de clases del conjunto de entrenamiento, para compensar el desbalance entre las clases negativa, neutra y positiva. La tarea se formula como clasificacion en tres etiquetas (0 = negative, 1 = neutral, 2 = positive). No se detalla en la informacion disponible el numero de ejemplos de entrenamiento, la composicion del dataset ni si hubo tecnicas adicionales como RLHF o DPO.
 
 ## Capacidades
 
-- Clasificación de sentimiento en tres clases (negativo, neutro, positivo) sobre texto en arabizi egipcio.
-- Manejo de escritura arabizi con dígitos sustitutos de letras árabes, el registro informal típico de redes sociales y mensajería.
-- Comprensión de árabe dialectal egipcio heredada del modelo base Nile-Chat-4B.
-- Generación de texto conversacional y razonamiento básico heredados del modelo base, aunque el adaptador está especializado en la tarea de clasificación.
-- Soporte de tool calling y function calling: no documentado en la model card.
-- Soporte de agentes y razonamiento multi-paso: no documentado; el adaptador no está entrenado para ello.
-- Capacidades multimodales (visión, audio): no disponibles.
-- Modo de razonamiento explícito (etiquetas think): no documentado.
+- Clasificacion de sentimiento en tres clases (negativo, neutro, positivo) sobre texto en arabizi egipcio.
+- Procesamiento de texto romanizado con digitos usados como sustitutos de letras arabes (por ejemplo, `3` para ain, `7` para ha).
+- Reutilizacion del conocimiento linguistico del modelo base `Nile-Chat-4B` sobre arabe, transferido mediante LoRA.
+- Inferencia en 4 bits con BitsAndBytes, lo que reduce los requisitos de memoria frente al modelo base en precision completa.
+- No se documentan en la informacion disponible capacidades de tool calling, agentes, vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Moderación de comentarios en redes sociales egipcias: clasificar en tiempo real comentarios escritos en arabizi como negativos, neutros o positivos para priorizar revisiones humanas o activar respuestas automáticas.
-- Análisis de opinión de producto en comercio electrónico regional: procesar reseñas y valoraciones informales de usuarios egipcios que escriben en caracteres latinos y obtener una señal de sentimiento agregada por producto.
-- Monitorización de reputación de marca: ingerir menciones en plataformas sociales, clasificarlas con el adaptador y construir series temporales de sentimiento por campaña o por mercado.
-- Enrutado en atención al cliente: etiquetar los mensajes entrantes de un chat de soporte para derivar los negativos a agentes humanos y los neutros a respuestas automatizadas, aprovechando el bajo coste del adaptador de 0,2 GB.
-- Investigación en lingüística de dialectos: etiquetar corpus de arabizi egipcio para estudios de variación dialectal o para construir conjuntos de datos de sentimiento anotados a escala.
-- Enriquecimiento de pipelines de analítica de datos: añadir una columna de sentimiento a volcados de mensajes o tuits en arabizi dentro de un ETL, ejecutando el modelo en 4 bits sobre una GPU de consumo.
-- Evaluación comparativa de modelos base: servir como referencia ligera para medir cuánto aporta un ajuste LoRA de rango 8 frente al modelo base sin ajustar en una tarea dialectal concreta.
+- Monitorizacion de redes sociales en Egipto: clasificar comentarios y publicaciones escritos en arabizi para medir la polaridad de la conversacion sobre una marca o un tema, aprovechando que el adaptador esta entrenado especificamente en ese registro.
+- Analisis de encuestas abiertas y formularios: procesar respuestas de texto libre de usuarios egipcios que escriben en caracteres latinos y agregar el sentimiento en informes automaticos.
+- Moderacion de comunidades: priorizar revision humana de mensajes negativos detectados en foros, chats o plataformas de atencion al cliente donde el arabizi es frecuente.
+- Analisis de opinion de producto en comercio electronico: etiquetar resenas y comentarios de compradores en dialecto egipcio romanizado para alimentar paneles de satisfaccion.
+- Investigacion en PLN dialectal: usar el adaptador como punto de partida o linea base reproducible para experimentos de sentimiento en arabizi, dado que el repositorio documenta hiperparametros y metricas.
+- Clasificacion por lotes en pipelines de datos: integrar el adaptador en un flujo de procesamiento offline con el modelo base cuantizado en 4 bits para etiquetar grandes volumenes de texto con requisitos de memoria moderados.
+- Deteccion temprana de crisis o quejas: marcar mensajes negativos en canales de soporte para escalarlos con mayor rapidez.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados son los de la model card, medidos sobre un conjunto de evaluación no descrito (no se indica tamaño ni procedencia):
+Datos publicados en la model card del autor:
 
-| Metrica | Baseline (Nile-Chat-4B) | Fine-tuned (adaptador LoRA) |
+| Metrica | Linea base (Nile-Chat-4B sin adaptador) | Fine-tuned (con LoRA) |
 |---|---|---|
-| Macro F1 | 0,781 | 0,909 |
-| Accuracy | 0,794 | 0,908 |
+| Macro F1 | 0,799 | 0,948 |
+| Accuracy | 0,799 | 0,947 |
 
-No se han publicado resultados en MMLU, HumanEval, GSM8K ni en otros benchmarks estándar dentro de la información disponible.
+No se han publicado en la informacion disponible resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) ni comparaciones con modelos de terceros.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con el modelo base de 4B en 4 bits NF4, el peso ocupa aproximadamente 2-2,5 GB; sumando el adaptador, la caché KV y el overhead de activaciones, un despliegue cómodo requiere del orden de 4-6 GB de VRAM. En bfloat16 sin cuantizar, el modelo base necesitaría unos 8 GB solo para los pesos.
-- GPU recomendadas: RTX 4090, RTX 3090, A100 o H100 para despliegues de mayor throughput; una RTX 3060 de 12 GB o una RTX 4060 Ti de 16 GB son suficientes para inferencia en 4 bits.
-- Cabe en GPU de consumo: sí, en 4 bits cabe en tarjetas de 6-8 GB o superiores, siempre que se use la carga cuantizada que muestra la model card.
-- Opciones de despliegue: transformers con BitsAndBytes y PEFT (el flujo documentado por el autor); vLLM y TGI admiten adaptadores LoRA, aunque requerirían convertir el adaptador y verificar compatibilidad con el modelo base; llama.cpp u Ollama requerirían fusionar el adaptador en los pesos y convertir a GGUF, lo que no está documentado por el autor.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- El adaptador LoRA ocupa 0,2 GB; el modelo base `Nile-Chat-4B` debe cargarse adicionalmente.
+- Con cuantizacion 4-bit NF4 (configuracion recomendada en la model card) se estima un consumo de VRAM del orden de 3-4 GB para el modelo base de 4B, mas el overhead de activaciones y del adaptador; la cifra exacta no esta publicada.
+- Cabe en GPU de consumo como RTX 3060 12 GB, RTX 4070, RTX 4090; tambien en GPU de datacenter como A100 o H100 si se busca mayor throughput.
+- Despliegue: la model card muestra carga con `transformers` + `peft` + `BitsAndBytesConfig`. No se documentan instrucciones para vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| nancyahmed114/arabizi-sentiment-lora-nilechat2 | Adaptador LoRA sobre base de 4B | No disponible | Clasificación de sentimiento en arabizi egipcio | No disponible | Hugging Face, 11 descargas |
-| MBZUAI-Paris/Nile-Chat-4B (modelo base) | 4B | No disponible | Chat en árabe y dialectos | No disponible en esta ficha | Hugging Face |
-| Adaptadores de sentimiento en árabe estándar | Variable | Variable | Sentimiento en árabe formal | Variable | Depende del repositorio |
+| `nancyahmed114/arabizi-sentiment-lora-nilechat2` (este) | Adaptador LoRA sobre base de 4B | No disponible | Macro F1 0,948; Accuracy 0,947 | No disponible | Hugging Face (78 descargas) |
+| `MBZUAI-Paris/Nile-Chat-4B` (modelo base, sin adaptador) | 4B | No disponible | Macro F1 0,799; Accuracy 0,799 | No disponible | Hugging Face |
+| Otros clasificadores de sentimiento en arabe/arabizi | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de benchmarks comunes ni de una comparación directa verificable con alternativas de la misma categoría dentro de la información proporcionada.
+La informacion proporcionada no incluye datos de otros modelos comparables de la misma categoria, por lo que la comparativa se limita al modelo base frente al adaptador.
 
 ## Limitaciones y advertencias
 
-- La licencia no está declarada, por lo que no puede confirmarse el uso comercial; es imprescindible verificar también la licencia del modelo base Nile-Chat-4B antes de cualquier despliegue en producción.
-- El adaptador está especializado en árabe egipcio en escritura arabizi; su comportamiento en árabe estándar, en otros dialectos o en texto latino convencional no está documentado y probablemente degrade.
-- No se especifica el conjunto de evaluación: las métricas de 0,909 de macro F1 y 0,908 de exactitud no son reproducibles ni comparables con otros trabajos sin conocer el test set.
-- El desbalance de clases se mitiga con muestreo ponderado, pero no se publican métricas por clase, de modo que el rendimiento en la clase neutra o en casos límite es desconocido.
-- Riesgo de alucinación y de deriva conversacional: al ser un modelo generativo adaptado a clasificación, la salida debe restringirse y validarse; no se documenta un formato de prompt ni un esquema de salida estructurada.
-- El repositorio tiene 11 descargas y ningún like, sin validación independiente por parte de la comunidad.
-- La fecha de creación indicada (2026-08-12) es posterior a la fecha actual en el momento de redactar esta ficha, lo que sugiere un posible error en los metadatos del repositorio.
-- El adaptador solo modifica q_proj y v_proj con rango 8; la capacidad de ajuste es limitada y puede no capturar fenómenos lingüísticos complejos del arabizi.
+- La licencia no esta indicada en la informacion disponible; antes de un uso comercial es necesario verificar los terminos del repositorio y los del modelo base `MBZUAI-Paris/Nile-Chat-4B`.
+- El adaptador esta especializado en arabizi egipcio; su rendimiento fuera de ese dialecto o en arabe estandar no esta documentado.
+- Es un clasificador de tres clases: no genera texto ni respuestas abiertas, y su salida debe interpretarse segun el mapeo de etiquetas de la model card.
+- No se detalla el tamano ni la composicion del conjunto de entrenamiento, por lo que no se puede evaluar el riesgo de sobreajuste a un dominio concreto.
+- Riesgo de sesgo derivado del dataset de entrenamiento (no documentado) y de la distribucion de clases original, parcialmente mitigado con muestreo ponderado por frecuencia inversa.
+- La evaluacion se limita a Macro F1 y Accuracy; no hay analisis por clase, matriz de confusion ni pruebas de robustez frente a ruido ortografico del arabizi.
+- El uso requiere cargar el modelo base de 4B, por lo que no es un modelo autonomo de 0,2 GB.
 
 ## Enlaces
 
 - Repositorio del adaptador: https://huggingface.co/nancyahmed114/arabizi-sentiment-lora-nilechat2
 - Modelo base: https://huggingface.co/MBZUAI-Paris/Nile-Chat-4B
-- Documentación de PEFT: https://huggingface.co/docs/peft
-- Documentación de BitsAndBytes: https://huggingface.co/docs/transformers/main/en/quantization/bitsandbytes
+- Libreria PEFT: https://huggingface.co/docs/peft
+- Libreria BitsAndBytes: https://github.com/TimDettmers/bitsandbytes

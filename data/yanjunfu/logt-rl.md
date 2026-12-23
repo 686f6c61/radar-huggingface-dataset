@@ -2,88 +2,91 @@
 
 ## Resumen
 
-LogT-RL es un checkpoint de aprendizaje por refuerzo (RL) derivado de Qwen2.5-VL-7B-Instruct, desarrollado por Yanjun Fu y colaboradores (con afiliaciones que incluyen investigadores de Adobe Research segun la lista de autores) y presentado en el articulo "LogT: Logically Think with Images for Visual Search" en NeurIPS 2026. El modelo aborda el problema de la busqueda visual: razonar sobre imagenes de forma iterativa para localizar objetos, regiones o informacion dentro de una escena visual, combinando el razonamiento textual con operaciones sobre la propia imagen.
+LogT-RL es un checkpoint de aprendizaje por refuerzo (RL) del modelo LogT (Logically Think with Images), desarrollado por Yanjun Fu y colaboradores y presentado en NeurIPS 2026. Se trata de un ajuste fino del modelo base Qwen2.5-VL-7B-Instruct, orientado a tareas de vision-language y, en particular, a la resolucion de problemas de busqueda visual mediante razonamiento iterativo con imagenes.
 
-Se trata de un modelo de vision-lenguaje de aproximadamente 8.290 millones de parametros construido sobre la arquitectura Qwen2.5-VL (transformer multimodal con vision encoder y decoder de lenguaje), afinado mediante RL para mejorar el razonamiento multi-paso en tareas de busqueda visual. El checkpoint se distribuye en formato safetensors con pesos completos (16,6 GB de repositorio) y es compatible con transformers y text-generation-inference.
+El modelo resuelve el problema de razonar sobre imagenes de forma estructurada: en lugar de responder de una sola pasada, el modelo emplea un modo de razonamiento con etiquetas think y procesa la informacion visual de manera logica y secuencial. Con 8.292.166.656 parametros totales (aproximadamente 8,3 mil millones) y un repositorio de 16,6 GB en formato safetensors, es un modelo de tamano medio-grande para tareas multimodal.
 
-Su relevancia actual radica en que aplica tecnicas de RL (en la linea de los modelos con modo de razonamiento) a un dominio multimodal concreto, la busqueda visual, donde el modelo debe "pensar con imagenes" en lugar de limitarse a describirlas. La informacion publica disponible es escasa: la model card es minima y no detalla hiperparametros de entrenamiento, datos ni resultados numericos.
+Su relevancia radica en que demuestra que el RL aplicado sobre un VLM de codigo abierto puede mejorar el razonamiento visual multi-paso. No obstante, la informacion publicada sobre el modelo es escasa: no se especifican licencia, idiomas, cuantizaciones ni resultados de benchmarks en la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (Qwen2.5-VL: vision encoder + decoder de lenguaje) |
-| Parametros totales | 8.292.166.656 (~8,29 mil millones) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors, presumiblemente bf16/fp16) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
+| Arquitectura | Vision-language transformer (basada en Qwen2.5-VL) |
+| Parametros totales | 8.292.166.656 (~8,3 mil millones) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Qwen2.5-VL-7B-Instruct, un transformer multimodal compuesto por un codificador visual y un decoder de lenguaje autorregresivo. Sobre esa base, LogT-RL aplica un proceso de aprendizaje por refuerzo orientado a la busqueda visual, segun se describe en el articulo asociado (NeurIPS 2026). El objetivo declarado es que el modelo razone logicamente con las imagenes de forma iterativa, en lugar de responder de manera directa.
+LogT-RL se construye sobre Qwen2.5-VL-7B-Instruct, un modelo vision-language de tipo transformer que combina un codificador visual con un modelo de lenguaje. El checkpoint corresponde a la fase de aprendizaje por refuerzo del proyecto LogT, tras una fase previa de ajuste supervisado (SFT) cuyos datos se generan mediante el motor de sintesis de datos del repositorio oficial.
 
-No se dispone de informacion publica sobre el numero de tokens de entrenamiento, la composicion del dataset de RL, la funcion de recompensa empleada, ni si se utilizaron tecnicas como DPO, PPO o GRPO. Tampoco se detallan innovaciones tecnicas especificas (decodificacion especulativa, atencion lineal, etc.) mas alla del propio mecanismo de razonamiento visual que da nombre al trabajo. Toda esta informacion debe consultarse en el paper arXiv:2611.19200.
+La innovacion principal es el "razonamiento logico con imagenes" (Logically Think with Images) para busqueda visual: el modelo emplea etiquetas think para estructurar su razonamiento iterativo sobre la informacion visual antes de emitir una respuesta. El entrenamiento RL busca reforzar este comportamiento de razonamiento multi-paso. No se dispone en la informacion proporcionada del numero de tokens de entrenamiento, la composicion del dataset ni los detalles del algoritmo de RL empleado (por ejemplo, RLHF, DPO o GRPO).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multimodal a partir de entradas de imagen y texto (pipeline image-text-to-text).
-- Busqueda visual: localizacion y razonamiento sobre regiones u objetos dentro de una imagen mediante pasos intermedios.
-- Razonamiento multi-paso ("thinking") orientado a tareas visuales, segun la propuesta del articulo.
-- Comprension de imagenes en conversaciones multi-turno (hereda la naturaleza conversacional de Qwen2.5-VL-Instruct).
-- Capacidades de codigo, matematicas y tool calling: presumiblemente heredadas del modelo base, aunque no confirmadas en la informacion disponible.
-- Capacidades multilingues: no confirmadas en la informacion disponible.
+- Generacion de texto multimodal: entrada de imagen y texto con salida de texto (pipeline image-text-to-text).
+- Razonamiento visual iterativo mediante etiquetas think, orientado a busqueda visual y problemas que requieren encadenar observaciones sobre imagenes.
+- Comprension de imagenes y respuesta a preguntas visuales, heredada del modelo base Qwen2.5-VL-7B-Instruct.
+- Conversacion multi-turno (tag conversational).
+- Compatibilidad con endpoints y text-generation-inference, lo que facilita su despliegue como servicio.
+- Capacidades de tool calling, agentes y multilingues: no confirmadas de forma especifica para este checkpoint en la informacion disponible (el modelo base Qwen2.5-VL las soporta, pero no se detallan aqui).
 
 ## Casos de uso
 
-- Busqueda visual en catalogos de producto: el modelo puede razonar sobre una imagen de consulta y localizar articulos similares dentro de una escena, usando pasos intermedios de razonamiento para acotar la region relevante.
-- Analisis de imagenes medicas o tecnicas asistido: localizacion de regiones de interes con justificacion paso a paso, util para revision humana posterior.
-- Automatizacion de inspeccion visual: dado un conjunto de imagenes (por ejemplo, de una linea de produccion), el modelo razona sobre anomalias o elementos concretos y describe su ubicacion.
-- Asistentes de accesibilidad: descripcion razonada de escenas y localizacion de objetos para usuarios con discapacidad visual, con explicaciones intermedias.
-- Documentos y capturas de pantalla: extraccion y localizacion de informacion en interfaces o documentos escaneados mediante razonamiento visual iterativo.
-- Investigacion en RL multimodal: punto de partida para experimentos de aprendizaje por refuerzo sobre tareas de grounding y busqueda visual, dado que es un checkpoint RL publicado.
-- Moderacion de contenido visual: identificacion razonada de elementos concretos en imagenes con trazabilidad del razonamiento.
+- Busqueda visual guiada por razonamiento: el modelo puede analizar una imagen y ejecutar un razonamiento iterativo para localizar objetos o responder preguntas que requieren varias observaciones encadenadas, gracias a su modo de razonamiento con etiquetas think.
+- Evaluacion de sistemas de vision-language: sirve como checkpoint de referencia para reproducir los resultados del paper LogT mediante el script de evaluacion oficial con vLLM.
+- Asistentes de analisis de imagenes en entornos tecnicos: interpretacion de capturas, diagramas o documentos escaneados con respuestas razonadas paso a paso.
+- Investigacion en RL para modelos multimodales: punto de partida para estudiar el efecto del aprendizaje por refuerzo sobre el razonamiento visual en modelos de ~8B.
+- Integracion en pipelines de inferencia compatibles con TGI: al ser endpoints_compatible, puede desplegarse como servicio HTTP para aplicaciones de image-text-to-text.
+- Generacion de datos sinteticos y SFT: el ecosistema LogT incluye codigo de sintesis de datos y de generacion de ejemplos SFT que puede reutilizarse para entrenar variantes del modelo.
+- Prototipado de agentes visuales: combinado con herramientas externas, el modelo puede actuar como componente de percepcion en flujos de razonamiento multi-paso.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de resultados; deben consultarse en el paper arXiv:2611.19200.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision completa (bf16/fp16): en torno a 16-17 GB solo para pesos, mas overhead de activaciones y cache KV; se recomienda al menos 24 GB.
-- VRAM estimada con cuantizacion de 8 bits: aproximadamente 8-9 GB; con 4 bits: aproximadamente 4-5 GB (estimaciones teoricas, no verificadas para este checkpoint).
-- GPU recomendadas: A100 40/80 GB, H100, L40S para despliegue en produccion; RTX 4090 (24 GB) para inferencia en bf16 con margen ajustado.
-- GPU de consumo: cabe en RTX 4090 en bf16; en GPUs de 12-16 GB requeriria cuantizacion, aunque no se han publicado pesos GGUF/AWQ oficiales.
-- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag endpoints_compatible); llama.cpp/Ollama/vLLM no confirmados para este checkpoint.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo de ~8,3B parametros en safetensors, la inferencia en precision completa (bf16/fp16) requiere aproximadamente 16-17 GB de VRAM solo para pesos, mas memoria para el codificador visual y el contexto.
+- GPU recomendadas: no especificadas en la informacion disponible. Por tamano, encaja en GPU de datacenter como A100 40GB, H100 o L40S, y en GPU consumer de gama alta con suficiente VRAM (por ejemplo, RTX 4090 de 24 GB en bf16 con contexto moderado).
+- Cabe en GPU consumer: probablemente en RTX 4090 (24 GB) en bf16; en tarjetas de 16 GB requeriria cuantizacion, aunque no se publican cuantizaciones oficiales.
+- Opciones de despliegue: el repositorio oficial usa vLLM para evaluacion (script logt_vllm_inference.py); la model card indica compatibilidad con text-generation-inference y endpoints. No se mencionan GGUF, llama.cpp ni Ollama.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque |
+| Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| LogT-RL (este) | ~8,29 B | no disponible | no disponible | Vision-lenguaje con RL para busqueda visual |
-| Qwen2.5-VL-7B-Instruct (base) | ~8,29 B | no disponible | no disponible en la informacion | Vision-lenguaje generalista con instrucciones |
-| Qwen2.5-VL-7B (sin instruct) | ~8,29 B | no disponible | no disponible en la informacion | Vision-lenguaje base |
+| LogT-RL (este) | ~8,3B | No disponible | No disponible | Checkpoint RL de Qwen2.5-VL-7B-Instruct para razonamiento visual |
+| Qwen2.5-VL-7B-Instruct | ~8,3B | No disponible en esta ficha | No disponible en esta ficha | Modelo base sobre el que se ajusta LogT-RL |
+| Otros VLM de ~7-8B | No disponible | No disponible | No disponible | No se dispone de datos comparativos en la informacion proporcionada |
 
-La comparacion con alternativas de la misma categoria (por ejemplo, otros modelos vision-lenguaje de 7-8 B con soporte de razonamiento) no puede completarse con datos verificados en la informacion proporcionada; los valores de rendimiento comparativo no estan disponibles.
+No se dispone de datos de benchmarks ni de especificaciones de modelos alternativos en la informacion proporcionada para establecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- La model card es minima: no documenta sesgos, datos de entrenamiento ni evaluaciones de seguridad.
-- Riesgo de alucinacion inherente a los modelos de lenguaje y vision-lenguaje, especialmente en la localizacion de objetos en escenas complejas.
-- Al ser un checkpoint de RL especializado en busqueda visual, su comportamiento en tareas generales puede diferir del modelo base; no se ha verificado su rendimiento fuera del dominio objetivo.
-- Licencia no disponible: no se puede confirmar el uso comercial; debe verificarse antes de cualquier despliegue en produccion.
-- Idiomas soportados no confirmados; el soporte multilingue del modelo base no garantiza el mismo comportamiento tras el ajuste por RL.
-- Longitud de contexto no documentada para este checkpoint.
-- Numero de descargas muy bajo (17) y ausencia de likes: ecosistema y validacion comunitaria practicamente inexistentes; tratar como modelo de investigacion.
-- No se han publicado pesos cuantizados oficiales, lo que limita el despliegue en hardware de consumo.
+- Licencia no disponible: no se especifica la licencia del checkpoint, por lo que el uso comercial no puede asumirse sin consultar al autor y al modelo base.
+- Idiomas no disponibles: no se documenta el soporte multilingue especifico de este checkpoint.
+- Riesgo de alucinacion: como todo VLM de ~8B, puede generar respuestas plausibles pero incorrectas sobre el contenido de imagenes, especialmente en tareas de razonamiento multi-paso.
+- Dependencia del modelo base: hereda las limitaciones y sesgos de Qwen2.5-VL-7B-Instruct, no documentadas en esta ficha.
+- Contexto no documentado: se desconoce la longitud maxima de contexto efectiva para este checkpoint.
+- Uso en produccion: el modelo esta orientado a investigacion (checkpoint RL de un paper); no hay garantias de estabilidad, soporte ni mantenimiento.
+- Repositorio grande (16,6 GB): requiere espacio en disco y ancho de banda considerables para su descarga.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/yanjunfu/LogT-RL
-- Espacio con modelos y datos LogT: https://huggingface.co/spaces/yanjunfu/LogT
-- Paper (Hugging Face Papers): https://huggingface.co/papers/2611.19200
-- arXiv: https://arxiv.org/abs/2611.19200
+- Hugging Face: https://huggingface.co/yanjunfu/LogT-RL
+- Paper (arXiv): https://arxiv.org/abs/2611.19200
+- Paper (HF Papers): https://huggingface.co/papers/2611.19200
+- Repositorio GitHub: https://github.com/Dynamite321/LogT
+- Script de evaluacion: https://github.com/Dynamite321/LogT/blob/main/eval/logt_vllm_inference.py
+- Guia de evaluacion: https://github.com/Dynamite321/LogT#step-4-evaluation
+- Codigo de sintesis de datos: https://github.com/Dynamite321/LogT/tree/main/data_engine
+- Guia de generacion de datos SFT: https://github.com/Dynamite321/LogT#step-1-sft-data-generation
+- Space de modelos y datos LogT: https://huggingface.co/spaces/yanjunfu/LogT
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-VL-7B-Instruct

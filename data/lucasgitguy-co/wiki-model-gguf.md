@@ -2,98 +2,101 @@
 
 ## Resumen
 
-wiki-model GGUF es la distribucion cuantizada en formato GGUF de wiki-model, un ajuste fino (fine-tune) del modelo SmolLM2-135M de Hugging Face. Lo desarrolla el usuario Lucasgitguy-co y esta disenado para una tarea muy concreta: generar hechos breves sobre temas, responder preguntas factuales y corregir afirmaciones falsas. Con 134.515.008 parametros totales (aproximadamente 135 millones), es un modelo de escala muy reducida, pensado para ejecutarse en cualquier equipo, incluidos portatiles modestos y dispositivos de bajos recursos.
+wiki-model-GGUF es la distribucion en formato GGUF de Lucasgitguy-co/wiki-model, un fine-tune de SmolLM2-135M orientado a generar hechos breves, responder preguntas y corregir afirmaciones falsas. Lo publica el usuario Lucasgitguy-co y esta pensado para ejecutarse en llama.cpp y en aplicaciones construidas sobre el, con un peso total de 134.515.008 parametros y un repositorio de 0,8 GB que incluye varias cuantizaciones.
 
-El interes de esta publicacion no reside en su capacidad bruta, sino en el empaquetado: ofrece los pesos en F16, Q8_0 y Q4_K_M, ademas de variantes dinamicas (Q3_K_M, Q4_K_M y Q5_K_M) que usan una importance matrix propia para mejorar la fidelidad de la cuantizacion. El autor documenta con detalle el proceso de conversion, la verificacion de equivalencia con transformers y las metricas de divergencia KL de sus cuantizaciones dinamicas, algo poco habitual en modelos de este tamano.
+El modelo no usa plantilla de chat: consume etiquetas especificas (`<fact>`, `<q>`, `<fix>` y `<ctx>`) que delimitan la tarea y, opcionalmente, el texto fuente. Su entrenamiento se apoya en datos derivados de Wikipedia y en el dataset FactfulDataset, y esta disponible bajo licencia Apache-2.0, con datos derivados de Wikipedia bajo CC BY-SA 4.0.
 
-Es relevante ahora como ejemplo de practicas de publicacion rigurosas para modelos pequenos y como utilidad practica para tareas de generacion de hechos con contexto aportado. La model card advierte explicitamente de que, sin texto fuente, sus hechos suelen ser erroneos (solo el 5-12 % de los hechos generados sin contexto estaban respaldados en la evaluacion original), por lo que su uso recomendado es el modo con contexto.
+Su relevancia practica reside en el tamano: al tratarse de un modelo de 135 millones de parametros, las cuantizaciones F16 (0,271 GB), Q8_0 (0,145 GB) y Q4_K_M (0,105 GB) caben en cualquier equipo, lo que permite desplegar un generador de hechos y respuestas factuales en entornos con recursos muy limitados. La model card advierte, no obstante, que sin texto de contexto solo entre el 5 y el 12 % de los hechos generados resultaron respaldados en la evaluacion de origen.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivado de SmolLM2-135M) |
+| Arquitectura | Transformer decoder-only (fine-tune de SmolLM2-135M) |
 | Parametros totales | 134.515.008 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | F16, Q8_0, Q4_K_M, y variantes dinamicas Q3_K_M, Q4_K_M y Q5_K_M con imatrix |
 | Idiomas soportados | ingles (en) |
-| Licencia | Apache-2.0 |
+| Licencia | Apache-2.0 (datos derivados de Wikipedia bajo CC BY-SA 4.0) |
 | Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es SmolLM2-135M, un transformer decoder-only de aproximadamente 135 millones de parametros. Sobre esa base se ha realizado un ajuste fino para tres tareas delimitadas por etiquetas: generar un hecho sobre un tema (etiqueta fact), responder a una pregunta (etiqueta q) y corregir una afirmacion falsa (etiqueta fix). Tambien admite texto fuente propio mediante la etiqueta ctx combinada con una pregunta. El modelo no dispone de plantilla de chat; funciona por etiquetas, igual que el paquete Python original.
+El modelo base es SmolLM2-135M, un transformer decoder-only de 134.515.008 parametros, ajustado mediante fine-tuning para tres tareas concretas: escribir hechos cortos sobre un tema, responder preguntas y corregir afirmaciones falsas. La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas como RLHF o DPO.
 
-Los datos de entrenamiento derivan de Wikipedia (el autor indica que los datos derivados de Wikipedia estan bajo CC BY-SA 4.0). No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO. La model card remite a la carpeta `training/` del repositorio del modelo base para los detalles de entrenamiento y ajuste fino.
+Los datos de entrenamiento proceden de tres fuentes declaradas: Lucasgitguy-co/wiki-model-facts, wikimedia/structured-wikipedia y Bulutthecat/FactfulDataset. La conversion a GGUF se realizo con `convert_hf_to_gguf.py` de llama.cpp (checkout `1b6935b`); como el modelo fuente se guardo con transformers 5, fue necesario reescribir dos campos para el conversor (`rope_parameters.rope_theta` con valor 100000 copiado a `rope_theta`, y la lista `extra_special_tokens` convertida en `additional_special_tokens`), sin modificar los pesos.
 
-En cuanto a la publicacion GGUF, la conversion se realizo con `convert_hf_to_gguf.py` de llama.cpp (checkout `1b6935b`). Como el modelo fuente se guardo con transformers 5, se reescribieron dos campos para el conversor: `rope_parameters.rope_theta` (100000) se copio a `rope_theta`, y la lista `extra_special_tokens` paso a ser `additional_special_tokens`. Los pesos no se modificaron. Las cuantizaciones dinamicas usan una importance matrix generada a partir del propio conjunto de calibracion del modelo, asignando mas bits a embeddings, salida, atencion V, FFN down y bloques de borde; el autor la presenta como un metodo propio inspirado en los cuantizados dinamicos de Unsloth, sin afiliacion.
+Las variantes dinamicas (`*-dyn-*.gguf`) se generaron con una matriz de importancia (`imatrix.gguf`) propia del modelo, asignando mas bits a embeddings, salida, atencion V, FFN down y bloques de borde. La model card reporta divergencia KL frente a BF16 en texto no visto por la imatrix: Q3_K_M dinamico 0,073195 frente a 0,194243 del cuantizado plano; Q4_K_M dinamico 0,015368 frente a 0,05093; Q5_K_M dinamico 0,009106 frente a 0,036116.
 
 ## Capacidades
 
-- Generacion de hechos breves sobre un tema mediante la etiqueta fact.
-- Respuesta a preguntas factuales mediante la etiqueta q.
-- Correccion de afirmaciones falsas mediante la etiqueta fix.
-- Respuesta fundamentada en texto fuente aportado por el usuario mediante ctx combinado con q.
-- Generacion de texto en ingles; no se documenta soporte multilingue.
-- No dispone de plantilla de chat ni de soporte documentado de tool calling o function calling.
-- No se documentan capacidades de vision, audio ni modo de razonamiento extendido.
-- El paquete Python original incluye un modo grounded con indice BM25 de Wikipedia y bloqueo de 4-gramas repetidos en la respuesta; estas funciones no forman parte de los ficheros GGUF.
+- Generacion de hechos breves sobre un tema mediante la etiqueta `<fact> ... </fact>`.
+- Respuesta a preguntas mediante la etiqueta `<q> ... </q>`.
+- Correccion de afirmaciones falsas mediante la etiqueta `<fix> ... </fix>`.
+- Respuesta condicionada a texto fuente mediante `<ctx> ... </ctx>` combinado con `<q>`.
+- Generacion de texto en ingles; no se declaran otros idiomas.
+- No dispone de plantilla de chat; el control de la tarea se realiza exclusivamente con etiquetas.
+- No se declaran capacidades de tool calling, function calling, agentes, razonamiento multi-paso, vision ni audio.
+- El modo `--grounded` del paquete Python (indice BM25 de Wikipedia) no forma parte de estos ficheros GGUF.
 
 ## Casos de uso
 
-- Generacion de fichas factuales breves: dado un tema, el modelo produce un hecho corto y conciso mediante la etiqueta fact, util para resumenes de una linea o glosarios.
-- Preguntas y respuestas con contexto: integrado en un sistema RAG, se le pasa el texto recuperado en la etiqueta ctx junto con la pregunta, lo que mitiga su tendencia a inventar hechos sin fuente.
-- Deteccion y correccion de errores factuales: con la etiqueta fix se puede usar como filtro de calidad sobre textos generados o redactados, senalando afirmaciones falsas y proponiendo correccion.
-- Prototipado rapido en local: al pesar entre 0,1 y 0,27 GB segun cuantizacion, permite experimentar con pipelines de generacion en portatiles sin GPU dedicada.
-- Educacion y demostraciones: sirve para ensenar el funcionamiento de llama.cpp, la conversion a GGUF y las tecnicas de cuantizacion con imatrix en cursos y talleres.
-- Pruebas de infraestructura de inferencia: su tamano minimo lo hace idoneo como modelo de humo (smoke test) para validar despliegues de llama.cpp, Ollama u otros runtimes antes de pasar a modelos mayores.
-- Filtrado de afirmaciones en pipelines editoriales: combinado con un indice de fuentes, puede marcar frases sospechosas en borradores y remitir al texto de contexto para su verificacion manual.
+- Generacion de fichas factuales breves: el modelo recibe `<fact> tema </fact>` y devuelve una frase corta, util para poblar glosarios o resumenes de entidades en pipelines de bajo coste.
+- Respuesta a preguntas frecuentes en ingles: con `<q> pregunta </q>` se obtienen respuestas concisas, adecuadas para asistentes de documentacion tecnica donde el coste por consulta debe ser minimo.
+- Deteccion y correccion de afirmaciones erroneas: la etiqueta `<fix>` permite pasar una frase falsa y obtener una version corregida, aplicable a revision de contenidos o a sistemas de control de calidad editorial.
+- Respuesta anclada a documentacion propia: introduciendo el texto en `<ctx>` y la pregunta en `<q>` se obtiene una respuesta limitada al contexto aportado, lo que reduce el riesgo de alucinacion en comparacion con el modo sin contexto.
+- Prototipado en local y en dispositivos con pocos recursos: con 0,105 GB en Q4_K_M y 0,271 GB en F16, el modelo se ejecuta en CPU y en GPU de gama baja mediante llama.cpp, lo que facilita pruebas de concepto sin infraestructura dedicada.
+- Generacion de datos sinteticos de entrenamiento: el modelo puede producir pares de pregunta y respuesta o hechos breves en ingles para aumentar datasets de entrenamiento de modelos mayores.
+- Integracion en aplicaciones de escritorio o moviles basadas en llama.cpp: al no requerir plantilla de chat y usar etiquetas simples, la integracion en clientes ligeros se reduce a construir la cadena de prompt adecuada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente aporta la divergencia KL de las cuantizaciones dinamicas frente a BF16 sobre texto retenido que la imatrix nunca vio (menor es mejor), comparada con cuantizaciones planas del mismo tipo:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La model card solo aporta datos de evaluacion interna:
 
-| Fichero | MiB | KLD | Plano MiB | Plano KLD |
-|---|---:|---:|---:|---:|
-| `wiki-model-dyn-Q3_K_M.gguf` | 83,1 | 0,073195 | 89,2 | 0,194243 |
-| `wiki-model-dyn-Q4_K_M.gguf` | 106,2 | 0,015368 | 100,6 | 0,05093 |
-| `wiki-model-dyn-Q5_K_M.gguf` | 113,1 | 0,009106 | 106,9 | 0,036116 |
-
-En la evaluacion del modelo fuente, solo entre el 5 y el 12 % de los hechos generados sin contexto estaban respaldados por una fuente.
+| Metrica | Resultado |
+|---|---|
+| Hechos respaldados en modo sin contexto (evaluacion de origen) | 5-12 % |
+| Coincidencia de ids de token con el tokenizador de transformers | Si |
+| Salida greedy del fichero F16 frente a transformers (float32), 4 prompts de 40 tokens | Identica |
+| Verificacion de Q8_0 y Q4_K_M | Comprobacion puntual: misma respuesta en un prompt |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en todas las cuantizaciones; el fichero F16 ocupa 0,271 GB y Q4_K_M 0,105 GB, por lo que cabe holgadamente en cualquier GPU consumer e incluso en CPU.
-- GPU recomendadas: no requiere GPU dedicada; funciona en CPU. Cualquier GPU con 1 GB o mas de memoria (por ejemplo, GTX 1050, RTX 3050, RTX 4090) es mas que suficiente.
-- Cabe en GPU consumer: si, en practicamente todas, incluidas integradas.
-- Opciones de despliegue: llama.cpp (probado con la version 1.0.0, build 12359), herramientas basadas en llama.cpp como Ollama, y descarga mediante `hf download`.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo, la generacion en CPU es viable en tiempo interactivo, aunque no se aportan cifras.
+- VRAM estimada para inferencia: aproximadamente 0,27 GB en F16, 0,15 GB en Q8_0 y 0,11 GB en Q4_K_M, segun los tamanos de fichero declarados.
+- GPU recomendadas: no se especifican; por tamano, el modelo cabe en cualquier GPU consumer, incluidas las de gama de entrada, y tambien se ejecuta en CPU.
+- Cabe en GPU consumer: si, en todas las cuantizaciones publicadas.
+- Opciones de despliegue: llama.cpp (probado con la version 1.0.0, build 12359) y aplicaciones construidas sobre llama.cpp; la model card muestra el uso con `llama-completion -m wiki-model-Q8_0.gguf -no-cnv --temp 0 -n 100 -p "<q> Who wrote Hamlet? </q>"`.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| wiki-model GGUF | 134.515.008 | no disponible | Apache-2.0 | GGUF en Hugging Face |
-| SmolLM2-135M (base) | no disponible en la informacion | no disponible en la informacion | no disponible en la informacion | Hugging Face |
-| Alternativas de tamano similar | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+|---|---|---|---|---|---|
+| wiki-model-GGUF | 134.515.008 | no disponible | en | Apache-2.0 | GGUF |
+| SmolLM2-135M (modelo base) | 135M (aproximado; dato no detallado en la informacion) | no disponible | no disponible | no disponible en la informacion | safetensors y GGUF (fuera de esta ficha) |
+| Alternativas de 135M orientadas a hechos | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativo con otras alternativas en la informacion proporcionada.
+La comparativa con otros modelos del mismo tamano o de la misma tarea no puede completarse con los datos proporcionados; solo se conoce la relacion de dependencia respecto a SmolLM2-135M, del que este modelo es un fine-tune.
 
 ## Limitaciones y advertencias
 
-- Sin texto de contexto, los hechos generados son a menudo erroneos: en la evaluacion del modelo fuente solo el 5-12 % de los hechos sin contexto estaban respaldados. Es imprescindible usar la etiqueta ctx con fuente para respuestas fiables.
-- El modelo solo soporta ingles; no se documenta capacidad multilingue.
-- No tiene plantilla de chat; un uso incorrecto de las etiquetas produce salidas degeneradas.
-- El bloqueo de 4-gramas repetidos del paquete Python no esta implementado por defecto en llama.cpp, por lo que pueden aparecer repeticiones en las respuestas.
-- Las cuantizaciones Q8_0 y Q4_K_M solo se verificaron con una comprobacion puntual en un unico prompt; solo el fichero F16 se valido como identico a transformers en 4 prompts de 40 tokens.
-- Riesgo de alucinacion alto en tareas factuales sin contexto, dado el tamano del modelo y su naturaleza de ajuste fino sobre un corpus enciclopedico.
-- La licencia Apache-2.0 permite uso comercial, pero los datos de entrenamiento derivados de Wikipedia estan bajo CC BY-SA 4.0, lo que puede imponer obligaciones de atribucion y comparticion sobre las salidas derivadas; conviene revisar la model card del modelo fuente.
-- No se documentan sesgos especificos, pero al entrenarse sobre Wikipedia en ingles hereda los sesgos de cobertura y perspectiva de esa fuente.
+- Riesgo alto de alucinacion sin contexto: en la evaluacion de origen solo el 5-12 % de los hechos generados en modo sin contexto resultaron respaldados. Para respuestas fiables debe aportarse texto en `<ctx>`.
+- El modo `--grounded` del paquete Python, que usa un indice BM25 de Wikipedia, no esta incluido en estos ficheros GGUF.
+- El paquete Python bloquea repeticiones de 4-gramas dentro de la respuesta; llama.cpp no lo hace por defecto, por lo que pueden aparecer repeticiones.
+- No tiene plantilla de chat: usar el modelo como chat convencional sin adaptar las etiquetas producira resultados fuera de distribucion.
+- Solo soporta ingles; no se declaran capacidades multilingues.
+- La longitud de contexto no esta documentada en la informacion disponible.
+- Restricciones de licencia: los pesos estan bajo Apache-2.0, pero los datos derivados de Wikipedia estan bajo CC BY-SA 4.0, lo que puede implicar obligaciones de atribucion y comparticion si se redistribuyen contenidos derivados.
+- Las cuantizaciones Q8_0 y Q4_K_M solo fueron comprobadas de forma puntual en un prompt; la verificacion de equivalencia completa se realizo unicamente con el fichero F16.
+- La model card indica que la conversion requirio reescribir dos campos de configuracion para el conversor; otras herramientas que lean los pesos originales pueden necesitar ajustes equivalentes.
 
 ## Enlaces
 
-- Modelo GGUF en Hugging Face: https://huggingface.co/Lucasgitguy-co/wiki-model-GGUF
+- Repositorio GGUF: https://huggingface.co/Lucasgitguy-co/wiki-model-GGUF
 - Modelo base: https://huggingface.co/Lucasgitguy-co/wiki-model
-- Conjunto de calibracion y comandos: https://huggingface.co/Lucasgitguy-co/wiki-model/tree/main/calibration
-- Herramienta de calibracion lvw-calibrate: https://github.com/Gitguy268/lvw-calibrate
+- Directorio de calibracion: https://huggingface.co/Lucasgitguy-co/wiki-model/tree/main/calibration
+- Herramienta de cuantizacion dinamica: https://github.com/Gitguy268/lvw-calibrate
+- Dataset Lucasgitguy-co/wiki-model-facts: no disponible (enlace no incluido en la informacion)
+- Dataset wikimedia/structured-wikipedia: no disponible (enlace no incluido en la informacion)
+- Dataset Bulutthecat/FactfulDataset: no disponible (enlace no incluido en la informacion)

@@ -30,7 +30,7 @@
     "endpoints_compatible",
     "region:us",
     "base_model:z-lab/Kimi-K2.6-DFlash",
-    "base_model:finetune:z-lab/Kimi-K2.6-DFlash"
+    "base_model:drafter:z-lab/Kimi-K2.6-DFlash"
   ],
   "likes": 0,
   "downloads_30d": 0,

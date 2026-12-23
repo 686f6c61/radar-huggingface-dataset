@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "emotionlessLiuMou/WebGen-RL-Qwen3.5-9B-v23-pro-step14-hf",
+  "slug": "emotionlessliumou-webgen-rl-qwen3-5-9b-v23-pro-step14-hf",
+  "author": "emotionlessLiuMou",
+  "url": "https://huggingface.co/emotionlessLiuMou/WebGen-RL-Qwen3.5-9B-v23-pro-step14-hf",
+  "created_at": "2026-12-22T21:12:20.000Z",
+  "updated_at": "2026-12-22T21:14:59.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "qwen3_5",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 9409813744,
+  "parameters_human": "9.41B",
+  "storage_bytes": 18839711717,
+  "storage_human": "18.8 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

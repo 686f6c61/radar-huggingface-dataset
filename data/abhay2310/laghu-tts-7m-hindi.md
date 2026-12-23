@@ -2,103 +2,112 @@
 
 ## Resumen
 
-Laghu TTS 7M Hindi es un modelo de síntesis de voz (text-to-speech) en hindi, de tamano muy reducido, desarrollado por Abhay2310 y publicado en Hugging Face. Se trata de un ajuste fino (finetune) del modelo inglés Pocket TTS de Kyutai, al que se le ha incorporado un tokenizador nuevo para devanagari y que ha sido entrenado con aproximadamente 114 horas de habla en hindi. Su nombre, "Laghu" (लघु, "pequeno"), resume su propuesta: primar velocidad y tamano sobre cualquier otra consideracion.
+Laghu TTS 7M Hindi es un modelo de síntesis de voz (text-to-speech) en hindi con 6,86 millones de parámetros, desarrollado por Abhay2310 como fine-tuning de Kyutai Pocket TTS. Su propuesta principal es la síntesis en streaming sobre CPU convencional sin necesidad de GPU ni de PyTorch: el primer fragmento de audio se genera en 26 ms en dos núcleos de CPU, frente a los 454 ms del siguiente modelo open de hindi más rápido evaluado por el autor.
 
-El modelo cuenta con 6,86 millones de parametros dedicados a la síntesis y se distribuye exclusivamente en formato ONNX, de modo que puede ejecutarse en CPU con ONNX Runtime sin necesidad de PyTorch ni de GPU. Segun la model card, en pruebas con dos nucleos de CPU devuelve el primer fragmento de audio en 26 ms, frente a los 454 ms del siguiente modelo abierto en hindi con el que se compara, y el primer sonido audible llega alrededor de los 200 ms. Ademas, permite clonar una voz a partir de unos segundos de audio.
+El modelo ocupa 8,8 MB con pesos int8 y 31 MB en precisión completa, e incorpora clonación de voz a partir de unos segundos de audio de referencia. Está entrenado sobre aproximadamente 114 horas de habla en hindi con un tokenizador específico para devanagari, y convierte a habla hindi expresiones como horas, fechas, precios y porcentajes.
 
-Su relevancia actual radica en que abre la síntesis de voz en hindi a entornos con recursos muy limitados (dispositivos empotrados, navegadores, moviles de gama baja o servidores sin acelerador), un escenario donde la mayoria de los modelos TTS de calidad requieren GPU. La version cuantizada a int8 ocupa solo 8,8 MB para la parte de síntesis, lo que facilita su integracion en aplicaciones locales y en streaming de baja latencia.
+Su relevancia radica en que permite desplegar TTS en hindi en dispositivos con recursos muy limitados (móviles, Raspberry Pi, navegadores mediante ONNX Runtime) con latencia de primer fragmento muy baja, algo poco habitual en modelos de síntesis de voz multilingües de mayor tamaño.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer autorregresivo con cabeza de flujo (flow head) y decodificador Mimi (Kyutai) |
-| Parametros totales | 6,86 millones (parte de síntesis) |
+| Arquitectura | no disponible (modelo TTS en formato ONNX, fine-tuning de kyutai/pocket-tts) |
+| Parametros totales | 6,86 M |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (ventana de prompt de voz de hasta 5 s durante el entrenamiento) |
-| Tipos de cuantizacion | float32 (por defecto) e int8 (`model_int8/`) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | int8 (8,8 MB) y precision completa (31 MB) |
 | Idiomas soportados | hindi (hi) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | ONNX (`lm_step.onnx`, `head.onnx`, `decoder.onnx`, `encoder.onnx`) + `tables.npz`, `meta.json`, `tokenizer.model` |
+| Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura de Pocket TTS de Kyutai: un transformer autorregresivo que genera codigos de audio a partir de texto, una cabeza de flujo que modela la distribucion de esos codigos y un decodificador Mimi (sin modificar respecto al original) que convierte los codigos en forma de onda a 24 kHz. La parte de síntesis se distribuye en dos ficheros ONNX (`lm_step.onnx` y `head.onnx`, 16,3 MB en total) y el decodificador en `decoder.onnx` (11,2 MB). El tokenizador es un SentencePiece nuevo para devanagari (`tokenizer.model`), y las voces integradas se almacenan como vectores `.npy` de dos hablantes del corpus Rasa.
+La información disponible no detalla la arquitectura interna del modelo base (kyutai/pocket-tts) ni del fine-tuning; se sabe que el modelo se distribuye como artefacto ONNX y que la inferencia se ejecuta con ONNX Runtime, sin dependencia de PyTorch. El modelo cuenta con 6,86 millones de parámetros y genera audio en streaming a 24 kHz en formato float32.
 
-El entrenamiento consistio en un ajuste fino sobre el modelo ingles de 7M de parametros usando aproximadamente 114 horas de habla en hindi, con los datasets `ai4bharat/Rasa` e `ai4bharat/indicvoices_r`. La model card no detalla el numero exacto de tokens de texto ni si se aplicaron etapas de RLHF o DPO. Una innovacion destacable es que la clonacion de voz tambien se ejecuta en ONNX Runtime: utiliza el encoder Mimi de Kyutai exportado a `encoder.onnx` (39,1 MB) y, segun el autor, las voces generadas coinciden con la referencia en PyTorch con una diferencia absoluta maxima de 5×10⁻⁶. El modelo admite guidance (clasifier-free guidance) configurable mediante `--cfg`, cuyo valor 1.0 lo desactiva a cambio de menor precision.
+El entrenamiento consistió en un fine-tuning sobre aproximadamente 114 horas de habla en hindi, utilizando los conjuntos de datos ai4bharat/Rasa y ai4bharat/indicvoices_r, junto con un tokenizador nuevo para escritura devanagari. La model card menciona que el modelo lee correctamente horas, fechas, precios y porcentajes convirtiéndolos a hindi hablado, lo que sugiere un tratamiento específico de normalización de texto durante el entrenamiento. No se dispone de información sobre el uso de RLHF, DPO u otras técnicas de alineación.
 
 ## Capacidades
 
-- Síntesis de voz en hindi (devanagari) con salida de audio a 24 kHz en float32.
-- Streaming de audio: los fragmentos se generan y reproducen a medida que llegan, sin esperar a la frase completa.
-- Normalizacion de texto previa a la síntesis: convierte digitos, horas, fechas, importes monetarios, porcentajes y abreviaturas comunes a palabras (por ejemplo, "10:30 बजे" pasa a "साढ़े दस बजे" y "₹450" a "चार सौ पचास रुपये").
-- Clonacion de voz a partir de una grabacion de unos segundos (WAV, FLAC, OGG o MP3, a cualquier frecuencia de muestreo), con ventana configurable (por defecto los primeros 8 s, recortada en la ultima pausa).
-- Dos voces integradas: `female` y `male`.
-- Variaciones de rendition mediante semilla (`--seed N`) para obtener interpretaciones distintas del mismo texto.
-- Ejecucion en CPU sin PyTorch ni GPU, unicamente con ONNX Runtime.
-- No dispone de tool calling, function calling, capacidades de agente, vision ni audio de entrada mas alla de la clonacion.
+- Síntesis de voz en hindi a partir de texto en devanagari, con salida de audio a 24 kHz.
+- Streaming de audio: genera fragmentos de audio de forma incremental, con un primer fragmento en 26 ms en dos núcleos de CPU.
+- Clonación de voz a partir de unos segundos de audio de un solo hablante (WAV, FLAC, OGG o MP3), con selección del segmento mediante opciones de inicio y duración.
+- Voces predefinidas femenina y masculina.
+- Normalización de texto para leer horas, fechas, precios y porcentajes en hindi hablado.
+- Control de reproducibilidad mediante semilla (seed) y ajuste de guidance (cfg) para intercambiar velocidad y precisión.
+- Ejecución íntegra en CPU mediante ONNX Runtime, sin GPU ni PyTorch.
+- No se ha documentado soporte de tool calling, agentes, visión ni otras modalidades.
 
 ## Casos de uso
 
-- Atencion al cliente por voz en hindi: el modelo puede sintetizar respuestas de un asistente telefonico o de un chatbot en tiempo real gracias a su latencia de primer fragmento de 26 ms y a su ejecucion en CPU, lo que abarata el despliegue en centros de contacto con muchos canales concurrentes.
-- Lectura de notificaciones y contenidos en aplicaciones moviles: al ocupar 8,8 MB en int8 y no requerir GPU, puede embeberse en una app Android o iOS para leer en voz alta noticias, mensajes o articulos, incluso sin conexion.
-- Accesibilidad para personas con discapacidad visual: integracion en lectores de pantalla o dispositivos de asistencia que funcionan con hardware modesto, donde un TTS basado en GPU resultaria inviable.
-- Sistemas de megafonia y avisos automatizados: generacion de anuncios en hindi (horarios, precios, incidencias) en estaciones, aeropuertos o comercios, con normalizacion automatica de horas e importes monetarios.
-- Clonacion de voz para audiolibros y contenido editorial: a partir de unos segundos de grabacion del locutor, se puede generar un audiolibro completo en hindi manteniendo el timbre de la voz, con la salvedad de obtener el consentimiento explicito del propietario.
-- Asistentes de voz para dispositivos IoT y empotrados: altavoces inteligentes, electrodomesticos o terminales de bajo consumo que necesitan una voz sintetica local sin depender de la nube.
-- Prototipado rapido de interfaces de voz: al instalarse con `pip install -r requirements.txt` y ejecutarse con un script (`speak.py`), permite validar flujos de voz en hindi en minutos dentro de un pipeline de desarrollo.
+- Asistentes de voz en dispositivos móviles o embebidos: el modelo cabe en 8,8 MB en int8 y funciona en CPU, por lo que puede integrarse en aplicaciones Android, Raspberry Pi o sistemas con recursos muy limitados para leer notificaciones o respuestas de un asistente en hindi con latencia de primer fragmento de 26 ms.
+- Lectura de notificaciones y mensajes en tiempo real: gracias al streaming y a la baja latencia inicial, el modelo puede empezar a hablar antes de que el texto completo esté disponible, útil en sistemas de alertas o mensajería.
+- Audiolibros y contenido largo en hindi: con una velocidad de 11,3 veces el tiempo real en dos núcleos de CPU, puede convertir textos extensos en audio de forma económica, incluyendo la lectura correcta de fechas y precios.
+- Atención al cliente telefónica o por voz en hindi: la clonación de voz permite generar una voz de marca consistente a partir de unos segundos de grabación, y el modelo puede leer respuestas dinámicas con importes y horarios.
+- Accesibilidad para personas con discapacidad visual: integrado en lectores de pantalla en hindi, el modelo puede leer contenido en devanagari en dispositivos sin GPU.
+- Generación de contenido educativo y locuciones: permite crear locuciones en hindi para vídeos, cursos o podcasts con dos voces predefinidas o voces clonadas con permiso del hablante.
+- Sistemas de navegación o anuncios públicos: la conversión de horas, precios y porcentajes a hindi hablado lo hace adecuado para anuncios de transporte, comercio o servicios públicos.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.), ya que no aplican a un modelo TTS. Los datos de rendimiento disponibles son de latencia e inteligibilidad:
+### Velocidad
 
-| Metrica | Laghu TTS 7M Hindi | Siguiente modelo abierto en hindi comparado |
-|---|---|---|
-| Primer fragmento de audio (2 nucleos de CPU) | 26 ms | 454 ms |
-| Primer sonido audible | ~200 ms | 608 ms |
-| Inteligibilidad (reconocedores) | comparable a MMS-TTS y a grabaciones reales | no disponible |
-| Tamano de la parte de síntesis (float32) | 31 MB | no disponible |
-| Tamano de la parte de síntesis (int8) | 8,8 MB | no disponible |
+Medido en dos núcleos de Intel Xeon a 2,00 GHz, una frase cada vez, tras calentamiento:
 
-El autor indica que la version int8 no presenta cambios medibles en inteligibilidad ni en velocidad respecto a la float32. No se han publicado resultados de benchmarks en la informacion disponible mas alla de estos datos.
+| Sistema | Parametros | Descarga | Primer fragmento (mediana) | Primera voz audible (mediana) | Velocidad global |
+|---|---:|---:|---:|---:|---:|
+| Laghu TTS 7M Hindi | 6,86 M | 31 MB | 26 ms | 200 ms | 11,3x tiempo real |
+| Piper Hindi | 15,65 M | 64 MB por voz | 454 ms | 608 ms | 17,3x |
+| indic-tiny-tts-hindi | 22,47 M | 90 MB | 503 ms | 656 ms | 19,8x |
+| MMS-TTS Hindi | 29,05 M | 145 MB | 2.687 ms | 3.039 ms | 3,3x |
+
+### Inteligibilidad
+
+Tasas de error (CER / WER) medidas con tres reconocedores de voz en hindi sobre 100 frases de test de FLEURS. Menor es mejor.
+
+| Sistema | IndicConformer CER / WER | IndicWav2Vec CER / WER | Vakyansh CER / WER | Comparacion con Laghu |
+|---|---:|---:|---:|---|
+| Laghu TTS 7M Hindi | 5,3 / 11,5 | 7,7 / 18,5 | 9,0 / 20,2 | |
+| Grabaciones reales de FLEURS | 4,4 / 11,6 | 7,7 / 20,6 | 9,7 / 22,8 | sin diferencia clara |
+| MMS-TTS Hindi | 4,6 / 12,4 | 6,9 / 18,5 | 7,9 / 20,9 | sin diferencia clara |
+| Piper Hindi (3 voces) | 2,1 / 7,7 | 4,2 / 13,4 | 4,1 / 14,0 | mas inteligible |
+| indic-tiny-tts-hindi | 1,7 / 6,8 | 3,8 / 13,5 | 3,9 / 14,0 | mas inteligible |
 
 ## Requisitos de hardware
 
-- Inferencia en CPU con ONNX Runtime, sin necesidad de GPU ni de PyTorch.
-- VRAM: no requiere VRAM; el modelo se ejecuta en memoria RAM. La parte de síntesis ocupa 31 MB en float32 y 8,8 MB en int8; la clonacion anade 39,1 MB (float32) o 10,5 MB (int8) para el encoder.
-- GPU recomendadas: no aplica; el modelo esta disenado para CPU. En la model card se mencionan pruebas con dos nucleos de CPU.
-- Cabe en cualquier GPU de consumo, pero no es su objetivo; su ventaja es funcionar sin ella.
-- Opciones de despliegue: ONNX Runtime (libreria `onnxruntime`), con scripts `speak.py` y `clone.py`; el runtime propio `runtime_onnx.py` expone `OnnxTTS` y `generate_audio_stream` para streaming en Python.
-- Latencia y throughput: primer fragmento en 26 ms y primer sonido audible en ~200 ms con dos nucleos de CPU, segun el autor. El throughput completo no se detalla en la informacion disponible.
+- VRAM estimada: no requiere GPU; el modelo se ejecuta en CPU mediante ONNX Runtime.
+- Huella en disco: 8,8 MB en int8 y 31 MB en precisión completa (repositorio de 0,1 GB).
+- GPU recomendadas: no aplica; el modelo está diseñado para CPU.
+- Cabe en cualquier dispositivo con CPU moderna, incluidos móviles y placas embebidas; el benchmark se realizó en dos núcleos de Intel Xeon a 2,00 GHz.
+- Opciones de despliegue: ONNX Runtime (librería `runtime_onnx` incluida en el repositorio) y scripts `speak.py` y `clone.py`; no se menciona soporte para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
+- Latencia y throughput: 26 ms hasta el primer fragmento de audio y 200 ms hasta la primera voz audible en dos núcleos de CPU; velocidad global de 11,3 veces el tiempo real. La latencia inicial se mantiene aproximadamente constante independientemente de la longitud de la frase gracias al streaming.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / prompt | Idiomas | Licencia | Ejecucion |
-|---|---|---|---|---|---|
-| Laghu TTS 7M Hindi | 6,86 M | prompt de voz hasta 5 s | hindi | CC-BY-4.0 | CPU, ONNX Runtime |
-| Meta MMS-TTS | no disponible en la informacion | no disponible | multilingue (incluye hindi) | no disponible en la informacion | requiere framework de deep learning |
-| kyutai/pocket-tts (modelo base) | 7 M | no disponible | ingles | no disponible en la informacion | ONNX / CPU |
-| Modelo abierto en hindi comparado en la model card | no disponible | no disponible | hindi | no disponible | no disponible |
+| Modelo | Parametros | Tamano de descarga | Primer fragmento | CER IndicConformer | Licencia | Disponibilidad |
+|---|---:|---:|---:|---:|---|---|
+| Laghu TTS 7M Hindi | 6,86 M | 31 MB | 26 ms | 5,3 | CC-BY-4.0 | ONNX, CPU |
+| Piper Hindi | 15,65 M | 64 MB por voz | 454 ms | 2,1 | no disponible en la informacion | no disponible en la informacion |
+| indic-tiny-tts-hindi | 22,47 M | 90 MB | 503 ms | 1,7 | no disponible en la informacion | no disponible en la informacion |
+| MMS-TTS Hindi | 29,05 M | 145 MB | 2.687 ms | 4,6 | no disponible en la informacion | no disponible en la informacion |
 
-La comparativa se limita a los datos citados en la model card: el autor situa a Laghu TTS como mas rapido que el siguiente modelo abierto en hindi (26 ms frente a 454 ms hasta el primer fragmento) y con inteligibilidad comparable a MMS-TTS. No se dispone de cifras de parametros, contexto ni licencia de los alternativas en la informacion proporcionada.
+Laghu es el modelo más pequeño y el de menor latencia inicial de los cuatro, aunque Piper Hindi e indic-tiny-tts-hindi obtienen mejores tasas de error de reconocimiento y mayor velocidad global una vez generado el clip completo.
 
 ## Limitaciones y advertencias
 
-- Solo soporta hindi; no es multilingue y no debe esperarse calidad en otras lenguas.
-- El modelo esta optimizado para velocidad y tamano, no para maxima naturalidad; el autor recomienda consultar la seccion de evaluacion y limitaciones de la model card para valorar la calidad.
-- Riesgo de alucinacion o pronunciacion incorrecta en textos con terminologia tecnica, nombres propios o cifras no cubiertas por la normalizacion.
-- La clonacion de voz exige el consentimiento explicito del propietario de la voz; un uso indebido puede vulnerar derechos de imagen y privacidad.
-- La ventana de prompt de voz durante el entrenamiento es de hasta 5 segundos; grabaciones mas largas se recortan por defecto a los primeros 8 segundos.
-- Algunos terminales corrompen el hindi escrito en la linea de comandos; se recomienda usar `--text-file` con un fichero UTF-8.
-- Licencia CC-BY-4.0: permite uso comercial con atribucion; es necesario citar al autor y respetar los terminos de la licencia.
-- No dispone de tool calling, agentes ni capacidades multimodales de entrada.
-- El modelo base es un ajuste fino de kyutai/pocket-tts; conviene revisar las condiciones del modelo original en caso de redistribucion.
+- Solo soporta hindi; el texto debe escribirse en devanagari, incluidos los nombres en inglés (por ejemplo, एप्पल en lugar de Apple).
+- La inteligibilidad es inferior a la de Piper Hindi e indic-tiny-tts-hindi según las métricas CER/WER del autor; para aplicaciones donde la precisión de la pronunciación sea crítica conviene evaluar alternativas.
+- La clonación de voz debe realizarse únicamente con permiso explícito del propietario de la voz; la model card incluye una sección de uso responsable al respecto.
+- Riesgo de alucinación o artefactos de audio no documentado en la información disponible.
+- Sesgos conocidos no documentados en la información disponible.
+- La licencia CC-BY-4.0 permite uso comercial con atribución, pero exige cumplir sus condiciones de reconocimiento.
+- El modelo se distribuye únicamente en ONNX; no hay pesos en safetensors ni GGUF, lo que limita su integración en ecosistemas basados en PyTorch.
+- No se documentan limitaciones de longitud de contexto ni de duración máxima del texto de entrada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Abhay2310/laghu-tts-7m-hindi
-- Repositorio de Pocket TTS (Kyutai): https://github.com/kyutai-labs/pocket-tts
-- Dataset Rasa (AI4Bharat): https://huggingface.co/datasets/ai4bharat/Rasa
-- Dataset IndicVoices-R (AI4Bharat): https://huggingface.co/datasets/ai4bharat/indicvoices_r
-- Papers citados en la model card (identificadores arXiv): 2607.18662, 2509.06926, 2410.00037, 2409.05356, 2205.12446, 2111.03945, 2203.16512, 2305.13516
-- Muestras de audio: https://huggingface.co/Abhay2310/laghu-tts-7m-hindi/resolve/main/samples/female_1.wav (y equivalentes `male_1.wav`, `female_2.wav`, `male_2.wav`, `female_3.wav`, `male_3.wav`)
+- Repositorio de Pocket TTS (modelo base): https://github.com/kyutai-labs/pocket-tts
+- Dataset ai4bharat/Rasa: https://huggingface.co/datasets/ai4bharat/Rasa
+- Dataset ai4bharat/indicvoices_r: https://huggingface.co/datasets/ai4bharat/indicvoices_r
+- Articulos referenciados en los tags (arxiv:2509.06926, arxiv:2410.00037, arxiv:2409.05356, arxiv:2607.18662): https://arxiv.org/abs/2509.06926, https://arxiv.org/abs/2410.00037, https://arxiv.org/abs/2409.05356, https://arxiv.org/abs/2607.18662

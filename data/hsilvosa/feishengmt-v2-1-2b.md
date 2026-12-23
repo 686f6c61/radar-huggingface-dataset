@@ -2,117 +2,107 @@
 
 ## Resumen
 
-feishengmt-v2-1.2B es un modelo de traducción automática chino-inglés especializado en ficción wuxia, xianxia y web-novel, desarrollado por el usuario hsilvosa. Se trata de una versión podada y destilada del modelo feishengmt v2.0 (1.8B), que a su vez deriva de tencent/Hy-MT2-1.8B. El objetivo es ofrecer una alternativa un 34,2% más pequeña (1.178,7M frente a 1.791,1M parámetros) y entre un 35% y un 52% más rápida en inferencia local, manteniendo una calidad de traducción competitiva en el dominio específico de la novela web china.
+feishengmt-v2-1.2B (etiquetado internamente como v2.5) es un modelo de traducción multilingüe de 1,18B de parámetros desarrollado por el usuario hsilvosa, especializado en narrativa web china de género wuxia y xianxia. Deriva de tencent/Hy-MT2-1.8B mediante poda estructurada equilibrada en 12 idiomas, destilación de logits sobre vocabulario completo y DPO con triple profesor, reduciendo el tamaño un 34,2% respecto al modelo base de 1,8B.
 
-El modelo emplea la arquitectura HunYuanDenseV1 (transformer denso) con 24 capas y un tamaño intermedio de 4.608, resultado de un proceso de poda estructurada de capas (de 32 a 24) y de canales MLP SwiGLU (de 6.144 a 4.608), seguido de destilación de logits sobre el vocabulario completo y un ajuste DPO con tres profesores. Su relevancia radica en que permite desplegar traducción especializada de alta calidad en hardware modesto, incluyendo CPU y GPUs de consumo, con artefactos GGUF y ONNX WebGPU de menos de 800 MB.
-
-La licencia Apache-2.0 facilita su uso comercial, aunque el autor advierte que para francés, español, portugués o indonesio conviene recurrir al modelo insignia de 1.8B, ya que la poda degrada notablemente el rendimiento en esos idiomas secundarios.
+El modelo emplea la arquitectura densa HunYuanDenseV1 con 24 capas y `intermediate_size=4608`, manteniendo el vocabulario original de 120.818 tokens. Su relevancia radica en ofrecer traducción de alta calidad en un paquete compacto (4,7 GB en safetensors, 643-765 MB en GGUF) apto para GPU de consumo y CPU, con una adherencia al idioma destino del 99,7% en 11 idiomas secundarios, corrigiendo el colapso multilingüe de la versión anterior v2.0-1.2B.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | HunYuanDenseV1 (transformer denso), 24 capas, intermediate_size=4608 |
+| Arquitectura | HunYuanDenseV1 (transformer denso, 24 capas, intermediate_size=4608) |
 | Parametros totales | 1.178.677.248 (1,18B) |
-| Parametros activos | no aplica (modelo denso) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (643–765 MB), ONNX q4f16 (614,61 MB); bf16 en safetensors |
-| Idiomas soportados | zh, en, ja, ko, fr, pt, es, id |
-| Licencia | apache-2.0 |
+| Tipos de cuantizacion | bf16 en safetensors; GGUF (643-765 MB); ONNX q4f16 (614,61 MB) |
+| Idiomas soportados | zh, en, es, fr, pt, id, ja, ko, de, ru, th, ar, vi (13 en la model card; 12 idiomas de traduccion) |
+| Licencia | Apache-2.0 |
 | Formato de pesos | safetensors, GGUF, ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de tencent/Hy-MT2-1.8B y aplica una receta de compresión en cuatro fases. Primero, poda codiciosa de capas por entropía cruzada de 32 a 24 capas, protegiendo las capas {0, 1, 30, 31} y eliminando iterativamente las 8 menos sensibles ([13, 23, 27, 14, 5, 24, 15, 16]) medidas sobre un conjunto de calibración de 48 ventanas. Segundo, poda de canales MLP SwiGLU ponderada por activación de 6.144 a 4.608, clasificando canales por mean(|act|) * ||W_down||_2 sobre 128 ventanas, lo que elimina el 39,6% de los pesos del transformer no correspondientes a embeddings y conserva intactos los embeddings atados.
+El modelo parte de tencent/Hy-MT2-1.8B (arquitectura HunYuanDenseV1, 32 capas, intermediate_size=6144) y aplica un proceso de compresión en cuatro fases. Primero, poda greedy de capas de 32 a 24 calibrada con `cal_88` (32 muestras EN, 12 de chino clásico y 4 por cada uno de los 11 idiomas). Segundo, poda de canales SwiGLU de 6144 a 4608 calibrada con `cal_176` (64 EN, 24 clásico, 8 por idioma), resultando en 266 tensores estándar y 1.178,7M de parámetros con el mismo vocabulario de 120.818 tokens.
 
-Tercero, destilación de logits sobre el vocabulario completo (146.844 filas) combinando KL directa (T=1,5) y entropía cruzada contra las etiquetas de feishengmt v2.0, sobre conjuntos de datos de entrenamiento (107.437), frases con flechas (4.403), presets de términos (5.004), oráculo de chino clásico (6.000) y oráculo multilingüe (24.000). Cuarto, DPO con tres profesores sobre 5.139 pares y 321 pasos, con criterios estructurales estrictos. El vocabulario (120.818 tokens) y la plantilla de chat se mantienen idénticos al modelo de 1.8B, lo que garantiza compatibilidad total con el pipeline original.
+Tercero, destilación de logits sobre vocabulario completo durante 1.826 pasos con temperatura 1,5 (`USE_CONTEXT_KD=0`), usando como profesor el modelo v2.5-1.8B sobre datos EN gold, chino clásico, terminología/presets y datos oráculo equilibrados 1,5× en 11 idiomas (loss final 0,636). Cuarto, DPO con triple profesor sobre 10.167 pares y 635 pasos, con rollouts on-policy 4×, el modelo v2.5-1.8B y un super-profesor oráculo de fase 1, puntuados con MetricX-24-XL y wmt22-comet-da.
 
 ## Capacidades
 
-- Traducción chino-inglés especializada en ficción wuxia, xianxia y web-novel, con manejo de terminología de cultivación, honoríficos y unidades temporales culturales.
-- Traducción a idiomas secundarios (japonés y coreano con buen rendimiento; francés, portugués, español e indonesio con calidad degradada respecto al modelo de 1.8B).
-- Traducción de documentos por ventanas mediante el pipeline `webnovel_mt.windows.translate_document_windows`.
-- Soporte de glosarios de terminología (Glossary v2 `core` y `extra`) y anulaciones dinámicas.
-- Procesamiento de párrafos de hasta aproximadamente 400 caracteres por prompt directo.
-- Inferencia en CPU, GPU y WebGPU (ONNX) gracias a los artefactos cuantizados.
-- No se documentan capacidades de tool calling, agentes, visión ni audio.
+- Traducción multilingüe entre chino, inglés y 11 idiomas adicionales (es, fr, pt, id, ja, ko, de, ru, th, ar, vi).
+- Traducción especializada en narrativa web china: terminología de cultivación, wuxia y xianxia.
+- Manejo de tratamientos honoríficos y terminología culta con métricas específicas (Honorifics 96,3%, TermEval v2 Cultivation 95,0%).
+- Overrides dinámicos de terminología (95,7% de precisión).
+- Preservación de estructura de párrafos y comillas (93,9-96,2% según versión).
+- Generación de texto con cero caracteres CJK filtrados en traducciones ZH→EN (0 fugas).
+- No se menciona soporte de tool calling, agentes, visión ni modo de razonamiento en la información disponible.
 
 ## Casos de uso
 
-- Traducción de novelas web chinas al inglés en producción editorial: el modelo mantiene el 99,2% de párrafos exactos y solo 2 caracteres CJK residuales en 563 ventanas, lo que reduce la corrección manual frente a alternativas como Index-Translate-2B (85,0% y 54 caracteres).
-- Despliegue en servidores sin GPU: con GGUF de 643–765 MB y 46,7 tok/s en CPU, permite traducir capítulos completos en hardware de bajo coste o entornos de CI.
-- Traducción en el navegador mediante ONNX WebGPU (614,61 MB en q4f16), útil para aplicaciones de lectura de novelas con privacidad de datos.
-- Localización de terminología de cultivación con glosario: alcanza el 95,7% de acierto en términos de cultivación y el 96,3% en honoríficos al aplicar Glossary v2 `core`, adecuado para mantener coherencia entre volúmenes.
-- Traducción de chino clásico embebido en narrativa: obtiene -35,90 en QE clásico OOD, mejor que feishengmt v1.2 (-40,70) e Index-Translate-2B (-36,97).
-- Traducción de manga o contenido japonés/coreano al inglés: con COMET-QE de 21,72 (ja) y 22,37 (ko), sirve para flujos ligeros donde prima la velocidad sobre la calidad máxima.
-- Integración en pipelines de traducción por lotes con anulaciones dinámicas: logra el 100,0% de acierto en overrides dinámicos, útil para nombres propios y términos definidos por el editor.
+- Traducción de novelas web chinas a inglés: el modelo mantiene 0 caracteres CJK filtrados y un 100% de preservación de párrafos y comillas en holdout, con COMET de 77,97 en ZH→EN, lo que lo hace adecuado para pipelines editoriales de traducción literaria.
+- Localización de contenido wuxia/xianxia a 11 idiomas: con 99,7% de adherencia al idioma destino, permite traducir capítulos a japonés, coreano, español, francés, portugués, indonesio, alemán, ruso, tailandés, árabe y vietnamita desde un único modelo.
+- Traducción en dispositivos de bajos recursos: la versión GGUF (643-765 MB) y ONNX q4f16 (614,61 MB) permiten desplegar traducción en CPU o GPU de consumo, ideal para aplicaciones de escritorio o móviles.
+- Procesamiento por lotes de alto rendimiento: al ser un modelo de 1,18B con 24 capas, ofrece mayor throughput que el modelo base de 1,8B para traducciones ZH→EN masivas donde la calidad non-EN no es crítica.
+- Traducción de documentación técnica con terminología controlada: los overrides dinámicos (95,7%) y el soporte de presets permiten fijar glosarios específicos por dominio.
+- Servicio de traducción multilingüe en producción: la licencia Apache-2.0 y el formato transformers estándar facilitan la integración en endpoints compatibles y despliegues con vLLM o TGI.
+- Traducción de chino clásico a inglés: el modelo fue calibrado con muestras de chino clásico y mantiene métricas OOD específicas para este dominio.
 
 ## Benchmarks y rendimiento
 
 Resultados en bf16, ejecución greedy única:
 
-| Sistema | Parametros | Novelas no vistas (chrF / BLEU / COMET) | BWB externo (chrF / BLEU / COMET) | En dominio (chrF / BLEU / COMET) | QE clasico OOD | Paras (H/B/O) | Caracteres CJK |
-|---|---:|---|---|---|---:|---|---:|
-| feishengmt-v2-1.2B | 1,18B | 47,53 / 17,73 / 78,19 | 50,83 / 19,84 / 81,03 | 52,83 / 19,74 / 77,31 | -35,90 | 99,2 / 98,9 / 98,9% | 2 |
-| feishengmt v2.0 | 1,79B | 48,32 / 18,08 / 78,43 | 52,03 / 21,16 / 81,48 | 53,93 / 20,23 / 77,76 | -35,48 | 99,2 / 98,1 / 99,4% | 2 |
-| feishengmt v1.2 | 1,79B | 49,30 / 19,26 / 78,17 | 53,03 / 22,54 / 81,25 | 55,23 / 22,93 / 77,57 | -40,70 | 98,3 / 98,9 / 99,4% | 71 |
-| Index-Translate-2B | 1,88B | 48,66 / 18,79 / 78,29 | 51,87 / 21,31 / 81,22 | 50,30 / 15,51 / 77,07 | -36,97 | 85,0 / 92,4 / 79,4% | 54 |
-| Hy-MT3-1.8B | 1,79B | 47,68 / 16,40 / 77,37 | 50,91 / 18,92 / 80,51 | 48,26 / 12,82 / 76,04 | -39,20 | 95,0 / 95,1 / 90,0% | 5 |
-| Hy-MT3-7B | 7,50B | 47,42 / 16,40 / 77,89 | 51,32 / 19,79 / 80,87 | 48,43 / 13,17 / 76,45 | -36,18 | 50,8 / 64,3 / 61,1% | 0 |
+### Inglés, clásico OOD y estabilidad
 
-Terminología (TermEval v2, 265 segmentos, bf16):
+| Sistema | Params | Unseen (n=120) chrF / BLEU / COMET | External BWB (n=263) COMET | In-Domain (n=180) COMET | OOD Classical QE | Runaway % (H/B/O) | CJK chars |
+|---|---:|---|---:|---:|---:|---|---:|
+| feishengmt v2.5 (1.2B) | 1,18B | 47,88 / 16,42 / 77,97 | 81,09 | 77,39 | -37,62 | 0,0 / 0,76 / 0,56 | 0 |
+| feishengmt v2.0 (1.2B) | 1,18B | 47,53 / 17,73 / 78,19 | 81,03 | 77,31 | -35,90 | 0,83 / 0,38 / 0,56 | 2 |
+| feishengmt v2.5 (1.8B) | 1,79B | 48,08 / 17,12 / 78,61 | 81,62 | 77,80 | -32,55 | 0,0 / 0,38 / 0,0 | 0 |
 
-| Bloque (n) | Sin glosario | Glossary v2 (core) | Glossary v2 + extra |
-|---|---:|---:|---:|
-| Cultivación y términos (140) | 70,0% | 95,7% | — |
-| Honoríficos y títulos (54) | 63,0% | 96,3% | — |
-| Unidades temporales culturales (24) | 50,0% | 83,3% | — |
-| Trampas de falsos positivos (24, limpio %) | 87,5% | 91,7% | — |
-| Anulaciones dinámicas (23) | 26,1% | 26,1% | 100,0% |
+### Multilang Eval v2 (1.100 elementos no vistos × 11 idiomas)
 
-Idiomas secundarios (60 prompts, COMET-QE sin referencias):
+| Sistema | MX24 ↓ Global | MX24 ↓ orig6 | MX24 ↓ new5 | COMET-QE20 ↑ | lang_ok | paras_ok | CJK leaks |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| feishengmt v2.0 (1.2B) | 9,417 | 8,121 | 10,972 | -37,21 | 62,8% | 96,2% | 0 |
+| feishengmt v2.5 (1.2B) | 8,919 | 8,204 | 9,776 | -23,34 | 99,7% | 93,9% | 3 |
+| feishengmt v2.5 (1.8B) | 6,334 | 6,069 | 6,651 | -10,02 | 99,9% | 94,4% | 0 |
 
-| Modelo | Adherencia | fr | pt | es | id | ja | ko | Media QE |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| feishengmt-v2-1.2B | 100,0% | -7,28 | 12,32 | 3,28 | 10,46 | 21,72 | 22,37 | 10,48 |
-| feishengmt v2.0 | 100,0% | 7,87 | 18,48 | 12,42 | 21,29 | 30,84 | 28,20 | 19,85 |
+MetricX-24 por idioma para v2.5-1.2B (% lang_ok): ja 6,45 (100%), de 7,47 (100%), vi 7,61 (99%), id 8,00 (100%), pt 8,59 (100%), es 8,62 (100%), ko 8,71 (100%), fr 8,85 (100%), th 9,71 (100%), ar 11,70 (100%), ru 12,39 (98%).
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; con 1,18B parámetros en bf16 se sitúa en torno a 2,4 GB de pesos, y las versiones cuantizadas GGUF (643–765 MB) y ONNX q4f16 (614,61 MB) reducen el requisito por debajo de 1 GB.
-- GPU recomendadas: no especificadas por el autor; el modelo cabe holgadamente en GPUs de consumo actuales y en aceleradores de datacenter (A100, H100) para despliegues de alto throughput.
-- Cabe en GPU de consumo: sí, gracias a los artefactos GGUF y ONNX.
-- Opciones de despliegue: transformers (>=5.6) con el pipeline `webnovel_mt`, llama.cpp (GGUF), ONNX WebGPU y endpoints compatibles.
-- Rendimiento: 270,3 tok/s en GPU y 46,7 tok/s en CPU con GGUF, frente a 183–187 tok/s y 29–33 tok/s del modelo de 1.8B.
+- VRAM estimada en bf16: aproximadamente 2,4 GB de pesos más overhead de activaciones; el repo completo ocupa 4,7 GB.
+- VRAM estimada en GGUF: 643-765 MB según cuantización, apto para CPU y GPU integradas.
+- VRAM estimada en ONNX q4f16: 614,61 MB, orientado a WebGPU.
+- GPU recomendadas: cualquier GPU con 4 GB o más en bf16 (RTX 3050, RTX 4060, RTX 4090, A100, H100); en cuantización GGUF cabe en GPU de consumo de gama baja y en CPU.
+- Cabe en GPU de consumo: sí, en todas las RTX modernas con 4 GB o más en bf16 y en cualquier GPU con 1 GB en GGUF/ONNX.
+- Opciones de despliegue: transformers, llama.cpp (vía GGUF), ONNX Runtime WebGPU, endpoints compatibles; no se menciona vLLM, TGI ni Ollama en la información disponible.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | COMET novelas no vistas | QE clasico OOD | Licencia | Disponibilidad |
-|---|---:|---|---:|---:|---|---|
-| feishengmt-v2-1.2B | 1,18B | no disponible | 78,19 | -35,90 | apache-2.0 | HF (safetensors, GGUF, ONNX) |
-| feishengmt v2.0 | 1,79B | no disponible | 78,43 | -35,48 | apache-2.0 | HF (safetensors, GGUF, ONNX) |
-| Index-Translate-2B | 1,88B | no disponible | 78,29 | -36,97 | no disponible | HF |
-| Hy-MT3-1.8B | 1,79B | no disponible | 77,37 | -39,20 | no disponible | HF |
-
-El modelo de 1.2B sacrifica entre 0,2 y 0,5 puntos de COMET frente al de 1.8B en dominios principales, pero mejora a Index-Translate-2B en COMET en dominio (77,31 frente a 77,07) y en QE clásico, y supera a Hy-MT3-1.8B en todas las métricas principales mostradas.
+| Modelo | Params | Contexto | Rendimiento (COMET ZH→EN) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| feishengmt-v2-1.2B | 1,18B | no disponible | 77,97 (holdout) | Apache-2.0 | HF (safetensors, GGUF, ONNX) |
+| feishengmt v2.5 (1.8B) | 1,79B | no disponible | 78,61 (holdout) | Apache-2.0 | HF |
+| tencent/Hy-MT2-1.8B | 1,8B | no disponible | no disponible | Apache-2.0 | HF |
+| feishengmt v2.0 (1.2B) | 1,18B | no disponible | 78,19 (holdout) | Apache-2.0 | HF |
 
 ## Limitaciones y advertencias
 
-- Rendimiento notablemente inferior al modelo de 1.8B en idiomas secundarios: COMET-QE de -7,28 en francés y 3,28 en español, frente a 7,87 y 12,42 del modelo insignia; el autor recomienda usar feishengmt v2.0 para fr, es, pt e id.
-- Es una versión modificada de tencent/Hy-MT2-1.8B no respaldada por Tencent.
-- Vocabulario y plantilla de chat idénticos al modelo de 1.8B; cambios en el pipeline pueden romper la compatibilidad.
-- Riesgo de alucinación y de traducción literal en textos fuera del dominio de ficción china; los benchmarks se centran en novelas web, wuxia y xianxia.
-- Sin glosario, el acierto en unidades temporales culturales cae al 50,0% y en honoríficos al 63,0%.
-- Longitud de contexto no documentada; los prompts directos se limitan a unos 400 caracteres por segmento.
-- No se documentan capacidades de tool calling, agentes ni multimodalidad.
-- Licencia Apache-2.0 permite uso comercial, pero debe conservarse la atribución correspondiente.
+- En idiomas no ingleses, especialmente ruso (MX24 12,39) y árabe (11,70), existe una brecha notable frente al modelo v2.5-1.8B (7,01 y 8,22 respectivamente); se recomienda el 1.8B cuando el VRAM lo permita.
+- El modelo v2.5-1.2B registra 3 fugas de caracteres CJK en la evaluación multilingüe, frente a 0 en el 1.8B.
+- La preservación de párrafos baja del 96,2% (v2.0) al 93,9% (v2.5-1.2B).
+- El modelo es una versión modificada de Hy-MT2 de Tencent y no está respaldado por Tencent; consultar el archivo NOTICE para atribución.
+- Aunque la licencia es Apache-2.0, la naturaleza derivada del modelo base implica revisar las condiciones de atribución.
+- La longitud de contexto no está documentada, lo que limita la planificación de traducciones de documentos largos.
+- Especializado en narrativa web china (wuxia/xianxia); su rendimiento fuera de ese dominio no está validado.
+- Riesgo de alucinación en terminología especializada fuera de los dominios calibrados; los overrides dinámicos mitigan parcialmente este riesgo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/hsilvosa/feishengmt-v2-1.2B
 - GGUF: https://huggingface.co/hsilvosa/feishengmt-v2-1.2B-GGUF
-- ONNX WebGPU: https://huggingface.co/hsilvosa/feishengmt-v2-1.2B-ONNX
-- Modelo insignia v2.0 (1.8B): https://huggingface.co/hsilvosa/feishengmt
-- GGUF del insignia: https://huggingface.co/hsilvosa/feishengmt-GGUF
-- ONNX del insignia: https://huggingface.co/hsilvosa/feishengmt-ONNX
+- ONNX: https://huggingface.co/hsilvosa/feishengmt-v2-1.2B-ONNX
+- Modelo flagship 1.8B: https://huggingface.co/hsilvosa/feishengmt
+- GGUF del 1.8B: https://huggingface.co/hsilvosa/feishengmt-GGUF
+- ONNX del 1.8B: https://huggingface.co/hsilvosa/feishengmt-ONNX
 - Modelo base: https://huggingface.co/tencent/Hy-MT2-1.8B

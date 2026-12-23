@@ -2,90 +2,89 @@
 
 ## Resumen
 
-Stanza-grc es el paquete de modelos de procesamiento del lenguaje natural que el proyecto Stanza (Stanford NLP) publica para el griego antiguo (codigo ISO 639-3 `grc`). No se trata de un modelo generativo unico, sino de una coleccion de modelos de etiquetado linguistico (tokenizacion, lematizacion, POS tagging, analisis de dependencias y reconocimiento de entidades) empaquetados bajo la libreria Stanza y distribuidos en una unica tarjeta de Hugging Face. El autor es el grupo Stanford NLP, que mantiene Stanza como una de las suites de analisis linguistico multilingue mas utilizadas en humanidades digitales y linguistica computacional.
+Stanza es una colección de herramientas para el análisis lingüístico de lenguas humanas desarrollada por el Stanford NLP Group. Este repositorio, `stanfordnlp/stanza-grc`, contiene el paquete de modelos entrenado para griego antiguo (código ISO 639-3 `grc`) dentro del ecosistema Stanza, versión 1.16.0. El modelo cubre la cadena completa de procesamiento lingüístico: desde la segmentación de texto bruto hasta el análisis sintáctico y el reconocimiento de entidades.
 
-El modelo resuelve el problema del analisis morfosintactico automatico de textos en griego antiguo, una lengua con escasez de recursos anotados y gran variabilidad dialectal y cronologica (desde Homero hasta el griego tardio). Su relevancia actual reside en que permite procesar corpus clasicos a escala (por ejemplo, el corpus del Perseus Digital Library o ediciones de la Patristica) sin necesidad de anotacion manual, facilitando tareas de filologia computacional, busqueda lematizada y construccion de treebanks.
+A diferencia de un modelo generativo, se trata de un conjunto de modelos de etiquetado de tokens (`token-classification`) especializados en tareas de PNL clásica: tokenización, análisis morfológico, lematización, etiquetado de partes de la oración, análisis de dependencias y reconocimiento de entidades nombradas. Su relevancia radica en que el griego antiguo es una lengua de bajos recursos y morfológicamente compleja, y Stanza ofrece modelos entrenados y mantenidos para ella con una licencia permisiva (Apache 2.0).
 
-La arquitectura subyacente es la de los modelos neuronales de Stanza (redes BiLSTM con embeddings contextuales), entrenada especificamente para `grc`. El repositorio ocupa 5,4 GB, lo que refleja el conjunto de pesos y recursos empaquetados. La version de modelo es la 1.16.0 y la licencia es Apache 2.0.
+El repositorio ocupa 6,3 GB, lo que refleja que agrupa múltiples componentes (tokenizador, tagger, lematizador, parser de dependencias y NER) en un único paquete descargable. La versión documentada es la 1.16.0, con actualización del repositorio en diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelos neuronales de Stanza (tokenizacion, POS, lematizacion, dependencias y NER basados en BiLSTM) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (procesa a nivel de frase/oracion, no ventana fija publicada) |
-| Tipos de cuantizacion | no disponible |
+| Arquitectura | No disponible en la información proporcionada (paquete Stanza de modelos de etiquetado de tokens y análisis de dependencias) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
 | Idiomas soportados | Griego antiguo (`grc`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Pesos propietarios de Stanza (cargados via la libreria `stanza`; no safetensors ni GGUF) |
+| Formato de pesos | No disponible (paquete de modelos de la librería `stanza`; el repositorio ocupa 6,3 GB) |
 
 ## Arquitectura y entrenamiento
 
-Stanza emplea una pipeline neuronal en cascada: tokenizacion, etiquetado de POS y rasgos morfologicos, lematizacion y analisis de dependencias sintacticas, ademas de un componente de reconocimiento de entidades nombradas. Los componentes se basan en redes BiLSTM con embeddings de palabras y caracteres, y en versiones recientes incorporan embeddings contextuales. Cada idioma dispone de modelos entrenados sobre treebanks y corpus anotados especificos; en el caso del griego antiguo, el entrenamiento se apoya en los recursos anotados disponibles en el ecosistema Universal Dependencies y en corpus clasicos anotados por la comunidad.
+La información proporcionada no detalla la arquitectura interna de los componentes del paquete. Stanza es un pipeline de PNL que encadena varios modelos especializados (tokenización, etiquetado morfosintáctico, lematización, análisis de dependencias y reconocimiento de entidades nombradas) sobre texto bruto. El modelo está etiquetado en Hugging Face como `token-classification` y se distribuye a través de la librería `stanza`.
 
-No se dispone en la informacion proporcionada de detalles sobre el numero exacto de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO (no aplicables, por otra parte, a una tarea de etiquetado supervisado). La model card indica que la tarjeta y el repositorio se generaron automaticamente con el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`, y que la version empaquetada es la 1.16.0.
+No se dispone de datos sobre el volumen de tokens de entrenamiento, la composición del corpus de griego antiguo utilizado, ni sobre si se aplicaron técnicas de ajuste como RLHF o DPO. Tampoco se documentan innovaciones técnicas específicas para esta lengua en la información disponible. El repositorio se genera automáticamente mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`, lo que indica que el paquete sigue el flujo estándar de publicación de modelos de Stanza.
 
 ## Capacidades
 
-- Tokenizacion de texto en griego antiguo.
-- Etiquetado de partes de la oracion (POS) y rasgos morfologicos.
-- Lematizacion de formas griegas.
-- Analisis de dependencias sintacticas (parseo).
-- Reconocimiento de entidades nombradas (segun los componentes incluidos en el paquete).
-- Procesamiento por lotes de corpus mediante la API de Stanza.
-- No es un modelo generativo: no produce texto, no razona y no responde a instrucciones.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- Capacidades multilingues limitadas a `grc`; para otros idiomas deben usarse los paquetes correspondientes de Stanza.
+- Análisis lingüístico completo de texto en griego antiguo a partir de texto bruto.
+- Tokenización y segmentación de oraciones.
+- Etiquetado de partes de la oración y análisis morfológico.
+- Lematización.
+- Análisis sintáctico de dependencias.
+- Reconocimiento de entidades nombradas (NER).
+- Procesamiento de una única lengua (`grc`), sin capacidades multilingües.
+- No es un modelo generativo: no produce texto, no razona ni responde preguntas.
+- No dispone de soporte documentado de tool calling, agentes ni modos de razonamiento.
 
 ## Casos de uso
 
-- Filologia computacional sobre corpus clasicos: procesar ediciones digitales de Homero, Herodoto o los evangelios para obtener lemas, POS y dependencias, permitiendo busquedas lematizadas y estudios de frecuencia.
-- Construccion y enriquecimiento de treebanks: generar anotaciones automaticas que luego se revisan manualmente para ampliar recursos anotados de griego antiguo.
-- Busqueda lematizada en bibliotecas digitales: integrar el modelo en el backend de repositorios como Perseus para que una busqueda por lema recupere todas las formas flexionadas.
-- Analisis estilistico y de autoria: extraer patrones sintacticos y de POS para comparar registros (epica, historiografia, prosa atica) o estudiar la evolucion del griego.
-- Docencia y aprendizaje de griego: generar analisis morfosintacticos automaticos que sirvan de apoyo a estudiantes en plataformas de lectura asistida.
-- Extraccion de entidades en textos historicos: identificar nombres de personas, lugares y divinidades en corpus patristicos o historicos para construir indices y grafos de conocimiento.
-- Preprocesado para pipelines de NLP historico: usar las anotaciones como entrada para tareas posteriores (resolucion de correferencia, alineamiento de traducciones, etc.).
+- Análisis filológico de corpus clásicos: procesar textos de autores griegos antiguos para obtener lemas, categorías gramaticales y árboles de dependencias que faciliten el estudio lingüístico y la creación de ediciones anotadas.
+- Construcción de corpus anotados para investigación: generar automáticamente anotaciones morfosintácticas y sintácticas sobre grandes volúmenes de texto griego antiguo para alimentar estudios de lingüística histórica.
+- Búsqueda y recuperación de información en textos clásicos: indexar lemas y estructuras sintácticas para permitir consultas avanzadas sobre ocurrencias de formas verbales o construcciones gramaticales concretas.
+- Enseñanza de griego antiguo asistida por ordenador: integrar el pipeline en herramientas educativas que muestren el análisis gramatical de una frase introducida por el estudiante.
+- Extracción de entidades en textos históricos: identificar nombres de personas, lugares y organizaciones en corpus griegos para construir bases de datos prosopográficas o geográficas.
+- Preprocesamiento para pipelines de investigación en humanidades digitales: normalizar y anotar textos antes de aplicar técnicas de análisis estadístico, estilometría o modelado de temas.
+- Digitalización y anotación de manuscritos transcritos: procesar transcripciones de textos griegos para obtener análisis lingüístico estructurado que acompañe a la edición digital.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; el repositorio de 5,4 GB incluye todos los recursos empaquetados, pero el consumo en ejecucion depende de los componentes cargados y del tamano de lote.
-- GPU recomendadas: una GPU consumer moderna (por ejemplo, RTX 3060 o superior) es suficiente para procesar corpus a velocidad razonable; para lotes grandes se recomienda A100 o H100.
-- Cabe en GPU consumer: si, en la mayoria de configuraciones, dado que los modelos de Stanza son de tamano moderado comparados con LLM generativos.
-- Opciones de despliegue: libreria `stanza` (Python) como via principal; no esta pensado para vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos generativos.
-- Latencia y throughput estimados: no disponibles.
+- El repositorio ocupa 6,3 GB, por lo que se requiere espacio en disco suficiente para descargar el paquete completo de modelos.
+- VRAM estimada para inferencia: no disponible en la información proporcionada.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: el modelo se utiliza a través de la librería `stanza` (instalable con pip), que descarga y carga el paquete de modelos. No se documentan opciones como vLLM, llama.cpp, Ollama o TGI, ya que no es un modelo generativo.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma | Tarea | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| stanfordnlp/stanza-grc | Griego antiguo | Pipeline linguistico (tokenizacion, POS, lemas, dependencias, NER) | no disponible | no aplica | Apache 2.0 | Hugging Face, libreria Stanza |
-| spaCy (modelos para lenguas modernas) | Multiples lenguas modernas | Pipeline linguistico | no disponible | no aplica | MIT | GitHub, pip |
-| UDPipe (modelos Universal Dependencies) | Multiples, incluido griego antiguo en UD | Tokenizacion, POS, lemas, dependencias | no disponible | no aplica | varía por modelo | GitHub, web |
+| Modelo | Lengua | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| `stanfordnlp/stanza-grc` | Griego antiguo (`grc`) | Pipeline de PNL (tokenización, POS, lemas, dependencias, NER) | Apache 2.0 | Hugging Face y librería `stanza` |
+| Otros paquetes Stanza por lengua | Diversas lenguas | Pipeline de PNL equivalente | Apache 2.0 | Hugging Face y librería `stanza` |
+| Modelos alternativos de PNL para griego antiguo | Griego antiguo | Análisis morfosintáctico y sintáctico | No disponible | No disponible en la información proporcionada |
 
-La comparacion con alternativas de la misma categoria es limitada porque los paquetes de Stanza estan especializados por idioma y su rendimiento depende del treebank de entrenamiento. No se dispone de datos comparativos de precision en la informacion proporcionada.
+No se dispone de datos comparativos de rendimiento ni de parámetros frente a alternativas concretas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en una unica lengua (`grc`); no debe usarse para griego moderno ni otras lenguas.
-- No es un modelo generativo: no responde a prompts ni produce texto libre.
-- Riesgo de errores en formas ambiguas, hapax y variantes dialectales poco representadas en el corpus de entrenamiento.
-- El rendimiento puede degradarse en textos muy alejados del registro del treebank de entrenamiento (por ejemplo, griego tardio o bizantino).
-- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones de los corpus subyacentes utilizados en el entrenamiento.
-- El repositorio es grande (5,4 GB) y la carga inicial puede ser lenta en entornos con recursos limitados.
-- La tarjeta se genera automaticamente; la documentacion detallada de cada componente debe consultarse en la web y el repositorio de Stanza.
-- No se han publicado metricas de rendimiento en la informacion disponible, por lo que la evaluacion en produccion requiere validacion propia.
+- El modelo está restringido al griego antiguo (`grc`); no procesa otras lenguas.
+- No es un modelo generativo: no puede responder preguntas, generar texto ni mantener conversaciones.
+- No se documentan sesgos conocidos ni tasas de alucinación en la información disponible.
+- La precisión del pipeline depende de la calidad del texto de entrada y de la variante de griego antiguo; no se documentan métricas de evaluación en la información disponible.
+- La licencia Apache 2.0 permite uso comercial, pero no se documentan restricciones adicionales específicas del paquete.
+- El tamaño del repositorio (6,3 GB) puede suponer un coste significativo de descarga y almacenamiento en entornos con recursos limitados.
+- Al ser un paquete generado automáticamente, las actualizaciones pueden cambiar los modelos subyacentes entre versiones; conviene fijar la versión (v1.16.0) en producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/stanfordnlp/stanza-grc
-- Web de Stanza: https://stanfordnlp.github.io/stanza
+- Sitio web de Stanza: https://stanfordnlp.github.io/stanza
 - Repositorio GitHub de Stanza: https://github.com/stanfordnlp/stanza
 - Repositorio de modelos de Hugging Face de Stanza: https://github.com/stanfordnlp/huggingface-models

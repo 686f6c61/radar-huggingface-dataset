@@ -2,90 +2,95 @@
 
 ## Resumen
 
-Esta ficha describe un checkpoint cuantizado del modelo multimodal NVIDIA Nemotron-3.5 Super VL 120B-A12B, publicado por el usuario xv0y5ncu bajo el método GLQ (trellis-coded quantization). Se trata de una cuantización a 3,0 bits por peso (3 bpw) del modelo base en BF16 de NVIDIA, que conserva la arquitectura original `nemotron_h_omni` y emplea un códec de libro de códigos con trellis (QTIP TCQ, variante `3inst`), transformada de Hadamard aleatorizada (RHT) y LDLQ. Los pesos permanecen comprimidos en memoria y se decodifican al vuelo mediante un kernel CUDA fusionado.
+NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-GLQ-trellis-3inst-3bpw es una cuantizacion a 3 bits por peso del modelo multimodal NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16, publicada por el usuario xv0y5ncu. El checkpoint emplea GLQ (trellis-coded quantization QTIP TCQ variante 3inst, combinada con transformada de Hadamard aleatorizada y LDLQ) para comprimir los pesos del modelo de lenguaje, que se mantienen comprimidos en memoria y se decodifican al vuelo mediante un kernel CUDA fusionado. El modelo base pertenece a la familia Nemotron 3.5 de NVIDIA y sigue una arquitectura híbrida `nemotron_h_omni` con 120B parametros totales y 12B activos, lo que indica un diseno tipo mixture-of-experts.
 
-El modelo base es un sistema imagen-texto-a-texto de NVIDIA con 120 000 millones de parámetros nominales y 12 000 millones activos (arquitectura de mezcla de expertos, MoE), orientado a razonamiento multimodal y conversación. Esta versión cuantizada reduce el peso del repositorio a 55 GB y declara 27 507 708 424 parámetros en safetensors, lo que refleja el empaquetado comprimido de los pesos del modelo de lenguaje; la torre de visión y el proyector se mantienen en BF16.
+La relevancia de este checkpoint radica en que reduce el espacio de pesos a aproximadamente 55 GB en el repositorio, frente al tamano de un BF16 de 120B, permitiendo servir un modelo de esa escala en hardware mas modesto. La cuantizacion se aplica unicamente al modelo de lenguaje; la torre de vision y el proyector permanecen en bf16. Aunque la pipeline declarada es image-text-to-text, el autor advierte de que solo se ha validado la generacion de texto de extremo a extremo y que la entrada de imagen y video no ha sido probada en este build.
 
-Su relevancia es práctica: permite servir un modelo de 120B-A12B en hardware de una sola GPU de 80 GB o en configuraciones multi-GPU modestas, con una pérdida media de SQNR de pesos de 15,39 dB sobre 41 232 capas cuantizadas. La cuantización GLQ está pensada específicamente para el rango de 2 a 4 bits por peso, donde la relación tamaño-precisión es más favorable.
+El modelo esta pensado para despliegue con vLLM y requiere versiones concretas de software (glq >= 0.8.33 y transformers >= 5.18, con 5.19.0 como version probada) debido a cambios de nombres de campos en la configuracion del modelo base. La licencia es OpenMDW 1.1 y los idiomas declarados son ingles, espanol, frances, aleman, italiano y japones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `nemotron_h_omni` (transformer MoE multimodal, clase nativa en transformers ≥ 5.18) |
-| Parametros totales | 120B nominales en el modelo base; 27 507 708 424 en safetensors de esta version cuantizada |
-| Parametros activos | 12B (A12B) |
-| Longitud de contexto | 131 072 tokens (`max_model_len` en el ejemplo de vLLM) |
-| Tipos de cuantizacion | GLQ 3,0 bpw uniforme (trellis QTIP TCQ `3inst` + RHT + LDLQ); torre de vision y proyector en BF16 |
+| Arquitectura | nemotron_h_omni (hibrida, con modelo de lenguaje cuantizado y torre de vision en bf16) |
+| Parametros totales | 120B en el modelo base; 27.507.708.424 parametros de pesos completos segun metadatos del Hub |
+| Parametros activos | 12B (segun el nombre del modelo, sugerente de MoE; no confirmado en la informacion disponible) |
+| Longitud de contexto | 131072 tokens (valor usado en el ejemplo de vLLM; no se indica el maximo oficial) |
+| Tipos de cuantizacion | GLQ 3.0 bits/peso (trellis-coded, variante 3inst, RHT + LDLQ); pesos del LM cuantizados, vision tower y proyector en bf16 |
 | Idiomas soportados | en, es, fr, de, it, ja |
-| Licencia | openmdw-1.1 (etiquetada como `other` en Hugging Face) |
-| Formato de pesos | safetensors con decodificacion fused CUDA; libreria vLLM |
+| Licencia | OpenMDW 1.1 (`other`, license_name openmdw-1.1) |
+| Formato de pesos | safetensors (repo de 55.0 GB; libreria vllm) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base emplea la arquitectura `nemotron_h_omni` de NVIDIA, un transformer con mezcla de expertos (120B totales, 12B activos) y capacidad multimodal de entrada imagen/video y salida de texto. El pipeline declarado es `image-text-to-text`. Los datasets de referencia son `nvidia/nemotron-pre-training-datasets` y `nvidia/nemotron-post-training-v3`, lo que indica un pipeline de preentrenamiento a gran escala seguido de post-entrenamiento (instrucciones y preferencias). No se dispone en la informacion proporcionada del numero exacto de tokens de entrenamiento ni del detalle de la composicion del corpus.
+El modelo base es NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16, de la familia Nemotron 3.5 de NVIDIA, con arquitectura `nemotron_h_omni` que combina un modelo de lenguaje de gran escala con capacidad multimodal (torre de vision y proyector). El nombre indica 120B parametros totales y 12B activos, patron tipico de mixture-of-experts, aunque la informacion disponible no detalla el numero de expertos ni la configuracion de enrutamiento. Los datasets de referencia son `nvidia/nemotron-pre-training-datasets` y `nvidia/nemotron-post-training-v3`, lo que sugiere un pipeline de preentrenamiento seguido de postentrenamiento, sin que se especifiquen tokens totales, composicion del dataset ni si se empleo RLHF o DPO.
 
-La innovacion de este checkpoint no esta en el modelo base sino en el esquema de compresion: GLQ aplica cuantizacion con libro de codigos trellis (QTIP TCQ, variante `3inst`), una transformada de Hadamard aleatorizada (RHT) para rotar y aplanar la distribucion de pesos, y LDLQ para compensar el error capa a capa. El resultado es una tasa uniforme de 3,0 bpw en una unica pasada de decodificacion, sin apilado de residuos. La calibracion se realizo con 128 muestras de 2048 tokens de WikiText-2. El SQNR medio de pesos es de 15,39 dB sobre 41 232 capas.
+La innovacion principal de este checkpoint es el metodo de cuantizacion GLQ: cuantizacion con libro de codigos trellis (QTIP TCQ, variante 3inst) a 3.0 bits/peso uniforme, con una sola pasada de decodificacion y sin apilamiento de residuales. Se aplica una transformada de Hadamard aleatorizada (RHT) y LDLQ sobre los pesos, y la decodificacion se realiza al vuelo mediante un kernel CUDA fusionado. El autor reporta un SQNR medio de pesos de 15.39 dB sobre 41232 capas cuantizadas, con calibracion de 128 muestras x 2048 tokens de WikiText-2. El modelo base incluye etiquetas think en su plantilla de chat, con razonamiento activado por defecto; NVIDIA recomienda muestreo con temperatura 1.0 y top_p 0.95.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en seis idiomas (ingles, espanol, frances, aleman, italiano y japones).
-- Razonamiento con modo de pensamiento (`<think>`) activado por defecto en la plantilla de chat.
-- Entrada multimodal de imagen y video en el modelo base; en esta version cuantizada la torre de vision y el proyector se conservan en BF16, aunque la validacion end-to-end solo se ha realizado con texto.
-- Capacidad de codigo y matematicas heredada del modelo base de NVIDIA (no se aportan metricas concretas en la informacion disponible).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible de forma explicita en la informacion proporcionada.
-- Contexto largo de hasta 131 072 tokens.
+- Generacion de texto conversacional en seis idiomas (en, es, fr, de, it, ja).
+- Razonamiento con modo think activado por defecto en la plantilla de chat (etiquetas think).
+- Capacidad multimodal declarada por la pipeline image-text-to-text, aunque la entrada de imagen y video no ha sido validada en este build cuantizado.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades matematicas y de codigo: no disponibles en la informacion proporcionada.
+- Capacidades de audio: no disponibles en la informacion proporcionada.
+- Contexto de hasta 131072 tokens en el ejemplo de despliegue con vLLM.
 
 ## Casos de uso
 
-- Servicio de chat multilingue en produccion: el modelo cubre seis idiomas y mantiene conversaciones multi-turno con hasta 131 072 tokens de contexto, lo que permite adjuntar documentos extensos o historiales largos sin truncado agresivo.
-- Razonamiento asistido con traza visible: al abrir por defecto un bloque `<think>`, encaja en flujos donde se necesita auditar el razonamiento intermedio (por ejemplo, triaje de incidencias o analisis de contratos) antes de mostrar la respuesta final.
-- Despliegue en una sola GPU de 80 GB: con 55 GB de repositorio y cuantizacion a 3 bpw, es viable servirlo en una A100 80GB o H100 80GB, reduciendo coste frente al modelo BF16 completo.
-- Analisis de documentos largos: con 131k tokens de contexto puede procesar informes, expedientes o bases de codigo completas en una sola llamada, resumiendo o extrayendo informacion estructurada.
-- Generacion de codigo en pipelines internos: el modelo base incluye capacidad de codigo; esta version puede integrarse en un servidor vLLM y consumirse via API compatible con OpenAI para tareas de autocompletado y refactorizacion.
-- Evaluacion comparativa de cuantizaciones: util como referencia para medir la degradacion real de un modelo 120B-A12B a 3 bpw frente al BF16, con SQNR de pesos documentado (15,39 dB) como metrica objetiva.
-- Investigacion en compresion de modelos: sirve para estudiar el comportamiento de trellis-coded quantization con RHT y LDLQ en modelos MoE multimodales de gran escala.
+- Servicio de chat multilingue con contexto largo: el modelo puede atender conversaciones multi-turno en seis idiomas aprovechando una ventana de hasta 131072 tokens, adecuado para asistencia documental o analisis de conversaciones extensas.
+- Despliegue de un modelo de 120B en infraestructura limitada: la cuantizacion a 3 bpw reduce el espacio de pesos a unos 55 GB, permitiendo servir el modelo en una o dos GPU de 80 GB en lugar de requerir el tamaño completo en BF16.
+- Generacion de texto en produccion con vLLM: el checkpoint esta preparado para el motor vLLM con cuantizacion `glq`, con ejemplos de codigo listos para servir como API de generacion.
+- Razonamiento asistido con modo think: para tareas que requieren cadenas de razonamiento, la plantilla abre un bloque think por defecto, util en analisis de problemas complejos.
+- Evaluacion de tecnicas de cuantizacion extrema: investigadores pueden comparar el rendimiento de GLQ a 3 bpw frente al modelo base BF16 en tareas de texto, usando el SQNR reportado (15.39 dB) como referencia de calidad de reconstruccion de pesos.
+- Prototipado de aplicaciones multimodales: aunque la entrada de imagen no esta validada en este build, el modelo conserva la torre de vision en bf16, por lo que puede servir como base para experimentos futuros una vez validada la ruta multimodal.
+- Integracion en pipelines de generacion de codigo o agentes: no disponible en la informacion proporcionada; no hay evidencia de soporte de tool calling en este checkpoint.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato cuantitativo de calidad es el SQNR medio de pesos de 15,39 dB sobre 41 232 capas cuantizadas, que mide fidelidad de reconstruccion de pesos y no rendimiento en tareas.
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de calidad reportado es el SQNR medio de pesos de 15.39 dB sobre 41232 capas cuantizadas, con calibracion de 128 muestras x 2048 tokens de WikiText-2. No hay resultados de MMLU, HumanEval, GSM8K ni comparativas de rendimiento frente al modelo base BF16.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 55 GB; con overhead de contexto y cache KV, se recomienda un minimo de 64-80 GB de VRAM para servir con contexto moderado.
-- GPU recomendadas: A100 80GB, H100 80GB, H200, o configuraciones multi-GPU (2× A100 40GB no es suficiente por el peso; 2× A100 80GB o 2× H100 permite contexto largo).
-- GPU de consumo: no cabe en RTX 4090 (24 GB) ni en RTX 3090 (24 GB) en una sola unidad; requeriria configuracion multi-GPU, que no esta documentada en la informacion disponible.
-- Despliegue: vLLM con `quantization="glq"` y `dtype="bfloat16"` (obligatorio bf16, no fp16); se requiere `glq >= 0.8.33` y `transformers >= 5.18` (probado con 5.19.0). No usar `--trust-remote-code`.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: el repositorio ocupa 55.0 GB, por lo que se necesita al menos esa cantidad de memoria para los pesos, mas overhead de KV cache y activaciones; con contexto de 131072 tokens el requisito de VRAM crece de forma significativa.
+- GPU recomendadas: no se especifican en la informacion disponible; por el tamano del checkpoint, encaja en GPU de 80 GB (A100, H100) o en configuraciones multi-GPU.
+- Cabe en consumer GPU: no disponible; 55 GB de pesos excede la VRAM de cualquier GPU de consumo individual (maximo 24 GB en RTX 4090), por lo que no cabe en una sola consumer GPU.
+- Opciones de despliegue: vLLM con cuantizacion `glq` (recomendado por el autor), glq >= 0.8.33 y transformers >= 5.18 (5.19.0 probado). No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- Notas de despliegue: usar dtype bfloat16 (no fp16, que rompe el razonamiento en el build Nemotron 3.5 Lightning); no usar `--trust-remote-code`; desactivar entrada multimodal con `limit_mm_per_prompt={"image": 0, "video": 0, "audio": 0}` para servir solo texto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| NVIDIA-Nemotron-3.5-Super-VL-120B-A12B (BF16) | 120B | 12B | 131 072 | BF16 | openmdw-1.1 | Hugging Face (nvidia) |
-| Este checkpoint (GLQ 3bpw) | 120B nominales / 27,5B en safetensors | 12B | 131 072 | GLQ 3,0 bpw | openmdw-1.1 | Hugging Face (xv0y5ncu) |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-GLQ-trellis-3inst-3bpw | 120B totales / 12B activos (segun nombre) | 131072 (ejemplo vLLM) | GLQ 3.0 bpw | OpenMDW 1.1 | Hugging Face (xv0y5ncu) |
+| NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16 (base) | 120B totales / 12B activos | no disponible | BF16 | no disponible | Hugging Face (nvidia) |
+| SmolLM3-3B-trellis-3inst-4bpw-kernel (mismo autor) | 3B | no disponible | GLQ 4 bpw | no disponible | Hugging Face (xv0y5ncu) |
 
-La comparacion directa mas relevante es contra el modelo base BF16: misma arquitectura y capacidades, pero con un repositorio de 55 GB frente al peso completo en BF16 (que a 120B rondaria los 240 GB). No se dispone de datos de benchmarks que permitan comparar la degradacion en tareas.
+La comparativa con alternativas de la misma categoria (modelos de 120B multimodales cuantizados a 3 bpw) no esta disponible en la informacion proporcionada. El unico punto de comparacion directo es el modelo base BF16 de NVIDIA, del que no se detallan benchmarks ni licencia en esta ficha.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 3 bpw introduce perdida de precision; el SQNR de 15,39 dB es aceptable pero no equivale al modelo BF16 en tareas sensibles.
-- La validacion multimodal es incompleta: la generacion de texto se ha probado end-to-end, pero la entrada de imagen y video no ha sido validada en esta version.
-- El modo de pensamiento esta activado por defecto; en fp16 el modelo cierra el bloque `<think>` de inmediato sin razonar, por lo que es obligatorio usar bf16.
-- Requiere versiones muy concretas de software (`glq >= 0.8.33`, `transformers >= 5.18`); versiones anteriores fallan al arrancar el motor con `AttributeError: vit_hidden_size`.
-- No usar `--trust-remote-code`: el repositorio no incluye codigo de modelado y el flag provoca fallo.
-- Riesgo de alucinacion inherente a los modelos de lenguaje de gran escala; no se documentan mitigaciones especificas en esta ficha.
+- Solo se ha validado la generacion de texto de extremo a extremo en el build de 3 bpw; la entrada de imagen y video no ha sido probada, pese a que la pipeline declarada es image-text-to-text.
+- La cuantizacion a 3 bpw introduce perdida de precision (SQNR medio de 15.39 dB), con impacto potencial en tareas sensibles a la calidad numerica.
+- Requiere versiones especificas de software: glq >= 0.8.33 y transformers >= 5.18 (5.19.0 probado); versiones anteriores fallan al cargar el modelo.
+- No usar fp16: en el build Nemotron 3.5 Lightning el razonamiento se rompe en fp16 (cierra el bloque think de inmediato sin error ni NaN); usar bfloat16.
+- No usar `--trust-remote-code`: el repositorio no incluye codigo de modelado, por lo que el flag falla.
+- El modo think esta activado por defecto en la plantilla de chat, lo que puede aumentar la longitud de las respuestas y el coste de inferencia.
 - Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Licencia openmdw-1.1: es necesario revisar los terminos en el enlace oficial antes de un uso comercial; la etiqueta de Hugging Face figura como `other`.
-- El repositorio tiene solo 54 descargas y 0 likes en el momento de la consulta, lo que indica escasa validacion comunitaria.
+- Riesgo de alucinacion: no disponible en la informacion proporcionada; es un riesgo generico de los modelos de lenguaje.
+- Restricciones de licencia: OpenMDW 1.1; no se detallan en la informacion disponible las condiciones para uso comercial.
+- El contexto de 131072 tokens es el valor usado en el ejemplo de vLLM, no necesariamente el maximo oficial del modelo.
+- El checkpoint tiene 186 descargas y 0 likes en el momento de la consulta, lo que indica una adopcion muy limitada y poca validacion por parte de la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/xv0y5ncu/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-GLQ-trellis-3inst-3bpw
+- Hugging Face: https://huggingface.co/xv0y5ncu/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-GLQ-trellis-3inst-3bpw
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16
-- Repositorio GLQ: https://github.com/cnygaard/glq
-- Instalador GLQ: https://raw.githubusercontent.com/cnygaard/glq/main/install.sh
-- Licencia openmdw-1.1: https://openmdw.ai/license/1-1/
-- Paper de referencia (arxiv:2406.11235): https://arxiv.org/abs/2406.11235
+- Repositorio GLQ en GitHub: https://github.com/cnygaard/glq
+- Script de instalacion GLQ: https://raw.githubusercontent.com/cnygaard/glq/main/install.sh
+- Licencia OpenMDW 1.1: https://openmdw.ai/license/1-1/
+- Checkpoint relacionado del mismo autor: https://huggingface.co/xv0y5ncu/SmolLM3-3B-trellis-3inst-4bpw-kernel
+- Paper referenciado en tags (arxiv:2406.11235): https://arxiv.org/abs/2406.11235

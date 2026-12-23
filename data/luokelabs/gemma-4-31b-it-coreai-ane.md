@@ -2,109 +2,105 @@
 
 ## Resumen
 
-Gemma 4 31B IT CoreAI ANE es una compilación experimental del modelo denso Gemma 4 31B instruction-tuned de Google para ejecutarse directamente sobre la Apple Neural Engine (ANE) mediante Core AI en macOS 27. Lo publica Luoke Labs como versión de investigación, no como producto, y su interés radica en demostrar que un modelo de 31.000 millones de parámetros puede inferirse en un Mac de 32 GB de memoria unificada sin GPU dedicada, con un consumo energético por token notablemente inferior al de la ruta GPU con MLX.
+`luokelabs/gemma-4-31B-it-CoreAI-ANE` es una conversión experimental de Gemma 4 31B (versión densa e instruction-tuned de Google) compilada para ejecutarse en el Apple Neural Engine (ANE) mediante Core AI, el framework de inferencia de macOS 27. El modelo se distribuye cuantizado a aproximadamente 3,8 bits por peso y con una ventana de contexto de 16K tokens, empaquetado en paquetes `.aimodel` multifunción que no son compatibles con transformers, MLX ni llama.cpp.
 
-El modelo parte de la versión cuantizada QAT q4_0 de Google y se recompila en paquetes `.aimodel` específicos para el ANE, con una cuantización mixta de aproximadamente 3,8 bits por peso: capas 0-35 en 4 bits con tabla LUT y capas 36-59 en 3 bits con codebook vectorial sobre pesos rotados con Hadamard. La decodificación especulativa se delega a un drafter MTP de Google ejecutado en la GPU, lo que permite alcanzar 26,1 tok/s en prompts cortos y 20,1 tok/s a 15K de contexto en un Mac mini M6.
+El objetivo del proyecto es demostrar que un modelo denso de 31B parámetros puede ejecutarse íntegramente en el ANE de un Mac con Apple silicon de 32 GB, combinándolo con un drafter MTP de Google en la GPU para decodificación especulativa. Según las mediciones del autor en un Mac mini M6 de 32 GB, el modelo alcanza 32,1 tok/s a 1K de contexto y 20,1 tok/s a 15K, con un consumo de 0,92 J por token generado frente a 2,24 J en la ruta GPU (MLX 4-bit QAT + MTP).
 
-Es relevante ahora porque explora una vía poco transitada para inferencia local de modelos grandes en hardware Apple: el ANE como motor principal y la GPU como acelerador auxiliar. No obstante, sus restricciones son severas: contexto limitado a 16K, solo texto (sin torres de visión ni audio), decodificación greedy únicamente y pesos en formato propietario que no cargan en transformers, MLX ni llama.cpp.
+Se trata de una release de investigación de Luoke Labs sin garantías de soporte ni actualizaciones, orientada a desarrolladores e investigadores que quieran evaluar la viabilidad del ANE como plataforma de inferencia para modelos de gran tamaño en local.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Gemma 4), compilado a paquetes Core AI `.aimodel` para Apple Neural Engine |
-| Parametros totales | 31B (heredados del modelo base) |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | 16K tokens (tiers de 4K, 8K y 16K) |
-| Tipos de cuantizacion | Mixta ~3,8 bits/peso: 4-bit LUT en capas 0-35, 3-bit vector LUT en capas 36-59 |
+| Arquitectura | Transformer denso (Gemma 4, instruction-tuned) compilado para Apple Neural Engine vía Core AI; 60 capas en 10 chunks multifunción de 6 capas |
+| Parametros totales | 31B (modelo base `google/gemma-4-31B-it-qat-q4_0-unquantized`) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 16K tokens (tiers de 4K / 8K / 16K) |
+| Tipos de cuantizacion | ~3,8 bits por peso: capas 0–35 en 4-bit LUT (tabla de 16 entradas por tensor, repetida cada 128 canales de salida, escala fp16 por canal); capas 36–59 en 3-bit vector LUT (pares de pesos, codebook de 64 entradas) sobre pesos rotados con block-Hadamard; GPTQ + destilación por capa + destilación de modelo completo contra logits fp32 |
 | Idiomas soportados | en, zh |
 | Licencia | Apache-2.0 (sujeta además a los términos de Gemma 4) |
-| Formato de pesos | Paquetes `.aimodel` (Core AI) + `embed_f16.npy`, `final_norm.npy`, `manifest.json` |
+| Formato de pesos | Paquetes Core AI `.aimodel` (chunks `chunk_L00-05.aimodel` … `chunk_L54-59.aimodel`, `head.aimodel`) + `embed_f16.npy`, `final_norm.npy`, `manifest.json`, tokenizer y config del modelo base |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es el transformer denso de Gemma 4 en su variante instruction-tuned, con 60 capas divididas en 10 chunks multifunción de 6 capas cada uno. Cada chunk expone puntos de entrada para 1, 8, 32 y 64 tokens y para los tiers de contexto de 4K, 8K y 16K. Los embeddings de tokens se consultan en CPU (`embed_f16.npy`) y la cabeza de salida junto con la normalización final residen en `head.aimodel`. La decodificación especulativa se apoya en el drafter MTP de Google (asistente qat 4-bit MLX) ejecutado en la GPU, mientras el modelo principal corre en el ANE.
+El modelo es una conversión del checkpoint denso instruction-tuned Gemma 4 31B de Google, originalmente cuantizado con QAT (`q4_0`). La compilación para ANE divide las 60 capas en 10 chunks multifunción de 6 capas, cada uno con entry points para 1, 8, 32 y 64 tokens y para los tiers de contexto 4K, 8K y 16K. Los embeddings se consultan en CPU (`embed_f16.npy`) y la norma final más la cabeza de salida se compilan aparte (`head.aimodel`).
 
-El proceso de cuantización combina GPTQ, destilación por capas y destilación de modelo completo contra los logits fp32, usando WikiText-2 y texto de chat autogenerado. Las capas 0-35 emplean una tabla LUT de 16 entradas por tensor, repetida cada 128 canales de salida, con escala fp16 por canal; las capas 36-59 usan un codebook vectorial de 64 entradas sobre pares de pesos con rotación Hadamard por bloques. El resultado se sitúa en torno a 3,8 bits por peso, frente a los 4,5 bits del modelo GPU de referencia.
+La cuantización es mixta y progresiva: las primeras 36 capas usan LUT de 4 bits con escala fp16 por canal, mientras que las capas 36–59 usan LUT vectorial de 3 bits sobre pesos rotados con block-Hadamard, lo que reduce el tamaño total a 17,3 GB de repositorio. El pipeline de cuantización combina GPTQ, destilación capa a capa y destilación de modelo completo contra los logits fp32 del modelo original, usando WikiText-2 y texto de chat autogenerado. Para acelerar la decodificación, el runtime empareja el modelo con el drafter MTP de Google ejecutándose en la GPU (MLX 4-bit), aplicando decodificación especulativa.
 
 ## Capacidades
 
-- Generación de texto conversacional e instruction-following, heredadas de Gemma 4 31B IT.
-- Razonamiento y matemáticas de nivel medio-alto, evaluado en el piloto con CMMLU (67,2 %).
-- Generación de código, con 90,6 % en HumanEval+ en el piloto de 160 ítems.
-- Cumplimiento de instrucciones formativas, con 82,8 % en IFEval en el mismo piloto.
-- Capacidades multilingües limitadas a inglés y chino según la model card.
+- Generación de texto conversacional en inglés y chino (instruction-tuned).
+- Razonamiento y matemáticas heredados del modelo base Gemma 4 31B (evaluado parcialmente con IFEval, HumanEval+ y CMMLU en un piloto de 160 ítems).
+- Generación de código (HumanEval+ reportado en el piloto de evaluación).
 - Decodificación especulativa con drafter MTP en GPU para acelerar la generación.
-- Sin soporte de tool calling ni function calling documentado en esta release.
-- Sin capacidades de visión ni audio: las torres correspondientes no están incluidas.
-- Sin modo thinking explícito documentado; decodificación greedy únicamente.
+- Ejecución en Apple Neural Engine con tiers de contexto 4K / 8K / 16K.
+- Solo texto: los torres de visión y audio del modelo base no están incluidas.
+- Solo decodificación greedy (no se soportan sampling ni beam search en esta release).
+- No se menciona soporte de tool calling ni de agentes en la información disponible.
 
 ## Casos de uso
 
-- Investigación en inferencia sobre ANE: permite medir latencia, throughput y energía por token de un modelo de 31B en el Neural Engine y compararlo con la ruta GPU/MLX en el mismo hardware.
-- Prototipado de asistentes conversacionales locales en Mac: con 16K de contexto y plantilla de chat incluida, sirve para validar flujos multi-turno en un equipo de escritorio sin conexión a la nube.
-- Evaluación de cuantización extrema: la receta mixta 4/3 bits con destilación contra logits fp32 es un caso de estudio reproducible para quienes investigan compresión de modelos grandes.
-- Benchmarking energético: los 0,92 J por token generado frente a 2,24 J en GPU lo hacen útil para estudios de eficiencia en hardware Apple.
-- Generación de código asistida en local: los 90,6 % en HumanEval+ del piloto lo hacen viable para autocompletado y revisión de parches en un entorno de desarrollo aislado.
-- Docencia y demostraciones: un Mac mini M6 de 32 GB puede mostrar en directo la ejecución de un modelo de 31B en el ANE, algo difícil de replicar con GPUs de consumo.
-- Reproducción de resultados: los ficheros `eval/ids.npy` y `eval/logits.npy` permiten verificar la divergencia KL frente a la referencia fp32.
+- Investigación sobre inferencia en ANE: evaluar el rendimiento real de un modelo denso de 31B ejecutándose íntegramente en el Neural Engine de un Mac de 32 GB, comparando throughput y consumo energético frente a la ruta GPU (MLX).
+- Asistentes locales de texto en macOS: chat multi-turno en inglés o chino con hasta 16K tokens de contexto, aprovechando el bajo consumo (0,92 J/token) para sesiones prolongadas en un Mac mini o MacBook con 32 GB.
+- Generación de código asistida en local: el modelo base está instruction-tuned y el piloto reporta 90,6% en HumanEval+, adecuado para autocompletado y explicación de código en entornos sin conexión.
+- Procesamiento de documentos largos en inglés/chino: con 16K de contexto y prefill de 220–235 tok/s en 500–1000 tokens, es viable resumir o extraer información de informes y transcripciones de longitud media.
+- Evaluación de pipelines de cuantización mixta: el repositorio incluye referencias fp32 (`eval/ids.npy`, `eval/logits.npy`) para verificar la divergencia KL (0,220 frente a fp32, top-1 en 59 de 64) y validar recetas de cuantización GPTQ + destilación.
+- Prototipado de decodificación especulativa: sirve como banco de pruebas para medir el impacto del drafter MTP en GPU sobre un modelo ejecutado en ANE, con datos comparativos publicados a distintos niveles de contexto.
+- Despliegue de bajo consumo en entornos de escritorio: aplicaciones macOS que requieran inferencia de un modelo de 31B sin depender de la GPU, liberando la GPU para otras tareas (aunque el rendimiento de decode se reduce a la mitad si otra app satura la GPU).
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card. El piloto de calidad es de 160 ítems (IFEval / HumanEval+ / CMMLU) y las métricas de velocidad se midieron en un Mac mini M6 de 32 GB con decodificación greedy.
+Datos publicados por el autor (Mac mini M6, 32 GB, decodificación greedy, comparados con el mismo modelo en GPU vía MLX 4-bit QAT + MTP):
 
-| Metrica | ANE (este modelo) | GPU (MLX 4-bit QAT + MTP) |
+| Metrica | ANE (este modelo) | GPU (MLX) |
 |---|---|---|
 | Decode con MTP, prompts cortos | 26,1 tok/s | 19,9 tok/s |
-| Decode con MTP a 1K / 8K / 15K | 32,1 / 20,5 / 20,1 tok/s | 17,8 / 13,8 / 11,2 tok/s |
-| Prefill 500-1000 tokens | 220-235 tok/s | 236-244 tok/s |
-| Prefill 15K tokens | 69,6-75,1 s | 71,4 s |
-| Energia por token generado | 0,92 J | 2,24 J |
-| KL vs fp32 (ref64) | 0,220 | 0,172 |
-| Top-1 coincidente (de 64) | 59 | 61 |
+| Decode con MTP a 1K / 8K / 15K contexto | 32,1 / 20,5 / 20,1 tok/s | 17,8 / 13,8 / 11,2 tok/s |
+| Prefill 500–1000 tokens | 220–235 tok/s | 236–244 tok/s |
+| Prefill 15K tokens | 69,6–75,1 s | 71,4 s |
+| Energía por token generado (equipo completo) | 0,92 J | 2,24 J |
+| KL vs fp32 (ref64) / top-1 | 0,220 / 59 de 64 | 0,172 / 61 de 64 |
 
-| Calidad (piloto 160 items) | ANE (3,8 bits) | GPU (4,5 bits) |
-|---|---|---|
-| IFEval | 82,8 % | 85,9 % |
-| HumanEval+ | 90,6 % | 93,8 % |
-| CMMLU | 67,2 % | 68,8 % |
+Piloto de evaluación de 160 ítems (IFEval / HumanEval+ / CMMLU):
+
+| Modelo | IFEval | HumanEval+ | CMMLU |
+|---|---|---|---|
+| Gemma 4 31B IT CoreAI ANE (3,8 bits) | 82,8% | 90,6% | 67,2% |
+| Gemma 4 31B IT GPU 4,5 bits | 85,9% | 93,8% | 68,8% |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- Memoria: Mac Apple silicon con 32 GB de memoria unificada; quedan 3-5 GB libres durante la ejecución.
-- Almacenamiento: más de 30 GB libres para la caché de compilación, además del repo de 17,3 GB.
-- Sistema: macOS 27 con Core AI, Xcode command line tools y Python 3.13 (o `uv` instalado).
-- GPU: no requiere GPU dedicada; el ANE es el motor principal y la GPU ejecuta el drafter MTP.
-- Cabe en equipos de consumo Apple silicon (Mac mini M6, MacBook Pro con 32 GB o más), pero no en Macs de 16 GB.
-- Despliegue: exclusivamente mediante el repositorio github.com/luokelabs/gemma4-31b-ane; no carga en vLLM, llama.cpp, Ollama, TGI, transformers ni MLX.
-- Primera carga: compilación para el ANE de varios minutos, una vez por build de macOS.
-- Latencia: stalls ocasionales de 300-900 ms del ANE tras periodos de inactividad; el decode se reduce aproximadamente a la mitad si otra aplicación satura la GPU.
+- VRAM/unified memory: requiere un Mac con Apple silicon de 32 GB; quedan 3–5 GB de memoria libre durante la ejecución.
+- GPU recomendadas: no aplica GPU dedicada; el modelo se ejecuta en el Apple Neural Engine. El drafter MTP opcional corre en la GPU integrada vía MLX.
+- Cabe en consumer hardware: sí, en Macs de 32 GB (probado en Mac mini M6 de 32 GB). No cabe en Macs de 16 GB.
+- Requisitos de software: macOS 27 con Core AI, Xcode command line tools, Python 3.13 (o `uv`), y 30+ GB de disco libre para la caché de compilación.
+- Opciones de despliegue: exclusivamente el runtime del repositorio `github.com/luokelabs/gemma4-31b-ane` (construido sobre ANEMLL Forge, MIT). Los paquetes `.aimodel` no cargan en transformers, MLX ni llama.cpp.
+- Latencia y throughput: decode 26,1 tok/s con prompts cortos y 32,1 / 20,5 / 20,1 tok/s a 1K / 8K / 15K de contexto; prefill 220–235 tok/s en 500–1000 tokens y 69,6–75,1 s para 15K tokens. La primera carga compila el modelo para el ANE (varios minutos, una vez por build de macOS). El decode se reduce aproximadamente a la mitad si otra aplicación satura la GPU, y se observan paradas ocasionales de 300–900 ms del ANE tras inactividad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato / plataforma | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Gemma 4 31B IT CoreAI ANE (este) | 31B denso | 16K | `.aimodel` / Core AI en ANE | Apache-2.0 + terminos Gemma 4 | HF, 72 descargas |
-| Gemma 4 31B IT QAT q4_0 (base de Google) | 31B denso | no disponible en la informacion | safetensors cuantizado | terminos Gemma 4 | HF (Google) |
-| Gemma 4 31B IT en MLX 4-bit QAT + MTP | 31B denso | no disponible en la informacion | MLX | terminos Gemma 4 | citado en la model card como referencia GPU |
+| Gemma 4 31B IT CoreAI ANE (este modelo) | 31B denso | 16K | `.aimodel` / Apple Neural Engine (macOS 27) | Apache-2.0 + términos Gemma 4 | HF, 199 descargas |
+| Gemma 4 31B IT QAT q4_0 (base) | 31B denso | No disponible | Safetensors / transformers, MLX, llama.cpp | Términos Gemma 4 | HF (google) |
+| Gemma 4 31B IT GPU 4,5 bits (MLX + MTP) | 31B denso | No disponible | MLX | Términos Gemma 4 | Referencia en el repo del autor |
 
-No se dispone en la información proporcionada de datos comparativos con otros modelos de la misma categoría (por ejemplo, Llama o Qwen de tamaño similar) ni de sus benchmarks, por lo que la comparativa se limita a las variantes del mismo modelo base.
+Frente al modelo base de Google y a la ruta GPU MLX, este modelo sacrifica algo de fidelidad (KL 0,220 frente a 0,172; 82,8% / 90,6% / 67,2% frente a 85,9% / 93,8% / 68,8% en el piloto) a cambio de mayor throughput de decode a contextos largos y menor consumo energético por token, con la contrapartida de estar restringido a macOS 27 y Apple silicon de 32 GB.
 
 ## Limitaciones y advertencias
 
-- Solo funciona en Macs de 32 GB; en equipos de 16 GB no cabe.
-- Solo texto: las torres de visión y audio no están incluidas.
-- Decodificación greedy únicamente; no se documenta sampling ni beam search.
-- Contexto máximo de 16K, inferior al de otras variantes del modelo base.
-- Idiomas limitados a inglés y chino; el castellano no está declarado como soportado.
-- Formato propietario `.aimodel`: no es portable a transformers, MLX, llama.cpp ni otras herramientas estándar.
-- El decode se degrada aproximadamente a la mitad si otra aplicación satura la GPU.
-- Stalls ocasionales de 300-900 ms del ANE tras inactividad.
-- Mayor divergencia frente a fp32 que la variante GPU (KL 0,220 frente a 0,172; 59 de 64 top-1 frente a 61).
-- Licencia Apache-2.0 pero sujeta adicionalmente a los términos de Gemma 4, que pueden imponer restricciones de uso comercial.
-- Release de investigación sin garantía de soporte ni actualizaciones; el autor declara que no se usa en sus productos.
-- Mediciones realizadas en una única máquina, sin validación independiente.
-- Riesgo de alucinación y sesgos heredados del modelo base, no evaluados específicamente en esta release.
+- Solo funciona en Macs Apple silicon de 32 GB con macOS 27 y Core AI; no es portable a otras plataformas ni a otros runtimes.
+- Solo texto: no incluye las torres de visión ni de audio del modelo base.
+- Solo decodificación greedy; no hay soporte documentado de sampling, beam search, tool calling ni agentes.
+- Idiomas limitados a inglés y chino; el rendimiento en castellano no está evaluado.
+- La cuantización a ~3,8 bits introduce degradación medible: KL de 0,220 frente a fp32 y top-1 en 59 de 64, con caídas de 1–3 puntos en IFEval, HumanEval+ y CMMLU respecto a la versión GPU de 4,5 bits.
+- El decode se reduce aproximadamente a la mitad si otra aplicación satura la GPU, y hay paradas ocasionales de 300–900 ms del ANE tras inactividad.
+- Las mediciones provienen de una única máquina (Mac mini M6, 32 GB); no hay validación en otros modelos de Mac.
+- Release de investigación sin garantías de soporte ni actualizaciones.
+- Licencia Apache-2.0, pero el uso está sujeto además a los términos de Gemma 4 de Google; conviene revisar las restricciones de uso comercial de dichos términos.
+- Riesgo de alucinación no cuantificado en la información disponible; como todo modelo instruction-tuned, requiere validación en producción.
 
 ## Enlaces
 
@@ -113,5 +109,5 @@ No se dispone en la información proporcionada de datos comparativos con otros m
 - Repositorio de código: https://github.com/luokelabs/gemma4-31b-ane
 - Resultados y caveats: https://github.com/luokelabs/gemma4-31b-ane/blob/main/docs/results.md
 - Receta de cuantización: https://github.com/luokelabs/gemma4-31b-ane/blob/main/docs/quantization.md
-- Términos de licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
-- Runtime ANEMLL Forge: https://github.com/Anemll/anemll-forge
+- Términos de licencia de Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
+- Runtime base ANEMLL Forge: https://github.com/Anemll/anemll-forge

@@ -1,80 +1,91 @@
 # ProjectEuphoria/Euphoria-9B
 
 ## Resumen
-Euphoria-9B es un modelo de lenguaje de 9.409.813.744 parámetros desarrollado por ProjectEuphoria, una iniciativa independiente y no comercial orientada a la escritura creativa. Está construido sobre una arquitectura Qwen3.5 (tag `qwen3_5`) y se distribuye en formato safetensors bajo la tarea de generación de texto.
 
-El modelo se entrena en dos fases: un preentrenamiento continuado sobre 70 millones de artículos del corpus `Euphoria-Writing-Pretrain-Corpus-70M` con el optimizador Muon, y un ajuste posterior mediante aprendizaje por refuerzo guiado por rúbricas (rubric-guided RL) sobre 15.000 prompts de 14 tareas de escritura, con 15-20 criterios ponderados por prompt. Su rasgo diferencial es el énfasis explícito en la generación de contenido NSFW y en el control de calidad narrativa.
+Euphoria-9B es un modelo de lenguaje de 9.409.813.744 parametros desarrollado por ProjectEuphoria, una iniciativa independiente y no comercial centrada en la generacion de texto creativo. El modelo parte de la arquitectura Qwen3.5 y se ha construido en dos fases: un preentrenamiento continuado sobre 70 millones de articulos del corpus Euphoria-Writing-Pretrain-Corpus-70M y un ajuste posterior mediante aprendizaje por refuerzo guiado por rubricas sobre 15.000 prompts unicos repartidos en 14 tareas de escritura.
 
-Es relevante como ejemplo de especialización vertical de un modelo base Qwen3.5 mediante RL con recompensas por rúbricas, un enfoque poco habitual en modelos abiertos de escritura creativa. El repositorio ocupa 18,8 GB y no declara licencia ni lista de idiomas en los metadatos del Hub.
+Su relevancia radica en el enfoque metodologico: en lugar de un RLHF generico, utiliza recompensas derivadas de 15-20 criterios ponderados por prompt (requisitos binarios de idioma, longitud y punto de vista, y calidad de escritura en escala 0-4 que cubre coherencia narrativa, motivacion de personajes y ritmo). El autor declara un enfasis explicito en la generacion de contenido NSFW, lo que lo situa en un nicho poco cubierto por los modelos comerciales.
+
+El modelo se distribuye en formato safetensors con un tamano de repositorio de 18,8 GB, lo que corresponde a pesos en precision de 16 bits. No se han publicado datos sobre licencia, idiomas soportados ni resultados de benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3.5 (transformer, tag `qwen3_5`); detalles internos no disponibles |
+| Arquitectura | Transformer basada en Qwen3.5 (detalles de capas y atencion no disponibles) |
 | Parametros totales | 9.409.813.744 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible en la model card; pesos publicados en safetensors (18,8 GB) |
+| Tipos de cuantizacion | no disponible (el repo solo distribuye safetensors; no se publican GGUF ni cuantizaciones oficiales) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible (el autor indica uso solo para investigación, aprendizaje y discusión) |
+| Licencia | no disponible |
 | Formato de pesos | safetensors |
+| Modelo base | ProjectEuphoria/Euphoria-9B-Base |
+| Tamano del repositorio | 18,8 GB |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
-El modelo parte de Qwen3.5 y se somete a un preentrenamiento continuado con predicción de siguiente token sobre 70 millones de artículos del corpus `Euphoria-Writing-Pretrain-Corpus-70M`. El optimizador empleado es Muon, con calentamiento de la tasa de aprendizaje seguido de decaimiento coseno. Los detalles de la arquitectura interna (número de capas, cabezas de atención, mecanismo de atención) no se especifican en la model card.
 
-La segunda fase es un aprendizaje por refuerzo guiado por rúbricas sobre `Euphoria-Writing-RL-15k`: 15.000 prompts únicos repartidos en 14 tareas de escritura, cada uno con 15-20 criterios ponderados que actúan como recompensa. Los criterios de "requirements" (0 o 1) cubren idioma, longitud y punto de vista; los de "writing quality" (0-4) cubren coherencia narrativa, motivación de personajes y ritmo. El autor publica curvas de pérdida de preentrenamiento y de recompensa de RL (hasta el paso 306 en el caso de 9B) en el repositorio.
+La arquitectura es una transformer derivada de Qwen3.5, segun indica la model card. No se especifican el numero de capas, la dimension oculta, el mecanismo de atencion ni la ventana de contexto. El modelo tiene 9.409.813.744 parametros, lo que a 16 bits por parametro justifica el tamano de 18,8 GB del repositorio.
+
+El entrenamiento se divide en dos etapas documentadas. Primero, un preentrenamiento continuado con prediccion del siguiente token sobre 70 millones de articulos del corpus Euphoria-Writing-Pretrain-Corpus-70M, optimizado con el optimizador Muon, con calentamiento de la tasa de aprendizaje seguido de decaimiento coseno. La model card incluye curvas de perdida de preentrenamiento para las variantes de 9B y 27B. Segundo, un aprendizaje por refuerzo guiado por rubricas sobre Euphoria-Writing-RL-15k, un conjunto de 15.000 prompts unicos en 14 tareas de escritura, cada uno con 15-20 criterios ponderados que actuan como recompensa: requisitos binarios (idioma, longitud, punto de vista) y calidad de escritura en escala 0-4 (coherencia narrativa, motivacion de personajes, ritmo). La model card muestra la curva de recompensa de RL hasta el paso 306 para la variante de 9B. No se menciona el uso de DPO, decodificacion especulativa ni tecnicas de atencion lineal.
 
 ## Capacidades
-- Generación de texto orientada a escritura creativa y narrativa, con énfasis declarado en contenido NSFW.
-- Control de atributos narrativos mediante criterios de rúbrica: coherencia, motivación de personajes, ritmo, longitud, punto de vista e idioma.
-- Generación conversacional y de texto general (pipeline `text-generation`, tag `conversational`).
-- Cobertura de 14 tareas de escritura distintas según el dataset de RL.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible (no se declara lista de idiomas).
-- Capacidades de visión o audio: no disponibles.
+
+- Generacion de texto creativo: narrativa, ficcion y escritura de historias, con enfasis declarado en contenido NSFW.
+- Razonamiento de escritura: el ajuste por rubricas entrena la coherencia narrativa, la motivacion de personajes y el ritmo.
+- Conversacion multi-turno: la etiqueta `conversational` figura en los metadatos del Hub.
+- Control de requisitos de generacion: idioma, longitud y punto de vista, segun los criterios binarios del dataset de RL.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponibles (los idiomas no se documentan).
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
-- Generación de ficción y relatos largos: el modelo se entrenó con RL sobre criterios de coherencia narrativa, motivación de personajes y ritmo, por lo que es adecuado para producir borradores de relato con estructura controlada.
-- Escritura creativa con restricciones formales: los criterios de "requirements" (0 o 1) incluyen longitud, punto de vista e idioma, lo que permite imponer condiciones explícitas en el prompt y esperar adherencia.
-- Investigación sobre RL guiado por rúbricas: el modelo y los datos de RL asociados sirven para estudiar cómo las recompensas por criterios ponderados moldean el estilo y la calidad de la prosa generada.
-- Experimentación con contenido NSFW controlado: el autor destaca esta capacidad, útil en estudios sobre filtrado, moderación o generación de contenido para adultos en entornos de investigación.
-- Evaluación comparativa de modelos de escritura creativa: al estar disponible en safetensors y ser compatible con el ecosistema Qwen3.5, puede integrarse en pipelines de evaluación de calidad narrativa.
-- Generación de variantes de texto con control de estilo: la combinación de preentrenamiento en prosa y RL por rúbricas permite generar múltiples versiones de un mismo pasaje ajustando los criterios del prompt.
-- Fine-tuning posterior para dominios narrativos concretos: al ser un modelo abierto de 9B, puede servir como punto de partida para ajustes específicos en guion, narrativa interactiva o ficción serializada.
+
+- Generacion de ficcion interactiva: el modelo puede continuar historias ramificadas manteniendo coherencia narrativa y motivacion de personajes, gracias al ajuste por rubricas que premia explicitamente esos criterios.
+- Escritura creativa asistida en produccion editorial: util como generador de borradores de relatos o capitulos con restricciones de longitud y punto de vista configurables mediante prompts.
+- Investigacion sobre alineacion y recompensas: el pipeline de RL guiado por rubricas y sus curvas de recompensa lo convierten en un caso de estudio reproducible para estudiar como los criterios de evaluacion moldean el estilo generado.
+- Generacion de contenido para adultos: es el caso de uso declarado por el autor; el modelo se ha entrenado con enfasis en NSFW, un nicho que los modelos comerciales suelen restringir.
+- Prototipado de asistentes conversacionales de escritura: la etiqueta `conversational` y el formato safetensors permiten desplegarlo con frameworks de inferencia estandar para experimentar con dialogos de coescritura.
+- Evaluacion comparativa de modelos de escritura: sirve como referencia abierta de 9B para comparar calidad narrativa frente a modelos generalistas en tareas de redaccion creativa.
+- Filtrado y puntuacion de textos: el modelo puede usarse para generar variantes de un texto y seleccionar la mejor segun criterios de calidad, replicando el esquema de rubricas del entrenamiento.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible. La model card solo incluye curvas de pérdida de preentrenamiento y de recompensa de RL (hasta el paso 306 para Euphoria-9B), sin métricas estandarizadas como MMLU, HumanEval o GSM8K.
+
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye curvas de perdida de preentrenamiento y de recompensa de RL, sin metricas estandar como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: los pesos en safetensors ocupan 18,8 GB en el repositorio; en precisión completa (fp16/bf16) se estiman aproximadamente 18-19 GB de VRAM, y en cuantización de 8 bits alrededor de 9-10 GB (estimación orientativa, no confirmada por el autor).
-- GPU recomendadas: no disponible en la información proporcionada; por tamaño de pesos, una GPU con 24 GB o más (RTX 4090, A6000, L40S) sería suficiente en fp16, y una A100/H100 para despliegues con mayor concurrencia.
-- Cabe en GPU de consumo: sí, previsiblemente en RTX 4090 (24 GB) en fp16 y en GPUs de 12-16 GB con cuantización, aunque el autor no publica cuantizaciones GGUF.
-- Opciones de despliegue: no disponible; al ser safetensors compatible con Qwen3.5, cabría esperar soporte en vLLM, TGI o llama.cpp tras conversión, pero no está confirmado.
-- Latencia y throughput estimados: no disponible.
+
+- VRAM estimada para inferencia: alrededor de 19 GB en FP16/BF16 (18,8 GB de pesos mas overhead de activaciones y cache KV); en cuantizacion de 8 bits unos 10-11 GB y en 4 bits unos 6-7 GB, aunque no se distribuyen cuantizaciones oficiales.
+- GPU recomendadas: A100 40 GB, H100, L40S o RTX 4090 24 GB para FP16. En consumer GPU cabe en RTX 4090 (24 GB) en FP16 con contexto moderado, y en GPUs de 12-16 GB solo con cuantizacion.
+- Opciones de despliegue: al ser safetensors con arquitectura Qwen3.5, es compatible con vLLM, TGI y transformers; para cuantizacion en consumer se requeriria convertir a GGUF para llama.cpp u Ollama, sin conversiones oficiales publicadas.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Euphoria-9B | 9,41B | no disponible | Escritura creativa, RL por rúbricas, NSFW | no disponible | Hugging Face (ProjectEuphoria) |
-| Euphoria-27B | no disponible | no disponible | Escritura creativa, RL por rúbricas, NSFW | no disponible | Hugging Face (ProjectEuphoria) |
-| Qwen3.5 (base) | no disponible | no disponible | Modelo generalista base | no disponible en esta ficha | Ecosistema Qwen |
+| Euphoria-9B | 9,41B | no disponible | Escritura creativa y NSFW, RL por rubricas | no disponible | Hugging Face (87 descargas, 2 likes) |
+| Euphoria-27B | no disponible | no disponible | Misma familia, variante mayor | no disponible | Hugging Face (mismo autor) |
+| Qwen3.5 (base) | no disponible | no disponible | Modelo generalista del que deriva | no disponible | Hugging Face |
+| Modelos generalistas de ~9B (p. ej. Llama 3.1 8B, Mistral 7B) | 7-8B | 8K-128K segun modelo | Proposito general | Licencias abiertas conocidas | Amplia disponibilidad |
 
-La comparativa se limita a los modelos mencionados en la información proporcionada. No se dispone de datos de benchmarks que permitan comparar rendimiento con alternativas de la misma categoría.
+La comparativa cuantitativa de rendimiento no esta disponible porque Euphoria-9B no publica benchmarks. La principal diferencia frente a modelos generalistas del mismo orden de parametros es su especializacion en escritura creativa y su politica permisiva con contenido NSFW.
 
 ## Limitaciones y advertencias
-- Sesgos conocidos: no disponibles; el autor no documenta sesgos específicos.
-- Riesgo de alucinación: no evaluado en la información disponible; al ser un modelo orientado a ficción, la generación de hechos verificables no es su objetivo principal.
-- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no están documentados.
-- Restricciones de licencia: no se declara licencia en los metadatos; el autor indica que el modelo se comparte únicamente para investigación, aprendizaje y discusión, y que la iniciativa es no comercial. El uso comercial no está autorizado de forma explícita.
-- Contenido sensible: el modelo está entrenado explícitamente para contenido NSFW y algunos prompts de entrenamiento contienen material explícito o sensible; requiere moderación en producción.
-- Documentación incompleta: no hay benchmarks, ni especificaciones de arquitectura, ni cuantizaciones publicadas, lo que dificulta la evaluación previa al despliegue.
-- Repositorio con 0 descargas y 1 like en el momento de la consulta, lo que indica una adopción muy limitada y ausencia de validación comunitaria.
+
+- Sesgos conocidos: no documentados; el entrenamiento con 70 millones de articulos y RL sobre prompts sensibles puede introducir sesgos de estilo y contenido no evaluados.
+- Riesgo de alucinacion: no evaluado; al ser un modelo afinado para ficcion, puede generar afirmaciones factuales incorrectas con fluidez.
+- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no se documentan, por lo que no se puede garantizar un rendimiento multilingue ni ventanas largas.
+- Restricciones de licencia: la licencia no esta disponible, lo que impide confirmar si se permite uso comercial. El autor declara que la iniciativa es no comercial y que comparte los modelos solo para investigacion, aprendizaje y discusion.
+- Contenido sensible: los prompts de entrenamiento incluyen material explicito o sensible y el modelo esta optimizado para NSFW, lo que exige moderacion y politicas de uso en cualquier despliegue publico.
+- Caveats de produccion: no hay cuantizaciones oficiales, ni benchmarks, ni documentacion de contexto; el numero de descargas (87) y likes (2) indica una adopcion muy limitada y poca validacion comunitaria.
+- Fecha de creacion en el Hub: 19 de diciembre de 2026, lo que sugiere un lanzamiento muy reciente y sin historial de uso.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/ProjectEuphoria/Euphoria-9B
-- Corpus de preentrenamiento citado: `Euphoria-Writing-Pretrain-Corpus-70M` (referenciado en la model card, sin enlace directo)
-- Dataset de RL citado: `Euphoria-Writing-RL-15k` (referenciado en la model card, sin enlace directo)
-- Curvas de entrenamiento: `./figures/pretraining-loss.png` y `./figures/rl-reward.png` (rutas relativas dentro del repositorio)
+
+- Modelo en Hugging Face: https://huggingface.co/ProjectEuphoria/Euphoria-9B
+- Modelo base: https://huggingface.co/ProjectEuphoria/Euphoria-9B-Base
+- Dataset de preentrenamiento: https://huggingface.co/datasets/ProjectEuphoria/Euphoria-Writing-Corpus-70M
+- Dataset de SFT: https://huggingface.co/datasets/ProjectEuphoria/Euphoria-Creative-Writing-Reasoning-SFT-300k

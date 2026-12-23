@@ -79,6 +79,12 @@
       "value": 84.85
     },
     {
+      "task": "General Knowledge",
+      "dataset": "MMLU-Pro",
+      "metric": "Accuracy (%) — Auto mode",
+      "value": 85.65
+    },
+    {
       "task": "Frontier Knowledge",
       "dataset": "Humanity's Last Exam (Text-Only)",
       "metric": "Accuracy (%) — Auto mode",

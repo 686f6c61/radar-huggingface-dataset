@@ -2,87 +2,90 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Preview-Derisked-Basalt es un modelo multimodal de tipo imagen-texto-a-texto publicado por el usuario cleyesode en Hugging Face, derivado mediante ajuste fino del modelo Blackfrost-Research/NemoChonk-Nano-95B-A7B-Preview-Derisked. Se trata de un modelo de arquitectura Mixture of Experts (MoE) de 95.000 millones de parámetros totales con aproximadamente 7.000 millones activos por token, orientado a tareas de razonamiento y con soporte multilingüe en diez idiomas.
+NemoChonk-Nano-95B-A7B-Preview-Derisked-Basalt es una cuantizacion en formato Basalt del modelo Blackfrost-Research/NemoChonk-Nano-95B-A7B-Preview-Derisked, un modelo de lenguaje de arquitectura Mixture of Experts (MoE) con 95.000 millones de parametros totales y aproximadamente 7.000 millones de parametros activos por token. La ficha corresponde al repositorio publicado por el usuario cleyesode, que empaqueta los pesos en el formato propietario Basalt para inferencia local eficiente en GPUs Blackwell (sm120/sm121).
 
-El modelo se distribuye en un formato propietario denominado Basalt, con pesos "baked" (pre-cuantizados en el propio artefacto) en precisión MXFP4 y MXFP8, y se sirve mediante el runtime Basalt, un servidor de inferencia escrito en C++ disponible en GitHub. La configuración de ejemplo del autor muestra soporte para contextos de hasta 1.048.576 tokens con caché KV en int8 y despliegue multi-GPU en modo peer.
+El modelo combina pesos cuantizados en mxfp4 y mxfp8, lo que reduce el espacio en disco a 55,1 GiB y permite distribuirlo en cuatro GPUs consumer de 16 GiB (RTX 5060 Ti) con un consumo de VRAM repartido de aproximadamente 4,3 GiB en cuda0, 13,3 GiB en cuda1 y 14,7 GiB en cuda2 y cuda3, mas 5,0 GiB en RAM. La configuracion de ejemplo soporta hasta 1.048.576 tokens de contexto con KV cache en int8.
 
-Su relevancia radica en combinar un tamaño MoE grande con activación reducida (A7B), cuantización de bajo bit en el formato de pesos y una licencia de ecosistema abierta (mistral-5-ecosystem-open-weight-license), lo que lo sitúa en la categoría de modelos de razonamiento de gran escala desplegables en infraestructura local o privada. El repositorio ocupa 59,2 GB, coherente con pesos cuantizados de un modelo de 95B.
+Su relevancia radica en que demuestra que un modelo MoE de 95B puede ejecutarse en hardware consumer Blackwell mediante cuantizacion agresiva y el runtime Basalt, con capacidades multimodales de imagen-a-texto, razonamiento y soporte para diez idiomas (en, fr, de, es, pt, it, ja, ko, ru y zh). La licencia es la Mistral-5 Ecosystem Open Weight License, que debe revisarse antes de cualquier uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE), familia Mistral/NemoChonk |
-| Parametros totales | 95B (95.000 millones) |
-| Parametros activos | 7B (7.000 millones, segun nomenclatura A7B) |
-| Longitud de contexto | Hasta 1.048.576 tokens (configuracion de ejemplo del runtime Basalt) |
-| Tipos de cuantizacion | MXFP4, MXFP8 (pesos "baked"); cache KV en int8 |
+| Arquitectura | Mixture of Experts (MoE), familia Mistral-5 / NemoChonk |
+| Parametros totales | 95B |
+| Parametros activos | Aproximadamente 7B (A7B) |
+| Longitud de contexto | Hasta 1.048.576 tokens (1M) segun la configuracion de ejemplo de Basalt |
+| Tipos de cuantizacion | mxfp4 y mxfp8 (formato Basalt) |
 | Idiomas soportados | en, fr, de, es, pt, it, ja, ko, ru, zh |
-| Licencia | mistral-5-ecosystem-open-weight-license (license: other) |
-| Formato de pesos | Basalt (formato propietario del runtime Basalt, no safetensors ni GGUF) |
+| Licencia | mistral-5-ecosystem-open-weight-license |
+| Formato de pesos | Basalt (formato propietario del runtime Basalt); repo de 59,2 GB, 55,1 GiB en disco |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura Mixture of Experts (MoE) de la familia Mistral, con 95B parámetros totales y aproximadamente 7B activos por token. La nomenclatura "Nano-95B-A7B" indica el tamaño total y los parámetros activos. El pipeline declarado es image-text-to-text, lo que confirma capacidad multimodal de entrada (imagen y texto) con salida de texto. Los tags incluyen "reasoning", "dwm" (probablemente deep weight merging o similar) y "baked-weights", lo que sugiere que los pesos han sido pre-cuantizados y fusionados en el artefacto final.
+El modelo es un transformer de tipo Mixture of Experts con 95.000 millones de parametros totales y aproximadamente 7.000 millones activos por token, lo que reduce el coste computacional por inferencia frente a un modelo denso de tamaño equivalente. Los tags de la model card indican que pertenece a la familia Mistral-5/NemoChonk y que se ha sometido a un proceso de "derisking" (reduccion de riesgos) antes de su publicacion, aunque no se detalla en que consiste dicho proceso ni los datos de entrenamiento utilizados.
 
-No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. El modelo base (Blackfrost-Research/NemoChonk-Nano-95B-A7B-Preview-Derisked) lleva el sufijo "Derisked", lo que indica un proceso de mitigación de riesgos (posiblemente alineamiento de seguridad o filtrado de capacidades peligrosas) antes del ajuste fino que da lugar a esta variante. El tag "cybersecurity" sugiere que el modelo puede estar orientado o evaluado en tareas de seguridad informática. No se especifican innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
+La cuantizacion emplea formatos mxfp4 y mxfp8, orientados a hardware Blackwell (sm120/sm121), y el runtime Basalt implementa la carga de pesos "baked" (pre-empaquetados) para minimizar el tiempo de arranque. La configuracion de ejemplo incluye KV cache en int8 y modo peer entre GPUs, lo que permite repartir el modelo entre varias tarjetas. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni sobre innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generación de texto multimodal: acepta entradas de imagen y texto (pipeline image-text-to-text) y produce respuestas textuales.
-- Razonamiento: el tag "reasoning" indica capacidad de razonamiento explícito; la model card no detalla si emplea etiquetas think.
-- Capacidades multilingües: soporte declarado para diez idiomas (inglés, francés, alemán, español, portugués, italiano, japonés, coreano, ruso y chino).
-- Contexto largo: la configuración de ejemplo del runtime Basalt admite hasta 1.048.576 tokens, lo que habilita tareas de contexto extenso.
-- Cuantización de bajo bit: pesos en MXFP4/MXFP8 para reducir huella de memoria.
-- Dominio de ciberseguridad: tag "cybersecurity" sugiere capacidades o evaluación en tareas de seguridad.
-- No se documenta explícitamente soporte de tool calling, function calling ni uso como agente multi-paso.
+- Generacion de texto multimodal: pipeline image-text-to-text, con soporte de vision configurable mediante el flag `--vision dynamic` del servidor Basalt.
+- Razonamiento y modo de pensamiento: los tags incluyen "reasoning" y la model card hace referencia a etiquetas think, lo que indica soporte de razonamiento explicito.
+- Generacion de codigo y matematicas: no se detalla en la informacion disponible, pero es esperable en un modelo de la familia Mistral-5.
+- Soporte multilingue en diez idiomas: ingles, frances, aleman, espanol, portugues, italiano, japones, coreano, ruso y chino.
+- Contexto largo de hasta 1.048.576 tokens, adecuado para documentos extensos y conversaciones multi-turno.
+- Capacidades de ciberseguridad: el tag "cybersecurity" sugiere un enfoque o ajuste orientado a tareas de seguridad, aunque no se especifica el alcance.
+- Inferencia local en GPUs consumer Blackwell mediante el runtime Basalt, con servidor HTTP integrado (host, puerto, CORS configurable).
+- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Análisis de documentos extensos con imágenes: gracias a la ventana de contexto de hasta 1.048.576 tokens y la capacidad image-text-to-text, el modelo puede procesar informes largos con figuras, tablas o capturas integradas en una sola pasada, útil para auditoría documental.
-- Asistencia en ciberseguridad: el tag "cybersecurity" y el entrenamiento "derisked" lo hacen adecuado para triaje de alertas, análisis de informes de vulnerabilidades y resumen de logs, siempre con supervisión humana.
-- Razonamiento multilingüe en atención al cliente: con diez idiomas soportados, puede gestionar conversaciones multi-turno en español, francés, alemán, japonés, etc., manteniendo coherencia entre idiomas.
-- Despliegue local en infraestructura privada: al distribuirse en formato Basalt con pesos cuantizados MXFP4/MXFP8 y runtime C++ propio, permite inferencia en clústeres multi-GPU sin depender de servicios en la nube, relevante para entornos con requisitos de soberanía de datos.
-- Generación de código y análisis técnico: modelos MoE de razonamiento de esta familia suelen rendir bien en tareas de programación; el contexto largo permite analizar repositorios completos o archivos de configuración extensos.
-- Procesamiento de imágenes técnicas: el pipeline image-text-to-text permite extraer información de diagramas, esquemas de red o capturas de pantalla para documentación técnica y soporte.
-- Investigación en eficiencia de inferencia: el formato Basalt con pesos "baked" y caché KV int8 sirve como banco de pruebas para estudiar cuantización MXFP4/MXFP8 en modelos MoE de 95B.
+- Analisis de documentos extensos: gracias a la ventana de contexto de hasta 1.048.576 tokens, el modelo puede procesar libros completos, expedientes legales o bases de codigo extensas en una sola pasada sin necesidad de fragmentacion agresiva.
+- Asistente multimodal local: con el flag `--vision dynamic`, el servidor Basalt acepta imagenes y texto, lo que permite construir asistentes que describen capturas de pantalla, diagramas tecnicos o documentos escaneados sin depender de APIs externas.
+- Atencion al cliente multilingue: los diez idiomas soportados y el contexto largo permiten gestionar conversaciones multi-turno con historial extenso en entornos donde la soberania del dato es requisito.
+- Razonamiento asistido en estaciones de trabajo: el modo de razonamiento con etiquetas think resulta util para tareas de analisis tecnico, depuracion de codigo y resolucion de problemas matematicos en un entorno local.
+- Procesamiento de informacion en ciberseguridad: el tag "cybersecurity" y el enfoque "derisked" apuntan a usos de analisis de alertas, triaje de incidentes o revision de configuraciones, siempre que la licencia lo permita.
+- Despliegue en laboratorios con hardware consumer: la configuracion de ejemplo con cuatro RTX 5060 Ti de 16 GiB demuestra que el modelo puede ejecutarse en estaciones de trabajo sin GPUs de datacenter, lo que facilita prototipado y evaluacion por parte de investigadores.
+- Servidor HTTP local para integracion en pipelines: el servidor Basalt expone una API HTTP en localhost con CORS configurable, lo que permite integrar el modelo en aplicaciones internas o herramientas de desarrollo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La model card incluye una imagen de benchmarks (`bench.png`) y hace referencia a una seccion de benchmarking, pero no se proporcionan los valores numericos en el texto disponible. No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 59,2 GB, lo que sugiere que los pesos cuantizados (MXFP4/MXFP8) requieren del orden de 60 GB de VRAM para cargar el modelo completo, más la caché KV (configurada en int8 en el ejemplo). Con contexto de 1.048.576 tokens, la caché KV puede añadir decenas de GB adicionales según el batch.
-- GPU recomendadas: la configuración de ejemplo del autor reparte el modelo en seis GPU ("gpu": "0,1,2,3,4,5", gpu-share "1,1,1,1,1,1", modo peer), lo que apunta a un nodo con 6 GPU de alta capacidad (por ejemplo, A100 80GB, H100 80GB o similares) para soportar el contexto máximo.
-- GPU de consumo: no cabe en una GPU de consumo individual (RTX 4090 con 24 GB) por el tamaño de 59,2 GB; requeriría al menos 3 GPU de 24 GB en modo peer o una GPU profesional de 80 GB para contextos reducidos.
-- Opciones de despliegue: el runtime Basalt (servidor C++ con binario `basalt serve`), con soporte de visión dinámica (`--vision dynamic`) o modo solo texto. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, dado el formato propietario.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 47 GiB repartidos entre cuatro GPUs (cuda0=4,3 GiB, cuda1=13,3 GiB, cuda2=14,7 GiB, cuda3=14,7 GiB) mas 5,0 GiB en RAM, segun la configuracion de ejemplo de la model card.
+- Espacio en disco: 55,1 GiB para los pesos en formato Basalt; el repositorio ocupa 59,2 GB.
+- GPUs recomendadas: el runtime Basalt esta orientado a GPUs Blackwell sm120/sm121; la configuracion probada usa 4x RTX 5060 Ti de 16 GiB (64 GiB totales).
+- Cabe en GPU consumer: si, en configuraciones multi-GPU Blackwell como la indicada; no se documenta una configuracion de una sola GPU consumer.
+- Opciones de despliegue: runtime Basalt (compilacion con `cmake --workflow --preset release` y servidor con `./bin/basalt serve --config config.json --vision dynamic`). No se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles; la model card referencia una imagen de benchmarks sin valores numericos en el texto.
+- Hardware de referencia de las pruebas: placa Gigabyte MS03-CE0 Gen5, CPU Intel Xeon 8592+ y 192 GiB de DDR5.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Preview-Derisked-Basalt | 95B totales / 7B activos (MoE) | Hasta 1.048.576 tokens (config. Basalt) | mistral-5-ecosystem-open-weight-license | Basalt (MXFP4/MXFP8) | Multimodal image-text-to-text, 10 idiomas |
-| Blackfrost-Research/NemoChonk-Nano-95B-A7B-Preview-Derisked | 95B totales / 7B activos (MoE) | No disponible | No disponible | No disponible | Modelo base del que deriva este ajuste |
-| Modelos MoE de la familia Mistral (referencia) | Variable | Variable | Licencia Mistral | safetensors/GGUF | No se dispone de datos comparativos concretos en la informacion proporcionada |
+No se dispone de datos suficientes en la informacion proporcionada para comparar este modelo con alternativas concretas de la misma categoria (mismo tamano MoE o misma tarea multimodal). La model card no incluye comparativas con otros modelos.
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de alternativas concretas en la información proporcionada, por lo que la comparativa se limita a la relación con el modelo base.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| NemoChonk-Nano-95B-A7B-Preview-Derisked-Basalt | 95B totales / ~7B activos | Hasta 1.048.576 tokens | mistral-5-ecosystem-open-weight-license | Hugging Face (formato Basalt) |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos; al ser un ajuste fino de un modelo "derisked", se desconoce el alcance real de la mitigación aplicada.
-- Riesgo de alucinación: no hay evaluación publicada de tasas de alucinación; en tareas de ciberseguridad o análisis técnico conviene verificación humana.
-- Limitaciones de contexto e idioma: aunque se declaran diez idiomas, no se especifica el rendimiento relativo por idioma; el contexto máximo de 1.048.576 tokens depende de la configuración del runtime y del hardware disponible.
-- Restricciones de licencia: la licencia mistral-5-ecosystem-open-weight-license (license: other) impone condiciones que deben revisarse antes de uso comercial; no se detallan los términos en la información disponible.
-- Formato propietario: los pesos en formato Basalt solo son consumibles por el runtime Basalt, lo que limita la portabilidad frente a safetensors o GGUF y dificulta el uso con herramientas estándar (vLLM, llama.cpp, etc.).
-- Runtime experimental: el servidor Basalt es un proyecto C++ con compilación manual (CMake) y la configuración de ejemplo habilita CORS y hosts abiertos, lo que el propio autor advierte como riesgo de seguridad en redes no aisladas.
-- Modelo en estado "Preview": la nomenclatura indica una versión preliminar, con posible inestabilidad o cambios futuros.
-- Sin métricas publicadas: no hay benchmarks ni evaluaciones de rendimiento que permitan validar capacidades declaradas como razonamiento o ciberseguridad.
+- La licencia mistral-5-ecosystem-open-weight-license es de tipo "other" y debe revisarse en el archivo LICENSE.md antes de cualquier uso comercial; no se garantiza permiso de uso comercial sin cumplir sus condiciones.
+- El modelo es una cuantizacion (mxfp4/mxfp8) del modelo base, por lo que puede presentar degradacion de calidad respecto a los pesos originales en tareas sensibles a precision numerica.
+- El proceso de "derisking" no se describe en detalle; se desconoce que riesgos concretos se han mitigado y con que metodologia.
+- No hay informacion sobre sesgos conocidos, tasas de alucinacion ni evaluaciones de seguridad publicadas en la informacion disponible.
+- El runtime Basalt es un proyecto en desarrollo temprano (repositorio de GitHub con compilacion manual) y esta orientado especificamente a GPUs Blackwell sm120/sm121; no se documenta compatibilidad con otras arquitecturas de GPU.
+- La configuracion de ejemplo habilita `allowed-host` y `cors-origin` con comodin `*`, lo que la model card advierte como riesgo de seguridad en redes no aisladas.
+- El soporte de tool calling, agentes y multi-step reasoning no esta documentado en la informacion disponible.
+- El contexto maximo de 1.048.576 tokens depende de la configuracion de KV cache (int8 en el ejemplo) y del hardware; no se garantiza su funcionamiento estable a esa longitud.
+- El modelo tiene 337 descargas y 0 likes en el momento de la consulta, lo que indica una adopcion muy limitada y poca validacion comunitaria.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/cleyesode/NemoChonk-Nano-95B-A7B-Preview-Derisked-Basalt
+- Repositorio en Hugging Face: https://huggingface.co/cleyesode/NemoChonk-Nano-95B-A7B-Preview-Derisked-Basalt
 - Modelo base: https://huggingface.co/Blackfrost-Research/NemoChonk-Nano-95B-A7B-Preview-Derisked
 - Runtime Basalt (GitHub): https://github.com/jesdga95/basalt
-- Licencia: LICENSE.md en el repositorio de Hugging Face
+- Documentacion de configuracion de Basalt: https://github.com/jesdga95/basalt/blob/main/docs/configuration/index.md

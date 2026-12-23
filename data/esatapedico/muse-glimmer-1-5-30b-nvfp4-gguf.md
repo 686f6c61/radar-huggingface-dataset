@@ -2,92 +2,94 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-NVFP4-GGUF es una recopilacion de siete cuantizaciones GGUF del modelo Muse-Glimmer-1.5-30B, un modelo denso de 30.000 millones de parametros de tipo vision-lenguaje desarrollado por Meta. El checkpoint original esta en formato NVFP4, optimizado para GPU Blackwell (arquitectura sm_120), y esta conversion lo adapta a llama.cpp manteniendo el backbone en NVFP4 nativo y variando unicamente las dos matrices de cabeza (`lm_head` y `token_embd`) entre niveles de precision.
+Muse-Glimmer-1.5-30B-NVFP4-GGUF es una familia de siete ficheros GGUF derivados del checkpoint oficial NVFP4 de Muse-Glimmer-1.5-30B, un modelo vision-language denso de 30.000 millones de parámetros publicado por Meta. La conversión la firma el usuario `esatapedico` y está orientada a hardware Blackwell (`sm_120`), manteniendo el backbone en formato NVFP4 nativo y variando únicamente las dos matrices de cabeza (`lm_head` y `token_embd`) entre niveles de cuantización.
 
-El repositorio, publicado por el usuario esatapedico, incluye ademas un proyector de vision (`mmproj-...-INT4.gguf`) y un borrador DFlash2 (`...-DFlash2.gguf`) para decodificacion especulativa. La arquitectura del modelo base consta de 52 capas con un patron de atencion [Local, Local, Local, Global], atencion con compuerta, un codificador de percepcion ViT-G/14 y una longitud de contexto configurada de 1.048.576 tokens (`max_position_embeddings`).
+El modelo combina un transformer de 52 capas con un patrón de atención repetido [Local, Local, Local, Global], atención con compuertas (*gated attention*) y un codificador de percepción ViT-G/14. La configuración declara `max_position_embeddings` de 1.048.576 tokens, lo que sitúa la ventana de contexto en el orden del millón de tokens. El repo incluye además un proyector de visión `mmproj` en INT4 y un borrador DFlash2 para decodificación especulativa.
 
-Su relevancia radica en que permite ejecutar un modelo multimodal de 30B en tarjetas de 16 GB (probado en RTX 5070 Ti y RTX 5060 Ti) gracias a la densidad NVFP4, con licencia Apache 2.0 y soporte de vision integrado.
+Su relevancia práctica reside en que permite ejecutar un modelo multimodal de 30B con backbone NVFP4 en GPU de consumo Blackwell de 16 GB mediante reparto automático entre dos tarjetas, con un rango de perplexity muy estrecho (1,5947 a 1,6078) entre los siete niveles, de modo que la elección de tier depende más del tamaño en disco y del coste de decodificación que de la calidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso con atencion [Local, Local, Local, Global] y atencion con compuerta; codificador de vision ViT-G/14 |
-| Parametros totales | 30B (el repo declara 2.772.159.780 parametros en metadatos del Hub, discrepancia no aclarada) |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | 1.048.576 tokens (`max_position_embeddings`) |
-| Tipos de cuantizacion | Backbone NVFP4; cabezas en Q2_K, Q3_K, Q4_K, Q5_0, Q6_K, Q8_0 y BF16 segun nivel; proyector de vision INT4 |
-| Idiomas soportados | Ingles y multilingue |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors en el checkpoint base NVFP4 de Meta) |
+| Arquitectura | Transformer denso de 52 capas, patron de atencion [Local, Local, Local, Global], gated attention, encoder de vision ViT-G/14 |
+| Parametros totales | 30B (modelo base); 2.772.159.780 parametros de pesos completos reportados en metadatos del Hub |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 1.048.576 tokens (`max_position_embeddings` en la config) |
+| Tipos de cuantizacion | Backbone NVFP4; cabezas en Q3_K/Q2_K, Q5_0/Q4_K, Q8_0/Q6_K, Q8_0/Q8_0, BF16/Q6_K, BF16/Q8_0 y BF16/BF16 segun tier; proyector de vision INT4 |
+| Idiomas soportados | Ingles y multilingue (segun etiquetas del modelo) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp); plantilla de chat embebida en cada fichero |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de 30B con 52 capas y un patron de atencion repetido [Local, Local, Local, Global], atencion con compuerta y un codificador de percepcion ViT-G/14 para entrada de imagen. El checkpoint original de Meta esta en NVFP4 para Blackwell (sm_120). Esta conversion conserva el backbone en NVFP4 (416 tensores: 260 de atencion y 156 de MLP) y reemplaza las dos matrices de cabeza por tensores BF16 extraidos del checkpoint BF16 de Meta, generando siete niveles que difieren solo en la precision de `lm_head` y `token_embd`.
+El backbone es un transformer denso de 52 capas con un patrón de atención que repite tres capas locales por cada capa global, junto con atención con compuertas. El componente visual es un codificador ViT-G/14 que se conecta al modelo de lenguaje mediante el proyector `mmproj-Muse-Glimmer-1.5-30B-INT4.gguf` (1,66 GB). La conversión parte del checkpoint NVFP4 oficial de Meta para Blackwell (`sm_120`) y sustituye las dos matrices de cabeza por tensores BF16 extraídos del checkpoint BF16 de Meta, lo que da lugar al padre quirúrgico (`ORIG`, 1.303 tensores) del que derivan todos los tiers.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La innovacion tecnica destacable de esta conversion es la decodificacion especulativa mediante un borrador DFlash2 incluido en el repositorio, que acelera la generacion manteniendo el backbone en NVFP4.
+El reparto de tensores del padre es el siguiente: 416 tensores NVFP4 (260 de atención, cinco por capa: q/k/v/o/gate; y 156 de MLP, tres por capa: gate/up/down), 885 tensores F32 para normas y escalas, y 2 tensores BF16 para `lm_head` y `token_embd`. Los 1.301 tensores no-cabeza son byte-idénticos en los siete tiers; solo cambian las dos matrices de cabeza. No se han publicado en la información disponible datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. El repo incluye un borrador DFlash2 (`Muse-Glimmer-1.5-30B-NVFP4-DFlash2.gguf`, 1,88 GB) para decodificación especulativa con llama.cpp.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en ingles y multilingue.
-- Comprension de imagenes (image-text-to-text) mediante el proyector de vision INT4 incluido en el repo.
-- Decodificacion especulativa con el borrador DFlash2 para reducir latencia.
-- Conversacion multi-turno con plantilla de chat embebida en cada archivo GGUF.
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
-- No se documentan capacidades de tool calling, agentes, codigo o matematicas en la informacion disponible.
+- Generación de texto y razonamiento conversacional, con plantilla de chat embebida en cada fichero GGUF.
+- Procesamiento de imagen y texto (*image-text-to-text*) mediante el proyector de visión INT4; la model card reporta que una imagen de prueba en rojo sólido fue respondida con `Red` y parada nativa en el tier MID-HIGH.
+- Comprensión multimodal: el pipeline declarado es `image-text-to-text` y el codificador ViT-G/14 aporta percepción visual.
+- Capacidades multilingües según las etiquetas del modelo (inglés y multilingüe).
+- Decodificación especulativa mediante el borrador DFlash2 incluido en el repo.
+- Compatibilidad con endpoints (`endpoints_compatible` en las etiquetas).
+- No se documenta soporte explícito de tool calling, function calling ni modo de razonamiento extendido en la información disponible.
 
 ## Casos de uso
 
-- **Asistente multimodal en local**: ejecutar un modelo de 30B con vision en dos GPU consumer de 16 GB usando el proyector INT4 y el tier MID-HIGH, adecuado para prototipos de analisis de imagenes sin depender de la nube.
-- **Procesamiento de documentos con imagenes**: el contexto de 1.048.576 tokens permite alimentar documentos extensos con figuras y tablas escaneadas en una sola pasada.
-- **Generacion de texto multilingue**: el soporte multilingue y la licencia Apache 2.0 lo hacen apto para aplicaciones de traduccion o redaccion en produccion sin restricciones comerciales.
-- **Investigacion con decodificacion especulativa**: el borrador DFlash2 permite medir el impacto de la decodificacion especulativa sobre un backbone NVFP4 en Blackwell.
-- **Despliegue en llama.cpp**: la familia de siete tiers permite ajustar el equilibrio entre tamano en disco (15,19 GB a 19,55 GB) y calidad (perplejidad entre 1,5947 y 1,6078) segun las restricciones del entorno.
-- **Evaluacion comparativa de cuantizaciones**: al compartir un backbone byte-identico, los siete archivos sirven para estudiar el efecto de la precision de las cabezas sobre la calidad de salida.
+- Asistente multimodal en local sobre GPU de consumo: con el tier MID-HIGH (17,03 GB) y el proyector INT4 (1,66 GB) se puede desplegar un modelo de visión y lenguaje de 30B en dos tarjetas Blackwell de 16 GB con reparto automático, sin depender de APIs externas.
+- Análisis de documentos con imágenes: la ventana de contexto de 1.048.576 tokens permite procesar lotes extensos de páginas escaneadas o capturas junto con texto de referencia en una sola pasada.
+- Generación de descripciones y etiquetado de imágenes a escala: el pipeline `image-text-to-text` y el proyector INT4 hacen viable un servicio de captioning por lotes con latencia controlada mediante el borrador DFlash2.
+- Despliegue con llama.cpp en entornos Blackwell: los siete tiers permiten ajustar el tamaño en disco entre 15,19 GB y 19,55 GB según el espacio disponible, manteniendo el backbone NVFP4 idéntico y una perplexity en el rango 1,5947-1,6078.
+- Integración en pipelines conversacionales compatibles con endpoints: la etiqueta `endpoints_compatible` y la plantilla de chat embebida facilitan servir el modelo tras una capa de API compatible con OpenAI.
+- Evaluación comparativa de cuantizaciones: al ser los 1.301 tensores no-cabeza byte-idénticos entre tiers, el repo sirve como banco de pruebas controlado para medir el efecto de la precisión de las cabezas en calidad y velocidad de decodificación.
+- Aceleración de inferencia con decodificación especulativa: el borrador DFlash2 (1,88 GB) se usa junto al modelo principal para reducir la latencia de decodificación en llama.cpp.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card reporta unicamente perplejidad por tier:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos de rendimiento reportados son de perplexity y de tamaño de fichero por tier, medidos en dos tarjetas de 16 GB (RTX 5070 Ti y RTX 5060 Ti) con reparto automático y llama.cpp build `055a5ff6d`:
 
-| Tier | Perplejidad | Tamano en disco | lm_head | token_embd |
+| Tier | Tamano en disco | lm_head | token_embd | Perplexity reportada |
 |---|---|---|---|---|
-| VERY-LOW | no disponible individual | 15,19 GB | Q3_K | Q2_K |
-| LOW | no disponible individual | 15,85 GB | Q5_0 | Q4_K |
-| MEDIUM | no disponible individual | 16,71 GB | Q8_0 | Q6_K |
-| MID-HIGH | no disponible individual | 17,03 GB | Q8_0 | Q8_0 |
-| HIGH | no disponible individual | 17,97 GB | BF16 | Q6_K |
-| VERY-HIGH | no disponible individual | 18,29 GB | BF16 | Q8_0 |
-| HIGHEST | no disponible individual | 19,55 GB | BF16 | BF16 |
+| VERY-LOW | 15,19 GB | Q3_K | Q2_K | 1,5947-1,6078 (banda global de la familia) |
+| LOW | 15,85 GB | Q5_0 | Q4_K | 1,5947-1,6078 (banda global de la familia) |
+| MEDIUM | 16,71 GB | Q8_0 | Q6_K | 1,5947-1,6078 (banda global de la familia) |
+| MID-HIGH | 17,03 GB | Q8_0 | Q8_0 | 1,5947-1,6078 (banda global de la familia) |
+| HIGH | 17,97 GB | BF16 | Q6_K | 1,5947-1,6078 (banda global de la familia) |
+| VERY-HIGH | 18,29 GB | BF16 | Q8_0 | 1,5947-1,6078 (banda global de la familia) |
+| HIGHEST | 19,55 GB | BF16 | BF16 | 1,5947-1,6078 (banda global de la familia) |
 
-Rango de perplejidad global reportado: 1,5947 a 1,6078. La velocidad de decodificacion disminuye cuando `lm_head` pasa a BF16 (tiers HIGH y superiores).
+La model card indica que la velocidad de decodificación baja a partir de HIGH, cuando `lm_head` pasa a BF16. No se reportan valores concretos de tokens por segundo ni de latencia.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: los archivos ocupan entre 15,19 GB y 19,55 GB en disco; el proyector de vision anade 1,66 GB y el borrador DFlash2 1,88 GB. Con overhead de contexto, se requiere aproximadamente 17-22 GB de VRAM segun tier.
-- **GPU recomendadas**: Blackwell sm_120 (RTX 5070 Ti, RTX 5060 Ti) por el soporte nativo de NVFP4. Las mediciones se hicieron en dos tarjetas de 16 GB con reparto automatico.
-- **Consumer GPU**: si, en configuracion de dos GPU de 16 GB; no se probo una configuracion de una sola tarjeta.
-- **Despliegue**: llama.cpp (build `055a5ff6d` probado), con `--mmproj` para vision y el drafter DFlash2 para decodificacion especulativa.
-- **Latencia y throughput**: no se proporcionan cifras concretas; solo se indica que la velocidad de decodificacion baja en tiers con `lm_head` BF16.
+- VRAM estimada: los ficheros de modelo ocupan entre 15,19 GB y 19,55 GB en disco; hay que sumar el proyector de visión (1,66 GB) si se usa multimodalidad y el borrador DFlash2 (1,88 GB) si se activa decodificación especulativa.
+- GPU recomendadas: Blackwell `sm_120` es el objetivo declarado del backbone NVFP4; las mediciones se hicieron en una RTX 5070 Ti y una RTX 5060 Ti de 16 GB con reparto automático.
+- Cabe en GPU de consumo: sí, en dos tarjetas Blackwell de 16 GB; la model card indica explícitamente que no se probó una configuración de una sola tarjeta.
+- Opciones de despliegue: llama.cpp (build `055a5ff6d` en las pruebas), con `--mmproj` para el proyector de visión y el borrador DFlash2 para decodificación especulativa; el repo está marcado como `endpoints_compatible`.
+- Latencia y throughput: no se han publicado cifras concretas; solo se indica cualitativamente que la decodificación se ralentiza al pasar a cabezas BF16 en HIGH y superiores.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de comparaciones con modelos alternativos en la informacion proporcionada, por lo que la comparativa cuantitativa no esta disponible.
+No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada, por lo que la comparativa cuantitativa no está disponible.
 
-| Modelo | Parametros | Contexto | Licencia | Formato |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-NVFP4-GGUF | 30B | 1.048.576 | Apache 2.0 | GGUF (NVFP4) |
+| Muse-Glimmer-1.5-30B-NVFP4-GGUF | 30B (denso) | 1.048.576 | Apache-2.0 | GGUF en Hugging Face |
 | Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- **Dependencia de Blackwell**: el backbone NVFP4 esta optimizado para sm_120; en GPU no Blackwell el rendimiento y la compatibilidad pueden verse comprometidos.
-- **Configuracion de hardware no validada**: no se probo en una sola GPU; el uso en tarjetas unicas no esta verificado.
-- **Discrepancia en parametros**: los metadatos del Hub declaran 2.772.159.780 parametros frente a los 30B del nombre y la model card; la causa no se aclara.
-- **Riesgo de alucinacion**: no se documentan evaluaciones de fiabilidad ni tasas de alucinacion.
-- **Idiomas**: el soporte multilingue se declara pero no se detalla que idiomas estan cubiertos ni su calidad.
-- **Capacidades no verificadas**: no hay evidencia publicada de tool calling, agentes o razonamiento multi-paso.
-- **Licencia**: Apache 2.0 permite uso comercial, pero el modelo base es de Meta y conviene revisar los terminos del checkpoint original.
-- **Fecha de creacion**: el repositorio indica 2026-12-19, fecha que puede ser erronea o indicar un entorno de pruebas.
+- El backbone NVFP4 está pensado para Blackwell (`sm_120`); no se ha verificado su funcionamiento en una sola GPU ni en arquitecturas anteriores.
+- Las mediciones de la model card se realizaron únicamente en dos tarjetas de 16 GB con reparto automático y sin tensor split explícito; el rendimiento en otras configuraciones es desconocido.
+- Los datos de entrenamiento, la composición del dataset y el proceso de alineación (RLHF/DPO) no están documentados en la información disponible.
+- No se han publicado benchmarks estandar, por lo que no hay evidencia cuantitativa de calidad fuera de la perplexity y de la prueba cualitativa de visión.
+- El modelo declara soporte de inglés y multilingüe, pero no se detalla la lista concreta de idiomas ni su calidad relativa.
+- El tamaño del repo es de 124,1 GB al incluir los siete tiers, el proyector y el borrador; la descarga completa puede ser inviable en discos pequeños.
+- Aunque la licencia es Apache-2.0, el modelo deriva de un checkpoint de Meta y conviene revisar los términos del modelo base antes de uso comercial.
+- Riesgo de alucinación y sesgos: no se documentan análisis específicos en la información disponible.
 
 ## Enlaces
 

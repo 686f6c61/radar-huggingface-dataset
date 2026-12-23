@@ -2,94 +2,100 @@
 
 ## Resumen
 
-WARMIND-1214-DUO-FLARE es un runtime de inferencia empaquetado para Flare, un motor nativo en Rust que ejecuta kernels CUDA precompilados y grafos de ejecución capturados directamente sobre GPU. Lo publica el usuario `kyonjova` y se construye sobre el modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1214` (sin modificar) más un sidecar de steering de 668,1 KiB procedente de `jcartu/WARMIND-1214-Steering-Sidecar`.
+WARMIND-1214-DUO-FLARE es un paquete de inferencia empaquetado para el runtime nativo en Rust Flare, construido sobre el modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1214` (MIT) y el sidecar de steering `jcartu/WARMIND-1214-Steering-Sidecar`. No modifica los pesos base: combina el checkpoint original con un sidecar de 668,1 KiB que permite activar o desactivar un subspace steering (WARMIND-1214) por peticion HTTP mediante el parametro `core_parameters.steering_scale` (0.0 = comportamiento stock, 1.0 = steering completo).
 
-Su rasgo diferencial es el conmutador DUO por petición HTTP: mediante el parámetro `core_parameters.steering_scale` (float en `[0.0, 1.0]`, por defecto `0.0`), el mismo núcleo TP4 residente sirve tanto el comportamiento stock de DeepSeek-V4.1-Flash-1214 como el subspacio de steering completo de WARMIND-1214, con aislamiento de caché KV por prefijo salado por parámetro para evitar contaminación cruzada entre peticiones concurrentes.
+El paquete esta orientado a hardware NVIDIA DGX Spark (`GB10` / `SM121`) en configuraciones de 3 o 4 nodos con tensor-parallel (TP3 y TP4, `LCM=12`), con un tamano unificado de 481,22 GiB (74,01 GiB por rank en TP4; 96,6-96,7 GiB por rank en TP3). Incluye soporte de texto y vision, prefill empaquetado, escalas CSF por experto, decodificacion especulativa MTP con `D=7` adaptativo y aislamiento de cache KV por parametros para que peticiones con y sin steering convivan en el mismo batch sin contaminarse.
 
-La revisión publicada (`gb10`) está orientada a 4× NVIDIA DGX Spark (SM121 / GB10), con tensor-parallel 4, capacidades de texto y visión, contexto máximo de 1.048.576 tokens, decodificación especulativa MTP adaptativa con `D=7`, escalas CSF por experto, packed prefill y steering DUO fusionado en Triton. El repositorio ocupa 518,4 GB y se distribuye bajo licencia MIT.
+Su relevancia radica en que demuestra un patron de despliegue reproducible para modelos de gran escala en clusters pequenos de DGX Spark, con colectivos compatibles con RoCEv2 conmutado, anillos sin switch y cadenas abiertas de 3 nodos, y verificacion criptografica del publicador (Ed25519) en la carga.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (base DeepSeek-V4.1-Flash-1214) con runtime Flare en Rust y kernels CUDA precompilados |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | 1.048.576 tokens (revisión `gb10`) |
-| Tipos de cuantizacion | MXFP4 (tag `mxfp4`), escalas CSF por experto (`csf-expert-scales`) |
-| Idiomas soportados | no disponible |
+| Arquitectura | No disponible en detalle (modelo base DeepSeek-V4.1-Flash-1214; el paquete usa escalas CSF por experto, lo que sugiere arquitectura MoE) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | MXFP4 (tag `mxfp4`); no se detallan otras variantes |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | Formato propietario de Flare (no compatible con Transformers, vLLM, SGLang ni llama.cpp); incluye `publisher.json` con firma Ed25519 |
+| Formato de pesos | Formato propietario de Flare (runtime Rust con kernels CUDA precompilados); no compatible con safetensors/GGUF estandar en Transformers, vLLM, SGLang ni llama.cpp |
+| Tamano del paquete | 481,22 GiB unificado (74,01 GiB/rank en TP4; 96,6-96,7 GiB/rank en TP3) |
+| Hardware objetivo | 3 o 4 nodos NVIDIA DGX Spark (GB10 / SM121) |
+| Tensor parallel | TP3 y TP4 (`LCM=12`) |
+| Sidecar de steering | 668,1 KiB (`warmind-1214-steering.safetensors`, SHA-256 `eef3a7cb1d606a58d311ce4ec611592b12ca3ad417dbf4ea783d009582c21b3f`) |
+| Commit del modelo base | `1589ebaad349c28fa53ee02584ff0b48c1728522` |
+| Pipeline | image-text-to-text |
 
 ## Arquitectura y entrenamiento
 
-El modelo no introduce pesos base nuevos: reutiliza `deepseek-ai/DeepSeek-V4.1-Flash-1214` en su revisión `1589ebaad349c28fa53ee02584ff0b48c1728522` y añade un sidecar de steering de 668,1 KiB (`warmind-1214-steering.safetensors`, SHA-256 `eef3a7cb1d606a58d311ce4ec611592b12ca3ad417dbf4ea783d009582c21b3f`). El steering se aplica como modulación de subespacio en tiempo de inferencia, con escala controlable por petición entre 0,0 (comportamiento stock) y 1,0 (WARMIND-1214 completo).
+El paquete no entrena un modelo nuevo: reutiliza integramente los pesos de `DeepSeek-V4.1-Flash-1214` y anade un sidecar de steering de 668,1 KiB que define un subespacio de activacion aplicable en tiempo de inferencia. El runtime Flare ejecuta kernels CUDA precompilados y grafos de ejecucion capturados directamente en GPU, sin Python, sin conversion de modelo y sin compilacion en tiempo de ejecucion. El formato resultante es propio de Flare y no es cargable por Transformers, vLLM, SGLang ni llama.cpp.
 
-La ejecución corre sobre Flare, un runtime nativo en Rust que compila y captura grafos CUDA. La revisión `gb10` emplea colectivos compatibles con malla para que el mismo núcleo firmado funcione tanto en clústeres conmutados RoCEv2 a 200 Gb/s como en anillos sin conmutador de 4 Sparks (`--roce-ring --roce-proxy`). Incluye decodificación especulativa MTP adaptativa con `D=7`, packed prefill y steering DUO fusionado en kernels Triton. No se detalla en la información disponible el volumen de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo base.
+Tecnicamente destacan varios elementos: decodificacion especulativa MTP con profundidad adaptativa `D=7`; escalas CSF por experto; prefill empaquetado; aislamiento de cache KV con sal por parametros para separar checkpoints de peticiones con y sin steering; colectivos RoCEv2 asimetricos con row-sharding para prefill y atencion; y steering DUO fusionado en Triton. El conmutado por peticion se expone como `core_parameters.steering_scale` en `[0.0, 1.0]` sobre los endpoints `/v1/chat/completions`, `/v1/completions`, `/v1/responses` y `/v1/messages`. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en el modelo base DeepSeek-V4.1-Flash-1214.
-- Procesamiento de imagen y texto (`pipeline_tag: image-text-to-text`): entrada multimodal con salida textual.
-- Contexto largo de hasta 1.048.576 tokens en la revisión `gb10`.
-- Conmutación por petición entre comportamiento stock (`steering_scale = 0.0`) y WARMIND-1214 (`steering_scale = 1.0`) vía `core_parameters`.
-- Aislamiento de caché KV por prefijo salado por parámetro, que permite mezclar peticiones con y sin steering en el mismo batch.
-- Endpoints compatibles con API de chat y completado: `/v1/chat/completions`, `/v1/completions`, `/v1/responses` y `/v1/messages`.
-- Decodificación especulativa MTP adaptativa para reducir latencia.
-- Soporte de tensor-parallel 4 sobre 4× DGX Spark.
-- Verificación Ed25519 de firma del publicador al descargar y cargar.
-- No se documenta soporte explícito de tool calling, function calling ni modo thinking en la información disponible.
+- Generacion de texto y conversacion multi-turno via API compatible con OpenAI (`/v1/chat/completions`, `/v1/completions`, `/v1/responses`, `/v1/messages`).
+- Soporte multimodal imagen-texto (`pipeline_tag: image-text-to-text`).
+- Steering por peticion: activacion de WARMIND-1214 (`steering_scale=1.0`) o comportamiento stock (`0.0`) en la misma instancia y en el mismo batch.
+- Aislamiento de cache KV por parametros de steering para evitar contaminacion entre peticiones.
+- Log-probabilidades de prompt (`--prompt-logprobs`) y verificacion DUO.
+- Sharding de tokens de embedding (`--shard-embed-tokens`).
+- Decodificacion especulativa MTP adaptativa (`D=7`).
+- Colectivos RoCEv2 universales: cluster conmutado a 200 Gb/s, anillo sin switch de 4 Sparks (`--roce-ring --roce-proxy`) y cadena abierta de 3 Sparks (`--roce-chain --roce-proxy`).
+- Verificacion de firma Ed25519 del publicador (`publisher.json`) en descarga y carga.
+- No se documentan en la informacion disponible capacidades especificas de tool calling, uso de agentes, matemeticas, codigo ni thinking mode.
 
 ## Casos de uso
 
-- Despliegue de un único núcleo de inferencia que sirve simultáneamente el modelo stock y la variante con steering, evitando duplicar la huella de memoria en un clúster de 4× DGX Spark.
-- Experimentación A/B controlada de comportamiento: enviar la misma consulta con `steering_scale = 0.0` y `1.0` y comparar respuestas sin recargar pesos, útil para evaluar el efecto del subespacio WARMIND.
-- Procesamiento de documentos extensos con contexto de hasta 1.048.576 tokens, como análisis de contratos, informes técnicos o bases de código completas, aprovechando el packed prefill y la caché KV por prefijo.
-- Atención multimodal sobre pares imagen-texto, como clasificación o descripción de capturas en pipelines internos, gracias al pipeline `image-text-to-text`.
-- Servicio de chat y completado compatible con clientes OpenAI (`/v1/chat/completions`, `/v1/responses`) para integrar en aplicaciones existentes sin reescribir el cliente.
-- Inferencia en clústeres conmutados RoCEv2 a 200 Gb/s o en anillos sin conmutador de 4 Sparks, usando el mismo núcleo firmado y cambiando solo los flags de colectivos.
-- Evaluación de seguridad y control de comportamiento mediante el parámetro de steering, ajustando la intensidad entre 0,0 y 1,0 según el caso de uso.
+- Despliegue on-premise de un modelo de gran escala en 3 o 4 DGX Spark: el paquete unificado TP3/TP4 permite levantar el modelo sin conversion previa ni dependencias Python, con colectivos RoCEv2 adaptados a clusters pequenos.
+- Evaluacion A/B de steering en produccion: usando `steering_scale=0.0` y `1.0` en peticiones concurrentes sobre la misma instancia, se puede medir el efecto del steering WARMIND-1214 sin levantar dos despliegues ni duplicar VRAM.
+- Servicio multimodal interno: el pipeline `image-text-to-text` habilita tareas de descripcion y analisis de imagenes junto a texto en un unico endpoint compatible con OpenAI.
+- Investigacion de interpretabilidad y control de comportamiento: el sidecar de 668,1 KiB y el aislamiento de cache KV por parametros permiten reproducir experimentos de subspace steering sin modificar pesos base.
+- Inferencia en entornos sin Python: al ejecutarse sobre un runtime Rust con kernels CUDA precompilados, encaja en despliegues con superficies minimas de dependencias y requisitos de reproducibilidad.
+- Verificacion de integridad de cadena de suministro: la firma Ed25519 de `publisher.json` permite validar autoria y licencia antes de cargar el paquete en un cluster compartido.
+- Experimentacion con decodificacion especulativa MTP: el parametro adaptativo `D=7` permite medir ganancias de throughput frente a decodificacion autoregresiva clasica en hardware GB10.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card remite a la revisión `gb10` para benchmarks medidos en 4× DGX Spark, pero los números concretos no aparecen en los datos proporcionados.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona benchmarks medidos en DGX Spark en el README de la revision `gb10`, pero no se incluyen cifras en el material proporcionado.
 
 ## Requisitos de hardware
 
-- Hardware objetivo declarado: 4× NVIDIA DGX Spark con GPU GB10 (SM121), en configuración tensor-parallel 4.
-- VRAM estimada: no disponible de forma explícita; el repositorio ocupa 518,4 GB, lo que da una referencia del orden de magnitud del almacenamiento de pesos.
-- No cabe en GPU de consumo convencional: el formato Flare requiere kernels CUDA precompilados para SM121 y no se carga en Transformers, vLLM, SGLang ni llama.cpp.
-- Opciones de despliegue: runtime Flare (Rust) con colectivos RoCEv2 (`--roce-chain`) o anillo sin conmutador (`--roce-ring --roce-proxy`).
-- Interconexión: RoCEv2 conmutado a 200 Gb/s o anillo directo de 4 Sparks.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM por rank en TP4: 74,01 GiB. VRAM por rank en TP3: 96,6-96,7 GiB. Tamano unificado del paquete: 481,22 GiB.
+- Hardware objetivo declarado: 3 o 4 nodos NVIDIA DGX Spark (`GB10` / `SM121`). No se declara compatibilidad con A100, H100 ni RTX 4090.
+- No cabe en GPU de consumo: el requisito minimo documentado es un cluster de 3 DGX Spark.
+- Red: RoCEv2 a 200 Gb/s en cluster conmutado, o anillos/cadenas sin switch entre Sparks (`--roce-ring`, `--roce-chain`, con `--roce-proxy`).
+- Opciones de despliegue: exclusivamente el runtime Flare; Transformers, vLLM, SGLang y llama.cpp no pueden cargar este formato.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Runtime | Notas |
+| Modelo | Parametros | Contexto | Licencia | Runtime | Hardware objetivo |
 |---|---|---|---|---|---|
-| WARMIND-1214-DUO-FLARE (`gb10`) | no disponible | 1.048.576 | MIT | Flare (Rust, SM121) | Conmutación DUO por petición, sidecar de steering de 668,1 KiB |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 | no disponible | no disponible | MIT | Transformers, vLLM, SGLang, llama.cpp | Modelo base stock sin steering |
-| jcartu/WARMIND-1214-DUO-FLARE-gb202 | no disponible | no disponible | no disponible | Flare | Variante DUO para GB202 citada como crédito |
-| jcartu/WARMIND-1214-Steering-Sidecar | no disponible | no disponible | no disponible | Sidecar independiente | Solo contiene el sidecar de steering (668,1 KiB) |
+| WARMIND-1214-DUO-FLARE (este) | No disponible (base DeepSeek-V4.1-Flash-1214) | No disponible | MIT | Flare (Rust, CUDA precompilado) | 3-4 DGX Spark (GB10) |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 | No disponible | No disponible | MIT | Ecosistema estandar (Transformers, vLLM, etc.) | No disponible |
+| jcartu/WARMIND-1214-DUO-FLARE-gb202 | No disponible | No disponible | MIT (segun autor citado) | Flare | No disponible |
+
+La comparativa se limita a los modelos referenciados en la propia model card; no se dispone de datos de benchmarks ni de especificaciones detalladas de los modelos base y hermano para establecer diferencias cuantitativas.
 
 ## Limitaciones y advertencias
 
-- El formato de pesos es propietario de Flare: no se puede cargar en Transformers, vLLM, SGLang ni llama.cpp, lo que limita la portabilidad.
-- Requiere hardware específico (4× DGX Spark con GB10 / SM121) y kernels CUDA precompilados; no es desplegable en GPUs de consumo.
-- El modelo no ha sido entrenado desde cero: hereda los sesgos, riesgos de alucinación y limitaciones del base DeepSeek-V4.1-Flash-1214, que no se detallan en la información disponible.
-- El efecto del steering WARMIND-1214 no está cuantificado con benchmarks públicos en los datos proporcionados; conviene evaluarlo antes de usarlo en producción.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación comunitaria.
-- La licencia MIT se aplica al paquete, pero el uso comercial del modelo base debe verificarse contra los términos de DeepSeek-V4.1-Flash-1214.
-- El repositorio solicita aceptar el espacio de nombres `kyonjova` y la licencia MIT en el primer uso mediante verificación Ed25519; ignorar esa verificación compromete la integridad del núcleo.
-- No se documentan idiomas soportados ni capacidades de tool calling o modo thinking.
+- Dependencia total del runtime Flare: el formato no es portable a Transformers, vLLM, SGLang ni llama.cpp, lo que limita la portabilidad y el reuso fuera del stack Flare.
+- Requisito de hardware muy especifico: solo se documenta soporte para 3 o 4 DGX Spark (`GB10` / `SM121`); no hay evidencia de funcionamiento en A100, H100 u otras GPU.
+- El paquete ocupa 481,22 GiB, lo que implica un coste de almacenamiento y de red considerable para descarga y despliegue.
+- La verificacion Ed25519 de `publisher.json` exige aceptar explicitamente el namespace `kyonjova` y la licencia MIT en el primer uso, lo que anade un paso operativo.
+- No se documentan sesgos conocidos, tasas de alucinacion, idiomas soportados ni comportamiento fuera de los casos cubiertos por el modelo base.
+- La licencia MIT del paquete no altera las condiciones del modelo base ni del sidecar; conviene revisar la licencia de `deepseek-ai/DeepSeek-V4.1-Flash-1214` y de `jcartu/WARMIND-1214-Steering-Sidecar` antes de uso comercial.
+- No se dispone de informacion sobre el impacto del steering WARMIND-1214 en calidad, seguridad o sesgos; el conmutado por peticion no exime de evaluar ambos modos antes de produccion.
+- El proyecto tiene muy poca traccion publica (85 descargas, 1 like en el momento de la consulta), lo que reduce la base de validacion comunitaria.
 
 ## Enlaces
 
-- Repositorio principal: https://huggingface.co/kyonjova/WARMIND-1214-DUO-FLARE
-- Revisión `gb10`: https://huggingface.co/kyonjova/WARMIND-1214-DUO-FLARE/tree/gb10
-- README de `gb10`: https://huggingface.co/kyonjova/WARMIND-1214-DUO-FLARE/blob/gb10/README.md
+- Repositorio Hugging Face: https://huggingface.co/kyonjova/WARMIND-1214-DUO-FLARE
+- README de la revision `gb10`: https://huggingface.co/kyonjova/WARMIND-1214-DUO-FLARE/blob/gb10/README.md
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
 - Sidecar de steering: https://huggingface.co/jcartu/WARMIND-1214-Steering-Sidecar
-- Variante DUO gb202: https://huggingface.co/jcartu/WARMIND-1214-DUO-FLARE-gb202
-- Runtime y recetas: https://github.com/NVIDIA/hyperflare-inference
-- Recetas de inferencia local: https://github.com/local-inference-lab/hyperflare-recipes
+- Variante DUO hermana: https://huggingface.co/jcartu/WARMIND-1214-DUO-FLARE-gb202
+- Runtime Flare: https://github.com/NVIDIA/hyperflare-inference
+- Recetas de despliegue: https://github.com/local-inference-lab/hyperflare-recipes

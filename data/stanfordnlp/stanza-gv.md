@@ -2,52 +2,50 @@
 
 ## Resumen
 
-Stanza-gv es el paquete de modelos lingüísticos de Stanza para el manés (gaélico de la isla de Man, código ISO `gv`). Stanza es una colección de herramientas desarrollada por el Stanford NLP Group para el análisis lingüístico de más de 70 idiomas, que cubre desde la tokenización hasta el análisis sintáctico y el reconocimiento de entidades. Este repositorio concreto contiene los pesos de la versión 1.16.0 del pipeline de manés, empaquetados para su uso con la librería `stanza`.
+Stanza-gv es el paquete de modelos lingüísticos de Stanza para el manés (idioma `gv`, gaélico de la isla de Man), desarrollado por el Stanford NLP Group. Stanza es una suite de procesamiento del lenguaje natural que cubre desde la tokenización hasta el análisis sintáctico y el reconocimiento de entidades nombradas, y este repositorio contiene los modelos entrenados específicamente para el manés dentro de la versión 1.16.0 del proyecto.
 
-El modelo resuelve el problema del procesamiento del lenguaje natural para una lengua celta minoritaria con recursos limitados: segmentación de frases y palabras, etiquetado morfosintáctico (POS), lematización, análisis de dependencias y reconocimiento de entidades nombradas. No es un modelo generativo ni un LLM, sino un conjunto de clasificadores de tokens y analizadores entrenados específicamente para este idioma.
+El repositorio se etiqueta como `token-classification` y se distribuye a través de la librería `stanza`, con licencia Apache 2.0. Su relevancia radica en que el manés es un idioma de bajos recursos con muy pocos recursos de PLN disponibles: este paquete permite aplicar pipelines lingüísticos completos (segmentación de frases y palabras, etiquetado POS, lematización, análisis de dependencias y NER) sobre texto en manés sin necesidad de entrenar modelos propios.
 
-Su relevancia actual es doble: por un lado, permite incorporar el manés a pipelines de investigación lingüística y de documentación de lenguas minoritarias; por otro, sirve como referencia de cómo se empaquetan y distribuyen modelos de NLP clásico (no neuronales de gran escala) con licencia permisiva Apache 2.0. El repositorio ocupa 2,8 GB, lo que refleja que incluye varios componentes del pipeline (tokenizador, tagger, lematizador, parser y NER) más que un único modelo.
+El tamaño del repositorio es de 3,2 GB, lo que refleja que incluye varios componentes del pipeline (no un único modelo de clasificación de tokens). No se dispone de información pública sobre arquitectura detallada, número de parámetros ni longitud de contexto en la información proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline Stanza (tokenización, POS, lematización, dependencias y NER basados en redes neuronales recurrentes y transductores) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | manés (gv) |
+| Arquitectura | No disponible (pipeline Stanza basado en redes neuronales; arquitectura concreta no especificada en la model card) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Manés (`gv`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | pesos propios de Stanza (serializados con PyTorch), distribuidos vía la librería `stanza`; no se ofrece GGUF ni safetensors estándar |
+| Formato de pesos | No disponible (pesos gestionados por la librería `stanza`; el repo ocupa 3,2 GB) |
 
 ## Arquitectura y entrenamiento
 
-Stanza emplea una arquitectura de pipeline en la que cada tarea se resuelve con un modelo neuronal independiente: tokenización y segmentación de frases con redes BiLSTM, etiquetado POS y morfológico con BiLSTM sobre representaciones de palabras y caracteres, lematización con un modelo de edición/secuencia, análisis de dependencias con un parser de transiciones o gráfico basado en BiLSTM, y NER con un etiquetador de secuencias. Los detalles exactos de la configuración para manés no se publican en la model card.
+La model card no detalla la arquitectura interna de los modelos incluidos en el repositorio. Stanza, como framework, emplea modelos neuronales para cada etapa del pipeline lingüístico (tokenización, etiquetado morfosintáctico, lematización, análisis de dependencias y reconocimiento de entidades), pero la información proporcionada no especifica qué arquitectura concreta (por ejemplo, biLSTM o transformer) se usa para el manés, ni el número de tokens de entrenamiento, la composición del corpus ni si se aplicaron técnicas de ajuste como RLHF o DPO.
 
-El entrenamiento se realizó sobre los corpus anotados disponibles para manés en el ecosistema Universal Dependencies y otros recursos del proyecto Stanza. La model card no especifica el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de ajuste fino adicionales. El modelo se etiqueta como versión 1.16.0 y el repositorio se actualizó por última vez en diciembre de 2026, lo que indica mantenimiento continuado dentro del ciclo de releases de Stanza.
+Tampoco se documentan innovaciones técnicas específicas para este paquete. El repositorio se genera automáticamente mediante el script `hugging_stanza.py` del proyecto `stanfordnlp/huggingface-models`, y corresponde a la versión 1.16.0 de Stanza (etiquetada `v1.16.0`).
 
 ## Capacidades
 
-- Tokenización y segmentación de frases en texto en manés.
-- Etiquetado morfosintáctico (POS) y rasgos morfológicos.
-- Lematización de formas flexionadas.
-- Análisis de dependencias sintácticas (árboles de dependencias).
-- Reconocimiento de entidades nombradas (NER).
-- Integración con la librería `stanza` y su API de pipeline.
-- No soporta generación de texto, tool calling, agentes ni razonamiento multi-paso.
-- Capacidad multilingüe limitada al manés; no cubre otros idiomas.
-- No dispone de modo thinking, visión ni audio.
+- Procesamiento lingüístico del manés dentro del pipeline Stanza: segmentación de frases, tokenización, etiquetado de partes de la oración (POS), lematización y análisis de dependencias sintácticas.
+- Reconocimiento de entidades nombradas (NER), dado que el repositorio se clasifica como `token-classification`.
+- Integración con la librería `stanza` para construir pipelines multi-etapa sobre texto en manés.
+- Capacidades multilingües: no aplica a este paquete concreto, que está especializado exclusivamente en `gv`; el multilingüismo se obtiene combinando paquetes de otros idiomas de Stanza.
+- Soporte de tool calling / function calling: no disponible (no es un modelo generativo de propósito general).
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Modo de razonamiento (etiquetas think), visión o audio: no disponible.
 
 ## Casos de uso
 
-- Documentación y revitalización del manés: el pipeline permite anotar corpus textuales en manés con POS, lemas y dependencias para construir recursos lingüísticos digitales y diccionarios anotados.
-- Investigación en lingüística de lenguas celtas: los árboles de dependencias y el etiquetado morfológico facilitan estudios comparativos sobre sintaxis y morfología del gaélico de Man.
-- Preprocesamiento para búsqueda y recuperación: la tokenización y lematización permiten normalizar texto en manés antes de indexarlo en motores de búsqueda o sistemas de recuperación de información.
-- Extracción de entidades en textos históricos o literarios: el componente NER identifica nombres propios, lugares y organizaciones en corpus digitalizados en manés.
-- Construcción de treebanks y corpus anotados: el modelo puede generar anotaciones automáticas que luego se corrigen manualmente, acelerando la creación de corpus para Universal Dependencies.
-- Enseñanza asistida de la lengua: herramientas didácticas que analizan frases en manés y muestran su estructura gramatical, útil para estudiantes y docentes.
-- Integración en pipelines de NLP para lenguas minoritarias: sirve como componente de análisis lingüístico dentro de sistemas mayores que procesan texto en manés junto con otros idiomas.
+- Análisis morfosintáctico de corpus en manés: usar el pipeline de Stanza para etiquetar POS y lematizar textos históricos o contemporáneos en manés, facilitando estudios lingüísticos y lexicográficos sobre un idioma con recursos escasos.
+- Construcción de árboles de dependencias para investigación sintáctica: aplicar el componente de análisis de dependencias a frases en manés para estudiar estructuras gramaticales o comparar con otras lenguas gaélicas.
+- Extracción de entidades nombradas en documentos maneses: procesar textos administrativos, literarios o periodísticos en manés para detectar nombres de personas, lugares y organizaciones.
+- Digitalización y enriquecimiento de archivos: combinar la tokenización y el etiquetado de Stanza con pipelines de OCR para anotar automáticamente documentos escaneados en manés.
+- Preservación lingüística y herramientas educativas: integrar el paquete en aplicaciones de aprendizaje o diccionarios digitales que necesiten análisis gramatical automático de frases introducidas por el usuario.
+- Preprocesamiento para modelos posteriores: usar la salida de Stanza (tokens, lemas, POS) como entrada estructurada para tareas downstream como búsqueda, indexación o clasificación de documentos en manés.
+- Investigación comparativa interlingüística: emplear el paquete junto a otros modelos de Stanza para estudios tipológicos que comparen el manés con el irlandés o el gaélico escocés.
 
 ## Benchmarks y rendimiento
 
@@ -55,36 +53,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; al tratarse de modelos BiLSTM de tamaño moderado, es probable que quepa en GPUs con 4-8 GB de VRAM, pero no se confirma en la documentación.
-- GPU recomendadas: no disponible; el pipeline puede ejecutarse en CPU, aunque el rendimiento será menor.
-- Cabe en GPU de consumo: probablemente sí (GTX 1660, RTX 3060 o superiores), aunque no hay datos oficiales.
-- Opciones de despliegue: librería `stanza` (PyTorch); no se ofrece soporte nativo para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; el repositorio ocupa 3,2 GB en disco, por lo que se recomienda al menos ese espacio de almacenamiento y memoria suficiente para cargar los componentes del pipeline.
+- GPU recomendadas: no disponible. Stanza puede ejecutarse en CPU y en GPU; no se especifican modelos de GPU concretos para este paquete.
+- Ejecución en GPU de consumo: no disponible (no hay datos específicos para el manés; el framework Stanza es compatible con GPU consumer en general).
+- Opciones de despliegue: librería `stanza` (Python), con integración en el ecosistema Hugging Face; no se documentan opciones como vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de pipeline.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma | Tareas | Licencia | Disponibilidad |
+| Modelo | Idioma | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| stanfordnlp/stanza-gv | Manés (gv) | Tokenización, POS, lemas, dependencias, NER | Apache 2.0 | Hugging Face, librería stanza |
-| spaCy (modelos para lenguas celtas) | Varios (gaélico escocés, irlandés) | Tokenización, POS, dependencias, NER | MIT (código) / modelos con licencias variables | pip, Hugging Face |
-| UDPipe (modelos Universal Dependencies) | Más de 70 idiomas, incluido manés si existe treebank | Tokenización, POS, lemas, dependencias | Modelos con licencias variables según treebank | LINDAT, GitHub |
+| stanfordnlp/stanza-gv | Manés (`gv`) | Pipeline lingüístico (token-classification, POS, dependencias, NER) | Apache 2.0 | Hugging Face, librería `stanza` |
+| Otros paquetes de Stanza (por ejemplo, para irlandés o gaélico escocés) | Otros idiomas | Mismo pipeline | Apache 2.0 | Hugging Face, librería `stanza` |
+| Modelos NER multilingües genéricos | Varios | Reconocimiento de entidades | Variable | Hugging Face |
 
-La comparación directa con spaCy o UDPipe es aproximada, ya que la cobertura específica para manés varía y no se dispone de métricas comparativas publicadas en la información proporcionada.
+No se dispone de datos de rendimiento comparativo ni de alternativas específicas para manés en la información proporcionada, por lo que la comparativa se limita a la disponibilidad y licencia.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en una única lengua (manés); no es utilizable para otros idiomas.
-- No es un modelo generativo: no produce texto libre, no responde a preguntas ni ejecuta instrucciones.
-- Riesgo de errores en textos con ortografía no estándar, dialectos o dominio histórico, dado el limitado corpus de entrenamiento disponible para el manés.
-- La cobertura del NER puede ser baja por escasez de datos anotados en esta lengua.
-- No se documentan sesgos específicos, pero al entrenarse sobre corpus limitados puede reflejar los sesgos de las fuentes utilizadas.
-- Licencia Apache 2.0 permite uso comercial y modificación, pero conviene revisar las licencias de los corpus subyacentes si se redistribuyen los pesos.
-- El tamaño del repositorio (2,8 GB) puede dificultar su despliegue en entornos con almacenamiento limitado.
-- No hay garantías de mantenimiento futuro ni de soporte oficial más allá del ciclo de releases de Stanza.
+- Cobertura limitada a un único idioma: el paquete solo procesa manés (`gv`); no debe esperarse buen rendimiento en otros idiomas.
+- Recursos de entrenamiento escasos: al tratarse de un idioma de bajos recursos, la precisión de los modelos puede ser inferior a la de idiomas con corpus amplios; no se publican métricas que permitan cuantificarlo.
+- Riesgo de errores en la anotación: como cualquier modelo de PLN, puede producir etiquetas POS, lemas o entidades incorrectas, especialmente en texto ruidoso, dialectal o con ortografía no estándar.
+- Sin datos de arquitectura ni parámetros: la ausencia de especificaciones dificulta estimar requisitos de cómputo y latencia en producción.
+- Licencia Apache 2.0: permite uso comercial con las obligaciones habituales de atribución y aviso de cambios; conviene revisar los términos del proyecto Stanza para detalles adicionales.
+- Repositorio de gran tamaño (3,2 GB): puede suponer un coste significativo de almacenamiento y descarga en entornos con recursos limitados.
+- Sin soporte de generación de texto ni de razonamiento: no es adecuado para tareas generativas, tool calling ni agentes.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/stanfordnlp/stanza-gv)
-- [Sitio web de Stanza](https://stanfordnlp.github.io/stanza)
-- [Repositorio GitHub de Stanza](https://github.com/stanfordnlp/stanza)
-- [Repositorio de modelos de Hugging Face de Stanza](https://github.com/stanfordnlp/huggingface-models)
+- Hugging Face: https://huggingface.co/stanfordnlp/stanza-gv
+- Sitio web de Stanza: https://stanfordnlp.github.io/stanza
+- Repositorio GitHub de Stanza: https://github.com/stanfordnlp/stanza

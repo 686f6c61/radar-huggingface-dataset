@@ -2,87 +2,91 @@
 
 ## Resumen
 
-Kiel-2-Sol es un modelo de lenguaje conversacional derivado de `meta-llama/Llama-3.2-3B-Instruct` mediante ajuste fino con LoRA (PEFT) y orientado, segun su autor (KielTech), a despliegues empresariales de alto volumen. Se distribuye como adaptador LoRA sobre el modelo base de Meta, con versiones adicionales en formato GGUF, y esta pensado para tareas de dialogo multi-turno, razonamiento en varios pasos y salidas estructuradas (JSON, esquemas de API, sintaxis de codigo).
+Kiel-2-Sol es un modelo de lenguaje conversacional de tipo causal, desarrollado por KielTech (publicado en Hugging Face bajo el usuario `kiel2`), obtenido mediante fine-tuning con LoRA sobre `meta-llama/Llama-3.2-3B-Instruct`. No es un modelo entrenado desde cero: hereda la arquitectura transformer de 3B parámetros de Llama 3.2 Instruct y añade una adaptación PEFT orientada a tareas empresariales de instrucción estructurada, razonamiento multi-paso y generación de salidas con formato estricto (JSON, esquemas de API, código).
 
-El ajuste se realizo sobre una mezcla reducida de 10.000 muestras extraidas de `mlabonne/FineTome-100k` y `Arcee-AI/Llama-3.1-SuperNova-Lite`, con LoRA de rango 16 sobre los modulos de atencion y MLP, en un espacio de trabajo de 4 bits NF4 sobre una unica GPU NVIDIA T4. El modelo hereda la arquitectura transformer causal y la ventana de contexto de Llama 3.2 3B Instruct, y su licencia declarada es Apache 2.0, aunque el modelo base de Meta tiene su propia licencia comunitaria de Llama 3.2 que conviene revisar antes de uso comercial.
+El modelo se presenta como la pieza "premium" de un ecosistema de producción propio, con énfasis en despliegue serverless y de alto rendimiento mediante vLLM. La adaptación se realizó con un conjunto de 10.000 muestras extraídas de dos datasets públicos (`mlabonne/FineTome-100k` y `Arcee-AI/Llama-3.1-SuperNova-Lite`), en un entorno de una sola GPU NVIDIA T4 con carga en 4 bits y 100 pasos de entrenamiento.
 
-Es relevante ahora porque ejemplifica el patron de adaptaciones LoRA de bajo coste (100 pasos, una T4) sobre modelos pequenos de 3B para nichos empresariales concretos, y porque el autor publica tanto el adaptador como pesos GGUF, lo que facilita su evaluacion en entornos con recursos limitados.
+Su relevancia práctica es limitada pero concreta: sirve como ejemplo de fine-tuning ligero y económico de un modelo pequeño (3B) para flujos conversacionales con formato controlado, y como alternativa desplegable en hardware modesto. Conviene señalar que el repositorio pesa 11,9 GB pese a estar basado en un modelo de 3B, lo que sugiere la presencia de múltiples artefactos (adaptadores, pesos fusionados y ficheros GGUF) y no debe interpretarse como el tamaño real de los pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal (decoder-only), derivado de Llama 3.2 3B Instruct; ajuste fino con LoRA/PEFT |
-| Parametros totales | No disponible de forma verificada (el modelo base Llama 3.2 3B Instruct tiene aproximadamente 3.210 millones de parametros; el recuento del repo no esta verificado) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible de forma explicita en la model card; el ejemplo de vLLM usa `max_model_len=2048`. El modelo base Llama 3.2 3B Instruct soporta hasta 128.000 tokens |
-| Tipos de cuantizacion | 4-bit NormalFloat (NF4) durante el entrenamiento; pesos GGUF publicados (niveles de cuantizacion GGUF no detallados) |
+| Arquitectura | Transformer causal (Llama 3.2, decoder-only) con adaptadores LoRA |
+| Parametros totales | No disponible de forma verificada (modelo base Llama 3.2 3B Instruct; el recuento del repo no esta verificado) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible de forma explicita; el ejemplo de vLLM usa `max_model_len=2048` |
+| Tipos de cuantizacion | 4-bit NormalFloat (nf4) durante el entrenamiento; se distribuyen ficheros GGUF; cuantizacion bitsandbytes en el ejemplo de vLLM |
 | Idiomas soportados | Ingles (`en`) |
-| Licencia | Apache 2.0 (declarada en el repo; el modelo base de Meta tiene licencia comunitaria Llama 3.2) |
-| Formato de pesos | Safetensors (adaptador LoRA/PEFT) y GGUF |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptadores PEFT/LoRA) y GGUF |
 
 ## Arquitectura y entrenamiento
 
-Kiel-2-Sol es un ajuste fino por parametros eficientes (LoRA) sobre `meta-llama/Llama-3.2-3B-Instruct`, un transformer causal decoder-only. El adaptador se aplica a los siete modulos habituales de atencion y MLP: `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj`, con rango r=16 y alpha=32. El entrenamiento se ejecuto con `transformers`, `peft`, `trl` (Supervised Fine-Tuning Trainer) y `bitsandbytes`, cargando los pesos en 4 bits NF4 con precision de calculo `bfloat16` sobre una unica NVIDIA T4 de 16 GB de VRAM.
+La arquitectura subyacente es la de `meta-llama/Llama-3.2-3B-Instruct`: un transformer causal decoder-only denso de 3.000 millones de parámetros. Sobre ella se aplica un fine-tuning supervisado (SFT) con PEFT/LoRA dirigido a los módulos de atención y MLP: `q_proj`, `v_proj`, `k_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj`. Los hiperparámetros declarados son rango LoRA 16, alpha 32, optimizador `paged_adamw_8bit`, tasa de aprendizaje 2e-4 con decaimiento coseno, batch por dispositivo de 2 con 4 pasos de acumulación de gradiente y un máximo de 100 pasos.
 
-Los datos de entrenamiento consisten en 10.000 muestras en streaming extraidas de dos fuentes: `mlabonne/FineTome-100k`, para alineacion conversacional y estilo de respuesta, y `Arcee-AI/Llama-3.1-SuperNova-Lite`, para inyectar patrones de razonamiento multi-paso y seguimiento de instrucciones. Se aplico la plantilla de chat oficial de Llama 3 durante la ingesta. Los hiperparametros incluyen tasa de aprendizaje 2e-4 con decaimiento coseno, batch por dispositivo de 2, acumulacion de gradientes de 4, optimizador `paged_adamw_8bit` y un maximo de 100 pasos. No se menciona RLHF, DPO ni ninguna innovacion de decodificacion o atencion en la informacion disponible.
+El entrenamiento se ejecutó en una única NVIDIA T4 con carga de pesos en 4 bits (nf4) y precisión de cómputo `bfloat16`, dentro de una restricción de 16 GB de VRAM, usando `transformers`, `peft`, `trl` (Supervised Fine-Tuning Trainer) y `bitsandbytes`. Los datos provienen de un flujo en streaming de 10.000 muestras de dos fuentes: `mlabonne/FineTome-100k`, orientada a fluidez conversacional y alineación de instrucciones, y `Arcee-AI/Llama-3.1-SuperNova-Lite`, destilada para inyectar patrones de razonamiento multi-paso. Se aplicó la plantilla de chat oficial de Llama 3 durante la ingesta. No se documenta uso de RLHF, DPO ni técnicas de decodificación especulativa.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, con plantilla de chat de Llama 3.
-- Seguimiento de instrucciones y salidas estructuradas (JSON, esquemas de llamada a API, sintaxis de codigo).
-- Razonamiento en varios pasos y resolucion de problemas algoritmicos, segun el autor, gracias a la mezcla con `SuperNova-Lite`.
-- Gestion de dialogo multi-turno con contexto largo, heredado del modelo base.
-- Compatible con endpoints de Hugging Face (`endpoints_compatible`).
-- Soporte de tool calling y function calling: no se documenta explicitamente en la model card; solo se mencionan "precise API calling schemas" como objetivo de salida estructurada.
-- Capacidades de agente y multi-step reasoning: declaradas de forma generica, sin detalles tecnicos.
-- Capacidades multilingues: solo ingles declarado.
-- Modo de razonamiento (thinking), vision o audio: no disponibles.
+- Generación de texto conversacional multi-turno en inglés.
+- Razonamiento multi-paso y resolución de problemas algorítmicos, según la model card.
+- Cumplimiento estricto de formatos estructurados: salida JSON, sintaxis de código y esquemas de llamada a API.
+- Seguimiento de instrucciones con plantilla de chat de Llama 3 (etiquetas de rol `user`/`assistant`).
+- Generación de código y salidas con formato controlado.
+- Despliegue compatible con endpoints y motores de inferencia de alto rendimiento (vLLM, bitsandbytes).
+- Capacidades de tool calling y agentes: no documentadas de forma explícita en la información disponible.
+- Capacidades de visión, audio o modo de razonamiento extendido: no disponibles.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno en ingles apoyandose en la ventana de contexto del modelo base, con respuestas ajustadas al estilo conversacional de FineTome-100k.
-- Generacion de codigo y salidas JSON en pipelines internos: su enfasis en cumplimiento estructural lo hace adecuado para generar payloads JSON o fragmentos de codigo validables con un parser posterior.
-- Enrutamiento y clasificacion de solicitudes en backends empresariales: con 3B de parametros y despliegue en vLLM, puede atender peticiones de clasificacion o extraccion de campos a bajo coste por token.
-- Prototipado rapido de asistentes conversacionales: al publicarse como adaptador LoRA y en GGUF, permite evaluar el comportamiento en portatiles o GPUs de consumo antes de invertir en modelos mayores.
-- Generacion de resumenes de documentacion tecnica: el ejemplo de la model card muestra la generacion de resumenes de arquitectura de sistemas, tarea replicable para informes internos.
-- Automatizacion de flujos con salida estructurada: puede actuar como primer eslabon de un pipeline que valide esquemas antes de invocar APIs externas, siempre con capas de validacion.
-- Evaluacion comparativa de adaptaciones LoRA: util como referencia para investigadores que quieran medir el efecto de 100 pasos de SFT sobre un modelo base de 3B.
+- Generación de salidas JSON para integración con APIs: el modelo está ajustado para cumplir esquemas estructurales, por lo que puede usarse como capa de formateo en pipelines que requieren respuestas parseables (por ejemplo, extracción de campos de una conversación a un objeto JSON).
+- Automatización empresarial de atención al cliente: gestión de diálogos multi-turno en inglés con instrucciones de rol y formato, desplegado tras vLLM para servir peticiones concurrentes.
+- Generación de código en herramientas internas: producción de fragmentos de código y esquemas de llamada a funciones en flujos de asistencia al desarrollador, con validación posterior en CI.
+- Enrutamiento y clasificación de peticiones: al ser un modelo de 3B desplegable en GPU modesta, puede actuar como clasificador o generador de etiquetas estructuradas en un sistema de orquestación de agentes.
+- Prototipado rápido de asistentes conversacionales: su tamaño permite iterar en una sola GPU T4 o en GPUs de consumo, útil para validar flujos antes de escalar a modelos mayores.
+- Despliegue serverless de bajo coste: el ejemplo oficial con vLLM y cuantización bitsandbytes apunta a entornos de contenedor con VRAM limitada (16 GB), adecuado para cargas moderadas.
+- Generación de resúmenes de informes técnicos: la model card incluye un ejemplo de resumen de arquitectura de sistemas, aplicable a resúmenes de documentación interna en inglés.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma verificada. Como referencia orientativa del modelo base Llama 3.2 3B Instruct: aproximadamente 6-7 GB en FP16/BF16, unos 2-3 GB en cuantizacion 4-bit y alrededor de 2 GB en GGUF Q4.
-- GPU recomendadas: el autor entreno sobre una NVIDIA T4 de 16 GB; para inferencia son suficientes GPUs de consumo como RTX 3060 12 GB, RTX 4070 o superiores, y GPUs de datacenter como A10, L4, A100 o H100 para despliegues de alto volumen.
-- Cabe en GPU de consumo: si, en tarjetas con 6-8 GB o mas segun la cuantizacion elegida.
-- Opciones de despliegue: vLLM (el autor incluye un ejemplo con `quantization="bitsandbytes"` y `max_model_len=2048`), llama.cpp u Ollama mediante los pesos GGUF publicados, y carga directa con `transformers` + `peft` para el adaptador LoRA.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma verificada. Como referencia del modelo base de 3B parámetros, la carga en 4 bits suele situarse en torno a 2-3 GB de VRAM, y en `bfloat16` en torno a 6-8 GB, pero estos valores no están confirmados en la información proporcionada.
+- GPU recomendadas: el entrenamiento se realizó en una NVIDIA T4 (16 GB). Para inferencia, el ejemplo oficial usa vLLM con cuantización bitsandbytes, lo que sugiere GPUs de 16 GB o superiores.
+- GPU de consumo: no se confirma compatibilidad explícita; por el tamaño del modelo base (3B) y la disponibilidad de ficheros GGUF, es plausible su ejecución en GPUs de consumo con 8-12 GB, pero no está documentado.
+- Opciones de despliegue: vLLM (con `quantization="bitsandbytes"` y `load_format="bitsandbytes"`), y ficheros GGUF para motores compatibles tipo llama.cpp. No se mencionan Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Kiel-2-Sol | ~3,2B (base Llama 3.2 3B Instruct) | No disponible en la card; ejemplo con 2048, base hasta 128k | Sin benchmarks publicados | Apache 2.0 declarada (base con licencia Llama 3.2) | Hugging Face (LoRA + GGUF) |
-| meta-llama/Llama-3.2-3B-Instruct | ~3,2B | Hasta 128k | Benchmarks publicados por Meta | Licencia comunitaria Llama 3.2 | Hugging Face |
-| Qwen2.5-3B-Instruct | ~3,1B | Hasta 32k | Benchmarks publicados por el autor | Apache 2.0 | Hugging Face |
-| Phi-3.5-mini-instruct | ~3,8B | Hasta 128k | Benchmarks publicados por Microsoft | MIT | Hugging Face |
+| Kiel-2-Sol | Base 3B (no verificado) | No disponible (ejemplo con 2048) | Apache 2.0 | Hugging Face (`kiel2/Kiel-2-Sol`) | Fine-tuning LoRA de Llama 3.2 3B Instruct, solo inglés |
+| Llama 3.2 3B Instruct | 3B | 128K (según documentación de Meta) | Llama 3.2 Community License | Hugging Face (Meta) | Modelo base; multilingüe y con contexto largo |
+| Qwen2.5-3B-Instruct | 3B | 32K (según documentación de Qwen) | Apache 2.0 | Hugging Face (Alibaba) | Alternativa de tamaño similar, multilingüe |
+| Phi-3.5-mini-instruct | 3.8B | 128K (según documentación de Microsoft) | MIT | Hugging Face (Microsoft) | Alternativa de tamaño similar, multilingüe |
+
+Los datos de contexto y licencia de los modelos comparables provienen de su documentación pública y no de la información proporcionada en esta ficha; se incluyen como referencia orientativa. No hay benchmarks publicados de Kiel-2-Sol que permitan comparar rendimiento.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la model card; al derivar de Llama 3.2 y de datasets conversacionales en ingles, es esperable sesgo hacia contenido en ingles y sesgos propios del modelo base.
-- Riesgo de alulcinacion: no se reportan evaluaciones de fidelidad; el ajuste con solo 100 pasos y 10.000 muestras no garantiza mejoras sistematicas frente al modelo base.
-- Limitaciones de contexto e idioma: solo se declara ingles; la longitud de contexto efectiva no se especifica y el ejemplo de despliegue limita a 2048 tokens.
-- Restricciones de licencia: aunque el repo declara Apache 2.0, el modelo base `meta-llama/Llama-3.2-3B-Instruct` esta sujeto a la licencia comunitaria de Llama 3.2, que impone condiciones adicionales para uso comercial y requiere revisar la compatibilidad de la licencia derivada.
-- El recuento de parametros del repo no esta verificado y el tamano del repositorio (11,9 GB) es desproporcionado para un adaptador LoRA sobre un modelo de 3B, lo que sugiere posible inclusion de pesos completos o multiples formatos; conviene inspeccionar los archivos antes de desplegar.
-- Uso fuera de alcance segun el autor: sistemas criticos de seguridad sin supervision, generacion de texto malicioso y aplicaciones sin capas de validacion.
-- El modelo es una adaptacion de bajo coste (100 pasos, una T4); no hay evidencia publicada de que supere al modelo base en tareas estandar.
+- Solo soporta inglés (`en`); no hay evidencia de capacidades multilingües.
+- El fine-tuning se realizó con solo 10.000 muestras y 100 pasos, lo que limita la magnitud de la adaptación respecto al modelo base.
+- No se han publicado benchmarks; no hay evidencia cuantitativa de mejora sobre Llama 3.2 3B Instruct.
+- Riesgo de alucinación inherente a un modelo de 3B parámetros, especialmente en tareas de razonamiento complejo.
+- La model card declara que el modelo no debe usarse en sistemas críticos de seguridad sin supervisión ni en aplicaciones sin capas de validación.
+- Aunque la licencia declarada es Apache 2.0, el modelo deriva de Llama 3.2, cuya licencia comunitaria impone condiciones adicionales; conviene verificar la compatibilidad para uso comercial.
+- El repositorio pesa 11,9 GB, muy por encima de lo esperable para un modelo de 3B; debe revisarse qué artefactos contiene antes de descargarlo.
+- La model card enlaza a una URL distinta (`kieltech-models/Kiel-2-Sol`) de la del repositorio real (`kiel2/Kiel-2-Sol`), lo que puede indicar documentación desactualizada o no verificada.
+- No hay documentación explícita de soporte de tool calling ni de modo de razonamiento extendido.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/kiel2/Kiel-2-Sol
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct
-- Dataset FineTome-100k: https://huggingface.co/datasets/mlabonne/FineTome-100k
-- Dataset Arcee-AI/Llama-3.1-SuperNova-Lite: https://huggingface.co/datasets/Arcee-AI/Llama-3.1-SuperNova-Lite
+- Dataset `mlabonne/FineTome-100k`: https://huggingface.co/datasets/mlabonne/FineTome-100k
+- Dataset `Arcee-AI/Llama-3.1-SuperNova-Lite`: https://huggingface.co/datasets/Arcee-AI/Llama-3.1-SuperNova-Lite
+- Enlace alternativo citado en la model card (no verificado): https://huggingface.co/kieltech-models/Kiel-2-Sol

@@ -2,99 +2,99 @@
 
 ## Resumen
 
-OneShot-OPD-IF-R1-Distill-1.5B es un modelo de lenguaje de 1.500 millones de parametros derivado de DeepSeek-R1-Distill-Qwen-1.5B mediante destilacion on-policy (OPD) de un unico ejemplo de entrenamiento. Lo desarrolla el equipo Thinking-Space y su objetivo es demostrar que la destilacion on-policy con un solo prompt de instrucciones multi-turno puede mejorar de forma medible el seguimiento de instrucciones de un modelo pequeno ya entrenado para razonamiento.
+OneShot-OPD-IF-R1-Distill-1.5B es un modelo de lenguaje de 1.777 millones de parametros desarrollado por Thinking-Space, obtenido mediante destilacion on-policy (OPD) de un unico ejemplo de entrenamiento. Parte del modelo base DeepSeek-R1-Distill-Qwen-1.5B (arquitectura Qwen2) y utiliza como profesor a UltraData-IF-1.5B, destilando su comportamiento de seguimiento de instrucciones con una sola prompt multi-turno muestreada aleatoriamente del subconjunto IF del dataset openbmb/UltraData-SFT-2605.
 
-El modelo parte de la arquitectura Qwen2 de 1,5B de DeepSeek-R1-Distill y se afina con 300 pasos de AdamW (learning rate 1e-6, 64 rollouts por paso) usando como profesor a UltraData-IF-1.5B y un prompt aleatorio del subconjunto IF de openbmb/UltraData-SFT-2605. La relevancia actual reside en que cuestiona la necesidad de grandes volumenes de datos en la destilacion on-policy: con un solo ejemplo se obtienen mejoras consistentes en Multi-IF e IFBench respecto al modelo base.
+El modelo resuelve el problema del ajuste fino costoso para mejorar el seguimiento de instrucciones (instruction following) en modelos pequenos de razonamiento: en lugar de entrenar con miles de ejemplos, demuestra que 300 pasos de destilacion on-policy con una unica prompt y 64 rollouts por paso bastan para mejorar de forma medible los benchmarks de instruction following. Es relevante ahora porque cuestiona la necesidad de grandes volumenes de datos en la destilacion on-policy y ofrece una receta reproducible y de bajo coste para modelos de 1.5B que caben en GPU de consumo.
 
-El modelo esta publicado bajo licencia MIT, soporta ingles y chino, y esta pensado para generacion de texto conversacional con capacidad de razonamiento y seguimiento de instrucciones en entornos con recursos limitados.
+El modelo esta orientado a generacion de texto conversacional en ingles y chino, con licencia MIT, y se distribuye en formato safetensors compatible con transformers y text-generation-inference.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Qwen2 (derivada de DeepSeek-R1-Distill-Qwen-1.5B) |
-| Parametros totales | 1.777.088.000 (aproximadamente 1,78B) |
+| Arquitectura | Qwen2 (transformer decoder-only, base DeepSeek-R1-Distill-Qwen-1.5B) |
+| Parametros totales | 1.777.088.000 (1.777B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el entrenamiento uso max prompt 4.096 y max response 7.680 tokens) |
-| Tipos de cuantizacion | no disponible en la model card (pesos en safetensors, compatibles con cuantizacion estandar de transformers) |
+| Longitud de contexto | no disponible (max prompt de entrenamiento: 4.096; max response: 7.680) |
+| Tipos de cuantizacion | no disponible en la model card (pesos en safetensors; cuantizaciones GGUF/AWQ no publicadas por el autor) |
 | Idiomas soportados | ingles (en), chino (zh) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only de la familia Qwen2, heredada del modelo base DeepSeek-R1-Distill-Qwen-1.5B, que a su vez es un destilado de razonamiento de DeepSeek-R1 sobre Qwen2-1.5B. El modelo conserva las capacidades de razonamiento del base (generacion de cadenas de pensamiento mediante etiquetas think) y anade un ajuste especifico para seguimiento de instrucciones.
+El modelo hereda la arquitectura Qwen2 del checkpoint DeepSeek-R1-Distill-Qwen-1.5B, un transformer decoder-only de 1.777 millones de parametros con mecanismo de atencion estandar y sin mezcla de expertos. El ajuste se realiza mediante destilacion on-policy (sampled-token OPD): el estudiante genera rollouts y se alinea token a token con las distribuciones del profesor UltraData-IF-1.5B.
 
-El entrenamiento consiste en destilacion on-policy (sampled-token) con un unico prompt multi-turno de instrucciones extraido aleatoriamente de openbmb/UltraData-SFT-2605 (exportado en el paso 300). Se ejecutaron 300 pasos con batch de 64 rollouts por paso, optimizador AdamW con learning rate 1e-6, longitud maxima de prompt de 4.096 tokens y de respuesta de 7.680 tokens. El profesor es UltraData-IF-1.5B. La innovacion tecnica destacable es precisamente la metodologia "one-shot OPD": demostrar que un solo ejemplo de entrenamiento basta para transferir habilidades de seguimiento de instrucciones del profesor al estudiante, lo que reduce drasticamente el coste computacional de la destilacion.
+El entrenamiento utiliza una unica prompt multi-turno de instruction following muestreada aleatoriamente de openbmb/UltraData-SFT-2605 (exportada en el paso 300 del profesor), con 300 pasos, 64 rollouts por paso, optimizador AdamW con tasa de aprendizaje 1e-6, y limites de 4.096 tokens de prompt y 7.680 tokens de respuesta. La innovacion principal es demostrar que la destilacion on-policy con un solo ejemplo de entrenamiento produce mejoras consistentes en instruction following, lo que reduce drasticamente el coste computacional y de datos frente a recetas OPD convencionales. No se indica en la informacion disponible si hubo RLHF, DPO u otras fases adicionales.
 
 ## Capacidades
 
 - Generacion de texto conversacional multi-turno en ingles y chino.
-- Razonamiento explicito mediante cadenas de pensamiento (etiquetas think heredadas del modelo base DeepSeek-R1-Distill).
-- Seguimiento de instrucciones complejas, incluidas restricciones de formato y tareas multi-turno (evaluado en Multi-IF e IFBench).
-- Capacidad de resolver instrucciones con multiples restricciones simultaneas (formato, longitud, idioma, contenido).
-- Soporte de plantilla de chat mediante `apply_chat_template` de transformers.
-- No se documenta soporte de tool calling, function calling ni uso de agentes en la informacion disponible.
-- No se documenta soporte de vision, audio ni otras modalidades.
+- Razonamiento con etiquetas think heredadas del modelo base DeepSeek-R1-Distill-Qwen-1.5B (modo de razonamiento paso a paso).
+- Seguimiento de instrucciones complejas (instruction following), incluyendo restricciones de formato y contenido, evaluado en Multi-IF e IFBench.
+- Capacidad multilingue limitada a ingles y chino.
+- Soporte de plantilla de chat via `apply_chat_template` de transformers.
+- No se documenta soporte explicito de tool calling, function calling ni agentes multi-paso en la model card.
+- No se documenta vision, audio ni otras modalidades.
 
 ## Casos de uso
 
-- Asistentes conversacionales ligeros en produccion: el modelo puede gestionar dialogos multi-turno con instrucciones encadenadas gracias a su entrenamiento especifico en seguimiento de instrucciones, con un coste de inferencia muy bajo al tener solo 1,78B de parametros.
-- Generacion de respuestas con formato estricto: tareas como generar JSON, listas numeradas o textos con restricciones de longitud se benefician de la mejora en IFBench (de 15,00 a 21,00 en prompt-level loose), util en pipelines de extraccion de datos.
-- Razonamiento en dispositivos con recursos limitados: al caber en GPU de consumo (por ejemplo, RTX 3060 o superiores con cuantizacion), es adecuado para prototipos de razonamiento local sin depender de API externas.
-- Evaluacion de tecnicas de destilacion: investigadores pueden reproducir el experimento one-shot OPD con el codigo del repositorio GitHub y el prompt del dataset UltraData-SFT-2605 para estudiar la transferencia de habilidades con un solo ejemplo.
-- Filtrado y clasificacion de textos con instrucciones: el modelo puede recibir instrucciones del tipo "clasifica este texto segun los siguientes criterios" y devolver la respuesta en el formato solicitado, aprovechando su entrenamiento en instrucciones multi-restriccion.
-- Educacion y tutoria en ingles y chino: la combinacion de razonamiento paso a paso (etiquetas think) y seguimiento de instrucciones permite generar explicaciones estructuradas en ambos idiomas.
-- Generacion de datos sinteticos para ajuste fino: su bajo coste permite generar respuestas etiquetadas en lote para construir datasets de instrucciones en ingles y chino.
+- Asistentes conversacionales ligeros en produccion: el modelo puede gestionar conversaciones multi-turno con seguimiento estricto de instrucciones de formato, adecuado para despliegues en GPU de consumo o CPU con cuantizacion.
+- Generacion de respuestas con restricciones de formato: util para tareas donde se exige cumplir multiples instrucciones simultaneas (longitud, estructura, idioma), gracias a las mejoras medidas en IFBench (de 10.33 a 16.67 en prompt-level strict).
+- Razonamiento en entornos con recursos limitados: su tamano de 1.777B permite ejecutar cadenas de razonamiento con etiquetas think en hardware modesto, como estaciones de trabajo con una RTX 4090 o incluso GPUs de 8-12 GB con cuantizacion.
+- Prototipado rapido de pipelines de instruction following: al ser un fine-tune de bajo coste con licencia MIT, sirve como punto de partida para experimentos academicos de destilacion on-policy y reproduccion de resultados del paper.
+- Evaluacion comparativa de metodos de destilacion: util como modelo de referencia en estudios que comparan OPD con un solo ejemplo frente a ajuste fino supervisado clasico.
+- Aplicaciones en chino e ingles: generacion de contenido, resumenes y reescritura en ambos idiomas, con la ventaja de un checkpoint pequeno y de licencia permisiva.
+- Integracion en text-generation-inference: compatible con endpoints y TGI, lo que facilita su despliegue como servicio HTTP en infraestructura existente.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Student base | OneShot-OPD-IF-R1-Distill-1.5B | Profesor (UltraData-IF-1.5B) |
+| Benchmark | Student Base | OneShot-OPD-IF-R1-Distill-1.5B | Teacher (UltraData-IF-1.5B) |
 |---|---:|---:|---:|
-| Multi-IF (8 idiomas, turno final) | 20,84 | 25,07 | 28,58 |
-| Multi-IF (8 idiomas, media de 3 turnos) | 28,56 | 34,26 | 40,39 |
-| IFBench (prompt-level loose) | 15,00 | 21,00 | 22,00 |
+| Multi-IF (8-lang, final turn) | 20.84 | 25.07 | 28.58 |
+| Multi-IF (8-lang, 3-turn mean) | 28.56 | 34.26 | 40.39 |
+| IFBench (prompt-level strict) | 10.33 | 16.67 | 17.00 |
+| IFBench (prompt-level loose) | 15.00 | 21.00 | 22.00 |
+| IFBench (instruction-level strict) | 12.79 | 18.60 | 18.90 |
+| IFBench (instruction-level loose) | 19.19 | 23.55 | 24.71 |
 
-Los datos proceden de la model card del autor. No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de razonamiento o codigo.
+No se han publicado en la informacion disponible resultados de benchmarks generales como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16/bf16: aproximadamente 3,6 GB de pesos mas overhead de activaciones y cache KV, en torno a 4-6 GB segun longitud de contexto.
-- VRAM estimada con cuantizacion de 8 bits: aproximadamente 2 GB de pesos; con 4 bits, alrededor de 1 GB.
-- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para fp16 (RTX 3060, RTX 4060, RTX 4070, A10, L4). Para cuantizacion 4 bits cabe en GPUs de 4 GB.
-- Cabe en GPU de consumo: si, en RTX 3060/4060 y superiores en fp16; en GPUs de 4 GB con cuantizacion.
-- Opciones de despliegue: transformers (soporte nativo), text-generation-inference (etiqueta `text-generation-inference` en el Hub), endpoints compatibles; llama.cpp, Ollama y vLLM no estan documentados explicitamente, aunque al ser safetensors Qwen2 son convertibles a GGUF con las herramientas habituales.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 3.6 GB de pesos, mas overhead de activaciones y KV cache; en la practica se recomienda al menos 6-8 GB de VRAM.
+- Con cuantizacion de 8 bits: alrededor de 2 GB de pesos; con 4 bits: aproximadamente 1 GB, aunque el autor no publica cuantizaciones oficiales.
+- GPU recomendadas: A100, H100 y L40S para despliegues de servidor; RTX 4090, RTX 3090 y RTX 4080 para estaciones de trabajo.
+- Cabe en GPU de consumo: si, en GPUs con 8 GB o mas en FP16, y en GPUs de 4-6 GB con cuantizacion.
+- Opciones de despliegue: transformers (documentado en la model card), text-generation-inference (tag `text-generation-inference` y `endpoints_compatible`); llama.cpp, Ollama y vLLM no se mencionan en la informacion disponible, aunque al ser arquitectura Qwen2 son compatibles en principio.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OneShot-OPD-IF-R1-Distill-1.5B | 1,78B | no disponible | MIT | Razonamiento + IF via OPD one-shot | Hugging Face (transformers) |
-| DeepSeek-R1-Distill-Qwen-1.5B | 1,78B | no disponible en la informacion | MIT | Razonamiento destilado de R1 | Hugging Face |
-| UltraData-IF-1.5B | 1,78B (misma base) | no disponible | no disponible en la informacion | Profesor de IF en el experimento | Hugging Face |
-| Qwen2-1.5B | 1,54B | 32.768 (segun documentacion publica de Qwen2) | Apache 2.0 | Modelo base generalista | Hugging Face |
+| OneShot-OPD-IF-R1-Distill-1.5B | 1.777B | no disponible | Destilacion OPD con un ejemplo para instruction following | MIT | Hugging Face (190 descargas, 0 likes) |
+| DeepSeek-R1-Distill-Qwen-1.5B | 1.777B | no disponible | Modelo base de razonamiento destilado de R1 | MIT (segun el repositorio base) | Hugging Face, ampliamente usado |
+| UltraData-IF-1.5B | no disponible | no disponible | Profesor de instruction following usado en la destilacion | no disponible | Hugging Face (Thinking-Space) |
 
-La comparativa se limita a los modelos referenciados en la informacion disponible. No se dispone de datos de benchmarks de los modelos alternativos en esta ficha, salvo los del profesor y el estudiante base incluidos en la tabla de benchmarks.
+La comparativa se limita a los modelos mencionados en la informacion disponible; no se han encontrado datos de otros modelos comparables de instruction following de 1.5B en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos especificos en la model card; al derivar de DeepSeek-R1-Distill-Qwen-1.5B y entrenarse con un unico ejemplo, puede heredar los sesgos del modelo base y del profesor.
-- Riesgo de alucinacion: presente como en cualquier modelo de 1,5B; el entrenamiento con un solo ejemplo no mitiga este riesgo y puede reforzar patrones especificos del prompt usado.
-- Limitaciones de contexto e idioma: solo se declaran ingles y chino; el contexto maximo no esta documentado y el entrenamiento uso ventanas de 4.096 tokens de prompt y 7.680 de respuesta.
-- Restricciones de licencia: licencia MIT, permite uso comercial con atribucion y sin garantia; el modelo base DeepSeek-R1-Distill-Qwen-1.5B tambien es MIT, pero conviene verificar las condiciones de Qwen2 subyacente.
-- Caveat para produccion: el modelo se entrena con un unico prompt multi-turno, por lo que su generalizacion a dominios muy distintos del prompt usado puede ser limitada; las mejoras en Multi-IF e IFBench son de 4-6 puntos sobre el base, no un salto cualitativo.
-- El modelo no documenta soporte de tool calling ni agentes, por lo que no es adecuado para pipelines que requieran function calling sin verificacion previa.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no ha sido validado por la comunidad.
+- Sesgos conocidos: no se documentan en la model card; al heredar de DeepSeek-R1-Distill-Qwen-1.5B, es previsible que arrastre los sesgos del modelo base y de los datos de entrenamiento, pero no hay analisis publicado en la informacion disponible.
+- Riesgo de alucinacion: no se cuantifica; el modelo es pequeno (1.777B) y esta optimizado para instruction following, no para verificacion factual.
+- Limitaciones de contexto o idioma: solo se declaran ingles y chino; el contexto maximo no se especifica, aunque el entrenamiento uso 4.096 tokens de prompt y 7.680 de respuesta. El rendimiento en otros idiomas no esta evaluado.
+- Restricciones de licencia: licencia MIT, permisiva para uso comercial, con la obligacion de incluir el aviso de copyright y la licencia.
+- Caveats para produccion: el modelo se entreno con una unica prompt y 300 pasos; las mejoras en benchmarks son modestas (por ejemplo, +5.85 puntos en Multi-IF final turn) y pueden no generalizar a dominios fuera del instruction following. No hay cuantizaciones oficiales publicadas ni datos de latencia/throughput. El modelo tiene muy poca traccion en el Hub (190 descargas, 0 likes), lo que limita la validacion comunitaria.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Thinking-Space/OneShot-OPD-IF-R1-Distill-1.5B
+- Hugging Face: https://huggingface.co/Thinking-Space/OneShot-OPD-IF-R1-Distill-1.5B
+- Paper (arXiv): https://arxiv.org/abs/2609.04172
+- Paper en Hugging Face: https://huggingface.co/papers/2609.04172
+- Repositorio GitHub: https://github.com/Thinking-Space/One-Shot-OPD
+- Coleccion en Hugging Face: https://huggingface.co/collections/Thinking-Space/one-shot-opd
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B
 - Profesor: https://huggingface.co/Thinking-Space/UltraData-IF-1.5B
 - Dataset: https://huggingface.co/datasets/openbmb/UltraData-SFT-2605
-- Paper: https://arxiv.org/abs/2609.04172
-- Paper en Hugging Face: https://huggingface.co/papers/2609.04172
-- Repositorio GitHub: https://github.com/Thinking-Space/One-Shot-OPD
-- Coleccion: https://huggingface.co/collections/Thinking-Space/one-shot-opd
-- Publicacion en X: https://x.com/HBX_hbx/status/2095716853196747175
+- Anuncio en X: https://x.com/HBX_hbx/status/2095716853196747175

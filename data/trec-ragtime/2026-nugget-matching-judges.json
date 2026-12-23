@@ -1,0 +1,55 @@
+{
+  "schema": 2,
+  "id": "trec-ragtime/2026-nugget-matching-judges",
+  "slug": "trec-ragtime-2026-nugget-matching-judges",
+  "author": "trec-ragtime",
+  "url": "https://huggingface.co/trec-ragtime/2026-nugget-matching-judges",
+  "created_at": "2026-12-22T21:39:32.000Z",
+  "updated_at": "2026-12-22T21:49:34.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [],
+  "tags": [
+    "peft",
+    "safetensors",
+    "t5",
+    "monot5",
+    "lora",
+    "nugget-matching",
+    "trec-ragtime",
+    "base_model:castorini/monot5-base-msmarco-10k",
+    "base_model:adapter:castorini/monot5-base-msmarco-10k",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 222903552,
+  "parameters_human": "222.9M",
+  "storage_bytes": 2166758592,
+  "storage_human": "2.2 GB",
+  "context_length": null,
+  "base_model": "castorini/monot5-base-msmarco-10k",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Le TREC équestre : épreuves, niveaux et conseils essentiels | Univers ...",
+      "url": "https://univers-cheval.fr/blogs/blog-cheval/trec",
+      "snippet": "Jan 13, 2026 · Le TREC (Techniques de Randonnée Équestre de Compétition) est une discipline équestre officielle qui évalue les …"
+    }
+  ]
+}

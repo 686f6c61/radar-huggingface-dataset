@@ -2,83 +2,99 @@
 
 ## Resumen
 
-El modelo `EvoLenTokenizer/base-100k` es un modelo de lenguaje enmascarado basado en la arquitectura BERT-base, entrenado sobre secuencias de ADN del genoma humano de referencia (hg38). Ha sido desarrollado por el equipo de EvoLen como parte del estudio *EvoLen: Evolution-Guided Tokenization for DNA Language Model*, aceptado en COLM 2026. El modelo utiliza un tokenizador propio que combina estratificación evolutiva (basada en conservación phyloP) con decodificación sensible a la longitud, lo que permite representar el genoma de forma más eficiente que los tokenizadores BPE convencionales.
+`EvoLenTokenizer/base-100k` es un modelo de lenguaje enmascarado (masked language modeling) basado en BERT, desarrollado por el equipo EvoLen en el marco del estudio "EvoLen: Evolution-Guided Tokenization for DNA Language Model". Se trata de un modelo de 89,98 millones de parámetros con arquitectura BERT-base (12 capas, 768 unidades ocultas, 12 cabezas de atención) especializado en secuencias de ADN humano, entrenado sobre el genoma de referencia hg38 con una ventana de 512 tokens.
 
-Con 89,98 millones de parámetros y una ventana de contexto de 512 tokens, este modelo está diseñado como base para tareas de aprendizaje automático en genómica, como la clasificación de elementos reguladores o el análisis de accesibilidad de cromatina (ATAC-seq). Su relevancia radica en que introduce una tokenización guiada por evolución, un enfoque novedoso que mejora la representación de regiones conservadas y no conservadas del genoma. El modelo se distribuye bajo licencia MIT y está disponible en formato safetensors.
+El modelo resuelve el problema de representar y modelar secuencias genómicas mediante una tokenización guiada por evolución, con un vocabulario de 5.120 tokens. Está pensado como modelo fundacional para tareas downstream de genómica, como clasificación de elementos reguladores o tareas de ATAC-seq, y para extracción de características (feature extraction). Su relevancia radica en que aplica técnicas de NLP modernas al análisis del genoma humano, un área donde los modelos de lenguaje específicos de dominio están ganando protagonismo.
 
-## Especificaciones técnicas
+El repositorio ocupa 0,4 GB, se distribuye en formato safetensors con licencia MIT y se integra en el ecosistema `transformers`. El tokenizador asociado no está en este repositorio, sino en la carpeta `NT/H3K27ac` del repositorio SFT del mismo autor.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | BERT-base (12 capas, 768 unidades ocultas, 12 cabezas de atención) |
-| Parámetros totales | 89.980.160 |
-| Parámetros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | 512 tokens (ventanas de tokenización) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible (modelo entrenado en secuencias de ADN) |
+| Arquitectura | BERT-base (transformer encoder, 12 capas, 768 ocultas, 12 cabezas) |
+| Parametros totales | 89.980.160 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 512 tokens |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, sin variantes GGUF publicadas) |
+| Idiomas soportados | no disponible (dominio: secuencias de ADN, no texto natural) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
+| Vocabulario | 5.120 tokens |
+| Pipeline | feature-extraction / fill-mask |
+| Tamano del repositorio | 0,4 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura BERT-base estándar: 12 capas de transformer, 768 dimensiones ocultas y 12 cabezas de atención. Se entrenó con el objetivo de modelado de lenguaje enmascarado (masked language modeling) sobre secuencias de ADN tokenizadas en ventanas de 512 tokens. El vocabulario del tokenizador es de 5.120 tokens, generado mediante el algoritmo EvoLen, que particiona el genoma según la conservación evolutiva (phyloP) y aplica una decodificación sensible a la longitud.
+El modelo emplea una arquitectura BERT-base estándar: 12 capas de encoder con 768 dimensiones ocultas y 12 cabezas de atención. Se entrenó con objetivo de masked language modeling sobre secuencias de ADN tokenizadas en ventanas de 512 tokens, utilizando un vocabulario de 5.120 tokens derivado de la tokenización guiada por evolución propuesta en el estudio EvoLen. El corpus de entrenamiento es el genoma humano de referencia hg38.
 
-El entrenamiento se realizó con un tamaño de lote de 96 por dispositivo, 8 dispositivos en paralelo (lote total efectivo de 768), optimizador Adam con betas (0.9, 0.98) y épsilon 1e-06, programador de tasa de aprendizaje lineal con 10.000 pasos de calentamiento y un total de 100.000 pasos. La tasa de aprendizaje inicial fue de 4e-05. Los datos de entrenamiento provienen del genoma humano hg38, y la evaluación se realizó sobre una partición reservada del mismo corpus. Los resultados de evaluación reportados son: pérdida 5.0825, precisión 0.2308 y perplejidad 161.17.
+El entrenamiento se realizó en configuración multi-GPU (8 dispositivos) con un batch total de 768, tasa de aprendizaje de 4e-05, optimizador Adam (betas 0,9 y 0,98, epsilon 1e-06), scheduler lineal con 10.000 pasos de warmup y 100.000 pasos de entrenamiento, con semilla 42. Los resultados de entrenamiento reportados son: pérdida de entrenamiento 5,6056, pérdida de evaluación 5,0825, precisión de evaluación 0,2308 y perplejidad 161,17. El modelo se entrenó con Transformers 4.35.2, PyTorch 2.8.0 y Tokenizers 0.15.2.
 
 ## Capacidades
 
-- Extracción de características (feature extraction) para secuencias de ADN, útil como modelo base para tareas posteriores.
-- Modelado de lenguaje enmascarado (fill-mask) sobre ADN, permitiendo predecir tokens enmascarados en secuencias genómicas.
-- Fine-tuning para tareas de clasificación de elementos reguladores, como promotores, potenciadores o regiones de cromatina abierta (ATAC-seq).
-- Representación de secuencias de ADN con tokenización guiada por conservación evolutiva, lo que mejora la captura de regiones funcionales conservadas.
-- No soporta tool calling, agentes ni razonamiento multi-paso; es un modelo de embeddings, no generativo.
-- No es multilingüe en el sentido de idiomas humanos; está especializado en el alfabeto genético (A, C, G, T).
+- Modelado de lenguaje enmascarado (fill-mask) sobre secuencias de ADN.
+- Extracción de características (feature extraction) de secuencias genómicas para tareas downstream.
+- Clasificación de elementos reguladores mediante fine-tuning.
+- Soporte para tareas de ATAC-seq tras adaptación.
+- Punto de partida (foundation model) para fine-tuning en benchmarks genómicos.
+- No dispone de soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingües de texto natural.
+- No dispone de modo de razonamiento (thinking mode), visión ni audio.
 
 ## Casos de uso
 
-- Clasificación de elementos reguladores: el modelo puede fine-tuning sobre conjuntos de datos de ATAC-seq o ChIP-seq para identificar regiones de cromatina abierta o sitios de unión de factores de transcripción. Su tokenización basada en conservación ayuda a destacar regiones funcionales.
-- Predicción de efectos de variantes genéticas: al enmascarar posiciones específicas, el modelo puede estimar la probabilidad de diferentes alelos y así evaluar el impacto potencial de variantes en regiones reguladoras.
-- Análisis de conservación evolutiva: las representaciones generadas pueden utilizarse para comparar regiones ortólogas entre especies, aprovechando la información de phyloP integrada en el tokenizador.
-- Extracción de características para modelos downstream: las representaciones de secuencia (embeddings) pueden alimentar clasificadores o redes neuronales para tareas como predicción de splicing o anotación de genes.
-- Estudio de interacciones proteína-ADN: las representaciones pueden combinarse con datos de unión de proteínas para modelar preferencias de unión de factores de transcripción.
-- Anotación de genomas: el modelo puede ayudar a identificar regiones codificantes o no codificantes mediante fine-tuning en datos anotados, mejorando la precisión en genomas humanos.
+- Clasificación de elementos reguladores: el modelo puede afinarse con una cabeza de clasificación sobre las representaciones de las 12 capas para distinguir regiones reguladoras en el genoma; su ventana de 512 tokens permite cubrir ventanas genómicas de tamaño adecuado para este tipo de anotación.
+- Predicción de accesibilidad de cromatina (ATAC-seq): partiendo del modelo preentrenado, se puede realizar fine-tuning supervisado sobre datos de ATAC-seq para predecir regiones accesibles, aprovechando que el modelo ya ha aprendido representaciones del genoma humano hg38.
+- Extracción de embeddings genómicos: usar el modelo en modo `feature-extraction` para generar representaciones vectoriales de secuencias de ADN que alimenten clasificadores, clustering o búsqueda de similitud sobre regiones genómicas.
+- Rellenado de posiciones enmascaradas (fill-mask): evaluar o imputar nucleótidos en posiciones concretas de una secuencia, útil en análisis exploratorios de variantes o secuencias conservadas.
+- Investigación en tokenización genómica: servir como referencia para reproducir y comparar el enfoque de tokenización guiada por evolución del estudio EvoLen frente a tokenizadores basados en k-mers.
+- Base para modelos específicos de tejido o condición: el modelo preentrenado puede adaptarse a dominios genómicos concretos (por ejemplo, tipos celulares o marcas de histona) mediante fine-tuning con datos etiquetados.
+- Análisis de variantes y secuencias no conservadas: como modelo de lenguaje sobre ADN, puede emplearse para puntuar la verosimilitud de secuencias mutadas frente a la referencia, siempre con las cautelas de generalización indicadas por el autor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks comparativos en la información disponible. La model card no incluye métricas de referencia (model-index vacío). Sin embargo, el autor reporta los siguientes resultados de evaluación sobre la partición reservada del corpus de entrenamiento:
+El autor no ha publicado resultados de benchmarks downstream en el model-index (la entrada `model_base_5120` tiene `results: []`). Los únicos datos de rendimiento disponibles son las métricas de evaluación del propio objetivo de modelado enmascarado sobre un split reservado del corpus:
 
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---|
-| Pérdida (loss) | 5.0825 |
-| Precisión (accuracy) | 0.2308 |
-| Perplejidad | 161.17 |
+| Eval loss | 5,0825 |
+| Eval accuracy | 0,2308 |
+| Perplejidad | 161,17 |
+| Train loss | 5,6056 |
 
-Estos valores indican que el modelo es un modelo base sin fine-tuning, con una precisión de enmascarado relativamente baja, lo que es esperable en un modelo preentrenado sobre un corpus complejo como el genoma humano.
+No se han publicado resultados de benchmarks en la informacion disponible para tareas downstream (MMLU, HumanEval, GSM8K u otras no aplicables a este dominio).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tener ~90 millones de parámetros, el modelo ocupa aproximadamente 360 MB en fp32 y 180 MB en fp16. Con cuantización a 8 bits, podría reducirse a ~90 MB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente, incluyendo tarjetas consumer como NVIDIA GTX 1060, RTX 3060, RTX 4090, o incluso CPUs con suficiente RAM.
-- Cabe en GPUs consumer de gama baja; no requiere hardware especializado.
-- Opciones de despliegue: se puede usar con la librería Transformers de Hugging Face, o mediante servidores de inferencia como vLLM o TGI, aunque al ser un modelo pequeño, también es viable con llama.cpp o ONNX Runtime.
-- Latencia y throughput: no se dispone de datos medidos, pero al ser un modelo BERT-base, la inferencia es rápida en GPU moderna (del orden de milisegundos por secuencia de 512 tokens).
+- VRAM estimada para inferencia: aproximadamente 0,4 GB en fp32 para los pesos (89,98 M de parámetros); en fp16/bf16 alrededor de 0,2 GB, más el overhead de activaciones para secuencias de 512 tokens.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM es suficiente; el modelo cabe holgadamente en GPUs de consumo como RTX 3060, RTX 4060 o RTX 4090.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU moderna e incluso en CPU para inferencia puntual.
+- Opciones de despliegue: `transformers` (carga directa con `AutoModelForMaskedLM`), servidores de inferencia compatibles con `transformers`; no se han publicado conversiones a GGUF ni recetas para llama.cpp u Ollama.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos con otros modelos de ADN en la información proporcionada. Modelos similares en la categoría de modelos de lenguaje genómico incluyen DNABERT, Nucleotide Transformer o HyenaDNA, pero no se han encontrado métricas comparativas publicadas en las fuentes consultadas. La comparativa queda pendiente de futuras publicaciones del equipo de EvoLen.
+No se dispone de datos comparativos publicados en la información proporcionada. Como referencia estructural, el modelo comparte tamaño y arquitectura con BERT-base (110 M de parámetros en su versión original de texto), pero está especializado en ADN y emplea un vocabulario de 5.120 tokens en lugar del vocabulario de texto natural. No se han encontrado en la información disponible otros modelos de ADN comparables con datos de rendimiento para establecer una comparativa cuantitativa.
+
+| Modelo | Parametros | Contexto | Dominio | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| EvoLenTokenizer/base-100k | 89,98 M | 512 tokens | ADN humano (hg38) | MIT | Hugging Face |
+| BERT-base (referencia estructural) | ~110 M | 512 tokens | Texto natural | Apache 2.0 | Hugging Face |
+| Otros modelos de ADN | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo fue entrenado exclusivamente con el genoma humano (hg38), por lo que no generaliza bien a otros organismos sin un fine-tuning adicional.
-- La precisión de enmascarado es baja (0.2308), lo que sugiere que el modelo es un punto de partida y no un sistema listo para producción sin adaptación.
-- El vocabulario de 5.120 tokens puede ser limitado para representar la diversidad de secuencias genómicas, especialmente en regiones no conservadas.
-- No es un modelo generativo; no puede producir secuencias de ADN de novo, solo representaciones y predicciones de tokens enmascarados.
-- Aunque la licencia MIT permite uso comercial, el modelo está orientado a investigación y no se han documentado garantías de rendimiento en entornos clínicos o de diagnóstico.
-- Los resultados de evaluación provienen de una partición del mismo corpus de entrenamiento, por lo que pueden no reflejar el rendimiento en datos externos.
+- Entrenado exclusivamente sobre el genoma humano de referencia hg38; puede no generalizar a otros organismos ni a secuencias no conservadas sin adaptación adicional.
+- La precisión de evaluación en el objetivo de modelado enmascarado es baja (0,2308) y la perplejidad es alta (161,17), lo que refleja la dificultad del dominio y debe tenerse en cuenta al interpretar sus predicciones.
+- Riesgo de alucinación en el sentido de generar secuencias o predicciones plausibles pero biológicamente incorrectas; no debe usarse como fuente de verdad biológica sin validación experimental.
+- El tokenizador no está incluido en este repositorio: debe descargarse de la carpeta `NT/H3K27ac` del repositorio `EvoLenTokenizer/base-100k-sft-checkpoints`, con `model_max_length` ajustado a 512 (el tokenizador SFT por defecto usa 220 tokens para esa tarea).
+- Licencia MIT: permite uso comercial, pero el modelo está orientado a investigación; el autor no ofrece garantías sobre su idoneidad en producción clínica o sanitaria.
+- No dispone de capacidades de texto natural, tool calling ni agentes; no es adecuado para tareas de NLP general.
+- El número de descargas (57) y likes (0) indica adopción muy limitada; no hay evidencia comunitaria de robustez en producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/EvoLenTokenizer/base-100k
-- Paper (arXiv): https://arxiv.org/abs/2604.08698
-- Repositorio GitHub: https://github.com/HN020719/EvoLen
-- Checkpoints SFT (relacionados): https://huggingface.co/EvoLenTokenizer/evolen-100k-sft-checkpoints
+- Modelo en Hugging Face: https://huggingface.co/EvoLenTokenizer/base-100k
+- Repositorio SFT con el tokenizador: https://huggingface.co/EvoLenTokenizer/base-100k-sft-checkpoints/tree/main/NT/H3K27ac
+- Tokenizer JSON directo: https://huggingface.co/EvoLenTokenizer/base-100k-sft-checkpoints/resolve/main/NT/H3K27ac/tokenizer.json
+- Paper EvoLen: https://huggingface.co/papers/2604.08698
+- Repositorio GitHub del estudio: https://github.com/HN020719/EvoLen

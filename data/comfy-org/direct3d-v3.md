@@ -2,70 +2,49 @@
 
 ## Resumen
 
-Direct3D-v3 es un modelo de difusion para reconstruccion y generacion de geometria 3D a partir de una unica imagen (image-to-3D). El modelo original lo desarrolla wushuang98 y esta publicado bajo licencia MIT; esta ficha concreta es un repackaging de Comfy-Org que agrupa los pesos en ficheros unicos (single-file) listos para cargarse en ComfyUI. El repositorio incluye variantes a tres resoluciones (512, 1024 y 1536) y dos generaciones de pesos (v3 y v3.1), en fp16/bf16 e int8.
+Direct3D v3 es un modelo de generacion de mallas 3D a partir de una sola imagen (image-to-3d), desarrollado originalmente por wushuang98 y distribuido por Comfy-Org como un repackaging de los ficheros de pesos en formato safetensors de un solo archivo, listo para usar dentro de ComfyUI. El modelo toma una imagen de entrada y genera geometria 3D directamente, sin necesidad de reconstruccion multi-vista ni de fotogrametria, lo que reduce drásticamente el tiempo de creacion de activos 3D.
 
-El modelo se apoya en un codificador visual DINOv3 ViT-H/16+ (facebook/dinov3-vith16plus-pretrain-lvd1689m) para extraer las caracteristicas de la imagen de entrada, y en un backbone de difusion que genera la representacion 3D. Es relevante para flujos de trabajo de artistas tecnicos y desarrolladores que necesitan convertir fotografias o renders en mallas o representaciones 3D dentro del ecosistema ComfyUI, sin depender de servicios en la nube.
+La version distribuida por Comfy-Org incluye variantes del modelo a 512, 1024 y 1536 de resolucion en precision fp16/bf16 y en cuantizacion int8 (convrot), ademas de una version 1.1 con mejoras, junto con el encoder de vision DINOv3 (ViT-H) necesario para procesar la imagen de entrada. El repositorio pesa 27,1 GB y se descarga en ComfyUI colocando los ficheros en las carpetas `diffusion_models` y `clip_vision`.
 
-La publicacion de este repackaging facilita el despliegue local: los ficheros se colocan en `models/diffusion_models/` y el codificador en `models/clip_vision/`, y el modelo queda disponible como nodo de image-to-3D en ComfyUI. El repo pesa 27,1 GB e incluye 12 variantes de pesos de difusion mas el codificador DINOv3 en bf16.
+Es relevante porque la generacion de activos 3D nativos (mallas listas para renderizado) es una de las areas mas activas de la IA generativa aplicada a videojuegos, AR/VR y diseno industrial, y la integracion en ComfyUI permite encadenar la generacion 3D con flujos de trabajo de imagen existentes, incluyendo un workflow oficial de refinamiento de malla (mesh refinement).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusion para image-to-3D con codificador visual DINOv3 ViT-H/16+ |
+| Arquitectura | Difusion para generacion 3D con encoder de vision DINOv3 (ViT-H/16plus); detalles no disponibles |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de difusion, no de texto) |
-| Tipos de cuantizacion | fp16, bf16, int8 (variante int8_convrot) |
-| Idiomas soportados | no disponible (entrada visual, sin procesamiento de lenguaje) |
-| Licencia | MIT (modelo); DINOv3 bajo DINOv3 License |
-| Formato de pesos | safetensors (single-file para ComfyUI) |
-
-Variantes de pesos incluidas en el repo:
-
-| Variante | Resolucion | Precision |
-|---|---|---|
-| direct3d_v3_512_fp16 | 512 | fp16 |
-| direct3d_v3_512_int8_convrot | 512 | int8 |
-| direct3d_v3_1024_fp16 | 1024 | fp16 |
-| direct3d_v3_1024_int8_convrot | 1024 | int8 |
-| direct3d_v3_1536_fp16 | 1536 | fp16 |
-| direct3d_v3_1536_int8_convrot | 1536 | int8 |
-| direct3d_v3_1.1_512_bf16 | 512 | bf16 |
-| direct3d_v3_1.1_512_int8_convrot | 512 | int8 |
-| direct3d_v3_1.1_1024_bf16 | 1024 | bf16 |
-| direct3d_v3_1.1_1024_int8_convrot | 1024 | int8 |
-| direct3d_v3_1.1_1536_bf16 | 1536 | bf16 |
-| direct3d_v3_1.1_1536_int8_convrot | 1536 | int8 |
-| dino_v3_vit_h_bf16 (clip_vision) | no aplica | bf16 |
+| Parametros activos | no aplicable (no es MoE) |
+| Longitud de contexto | no aplicable (modelo image-to-3d) |
+| Tipos de cuantizacion | fp16, bf16, int8 (convrot) |
+| Idiomas soportados | no aplicable (modelo visual) |
+| Licencia | MIT (modelo base); el encoder DINOv3 esta bajo la DINOv3 License de Meta |
+| Formato de pesos | safetensors (diffusion-single-file) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del backbone de difusion ni los datos de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF/DPO u otras tecnicas de alineacion). Lo que si se documenta es la dependencia de un codificador visual DINOv3 ViT-H/16+ preentrenado, que actua como extractor de caracteristicas de la imagen de entrada antes de que el modulo de difusion genere la representacion 3D.
+El sistema se basa en un modelo de difusion que genera geometria 3D directamente a partir de las caracteristicas de una imagen de entrada, extraidas mediante DINOv3 ViT-H/16plus preentrenado por Meta (`dinov3-vith16plus-pretrain-lvd1689m`). El pipeline es de tipo image-to-3d, es decir, produce una malla 3D en una sola pasada a partir de una unica vista.
 
-El modelo se distribuye en tres resoluciones nominales (512, 1024 y 1536), lo que sugiere que la resolucion condiciona el nivel de detalle geometrico generado. Existen dos generaciones de pesos: la serie v3 original y la serie v3.1, esta ultima en bf16, lo que apunta a una revision con mejoras de estabilidad o calidad numerica. La cuantizacion int8_convrot indica el uso de rotacion de convoluciones para reducir el error de cuantizacion en las capas convolucionales.
+No se dispone de detalles publicados en la informacion proporcionada sobre el numero de tokens o imagenes de entrenamiento, la composicion del dataset ni el uso de tecnicas de alineacion como RLHF o DPO. Los ficheros repackaged ofrecen resoluciones de 512, 1024 y 1536 (con una revision 1.1 en bf16), lo que sugiere que el modelo procesa la imagen condicional a distintas resoluciones para controlar el nivel de detalle de la geometria. La variante int8 "convrot" es una cuantizacion orientada a reducir la huella de memoria manteniendo la calidad en operaciones convolucionales y de rotacion.
 
 ## Capacidades
 
-- Generacion de geometria 3D a partir de una unica imagen de entrada (image-to-3D).
-- Tres niveles de resolucion de salida: 512, 1024 y 1536.
-- Dos generaciones de pesos (v3 y v3.1) para comparar calidad y estabilidad.
-- Variantes cuantizadas int8 para reducir requisitos de memoria en inferencia.
-- Integracion nativa como nodo en ComfyUI dentro del ecosistema de difusion.
-- Uso de caracteristicas DINOv3 para condicionamiento visual de alta calidad.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje).
-- No dispone de capacidades multilingues ni de procesamiento de texto.
-- No se documentan modos especiales como thinking mode, vision o audio mas alla de la entrada de imagen.
+- Generacion de mallas 3D a partir de una sola imagen (single image-to-3D), sin captura multi-vista.
+- Control de nivel de detalle mediante variantes del modelo a 512, 1024 y 1536 de resolucion.
+- Refinamiento de malla (mesh refinement) mediante el workflow oficial de ComfyUI, que mejora la geometria generada en una segunda pasada.
+- Integracion nativa en ComfyUI como modelo de difusion de un solo fichero, encadenable con nodos de generacion y edicion de imagenes.
+- Uso del encoder DINOv3 ViT-H para una comprension semantica robusta de la imagen de entrada.
+- Variantes cuantizadas int8 para ejecucion en hardware con menos VRAM.
 
 ## Casos de uso
 
-- Conversion de fotografia a malla 3D: a partir de una unica foto de un objeto, el modelo genera una representacion 3D que puede exportarse a un pipeline de modelado. La variante 1024 o 1536 es adecuada cuando se necesita detalle geometrico.
-- Prototipado rapido en videojuegos: artistas tecnicos pueden generar assets 3D preliminares desde concept art o capturas y refinarlos despues en Blender, reduciendo el tiempo de bloqueo inicial.
-- Realidad aumentada y virtual: generacion de modelos 3D ligeros para catalogos de productos o experiencias AR, usando la variante 512 con cuantizacion int8 para minimizar el coste de inferencia.
-- Escaneo inverso asistido: reconstruccion de geometria a partir de imagenes de referencia cuando no se dispone de escaner 3D fisico, util en arqueologia, arquitectura o ingenieria inversa de piezas.
-- E-commerce: generacion de vistas 3D de productos a partir de una foto de catalogo, para visores interactivos o configuradores.
-- Docencia y divulgacion: creacion de modelos 3D ilustrativos para materiales educativos a partir de imagenes de referencia, con despliegue local en ComfyUI.
-- Integracion en pipelines de ComfyUI: uso como nodo dentro de flujos de trabajo que combinan generacion de imagen y modelado 3D, aprovechando la carga single-file y el codificador DINOv3 incluido.
+- Creacion de activos para videojuegos: un artista puede generar una malla base a partir de un concept art y refinarla con el workflow de mesh refinement antes de retopologizar y texturizar.
+- Prototipado rapido de productos: generar una vista 3D preliminar de un objeto desde una foto de referencia para validar formas antes del modelado CAD.
+- Contenido para AR/VR: producir modelos 3D rapidos para escenas inmersivas a partir de imagenes de catalogo.
+- E-commerce 3D: convertir fotografias de producto en representaciones 3D visualizables en configuradores web.
+- Ilustracion y VFX: generar elementos 3D de apoyo (props) directamente desde fotogramas o bocetos dentro de un pipeline ComfyUI.
+- Educacion y visualizacion cientifica: obtener geometrias aproximadas de objetos a partir de imagenes para material didactico interactivo.
+- Generacion batch de variaciones 3D: encadenar ComfyUI con generadores de imagenes para producir multiples candidatos de malla a partir de prompts.
 
 ## Benchmarks y rendimiento
 
@@ -73,31 +52,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. El repo completo pesa 27,1 GB, pero cada variante individual de difusion es un subconjunto; las variantes int8 reducen la huella frente a fp16/bf16.
-- GPU recomendadas: no disponible. Por el tamano de las variantes de mayor resolucion, se recomienda una GPU con al menos 16-24 GB de VRAM para las variantes 1024/1536 en fp16/bf16; las variantes int8 y la resolucion 512 son las mas ligeras.
-- Cabe en GPU de consumo: probable en las variantes 512 e int8; las variantes 1536 en fp16/bf16 requieren GPU de gama alta o profesional.
-- Opciones de despliegue: ComfyUI (soporte nativo mediante `diffusion_models/` y `clip_vision/`). No se documentan otros runners (vLLM, llama.cpp, TGI, Ollama) por tratarse de un modelo de difusion 3D.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma explicita; las variantes int8 convrot reducen significativamente el consumo frente a fp16/bf16. El repo completo pesa 27,1 GB, por lo que conviene descargar solo las variantes necesarias.
+- GPU recomendadas: no disponible; para las variantes fp16/bf16 a 1024 y 1536 se recomiendan GPUs con 16-24 GB de VRAM (RTX 4090, RTX 3090); las variantes int8 a 512 son mas viables en GPUs de consumo de 8-12 GB.
+- Consumer GPUs: la variante int8 a 512 o 1024 deberia funcionar en GPUs de gama media-alta; las variantes fp16 a 1536 pueden exceder la VRAM de tarjetas de consumo.
+- Despliegue: ComfyUI (distribucion oficial de estos ficheros); no se mencionan vLLM, TGI, llama.cpp ni Ollama, que no son aplicables a este tipo de modelo.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de otros modelos image-to-3D comparables (parametros, contexto, rendimiento, licencia) que permitan una comparacion rigurosa.
+| Modelo | Tarea | Resoluciones | Licencia | Integracion |
+|---|---|---|---|---|
+| Direct3D v3 (Comfy-Org) | image-to-3d | 512 / 1024 / 1536 | MIT (base) | ComfyUI nativo |
+| TRELLIS (Microsoft) | image-to-3d | no disponible | MIT | ComfyUI y standalone |
+| Hunyuan3D (Tencent) | image-to-3d | no disponible | Licencia propia con restricciones | ComfyUI y standalone |
+
+La comparacion se limita a lo generalmente conocido; datos exactos de parametros y benchmarks de los competidores no estan disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos; al ser un modelo visual, puede heredar sesgos del dataset de entrenamiento original, no detallado.
-- Riesgo de alucinacion geometrica: la reconstruccion 3D desde una unica vista es ambiguia por naturaleza; las caras ocultas del objeto pueden generarse de forma plausible pero incorrecta.
-- Limitaciones de idioma: no aplica, ya que no procesa texto; la entrada es exclusivamente visual.
-- Restricciones de licencia: el modelo se distribuye bajo MIT, pero el codificador DINOv3 incluido esta sujeto a la DINOv3 License de Meta, con condiciones propias que deben revisarse antes de uso comercial.
-- Caveat de produccion: la calidad depende fuertemente de la resolucion elegida y de la variante (v3 frente a v3.1); conviene validar ambas en el caso de uso concreto.
-- El repo es un repackaging de Comfy-Org; para detalles de entrenamiento y limitaciones oficiales debe consultarse el repositorio original de wushuang98.
-- No se documentan requisitos minimos de hardware ni tiempos de inferencia, lo que dificulta el dimensionamiento previo de infraestructura.
+- La calidad de la malla depende fuertemente de la imagen de entrada; imagenes con oclusiones o fondos complejos pueden producir geometria incorrecta.
+- Las mallas generadas suelen requerir retopologia y limpieza antes de usarse en produccion (game engines, impresion 3D).
+- El encoder DINOv3 incluido no esta bajo MIT, sino bajo la DINOv3 License de Meta, que puede imponer restricciones adicionales al componente de vision; revisar antes de uso comercial del pipeline completo.
+- No hay datos publicados de benchmarks comparativos en la ficha, por lo que la evaluacion de calidad debe hacerse de forma empirica.
+- El tamano del repositorio (27,1 GB) exige gestionar el disco y descargar solo las variantes necesarias.
+- Riesgo de artefactos geometricos en las variantes cuantizadas int8 frente a fp16/bf16.
 
 ## Enlaces
 
-- Hugging Face (repackaging ComfyUI): https://huggingface.co/Comfy-Org/Direct3D-v3
-- Modelo original: https://huggingface.co/wushuang98/Direct3D-V3
-- Codificador DINOv3 ViT-H/16+: https://huggingface.co/facebook/dinov3-vith16plus-pretrain-lvd1689m
-- Licencia DINOv3: https://ai.meta.com/resources/models-and-libraries/dinov3-license/
-- Licencia MIT: https://huggingface.co/datasets/choosealicense/licenses/blob/main/markdown/mit.md
-- Repositorio ComfyUI: https://github.com/Comfy-Org/ComfyUI
+- Ficha en Hugging Face: https://huggingface.co/Comfy-Org/Direct3D-v3
+- Repositorio del modelo original: https://huggingface.co/wushuang98/Direct3D-V3
+- Encoder de vision DINOv3: https://huggingface.co/facebook/dinov3-vith16plus-pretrain-lvd1689m
+- DINOv3 License: https://ai.meta.com/resources/models-and-libraries/dinov3-license/
+- Workflow de mesh refinement: https://github.com/Comfy-Org/workflow_templates/blob/main/templates/3d_direct3d_v3_refine.json
+- Repositorio de ComfyUI: https://github.com/Comfy-Org/ComfyUI

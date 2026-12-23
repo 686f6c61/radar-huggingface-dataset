@@ -2,90 +2,88 @@
 
 ## Resumen
 
-Brain Hacker 3B Cyber es un ajuste fino (fine-tuning) del modelo Qwen2.5-Coder-3B-Instruct, publicado por el usuario imonetizeitbd (Monir Hasan) bajo licencia Apache 2.0. El modelo se presenta como un asistente especializado en ciberseguridad orientado a investigación defensiva, análisis de amenazas y educación en hacking ético, heredando la arquitectura y las capacidades base de Qwen2.5-Coder-3B-Instruct.
+Brain Hacker (3B Cybersecurity) es un ajuste fino (fine-tune) del modelo Qwen/Qwen2.5-Coder-3B-Instruct, publicado por el autor imonetizeitbd (Monir Hasan) en Hugging Face. El modelo se presenta como un asistente especializado en ciberseguridad orientado a investigacion defensiva, analisis de amenazas y educacion en hacking etico. Cuenta con 3.085.938.688 parametros y un repositorio de 6,2 GB en formato safetensors, con licencia Apache 2.0.
 
-Se trata de un modelo de 3.000 millones de parámetros con una ventana de contexto que, según la documentación del modelo base, alcanza los 32.768 tokens (ampliable a 131.072 mediante YaRN, aunque la model card del ajuste no lo especifica explícitamente). Su relevancia radica en ser un ejemplo de especialización vertical sobre un modelo de código pequeño, lo que permite ejecutarlo en hardware de consumo y desplegarlo en entornos de formación o laboratorios de seguridad con recursos limitados.
+Se trata de un modelo de 3B parametros basado en la arquitectura Qwen2 (transformer decoder-only), derivado de la variante Coder-Instruct de Qwen2.5, lo que le proporciona capacidades de generacion de codigo y conversacion. Su relevancia radica en ser un ejemplo de especializacion vertical de un modelo pequeno para un dominio concreto (ciberseguridad) con un coste de inferencia bajo. No obstante, la model card es muy escueta y no documenta el proceso de entrenamiento, los datos utilizados ni resultados de evaluacion.
 
-La información pública disponible es escasa: no se documentan datos de entrenamiento, hiperparámetros del ajuste ni resultados de benchmarks. La model card se centra en branding, casos de uso previstos y limitaciones éticas.
+El modelo esta etiquetado unicamente para ingles (`en`) y no se han publicado detalles sobre la longitud de contexto efectiva tras el ajuste, aunque hereda la del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-Coder-3B-Instruct) |
-| Parametros totales | 3B (aproximadamente 3.090 millones, según el modelo base) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No especificada en la model card; el modelo base soporta 32.768 tokens nativos (hasta 131.072 con YaRN) |
-| Tipos de cuantizacion | No disponible (compatible con cuantizaciones estándar de transformers: FP16, BF16, INT8, INT4 vía bitsandbytes/GGUF) |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | Transformer decoder-only (Qwen2) |
+| Parametros totales | 3.085.938.688 (~3,09B) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible (heredada del base Qwen2.5-Coder-3B-Instruct) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; cuantizacion GGUF/4-bit no publicada por el autor) |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No disponible (repositorio transformers; presumiblemente safetensors) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura transformer decoder-only de Qwen2.5-Coder-3B-Instruct, con atención de causalidad completa, RoPE (Rotary Position Embeddings) y mecanismos estándar de Qwen2.5 (atención con query/key/value biases, RMSNorm, SwiGLU en el MLP). El modelo base fue entrenado por Alibaba Qwen con un corpus masivo de código y texto, seguido de instrucción supervisada y preferencia (RLHF/DPO) para alineamiento.
+El modelo emplea la arquitectura Qwen2, un transformer decoder-only con atencion completa, heredada de Qwen/Qwen2.5-Coder-3B-Instruct. El ajuste fino se realizo sobre ese modelo base, pero la model card no especifica el metodo (SFT, LoRA, QLoRA, DPO, etc.), el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de alineacion adicionales. Tampoco se documentan innovaciones tecnicas propias ni cambios en la arquitectura respecto al modelo base.
 
-Sobre esa base, el autor ha realizado un ajuste fino adicional orientado a ciberseguridad, aunque no se detallan en la model card ni el conjunto de datos utilizado, ni el número de tokens de entrenamiento, ni la metodología (SFT, LoRA, QLoRA, etc.). Tampoco se documentan innovaciones técnicas propias del ajuste. La única información técnica explícita es la relación con el modelo base y las etiquetas temáticas (cybersecurity, ethical-hacking, brain-hacker).
+La unica informacion tecnica disponible es la derivada de los metadatos del Hub: 3.085.938.688 parametros, formato safetensors, libreria transformers y pipeline de text-generation. Cualquier detalle sobre datos de entrenamiento o proceso de ajuste debe considerarse no disponible.
 
 ## Capacidades
 
-- Generación de texto y código en inglés, heredada del modelo base Qwen2.5-Coder.
-- Razonamiento sobre conceptos de ciberseguridad: análisis de amenazas, explicación de vulnerabilidades, fundamentos de hacking ético.
-- Generación y explicación de código (scripts, comandos, configuraciones) orientada a tareas defensivas y educativas.
-- Capacidad de instrucción conversacional (multi-turno) heredada del modelo Instruct base.
-- Soporte de tool calling / function calling: no documentado explícitamente en la model card; el modelo base Qwen2.5-Coder-Instruct sí lo soporta, pero no se confirma que el ajuste lo preserve.
-- Modo "thinking" o razonamiento extendido: no disponible.
-- Capacidades multimodales (visión, audio): no disponibles.
-- Multilingüismo: limitado a inglés según la model card; el modelo base Qwen2.5 soporta múltiples idiomas, pero el ajuste declara únicamente inglés.
+- Generacion de texto conversacional en ingles.
+- Generacion y asistencia de codigo (heredada del base Qwen2.5-Coder-3B-Instruct).
+- Contenido orientado a ciberseguridad: analisis de amenazas, investigacion defensiva y educacion en hacking etico, segun la model card.
+- Soporte de tool calling / function calling: no documentado explicitamente en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no documentado (existe un modelo hermano "Brain Hacker Agentic" enlazado desde la model card).
+- Capacidades multilingues: solo ingles declarado.
+- Capacidades especiales (vision, audio, modo thinking): no disponibles.
 
 ## Casos de uso
 
-- Formación en ciberseguridad: el modelo puede actuar como tutor conversacional para explicar conceptos de seguridad defensiva, ataques comunes y contramedidas, aprovechando su ajuste temático y su capacidad de mantener diálogos multi-turno.
-- Análisis de informes de amenazas: resumir y clasificar indicadores de compromiso (IoC) o descripciones de incidentes en inglés, generando resúmenes estructurados para equipos SOC en formación.
-- Laboratorios de hacking ético: generar ejercicios prácticos, comandos de reconocimiento en entornos controlados y explicaciones paso a paso para entornos de práctica (CTFs, labs aislados).
-- Revisión de configuraciones de seguridad: analizar fragmentos de configuración (firewalls, políticas, scripts) y señalar posibles debilidades desde una perspectiva defensiva.
-- Asistencia en scripting de automatización defensiva: generar scripts en Python o Bash para tareas como parsing de logs, recolección de evidencias o comprobaciones de hardening, gracias a su base Qwen2.5-Coder.
-- Educación en respuesta a incidentes: simular escenarios de triaje y guiar al usuario en la elaboración de planes de contención y erradicación, siempre en contexto formativo.
-- Generación de documentación técnica de seguridad: redactar políticas, procedimientos o checklists de seguridad en inglés a partir de requisitos dados.
+- Educacion en ciberseguridad: el modelo puede explicar conceptos de seguridad, vulnerabilidades comunes y tecnicas de defensa en un entorno de laboratorio, gracias a su ajuste especifico en dominio y su tamano reducido que permite despliegue local.
+- Analisis de amenazas (threat intelligence): puede resumir y clasificar informes de incidentes o indicadores de compromiso en ingles, apoyandose en su contexto conversacional.
+- Asistencia en ejercicios de hacking etico: en entornos controlados (CTFs, labs), puede ayudar a interpretar salidas de herramientas y proponer enfoques de analisis, siempre dentro de un marco autorizado.
+- Generacion de scripts de automatizacion defensiva: al derivar de Qwen2.5-Coder, puede producir scripts de analisis o monitorizacion en Python/Bash, aunque su calidad tras el ajuste no esta evaluada.
+- Chatbot de soporte tecnico en seguridad: puede gestionar conversaciones multi-turno en ingles sobre politicas de seguridad y buenas practicas, con un coste de inferencia bajo.
+- Prototipado rapido en local: al ser un modelo de 3B, puede ejecutarse en GPU de consumo para experimentar con asistentes especializados sin depender de APIs externas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 6-7 GB (3B parámetros × 2 bytes + overhead de activaciones y KV cache).
-- VRAM estimada en cuantización INT8: aproximadamente 3,5-4 GB.
-- VRAM estimada en cuantización INT4 (GGUF Q4_K_M): aproximadamente 2-2,5 GB.
-- GPU recomendadas para FP16: NVIDIA RTX 3090, RTX 4090, A10, A100, H100; también cabe en GPUs de 8 GB como RTX 3060 Ti o RTX 4060 con cuantización.
-- Cabe en GPU de consumo: sí, en tarjetas con 6-8 GB de VRAM usando cuantización INT4/INT8; en FP16 requiere al menos 8 GB.
-- Opciones de despliegue: transformers (nativo), vLLM, llama.cpp (previa conversión a GGUF), Ollama (previa creación de Modelfile), Text Generation Inference (TGI), así como endpoints compatibles (el tag `endpoints_compatible` sugiere compatibilidad con Inference Endpoints de Hugging Face).
-- Latencia y throughput estimados: no disponibles; al tratarse de un modelo de 3B, en una RTX 4090 en FP16 se espera un throughput del orden de decenas de tokens por segundo, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 6-7 GB (3,09B parametros mas overhead de contexto).
+- VRAM estimada en cuantizacion 8-bit: aproximadamente 3,5-4 GB.
+- VRAM estimada en cuantizacion 4-bit: aproximadamente 2-2,5 GB.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para FP16 (RTX 3070/4060 Ti 8GB en adelante); A100/H100 no son necesarias para un modelo de este tamano.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas en FP16, y en tarjetas de 4-6 GB con cuantizacion.
+- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag `text-generation-inference`), endpoints compatibles; llama.cpp/Ollama/vLLM no estan documentados por el autor, aunque al ser arquitectura Qwen2 son tecnicamente viables.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Brain Hacker 3B Cyber | 3B | No especificado (base: 32K) | Ciberseguridad (ajuste fino) | Apache 2.0 | Hugging Face (0 descargas, 0 likes) |
-| Qwen2.5-Coder-3B-Instruct | 3B | 32.768 (hasta 131.072 con YaRN) | Código e instrucción general | Apache 2.0 | Hugging Face (modelo base, ampliamente usado) |
-| Qwen2.5-3B-Instruct | 3B | 32.768 (hasta 131.072 con YaRN) | Instrucción general | Apache 2.0 | Hugging Face |
-| Llama-3.2-3B-Instruct | 3B | 128K | Instrucción general | Llama 3.2 Community License | Hugging Face / Meta |
+| Brain Hacker 3B Cyber | ~3,09B | No disponible | Ciberseguridad (fine-tune) | Apache 2.0 | Hugging Face |
+| Qwen2.5-Coder-3B-Instruct (base) | ~3,09B | No disponible en esta ficha | Codigo + conversacion general | Apache 2.0 | Hugging Face |
+| Brain Hacker Agentic 3B (hermano) | ~3B (no confirmado) | No disponible | Ciberseguridad agentica | No disponible | Hugging Face |
 
-El ajuste de Brain Hacker no aporta mejoras verificables frente a su modelo base en benchmarks públicos; su única diferenciación es el ajuste temático en ciberseguridad, sin evidencia cuantitativa publicada de que supere al base en tareas de seguridad.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados por el autor; al ser un ajuste temático sobre un modelo de código, puede presentar sesgos propios del corpus de entrenamiento del base (predominio de inglés, sesgo hacia código de estilo occidental).
-- Riesgo de alucinación: alto en un modelo de 3B, especialmente en explicaciones técnicas detalladas de vulnerabilidades o procedimientos de seguridad; debe validarse con fuentes autorizadas.
-- Limitaciones de contexto o idioma: la model card declara únicamente inglés; el contexto efectivo no está verificado tras el ajuste (aunque el base soporta 32K).
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la model card incluye un aviso de copyright ("Copyright © 2026 Monir Hasan. All rights reserved.") que puede entrar en conflicto con la licencia Apache declarada; conviene revisar antes de uso comercial.
-- Caveat de producción: el modelo tiene 0 descargas y 0 likes en Hugging Face, sin benchmarks ni documentación de entrenamiento; no se recomienda su uso en producción sin evaluación propia. La model card prohíbe explícitamente usos para acceso no autorizado, creación de malware o actividades ilegales, pero no hay garantía técnica de que el ajuste no facilite contenido ofensivo.
-- El ajuste temático en ciberseguridad puede degradar capacidades generales del modelo base (olvido catastrófico), algo no evaluado por el autor.
+- Sesgos conocidos: no documentados; al ser un fine-tune de Qwen2.5-Coder-3B-Instruct, hereda los sesgos del modelo base.
+- Riesgo de alucinacion: no evaluado; en dominio de ciberseguridad, la generacion de comandos o procedimientos incorrectos puede tener consecuencias graves.
+- Limitaciones de contexto o idioma: solo ingles declarado; la longitud de contexto efectiva tras el ajuste no esta documentada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la model card incluye un aviso de copyright ("All rights reserved") que puede entrar en tension con los terminos de la licencia; conviene revisar antes de uso comercial.
+- Caveats para produccion: la model card es muy escueta, sin datos de entrenamiento, evaluacion ni seguridad; el modelo no debe usarse para acceso no autorizado, creacion de malware ni actividades ilegales segun el propio autor.
+- El modelo tiene muy pocas descargas (61) y 0 likes en el momento de la consulta, lo que indica una validacion comunitaria practicamente nula.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/imonetizeitbd/brain-hacker-3b-cyber
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-3B-Instruct
-- Sitio del autor: https://monirimonetizeit.com
-- Google Knowledge Panel: https://www.google.com/search?kgmid=/g/11nr27v1wt
+- Modelo hermano (Brain Hacker Agentic): https://huggingface.co/imonetizeitbd/brain-hacker-agentic-3b
+- Web del autor: https://monirimonetizeit.com
 - Wikidata: https://www.wikidata.org/wiki/Q140673028
+- Google Knowledge Panel: https://www.google.com/search?kgmid=/g/11nr27v1wt

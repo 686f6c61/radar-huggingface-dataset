@@ -2,55 +2,59 @@
 
 ## Resumen
 
-SiliQwen-4-35B-A3B-v3-OnlineFWHT-4bit es una copia cuantizada a 4 bits del modelo multimodal Qwen4-35B-A3B de Qwen, desarrollada por Moissanite Labs / Foundation-0 (usuario ahrazzle de Hugging Face). El modelo base es un transformer de mezcla de expertos (MoE) que procesa texto e imagenes y genera respuestas, donde solo una fraccion de las subredes expertas se activa por token. La ficha corresponde a la tercera iteracion de la linea SiliQwen-4, que sustituye las versiones previas basadas en `.slqw` y LoRA por una cuantizacion compatible con `transformers` estandar.
+SiliQwen-4-35B-A3B-v3-OnlineFWHT-4bit es una cuantizacion de 4 bits del modelo multimodal de mezcla de expertos Qwen/Qwen4-35B-A3B, publicada por el autor ahrazzle bajo el sello Moissanite Labs / Foundation-0. El modelo base es un transformer MoE de 35B parametros totales con 3B activos por token, capaz de procesar texto e imagenes (pipeline image-text-to-text) y disponible en ingles y chino. Esta version cuantizada mantiene la arquitectura multimodal completa sin recuperacion LoRA y se carga con transformers estandar (`AutoModelForImageTextToText` / `AutoModelForCausalLM`).
 
-La innovacion principal es mantener la rotacion Fast Walsh-Hadamard (FWHT) en linea sobre las activaciones de entrada en lugar de plegar los pesos rotados de vuelta a BF16, lo que elimina lo que los autores denominan "impuesto de plegado" en el enrutamiento de expertos. El checkpoint ocupa 43,20 GiB en disco repartidos en 11 shards, con 23,532 GiB de VRAM residente y 24,135 GiB de pico, lo que permite ejecutarlo en una GPU de 24 GB. La perplexity en WikiText-2 es de 9,7502 frente a 9,7696 del modelo original en 16 bits, practicamente identica, a costa de una caida de velocidad de decodificacion de 9,81 a 6,86 tokens por segundo con el kernel Triton incluido.
+La innovacion principal es la rotacion online mediante Fast Walsh-Hadamard Transform (FWHT): en lugar de rotar los pesos y redondearlos de vuelta a 16 bits, el modelo conserva los pesos rotados y rota cada activacion de entrada en tiempo de ejecucion en FP32. Esto evita la perturbacion de enrutamiento que introduce el plegado de matrices en modelos MoE con 256 expertos. El resultado es un checkpoint de 43,20 GiB en disco repartido en 11 shards, con 23,532 GiB de VRAM residente (24,135 GiB de pico), que cabe en una GPU de 24 GB.
+
+El compromiso declarado por el autor es honesto: la perplejidad en WikiText-2 held-out es 9,7502 frente a 9,7696 del original en 16 bits (practicamente identica), pero la velocidad de decodificacion cae de 9,81 tok/s a 6,86 tok/s con el kernel Triton incluido. No es un modelo nuevo, sino una compresion de investigacion orientada a reducir el consumo de memoria a la mitad manteniendo la calidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de mezcla de expertos (MoE) multimodal texto-imagen, con tabla de embeddings hasheada de n-gramas (PLE) |
-| Parametros totales | No disponible de forma verificada; la tabla de embeddings hasheada tiene 20,48B entradas |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 4 bits para 36 capas de expertos, INT8 para 4 capas de expertos, 16 bits para routers y capas de vision, INT8 para la tabla PLE en CPU |
-| Idiomas soportados | Ingles (en), chino (zh) |
+| Arquitectura | Transformer MoE multimodal (vision-language), tipo `qwen4_moe` |
+| Parametros totales | 35B (segun nombre del modelo base; recuento no verificado por el autor de la ficha) |
+| Parametros activos | 3B (segun nombre del modelo base) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 4-bit (36 capas de expertos), INT8 (4 capas de expertos), 16-bit (routers y capas de vision), INT8 para la tabla de embeddings PLE en CPU |
+| Idiomas soportados | en, zh |
 | Licencia | Apache 2.0 (heredada del modelo base) |
 | Formato de pesos | safetensors (11 shards, 43,20 GiB en disco) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura completa de Qwen/Qwen4-35B-A3B, un transformer de mezcla de expertos con 40 capas y 256 expertos, que procesa entradas de texto e imagen. No se ha realizado entrenamiento adicional ni recuperacion mediante LoRA: la adaptacion consiste exclusivamente en compresion de pesos. La cuantizacion aplica 4 bits a 36 capas de expertos y mantiene 4 capas en 8 bits segun un ranking de sensibilidad, mientras que los routers y las capas de vision permanecen en 16 bits porque un error pequeno en un router desvia el token a un experto incorrecto. La tabla de embeddings hasheada de n-gramas (20,48B entradas) se almacena en INT8 en memoria de CPU (19,67 GiB, frente a 38,2 GiB en 16 bits).
+El modelo base Qwen/Qwen4-35B-A3B es un transformer de mezcla de expertos con 256 expertos por capa y enrutamiento top-8, disenado para procesar texto e imagenes. La cuantizacion de ahrazzle aplica varias tecnicas combinadas: rotacion FWHT online sobre las activaciones de entrada (`x @ Q` en FP32) para dispersar valores atipicos antes de cuantizar; cuantizacion PC-WSC+DRQ de 4 bits sobre los pesos rotados; precision clasificada por sensibilidad (las 4 capas de expertos mas sensibles a la compresion se mantienen en 8 bits, las otras 36 en 4 bits, y routers y capas de vision en 16 bits para no alterar el enrutamiento); y una tabla de embeddings hashed n-gram de 20,48B entradas fijada en memoria CPU como INT8 (19,67 GiB, frente a 38,2 GiB en 16 bits).
 
-La innovacion tecnica central es la rotacion FWHT en linea: los pesos se almacenan ya rotados (`W_rot = W Q`) y cada activacion de entrada se rota al vuelo en FP32 (`x @ Q`) antes de la multiplicacion. Los autores documentan que plegar la matriz rotada de vuelta a BF16 introduce una perturbacion relativa de Frobenius de 3e-8 que basta para invertir el 3,83% de las decisiones de enrutamiento top-8 a lo largo de 40 capas, con un coste de divergencia KL de 0,0226 en WikiText-2 antes de cuantizar un solo bit. La cuantizacion de los pesos rotados usa PC-WSC+DRQ y se acompana de kernels Triton W4A16 GEMV fusionados que multiplican pesos de 4 bits por activaciones sin desempaquetarlos a 16 bits, logrando 2,23 veces la velocidad de PyTorch plano. Incluye ademas un filtro opcional de vision de 345 KB que detecta patrones de alta frecuencia en imagenes para bloquear exploits visuales estaticos.
+El autor documenta que plegar una matriz de pesos rotada de vuelta a BF16 (`(W Q) Q^T -> BF16`) introduce una perturbacion relativa de Frobenius de 3e-8, suficiente para invertir el 3,83% de las decisiones de enrutamiento top-8 en 40 capas y anadir una penalizacion de divergencia KL de 0,0226 en WikiText-2 antes de cuantizar un solo bit. La rotacion online elimina ese coste. Ademas, se incluye un kernel Triton fusionado W4A16 GEMV que multiplica pesos de 4 bits por activaciones sin desempaquetarlos a 16 bits, con una mejora de 2,23x frente a PyTorch plano. No se dispone de informacion sobre el proceso de entrenamiento del modelo base (tokens, composicion del dataset, RLHF/DPO) en la informacion proporcionada.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en ingles y chino.
-- Procesamiento multimodal de imagen y texto (pipeline `image-text-to-text`), con soporte de OCR y respuesta visual a preguntas (VQA).
-- Carga estandar con `transformers` mediante `AutoModelForImageTextToText` y `AutoModelForCausalLM`.
-- Inferencia acelerada con kernels Triton W4A16 GEMV fusionados.
-- Filtro opcional de vision para bloquear patrones visuales adversarios estaticos.
-- No se documenta soporte de tool calling, function calling ni modo de razonamiento explicito en la informacion disponible.
+- Generacion de texto y respuestas conversacionales en ingles y chino.
+- Procesamiento multimodal de imagen y texto (pipeline image-text-to-text): descripcion de imagenes, OCR de alta resolucion y respuesta visual a preguntas (VQA).
+- Razonamiento y generacion de codigo heredados del modelo base Qwen4-35B-A3B (no se detallan capacidades especificas en la model card).
+- Carga mediante transformers estandar con `AutoModelForImageTextToText` y `AutoModelForCausalLM`.
+- Inferencia acelerada con kernel Triton fusionado W4A16 GEMV (2,23x sobre PyTorch plano).
+- Filtro opcional de vision de 345 KB que detecta patrones de alta frecuencia en imagenes y bloquea exploits visuales estaticos (0/12 falsos positivos en tarjetas OCR limpias).
+- Soporte de tool calling, agentes y modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Procesamiento de documentos escaneados con OCR: el modelo mantiene la rama de vision en 16 bits y logra 12/12 en tarjetas OCR/VQA de alta resolucion, por lo que es adecuado para extraer texto e interpretar formularios o facturas en un unico paso.
-- Respuesta visual a preguntas en produccion con presupuesto de VRAM limitado: al caber en una GPU de 24 GB con 23,532 GiB residentes, permite desplegar un modelo MoE multimodal en hardware de gama profesional sin recurrir a multiples GPU.
-- Investigacion en cuantizacion de modelos MoE: la combinacion de FWHT en linea, PC-WSC+DRQ y ranking de sensibilidad documentada con metricas de divergencia KL y acuerdo top-1 (86,85%) sirve como referencia reproducible para estudiar el impacto de la cuantizacion en el enrutamiento de expertos.
-- Asistentes conversacionales bilingues ingles-chino: los dos idiomas soportados cubren escenarios de atencion al cliente o soporte tecnico en mercados angloparlantes y sinofonos.
-- Analisis de imagenes con requisitos de seguridad: el filtro de vision opcional de 345 KB permite anadir una capa de defensa contra exploits visuales estaticos con 0/12 falsos positivos en tarjetas OCR limpias.
-- Evaluacion comparativa de calidad de cuantizacion: la perplexity de 9,7502 frente a 9,7696 del original en 16 bits permite usar el modelo como linea base para medir degradacion en tareas downstream sin necesidad de ejecutar el modelo completo en BF16.
+- Investigacion en cuantizacion de baja precision de modelos MoE: el modelo sirve como referencia reproducible para estudiar el efecto de la rotacion online FWHT y la cuantizacion PC-WSC+DRQ en el enrutamiento de expertos, con metricas publicadas de perplejidad y divergencia KL.
+- Despliegue de un modelo multimodal de 35B en una unica GPU de 24 GB: permite ejecutar tareas de vision-lenguaje (OCR, VQA) en hardware consumer de gama alta o en instancias cloud de una sola tarjeta, con 23,532 GiB de VRAM residente y 24,135 GiB de pico.
+- OCR de documentos de alta resolucion: la model card reporta 12/12 aciertos en tarjetas OCR/VQA frente a 11/12 del modelo en 16 bits, lo que lo hace adecuado para extraccion de texto en imagenes dentro de pipelines documentales.
+- Respuesta visual a preguntas (VQA) en produccion con restricciones de memoria: el modelo conserva las capas de vision en 16 bits, por lo que mantiene la calidad multimodal del original mientras reduce el peso de los expertos a 4 bits.
+- Evaluacion comparativa de kernels de inferencia: el kernel Triton incluido permite medir throughput (6,86 tok/s en H200 frente a 3,08 tok/s en PyTorch plano) y comparar estrategias de desempaquetado de pesos de 4 bits.
+- Filtrado defensivo de entradas visuales: el guard de vision opcional de 345 KB puede integrarse como primera capa de saneamiento en sistemas que reciben imagenes de usuarios no confiables, aunque el autor advierte que no es una defensa completa contra ataques adaptativos.
+- Prototipado de asistentes bilingues ingles-chino con capacidad de imagen: el soporte de ambos idiomas y la carga estandar en transformers facilitan la integracion en entornos de investigacion sin infraestructura personalizada.
 
 ## Benchmarks y rendimiento
 
-| Metrica | SiliQwen-4 v3 (4 bits) | Qwen4-35B-A3B (16 bits) |
+| Metrica | Este modelo (4-bit) | Qwen4-35B-A3B 16-bit |
 |---|---|---|
-| Perplexity WikiText-2 (held-out) | 9,7502 | 9,7696 |
+| Perplejidad WikiText-2 (held-out) | 9,7502 | 9,7696 |
 | Divergencia KL forward | 0,068006 | referencia |
-| Acuerdo top-1 | 86,85% | referencia |
-| Prompts exactos | 12/12 | 12/12 |
+| Coincidencia top-1 | 86,85% | referencia |
+| Prompts exactos | 12/12 | no disponible |
 | Tarjetas OCR/VQA | 12/12 | 11/12 |
 | Velocidad de decodificacion (H200, Triton) | 6,86 tok/s | 9,81 tok/s |
 | Velocidad de decodificacion (H200, PyTorch plano) | 3,08 tok/s | no disponible |
@@ -59,41 +63,43 @@ No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) e
 
 ## Requisitos de hardware
 
-- VRAM: 23,532 GiB residente y 24,135 GiB de pico en PyTorch, lo que cabe en una GPU de 24 GB.
-- Memoria de CPU: 19,67 GiB adicionales para la tabla PLE en INT8.
-- GPU recomendadas: el modelo se ha medido en H200; cabe en tarjetas de 24 GB como la RTX 4090 o la RTX 3090, aunque no se han publicado mediciones en esas GPU.
-- Almacenamiento: 43,20 GiB en disco en 11 shards safetensors.
-- Opciones de despliegue: `transformers` estandar con kernels Triton incluidos; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Rendimiento: 6,86 tok/s en decodificacion con Triton en H200 y 3,08 tok/s en PyTorch plano, frente a 9,81 tok/s del modelo en 16 bits.
+- VRAM para inferencia: 23,532 GiB residente y 24,135 GiB de pico en PyTorch, segun el autor. Cabe en una GPU de 24 GB.
+- Memoria CPU adicional: 19,67 GiB para la tabla de embeddings PLE en INT8 (frente a 38,2 GiB en 16 bits).
+- GPU recomendadas: el autor reporta mediciones en H200; el modelo esta disenado para caber en tarjetas de 24 GB (por ejemplo, RTX 4090 o A10G), aunque no se publican mediciones en esas GPUs.
+- Cabe en GPU consumer: si, en tarjetas de 24 GB, siempre que se disponga de al menos 20 GiB de RAM de sistema para la tabla PLE.
+- Opciones de despliegue: transformers estandar con `AutoModelForImageTextToText` / `AutoModelForCausalLM`; kernel Triton fusionado incluido. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 6,86 tok/s de decodificacion en H200 con Triton y 3,08 tok/s en PyTorch plano; el kernel Triton ofrece 2,23x de mejora sobre PyTorch.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Calidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SiliQwen-4-35B-A3B v3 (este) | No disponible verificado; tabla PLE de 20,48B entradas | No disponible | Perplexity WikiText-2 9,7502 | Apache 2.0 | Hugging Face, 38 descargas |
-| Qwen/Qwen4-35B-A3B (base) | No disponible | No disponible | Perplexity WikiText-2 9,7696 | Apache 2.0 | Hugging Face |
-| SiliQwen-4-35B-A3B-8GB-B2-Pro (v1) | No disponible | No disponible | No disponible | Apache 2.0 | Hugging Face; menos de 8 GiB de VRAM, solo texto, formato `.slqw` |
-| siliqwen4-v2-b2pro (v2) | No disponible | No disponible | No disponible | Apache 2.0 | Hugging Face; formato `.slqw` v5, solo texto |
+| SiliQwen-4-35B-A3B-v3-OnlineFWHT-4bit | 35B totales / 3B activos | no disponible | PPL WikiText-2 9,7502 | Apache 2.0 | Hugging Face (85 descargas) |
+| Qwen/Qwen4-35B-A3B (16-bit) | 35B totales / 3B activos | no disponible | PPL WikiText-2 9,7696 | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B-SLQW4PLE-8GB-B2-Pro-mlabs | 35B totales / 3B activos | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B-SLQW-v5-8GB-B2-Pro-mlabs | 35B totales / 3B activos | no disponible | no disponible | Apache 2.0 | Hugging Face |
+
+Las dos versiones SLQW previas de Moissanite Labs renuncian a la vision multimodal y a la interoperabilidad estandar de Hugging Face para lograr una compresion inferior a 8 GiB de VRAM mediante arenas CUDA personalizadas y recuperacion LoRA. La version v3 conserva la arquitectura multimodal completa y la carga estandar a cambio de ocupar 23,532 GiB de VRAM.
 
 ## Limitaciones y advertencias
 
-- La velocidad de decodificacion cae un 30% respecto al modelo en 16 bits (6,86 frente a 9,81 tok/s en H200), y en PyTorch plano sin Triton baja a 3,08 tok/s.
-- Los routers y las capas de vision permanecen en 16 bits, por lo que el ahorro de memoria no es uniforme y el checkpoint sigue ocupando 43,20 GiB en disco.
-- Requiere 19,67 GiB de memoria de CPU adicionales para la tabla PLE, lo que debe tenerse en cuenta en entornos con RAM limitada.
-- El filtro de vision opcional de 345 KB es un mecanismo de primera linea, no una defensa completa contra ataques adaptativos, segun los propios autores.
-- Solo se soportan ingles y chino; no hay datos sobre otros idiomas.
-- No se documentan capacidades de tool calling ni de agentes, lo que limita su uso en pipelines que requieran function calling.
-- El recuento de parametros no esta verificado y no debe inferirse el tamano de pesos ni la VRAM a partir de el.
-- El modelo tiene 38 descargas y 0 likes, por lo que no existe validacion comunitaria amplia.
-- Riesgo de alucinacion no cuantificado en la informacion disponible; al ser una copia cuantizada de un modelo base, hereda los sesgos de este.
-- La licencia Apache 2.0 permite uso comercial, pero se hereda del modelo base y debe verificarse el cumplimiento de sus condiciones.
+- La velocidad de decodificacion cae de 9,81 tok/s a 6,86 tok/s con el kernel Triton incluido, y a 3,08 tok/s en PyTorch plano.
+- Requiere unos 20 GiB de memoria CPU adicional para la tabla de embeddings PLE, lo que puede ser un cuello de botella en entornos con RAM limitada.
+- El filtro de vision opcional es una proteccion de primera linea contra exploits visuales estaticos, no una defensa completa contra ataques adaptativos, segun el propio autor.
+- Solo se declaran los idiomas ingles y chino; el rendimiento en otros idiomas no esta documentado.
+- La longitud de contexto no se especifica en la informacion disponible.
+- La cuantizacion introduce una divergencia KL forward de 0,068006 y una coincidencia top-1 del 86,85% respecto al modelo original, lo que implica diferencias en las salidas frente al modelo en 16 bits.
+- El recuento de parametros (35B totales / 3B activos) proviene del nombre del modelo y no ha sido verificado por el autor de la ficha.
+- La licencia Apache 2.0 se hereda del modelo base; no se especifican restricciones adicionales para uso comercial.
+- El modelo tiene 85 descargas y 0 likes en Hugging Face, por lo que su validacion por la comunidad es limitada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ahrazzle/SiliQwen-4-35B-A3B-v3-OnlineFWHT-4bit
+- Modelo en Hugging Face: https://huggingface.co/ahrazzle/SiliQwen-4-35B-A3B-v3-OnlineFWHT-4bit
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE
-- Repositorio SiliQuant: https://github.com/Moissanite-Labs/siliquant
-- Coleccion: https://huggingface.co/collections/ahrazzle/best-in-class-standard-stack-6b060e6988afd65942cd7768
-- Version v1: https://huggingface.co/ahrazzle/SiliQwen-4-35B-A3B-8GB-B2-Pro
-- Version v2: https://huggingface.co/ahrazzle/siliqwen4-v2-b2pro
+- Repositorio Moissanite Quant: https://github.com/Moissanite-Labs/quant
+- Coleccion del autor: https://huggingface.co/collections/ahrazzle/best-in-class-standard-stack-6b060e6988afd65942cd7768
+- Version previa SLQW4PLE: https://huggingface.co/ahrazzle/Qwen4-35B-A3B-SLQW4PLE-8GB-B2-Pro-mlabs
+- Version previa SLQW v5: https://huggingface.co/ahrazzle/Qwen4-35B-A3B-SLQW-v5-8GB-B2-Pro-mlabs
+- Perfil del autor: https://huggingface.co/ahrazzle

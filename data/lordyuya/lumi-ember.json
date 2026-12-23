@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "LordYuya/lumi-ember",
+  "slug": "lordyuya-lumi-ember",
+  "author": "LordYuya",
+  "url": "https://huggingface.co/LordYuya/lumi-ember",
+  "created_at": "2026-12-22T22:25:21.000Z",
+  "updated_at": "2026-12-22T22:28:16.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "gguf",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 18880896,
+  "parameters_human": "18.9M",
+  "storage_bytes": 95593808,
+  "storage_human": "96 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "gguf",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

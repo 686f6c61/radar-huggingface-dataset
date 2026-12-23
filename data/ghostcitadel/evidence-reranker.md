@@ -2,97 +2,100 @@
 
 ## Resumen
 
-EvidenceRank es un cross-encoder multilingue (ingles y sueco) para reranking de pasajes en tareas de recuperacion de evidencia, desarrollado por Ghost Citadel. Se construye como un adaptador LoRA sobre el modelo base BAAI/bge-reranker-v2-m3, congelado en la revision `953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e`, y anade una cabeza de scoring entrenada para el pipeline `text-ranking` de sentence-transformers.
+EvidenceRank es un adaptador LoRA de reordenamiento (reranking) de tipo cross-encoder desarrollado por Ghost Citadel sobre el modelo base BAAI/bge-reranker-v2-m3. Está orientado a la ordenación de pasajes de evidencia en inglés y sueco, con énfasis en trazabilidad de procedencia (provenance), cobertura de contradicciones y evaluación point-in-time sobre registros ficticios. El repositorio conserva dos artefactos de investigación: un adaptador original y un candidato de protocolo v1.1.
 
-El modelo resuelve el problema de ordenar pasajes candidatos ya recuperados (por ejemplo, mediante RRF sobre un pool de 50 documentos) segun su relevancia para una consulta de investigacion. Su relevancia actual es mas metodologica que de rendimiento: la model card documenta de forma transparente un resultado negativo, en el que el adaptador no mejora el endpoint primario de cobertura@5 frente al BGE congelado (0,8444 frente a 0,8750), lo que lo convierte en un caso interesante de evaluacion reproducible y de estudio diagnostico de adaptacion LoRA.
+El modelo se entrenó con 360 grupos de entrenamiento y 72 de desarrollo, separados por entidad, incidente, linaje y paráfrasis, usando un objetivo pairwise con diversidad de raíces por grupo de consulta y un término diferenciable de LambdaLoss nDCG. El adaptador más el scoring head suma 4.589.569 parámetros entrenables, con longitud máxima de entrada de 384 tokens y precisión fp16.
 
-El repositorio ocupa 0,1 GB y contiene el adaptador y la cabeza de scoring, no los pesos completos fusionados. La carga nativa requiere PEFT y el modelo base exacto.
+El hallazgo principal publicado por el autor es un resultado nulo: el fine-tune v1.1 no mejora al reranker base congelado en la evaluación independiente (Coverage@5, nDCG@10, Recall@5 y MRR idénticos en inglés y sueco). El propio autor indica que el candidato se conserva por reproducibilidad y no se recomienda sobre el BGE congelado. No es un modelo de producción ni un estimador calibrado de probabilidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cross-encoder transformer con adaptador LoRA sobre BAAI/bge-reranker-v2-m3 |
-| Parametros totales | No disponible (el adaptador tiene 2.230.273 parametros entrenables, incluida la cabeza de scoring) |
+| Arquitectura | Cross-encoder sobre BAAI/bge-reranker-v2-m3 con adaptador LoRA y scoring head |
+| Parametros totales | No disponible (el adaptador tiene 4.589.569 parámetros entrenables; los pesos base no se duplican en el repo) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 384 tokens (max_length configurado en inferencia y entrenamiento) |
-| Tipos de cuantizacion | No disponible (la model card solo documenta FP32 en CPU y FP16 en GPU durante entrenamiento) |
-| Idiomas soportados | Ingles (en) y sueco (sv) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (adaptador PEFT + cabeza de scoring); requiere cargar el base BAAI/bge-reranker-v2-m3 por separado |
+| Longitud de contexto | 384 tokens de entrada máxima durante entrenamiento |
+| Tipos de cuantizacion | No disponible (pesos safetensors del adaptador; la cuantización dependería del modelo base) |
+| Idiomas soportados | Inglés (en) y sueco (sv) |
+| Licencia | Apache-2.0 para adaptador y código; el modelo base conserva su aviso MIT; datos de evaluación CC BY 4.0 |
+| Formato de pesos | safetensors (adaptador PEFT LoRA) |
 
 ## Arquitectura y entrenamiento
 
-EvidenceRank es un cross-encoder basado en BAAI/bge-reranker-v2-m3 al que se le aplica un adaptador LoRA de rango 8, alpha 16 y dropout 0,05 sobre las proyecciones query, key y value, con el modulo `classifier` incluido en `modules_to_save`. El adaptador y la cabeza de scoring suman 2.230.273 parametros entrenables. La longitud maxima es de 384 tokens, con batch de dispositivo 1 y acumulacion de gradientes de 16.
+EvidenceRank es un adaptador LoRA acoplado a un cross-encoder de reordenamiento (BAAI/bge-reranker-v2-m3, revisión `953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e`). El adaptador y el scoring head añaden 4.589.569 parámetros entrenables sobre los pesos congelados del modelo base. La entrada máxima es de 384 tokens y el entrenamiento se realizó en fp16 con un batch de grupo efectivo de 16.
 
-El entrenamiento uso 480 grupos sinteticos independientes (mas 96 de desarrollo), cada uno con un pasaje relevante y cuatro candidatos dificiles, con grupos de entidad, incidente, ascendencia, linaje, traduccion y parafrasis disjuntos. Se optimizo con `CrossEncoderTrainer` de sentence-transformers y la funcion de perdida listwise `LambdaLoss` (`NDCGLoss2PPScheme`), durante 3 epocas (90 pasos) con LR 1e-4, semilla 20261219, en una NVIDIA T4 con FP16. El tiempo de entrenamiento fue de 177,64 s con unos 7.060 MiB de pico de memoria GPU. Los pasos 30, 60 y 90 empataron en cobertura@5 y nDCG@10 de desarrollo (ambos 1,0), y la regla de desempate selecciono el paso 30. La perdida media de entrenamiento fue 0,04280.
+El entrenamiento empleó 360 grupos independientes de entrenamiento y 72 de desarrollo, separados por entidad, incidente, linaje y paráfrasis. El objetivo es pairwise con diversidad de raíces por grupo de consulta e incluye un término diferenciable de LambdaLoss nDCG. Se probaron dos learning rates en desarrollo con un máximo de dos épocas, seleccionando el checkpoint antes de observar los resultados independientes. El checkpoint seleccionado (época 1) alcanzó una pérdida de entrenamiento de 0,07403 y un pico de memoria GPU de 2.592 MiB en una NVIDIA L4. El historial completo de entrenamiento, checkpoints, hashes de desarrollo y configuración están publicados en el dataset asociado bajo `experiments/remediation/training_protocol/`.
 
 ## Capacidades
 
-- Reranking de pasajes candidatos para una consulta dada, devolviendo una puntuacion escalar de relevancia por par (query, pasaje).
-- Recuperacion de evidencia en ingles y sueco, con soporte para grupos de parafrasis y traduccion.
-- Integracion con el pipeline `text-ranking` de sentence-transformers mediante `CrossEncoder`.
-- Carga nativa con PEFT (`PeftModel.from_pretrained`) sobre el modelo base congelado.
-- Inferencia en CPU en FP32 documentada con un ejemplo ejecutable (`cpu_inference.py`).
-- No dispone de generacion de texto, tool calling, capacidades de agente, vision ni audio.
+- Reordenamiento de pasajes de evidencia (text-ranking) mediante puntuaciones de logit brutas.
+- Evaluación bilingüe inglés-sueco sobre pares consulta-pasaje.
+- Modelado de procedencia (provenance) y cobertura de contradicciones en el corpus de evaluación.
+- Evaluación point-in-time sobre registros ficticios.
+- Soporte de inferencia en CPU mediante el ejemplo publicado (`examples/cpu_v1_1.py`).
+- No dispone de generación de texto, tool calling, capacidades de agente, visión ni audio: es exclusivamente un cross-encoder de ranking.
 
 ## Casos de uso
 
-- Reranking en pipelines RAG de investigacion: tras una recuperacion inicial con RRF sobre un pool de documentos, el modelo reordena los candidatos y asigna una puntuacion de relevancia por pasaje. Es adecuado porque opera sobre pares (consulta, pasaje) con ventana de 384 tokens, suficiente para fragmentos de evidencia.
-- Busqueda documental en sueco: el adaptador cubre explicitamente el sueco y se ha evaluado en ese idioma (nDCG@10 de 0,4149 frente a 0,4144 del base congelado), por lo que sirve para ordenar resultados en corpus suecos.
-- Soporte a investigaciones internas con documentos acotados por caso: la model card lo restringe a pasajes ya autorizados por rol, acotados al caso y vigentes en el tiempo, un escenario tipico de sistemas de cumplimiento o auditoria.
-- Evaluacion reproducible de adaptadores LoRA: el repositorio incluye scripts de entrenamiento, seleccion, trazas y resultados por caso, lo que permite reproducir el experimento y comparar contra el base congelado.
-- Prototipado en CPU: gracias al ejemplo de inferencia en CPU en FP32, puede desplegarse en entornos sin GPU para validar el pipeline antes de escalar.
-- Analisis de metricas de ranking en investigacion: util para estudiar el efecto de LoRA sobre metricas secundarias (nDCG@10, MRR) frente a metricas primarias (cobertura@5) en tareas de recuperacion de evidencia.
+- Investigación en recuperación aumentada con conciencia de procedencia: el adaptador permite estudiar cómo se ordenan pasajes con trazabilidad de fuente en inglés y sueco, comparando el comportamiento del adaptador frente al reranker base congelado.
+- Evaluación de cobertura de contradicciones: el modelo puntúa pares consulta-pasaje para medir si la evidencia recuperada cubre afirmaciones contradictorias, útil en experimentos de verificación de hechos sobre registros ficticios.
+- Reproducción de experimentos de ranking: el script de CPU incluido permite verificar de forma determinista las puntuaciones de cuatro pares sintéticos con una tolerancia de diferencia absoluta de logit bruto inferior a `1e-5`.
+- Auditoría de resultados nulos en pipelines de investigación: el repositorio documenta el resultado nulo del fine-tune, sirviendo como caso de estudio metodológico sobre selección de checkpoint y transferencia de ganancias de desarrollo.
+- Línea base en estudios de LambdaLoss y objetivos pairwise: el adaptador con término nDCG diferenciable puede emplearse como referencia en experimentos comparativos de funciones de pérdida para reranking.
+- Evaluación point-in-time de sistemas de recuperación: los casos sintéticos con variantes emparejadas permiten medir el comportamiento del ranking en escenarios temporales controlados.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados corresponden a un reto de 48 casos no vistos, con pools RRF de 50 documentos autorizados y recall@50 de 0,875 en ambos idiomas. El endpoint primario (cobertura@5 media por familia de fuentes independientes) fue 0,8750 para el BGE congelado frente a 0,8444 para EvidenceRank, con delta emparejado de -0,0306 (intervalo bootstrap por familias del 95%: -0,0639 a 0,0000; 0 familias positivas y 3 negativas).
+Evaluación independiente sobre 24 casos sintéticos en ocho familias (siete con Coverage@5 definido; los casos sin fuente requerida usan manejo separado de abstención):
 
-| Metodo | Idioma | Coverage@5 | nDCG@10 | Recall@5 | MRR |
+| Modelo | Idioma | Coverage@5 | nDCG@10 | Recall@5 | MRR |
 |---|---|---:|---:|---:|---:|
-| Frozen BGE | Ingles | 0,8929 | 0,3289 | 0,3333 | 0,3142 |
-| EvidenceRank | Ingles | 0,8452 | 0,3721 | 0,3333 | 0,4288 |
-| Frozen BGE | Sueco | 0,8810 | 0,4144 | 0,3594 | 0,5990 |
-| EvidenceRank | Sueco | 0,8690 | 0,4149 | 0,3438 | 0,5698 |
+| Frozen BGE | Inglés | 0,9167 | 0,8808 | 0,9167 | 0,7333 |
+| EvidenceRank v1.1 | Inglés | 0,9167 | 0,8808 | 0,9167 | 0,7333 |
+| Frozen BGE | Sueco | 0,9167 | 0,8620 | 0,9167 | 0,7000 |
+| EvidenceRank v1.1 | Sueco | 0,9167 | 0,8620 | 0,9167 | 0,7000 |
+| EvidenceRank original | Inglés | 0,8667 | 0,9560 | 0,8667 | 0,8333 |
+| EvidenceRank original | Sueco | 0,9167 | 0,8620 | 0,9167 | 0,7000 |
 
-El recall de contradicciones fue cero para todos los metodos comparados. Las citas invalidas y los errores de version fueron cero; 12 casos sin fuente requerida se reportan por separado como abstencion.
+En desarrollo, Coverage@5 empató en 1,0 y el nDCG del checkpoint seleccionado fue 0,98733 frente a 0,97266 del congelado; esta ganancia no se transfirió a la evaluación independiente. El recall@50 de raíz requerida del candidato fue 1,0. El autor advierte que el corpus pequeño no permite afirmaciones poblacionales ni de producción.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el entrenamiento en forma real alcanzo unos 7.060 MiB de pico en una T4 con FP16. Al ser un adaptador LoRA sobre un reranker base, la inferencia es ligera y cabe en GPU consumer.
-- GPU recomendadas: NVIDIA T4 (usada en entrenamiento); cualquier GPU consumer con suficiente VRAM para el base bge-reranker-v2-m3 en FP16 es suficiente.
-- Cabe en GPU consumer: si, y tambien en CPU en FP32 segun el ejemplo oficial.
-- Opciones de despliegue: sentence-transformers con `CrossEncoder` y PEFT para carga nativa; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. El unico dato de tiempo es el entrenamiento (177,64 s, 90 pasos).
+- El adaptador LoRA ocupa 0,3 GB en el repositorio; los pesos base de BAAI/bge-reranker-v2-m3 no se duplican y deben descargarse aparte.
+- El entrenamiento registró un pico de 2.592 MiB de VRAM en una NVIDIA L4 con fp16 y longitud máxima de 384 tokens.
+- Para inferencia, el modelo base es un cross-encoder de tamaño moderado; debería caber en GPUs de consumo como RTX 3060 o superiores, aunque no se publican cifras de VRAM de inferencia.
+- El repositorio incluye un ejemplo ejecutable en CPU (`examples/cpu_v1_1.py`), por lo que la inferencia no requiere GPU.
+- Opciones de despliegue: PEFT y sentence-transformers para cargar el adaptador sobre el modelo base; no se documentan integraciones con vLLM, Ollama ni TGI.
+- Latencia y throughput no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (coverage@5, ingles) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Rendimiento (inglés, nDCG@10) | Disponibilidad |
 |---|---|---|---|---|---|
-| EvidenceRank (este) | Adaptador LoRA de 2.230.273 parametros entrenables sobre base | 384 tokens | 0,8452 | Apache 2.0 | Hugging Face (adaptador + cabeza) |
-| BAAI/bge-reranker-v2-m3 (base congelado) | No disponible | No disponible | 0,8929 | Apache 2.0 | Hugging Face (pesos completos) |
-| Alternativas de la misma categoria | No disponible | No disponible | No disponible | No disponible | No disponible |
+| EvidenceRank v1.1 (adaptador) | 4.589.569 entrenables sobre base | 384 tokens | Apache-2.0 (adaptador) | 0,8808 | Hugging Face |
+| BAAI/bge-reranker-v2-m3 (base congelado) | No disponible en la información | No disponible en la información | MIT | 0,8808 | Hugging Face |
+| EvidenceRank original (adaptador) | No disponible | 384 tokens | Apache-2.0 (adaptador) | 0,9560 | Hugging Face |
 
-La comparativa directa relevante es contra su propio modelo base: EvidenceRank mejora nDCG@10 (0,3721 frente a 0,3289) y MRR (0,4288 frente a 0,3142) en ingles, pero empeora cobertura@5 y no mejora en sueco. No se dispone de datos de otros rerankers comparables en la informacion proporcionada.
+El candidato v1.1 iguala al BGE congelado en todas las métricas publicadas; el adaptador original obtiene mayor nDCG@10 en inglés (0,9560) pero menor Coverage@5 y Recall@5 (0,8667). No se han publicado comparaciones con otros rerankers de la misma categoría en la información disponible.
 
 ## Limitaciones y advertencias
 
-- El adaptador no mejora el endpoint primario frente al base congelado; el resultado es un estudio diagnostico pequeno (48 casos) y no evidencia de rendimiento poblacional.
-- El recall de contradicciones fue cero en todos los metodos comparados.
-- Solo debe usarse para ordenar pasajes ya acotados al caso, autorizados por rol y vigentes en el tiempo; la relevancia de evidencia no equivale a acuerdo, frescura, independencia ni prueba.
-- Las copias deben colapsarse por procedencia fuera del pipeline.
-- Ventana de contexto limitada a 384 tokens, lo que restringe el tamano de los pasajes.
-- Solo ingles y sueco; no hay soporte documentado para otros idiomas.
-- El repositorio contiene un adaptador y una cabeza de scoring, no pesos completos fusionados; la carga requiere PEFT y la revision exacta del base.
-- Los datos de entrenamiento son sinteticos y ficticios, lo que limita la generalizacion a dominios reales.
-- No hay datos de cuantizacion, latencia ni throughput en produccion.
+- El autor declara explícitamente que el modelo no es de producción, no es un control de cumplimiento ni un estimador calibrado de probabilidad; se requiere aprobación humana para cualquier disposición posterior.
+- Resultado nulo confirmado: el fine-tune v1.1 no mejora al reranker base congelado en la evaluación independiente.
+- La sigmoide mostrada es una transformación monótona de visualización, no una probabilidad de relevancia calibrada; los logits brutos son puntuaciones de ranking.
+- El ejemplo publicado muestra que el candidato no hace sistemáticamente más positivos los pasajes relevantes.
+- La evaluación se basa en 24 casos sintéticos en ocho familias; el corpus pequeño no soporta afirmaciones poblacionales ni de producción.
+- Los datos de entrenamiento y evaluación son ficticios (registros suecos e ingleses inventados), lo que limita la generalización a dominios reales.
+- Cobertura lingüística restringida a inglés y sueco.
+- La licencia Apache-2.0 cubre adaptador y código; debe preservarse el aviso MIT del modelo base y la atribución CC BY 4.0 de los datos de evaluación.
+- El informe de entrenamiento original contenía un flag booleano incorrecto (`candidate_preferred_on_dev=false`); la corrección está documentada en el dataset sin alterar la evidencia bruta.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ghostcitadel/evidence-reranker
-- Dataset asociado (protocolo, codigo, trazas y resultados por caso): https://huggingface.co/datasets/ghostcitadel/the-missing-evidence
+- Dataset asociado: https://huggingface.co/datasets/ghostcitadel/the-missing-evidence
 - Modelo base: https://huggingface.co/BAAI/bge-reranker-v2-m3
-- Revision del base: https://huggingface.co/BAAI/bge-reranker-v2-m3/tree/953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e
-- Revision del adaptador seleccionado: https://huggingface.co/ghostcitadel/evidence-reranker/tree/ae60a960412899324f7d1b208f1a112711554540
-- Repositorio del autor: https://huggingface.co/ghostcitadel
+- Paper de LoRA (arXiv:2106.09685): https://arxiv.org/abs/2106.09685
+- Reproducción del check de CPU (ML Intern): https://hf.co/chat?mode=ml-intern&prompt=Reproduce%20the%20pinned%20CPU%20check%20for%20ghostcitadel%2Fevidence-reranker
+- Auditoría del resultado nulo (ML Intern): https://hf.co/chat?mode=ml-intern&prompt=Audit%20the%20independent%20null%20result%20for%20ghostcitadel%2Fevidence-reranker

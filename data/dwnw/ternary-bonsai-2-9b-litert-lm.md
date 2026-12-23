@@ -2,51 +2,53 @@
 
 ## Resumen
 
-Ternary Bonsai 2 9B es un modelo de visión-lenguaje de clase 9B desarrollado por Prism ML, derivado de Qwen/Qwen3.5-9B con la arquitectura sin cambios y pesos ternarios ({-1, 0, +1}) empaquetados en formato 2-bit. El repositorio aquí descrito es un port a LiteRT-LM del decodificador de texto, empaquetado como un único fichero `.litertlm` de 4,9 GB, pensado para inferencia on-device en dispositivos con recursos limitados.
+Ternary Bonsai 2 9B en formato LiteRT-LM es una conversión del modelo prism-ml/Ternary-Bonsai-2-9B-mlx-2bit, un transformer de 8,95 mil millones de parámetros derivado de la arquitectura Qwen3.5-9B y cuantizado en pesos ternarios {-1, 0, +1}. El autor de la conversión, dwnw, empaqueta los pesos en bundles `.litertlm` y `.tflite` para su ejecución en el runtime LiteRT-LM de Google, orientado a inferencia on-device y en CPU.
 
-El modelo original MLX ocupa 3,46 GB en disco (lenguaje + torre de visión), frente a los ~17,9 GB de la versión FP16 del lenguaje, lo que representa una reducción de aproximadamente 5x. Hereda del backbone híbrido de Qwen3.5-9B una ventana de contexto de 262.000 tokens, con 24 capas de atención lineal y 8 de atención completa. La licencia Apache 2.0 y el soporte de visión lo sitúan como candidato para aplicaciones multimodales en local.
+El modelo está pensado para despliegue local con un footprint de entre 2,23 y 4,9 GB según la variante, lo que permite ejecutar un modelo de casi 9B en dispositivos con memoria limitada. La arquitectura conserva las 32 capas del Qwen3.5-9B original (24 de atención lineal y 8 de atención completa), con embeddings y LM head no atados y un vocabulario de 248.320 tokens. No incluye la torre de visión del modelo base: es estrictamente texto.
 
-La relevancia actual reside en la combinación de cuantización ternaria extrema (2-bit) con un modelo de 9B y contexto largo, algo poco común en el ecosistema open source, y en la disponibilidad de múltiples backends (MLX para Apple Silicon, GGUF para CUDA/CPU/llama.cpp y LiteRT-LM para móviles y edge).
+La relevancia de esta conversión radica en que ofrece cuantización INT2 por canal, decodificación especulativa MTP opcional y soporte de function calling dentro de LiteRT-LM, todo bajo licencia Apache 2.0. Es una alternativa práctica para escenarios de edge computing donde no se dispone de GPU dedicada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido de atención (24 capas de atención lineal + 8 de atención completa), derivado de Qwen3.5-9B |
-| Parametros totales | ~8,95B (lenguaje, 32 bloques, hidden 4096) + ~0,46B (torre de visión) |
+| Arquitectura | Transformer Qwen3.5-9B (32 capas: 24 de atención lineal + 8 de atención completa), hidden 4096, vocabulario 248.320, embeddings y LM head no atados |
+| Parametros totales | ~8,95B (modelo de lenguaje); torre de visión de ~0,46B no incluida |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 262.000 tokens |
-| Tipos de cuantizacion | Ternaria {-1, 0, +1} en MLX 2-bit affine (grupo 128); INT4 b128 con activaciones FP32 en el port LiteRT-LM; FP16 para la torre de visión |
+| Longitud de contexto | 4.096, 8.192 o 32.768 según el archivo (máximo del modelo fuente: 262.144) |
+| Tipos de cuantizacion | Pesos INT2 por canal (una escala por fila de salida), embeddings INT8 por canal (INT2 en variantes `int2all`), fallback INT4 blockwise-128 exacto |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | MLX safetensors (2-bit, grupo 128) + torre de visión FP16; GGUF en repositorio hermano; `.litertlm` en este repositorio |
+| Formato de pesos | LiteRT-LM (`.litertlm`) y TFLite (`.tflite`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-9B sin modificar la arquitectura: 32 bloques con dimensión oculta 4096, de los cuales 24 capas usan atención lineal y 8 atención completa, lo que permite sostener un contexto de 262.000 tokens con coste cuadrático reducido. La innovación principal es la cuantización ternaria: los pesos del lenguaje se almacenan como valores {-1, 0, +1} y se decodifican exactamente a esos valores, con una base de rotación Hadamard por bloques plegada en los pesos almacenados. El runtime aplica la transformación equivalente a las activaciones, de modo que la inferencia reproduce el comportamiento del modelo original.
+El modelo hereda la arquitectura de Qwen3.5-9B sin modificaciones estructurales: 32 capas, de las cuales 24 emplean atención lineal y 8 atención completa, con dimensión oculta de 4096 y un vocabulario de 248.320 tokens. Los pesos originales provienen de prism-ml/Ternary-Bonsai-2-9B-mlx-2bit, que utiliza un esquema ternario {-1, 0, +1} con escalas FP16 en grupos de 128 y una base rotada de Hadamard por bloques de 4096 con signos ±1 explícitos.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. El repositorio incluye una cabeza de predicción multi-token (MTP) de 0,14 GB en 4-bit para decodificación especulativa, validada con el runtime incluido sobre mlx-vlm 0.6.3 y no re-verificada en 0.7.8. El port LiteRT-LM aquí publicado cubre solo el decodificador de texto, en INT4 con grupo 128 y activaciones FP32, sin torre de visión.
+La conversión a LiteRT-LM transforma esos pesos en INT2 por canal (una escala por fila de salida) y ofrece un fallback INT4 blockwise-128 que reproduce exactamente los valores ternarios originales. Las activaciones se mantienen en fp32 para los bundles de 4K y 8K, y en fp16 para las variantes experimentales de 32K. Las variantes MTP añaden un cabezal de predicción multi-token de una capa cuantizado en INT8 como drafter top-K (K = 32.768 más bloque de tokens especiales), con una firma `verify` que garantiza que los tokens propuestos se validan contra el modelo base, de modo que la salida greedy coincide con la decodificación normal.
+
+No se dispone de información sobre el dataset de entrenamiento, el número de tokens procesados ni si hubo etapas de RLHF o DPO en el modelo fuente.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo thinking activado por defecto (etiquetas think en la plantilla de chat).
-- Comprensión de imágenes en el paquete MLX original mediante la torre de visión oficial en FP16 (pipeline `image-text-to-text`).
-- Contexto largo de 262.000 tokens, adecuado para documentos extensos y conversaciones multi-turno.
-- Decodificación especulativa opcional mediante la cabeza MTP incluida en `mtp/`, con verificación por el modelo principal.
-- Uso solo texto pasando cero imágenes en el paquete MLX.
-- Servidor compatible con OpenAI vía `mlx_vlm.server`.
+- Generación de texto en modo decoder-only con soporte de modo thinking (controlable mediante `--thinking false`).
+- Razonamiento multi-paso y cadena de pensamiento cuando el modo thinking está activo.
+- Generación de código y edición de código, con mejora notable del rendimiento mediante decodificación especulativa MTP en prompts de copia y edición.
+- Function calling y tool calling: los bundles habilitan `supports_function_calling` y configuran el parser XML de Qwen3.5 (`<tool_call><function=...><parameter=...>...</parameter></function></tool_call>`), con renderizado de `tools`, `tool_calls` y `<tool_response>` en la plantilla de chat.
+- Agentes y razonamiento multi-paso mediante la API de conversación de LiteRT-LM con llamada automática a herramientas.
 - Capacidades multilingües: no disponibles en la información proporcionada.
-- Tool calling y uso de agentes: no documentados explícitamente en la model card.
+- Modo texto únicamente; sin visión, audio ni multimodalidad.
+- Decodificación especulativa MTP opcional (variantes `MTP`), con `--speculative-decoding on` y runtime mínimo 0.20.0.
 
 ## Casos de uso
 
-- Asistente multimodal on-device en Apple Silicon: el paquete MLX de 3,46 GB cabe en memoria unificada de portátiles y equipos de sobremesa con chip M, permitiendo consultas sobre imágenes sin conexión a la nube.
-- Procesamiento de documentos largos: el contexto de 262.000 tokens permite resumir, extraer entidades o responder preguntas sobre contratos, informes o expedientes completos en una sola pasada.
-- Edición de código con decodificación especulativa: la cabeza MTP acelera tareas de copia intensiva como reescrituras y parches de código, donde el borrador acierta con frecuencia y el modelo principal verifica cada token.
-- Despliegue en móviles y edge con LiteRT-LM: el bundle `.litertlm` de 4,9 GB en INT4 está pensado para dispositivos Android y entornos LiteRT, útil en aplicaciones de texto en local sin GPU dedicada.
-- Chat multi-turno con thinking controlado: desactivando thinking mediante `enable_thinking=False` se obtienen respuestas cortas con menor latencia, adecuadas para atención al cliente automatizada; con thinking activo se reservan al menos 8.192 tokens de salida.
-- Servidor local compatible con OpenAI: `python -m mlx_vlm.server` expone el modelo como endpoint HTTP para integrarlo en pipelines internos de prototipado o evaluación.
-- Análisis de imágenes en flujos de trabajo de accesibilidad: descripción de capturas o fotografías en local con la torre de visión, sin enviar datos a servicios externos.
+- Asistente local en dispositivos móviles y edge: el bundle de 4K con pesos INT2 por canal ocupa 3,08 GB y puede ejecutarse en CPU con LiteRT-LM, lo que permite un asistente de texto sin conexión en teléfonos y equipos embebidos con memoria limitada.
+- Automatización de edición de código en local: las variantes MTP con decodificación especulativa aceleran tareas de copia y edición de código, útiles en entornos de desarrollo sin GPU donde se quiere un asistente de refactorización o generación de parches.
+- Agentes con tool calling en pipelines internos: el soporte de function calling con parser XML de Qwen3.5 permite integrar el modelo en flujos de automatización que invocan APIs o herramientas locales mediante la API de conversación de LiteRT-LM.
+- Procesamiento de documentos con contexto medio: los bundles de 8K (3,08 GB) permiten resumir o extraer información de documentos de hasta 8.192 tokens en entornos con recursos restringidos.
+- Prototipado de aplicaciones on-device en Android o Linux embebido: al usar el runtime LiteRT-LM (versión mínima 0.19.0 para los bundles base y 0.20.0 para MTP), el modelo se integra en aplicaciones nativas sin necesidad de infraestructura de servidor.
+- Evaluación de cuantización ternaria en producción: el fallback INT4 blockwise-128 (4,9 GB) reproduce exactamente los valores ternarios originales, lo que permite comparar la fidelidad de la cuantización INT2 frente a la representación exacta en entornos de investigación.
+- Razonamiento con contexto largo en modo experimental: la variante `int2all` de 32K con SDPA y activaciones fp16 (2,23 GB) permite tareas de razonamiento sobre contextos de hasta 32.768 tokens en dispositivos con memoria muy ajustada.
 
 ## Benchmarks y rendimiento
 
@@ -54,40 +56,38 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria para el paquete MLX: 3,46 GB en disco (lenguaje 2-bit + visión FP16); requiere memoria unificada de Apple Silicon con Metal.
-- VRAM para el port LiteRT-LM: fichero de 4,9 GB en INT4 b128 con activaciones FP32; pensado para dispositivos edge y móviles.
-- GPU recomendadas: Apple Silicon (M1/M2/M3/M4) para MLX; CUDA y CPU mediante los paquetes GGUF del repositorio hermano; LiteRT-LM para aceleradores compatibles en Android y edge.
-- Cabe en GPU de consumo: sí, en equipos Apple Silicon con al menos 8 GB de memoria unificada para el paquete MLX; en GPU NVIDIA de consumo se debe usar la variante GGUF.
-- Opciones de despliegue: `mlx-vlm` 0.7.8 o superior (carga nativa con `model_type: prism_hadamard_qwen35`), `mlx_vlm.server` como servidor OpenAI-compatible, loader incluido en `runtime/` para versiones antiguas de mlx-vlm, llama.cpp sobre Metal con los GGUF, y LiteRT-LM para el bundle `.litertlm`. `mlx-lm` 0.32.0 todavía no carga este paquete.
-- Latencia y throughput: no disponibles. La model card indica que la decodificación especulativa con MTP es aproximadamente igual de rápida o ligeramente más lenta que la decodificación plana en chat general, y más rápida en tareas de copia.
+- VRAM/RAM estimada para inferencia: entre 2,23 GB (variante experimental `int2all` 32K con embeddings INT2) y 4,9 GB (fallback INT4 blockwise-128); los bundles recomendados de 4K y 8K ocupan 3,08 GB.
+- GPU recomendadas: no disponible. El runtime LiteRT-LM soporta backend CPU (`--backend cpu`) y grafos SDPA/GPU-composite en las variantes experimentales de 32K.
+- Cabe en GPU de consumo: no disponible; el diseño está orientado a ejecución en CPU y dispositivos móviles, no a GPU de escritorio.
+- Opciones de despliegue: LiteRT-LM (runtime oficial, `pip install -U litert-lm`), con backend CPU y grafos SDPA/GPU-composite en variantes experimentales. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible. La decodificación especulativa MTP mejora el rendimiento en prompts de copia y edición de código, pero puede ser más lenta en chat general.
+- Nota de compatibilidad: el bundle legacy de 3,20 GB (TFLite inline único) puede fallar al cargar en teléfonos; se recomienda usar los bundles de 4K u 8K con embedder separado y pesos externalizados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Formato |
 |---|---|---|---|---|---|
-| Ternary Bonsai 2 9B (este) | ~8,95B + 0,46B visión | 262.000 | Ternaria 2-bit / INT4 | Apache 2.0 | MLX, GGUF, LiteRT-LM |
-| Qwen/Qwen3.5-9B (base) | ~9B | 262.000 | FP16/BF16 y cuantizaciones estándar | Apache 2.0 | Hugging Face |
-| Ternary-Bonsai-2-9B-gguf | ~8,95B + 0,46B visión | 262.000 | Ternaria 2-bit en GGUF | Apache 2.0 | Hugging Face (repositorio hermano) |
+| Ternary Bonsai 2 9B (LiteRT-LM) | ~8,95B | 4K / 8K / 32K | INT2 por canal, INT4 blockwise-128 | Apache 2.0 | `.litertlm`, `.tflite` |
+| prism-ml/Ternary-Bonsai-2-9B-mlx-2bit (fuente) | ~8,95B | hasta 262.144 | Ternario {-1, 0, +1} con escalas FP16 grupo-128 | No disponible | MLX 2-bit |
+| Qwen3.5-9B (modelo base de arquitectura) | ~9B | no disponible | No disponible | No disponible | No disponible |
 
-El modelo base Qwen3.5-9B ofrece la misma arquitectura y contexto en FP16 (~17,9 GB), por lo que Ternary Bonsai 2 9B reduce el espacio en disco aproximadamente 5x a cambio de una cuantización agresiva. El repositorio GGUF del mismo autor cubre CUDA, CPU y llama.cpp sobre Metal, mientras que este repositorio cubre LiteRT-LM para edge.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El port LiteRT-LM de este repositorio contiene solo el decodificador de texto: no incluye la torre de visión ni la cabeza MTP del paquete MLX original.
-- La decodificación greedy con thinking activado puede quedarse atascada razonando en algunos prompts; se recomienda muestreo explícito con los parámetros indicados.
-- El modo thinking puede consumir más de 3.000 tokens incluso en prompts simples; se deben reservar al menos 8.192 tokens de salida o desactivar thinking.
-- `mlx-lm` 0.32.0 no puede cargar el paquete; es necesario `mlx-vlm` 0.7.8 o superior o el loader de `runtime/`.
-- La cabeza MTP se validó con mlx-vlm 0.6.3 y no se ha re-verificado en 0.7.8.
-- Riesgo de alucinación y sesgos: no documentados en la información disponible; al derivar de Qwen3.5-9B, hereda los sesgos del modelo base.
-- Idiomas soportados: no disponibles en la model card.
-- Licencia Apache 2.0, permisiva para uso comercial, siguiendo el modelo base.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica una validación comunitaria muy limitada.
+- Modelo solo texto: la torre de visión de ~0,46B del modelo base no está incluida en los bundles.
+- Idiomas soportados no documentados; no se garantiza cobertura multilingüe más allá de lo que herede el Qwen3.5-9B original.
+- La cuantización INT2 por canal introduce pérdida de fidelidad respecto a los pesos ternarios originales; el fallback INT4 blockwise-128 es la única opción exacta y ocupa 4,9 GB.
+- Las variantes experimentales de 32K usan activaciones fp16 y grafos SDPA/GPU-composite con buckets de prefill estáticos (256/512/1024/2048), lo que limita la flexibilidad de longitudes de entrada.
+- El bundle legacy de 3,20 GB puede fallar al cargar en teléfonos; no debe usarse en producción móvil.
+- La decodificación especulativa MTP puede degradar el rendimiento en chat general; solo aporta en prompts de copia y edición de código.
+- El archivo `.tflite` experimental `int2b64` no es ejecutable en CPU con el LiteRT actual.
+- Riesgo de alucinación y sesgos: no documentados en la información disponible; deben evaluarse empíricamente antes de uso en producción.
+- Licencia Apache 2.0: permite uso comercial con atribución y sin restricciones copyleft, pero conviene verificar las obligaciones de la licencia del modelo fuente prism-ml, no disponible en la información proporcionada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/dwnw/Ternary-Bonsai-2-9B-litert-lm
-- Repositorio GGUF: https://huggingface.co/prism-ml/Ternary-Bonsai-2-9B-gguf
-- Demo y ejemplos: https://github.com/PrismML-Eng/Bonsai-demo
-- Web de Prism ML: https://prismml.com
-- Discord de Prism ML: https://discord.gg/prismml
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
+- Modelo base: https://huggingface.co/prism-ml/Ternary-Bonsai-2-9B-mlx-2bit
+- Repositorio del modelo base (commit referenciado): `prism-ml/Ternary-Bonsai-2-9B-mlx-2bit` @ `f4e28a59531731c41b6dfac88cf271bd58f0a287`
+- Runtime LiteRT-LM: `pip install -U litert-lm` (versión mínima 0.19.0 para bundles base, 0.20.0 para MTP, 0.21.0 verificada para tool calling)

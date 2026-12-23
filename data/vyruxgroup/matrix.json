@@ -51,11 +51,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "分块矩阵怎么求逆？ - 知乎",
-      "url": "https://www.zhihu.com/question/47760591",
-      "snippet": "下面是一些分块矩阵求逆公式： 另可参考 Block matrix on Wikipedia 2018.4.3 补充 补充两个参考文献，都是对工科很实用的矩阵手 …Read more"
-    }
-  ]
+  "sources": []
 }

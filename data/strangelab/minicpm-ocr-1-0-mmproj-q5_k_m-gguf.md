@@ -2,111 +2,113 @@
 
 ## Resumen
 
-MiniCPM-OCR-1.0-mmproj-Q5_K_M-GGUF es una cuantización en formato GGUF del modelo MiniCPM-OCR-1.0 de OpenBMB, preparada por el usuario strangelab para su uso con llama.cpp. Se trata de un modelo de visión-lenguaje especializado en OCR y parsing de documentos que combina un lector de texto cuantizado a Q4_K_M (sin modificar respecto al repositorio oficial de OpenBMB) con un proyector de visión (mmproj) cuantizado a Q5_K_M de menor tamaño que el original.
+MiniCPM-OCR-1.0-mmproj-Q5_K_M-GGUF es una cuantización en formato GGUF del modelo de visión-lenguaje openbmb/MiniCPM-OCR-1.0, publicada por el usuario strangelab. El objetivo es ofrecer un paquete listo para llama.cpp que incluye un proyector de visión (mmproj) reducido aproximadamente a la cuarta parte del original, de modo que el OCR de documentos escaneados y tablas pueda ejecutarse en local con un consumo de disco y memoria notablemente menor.
 
-El modelo resuelve la extracción de texto, tablas y estructuras documentales a partir de imágenes escaneadas, con soporte para chino e inglés. Su relevancia radica en que reduce el espacio en disco necesario para ejecutar OCR local: el paquete completo ocupa aproximadamente 1.055 MB frente a los 1.430 MB del proyector original en F16 o los 1.146 MB de la versión Q8_0 de mradermacher, un ahorro de unos 375 MB.
+El repositorio combina dos artefactos: el lector de texto cuantizado en Q4_K_M (unos 529 MB) y un proyector de visión de 525.857.280 bytes (unos 502 MiB), frente a los 901.017.536 bytes del proyector F16 original. El total combinado es de 1.054.964.096 bytes (aproximadamente 1,0 GB), lo que supone un ahorro de unos 375 MB respecto al paquete F16 de OpenBMB. El modelo base declara 752.167.744 parámetros y una licencia Apache 2.0.
 
-Con 752 millones de parámetros totales, el modelo está pensado para despliegue en hardware de consumo y entornos con recursos limitados, manteniendo una precisión cercana al modelo original según las mediciones del autor en OmniDocBench.
+Su relevancia radica en que permite desplegar OCR de documentos con reconocimiento de tablas en equipos sin GPU dedicada o con VRAM limitada, manteniendo una calidad muy cercana a la del modelo en precisión completa: en la muestra de confirmación de OmniDocBench la distancia de edición normalizada media es del 2,7011 % frente al 2,592 % del F16.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-lenguaje (image-text-to-text) con proyector de visión; arquitectura interna del transformer no detallada en la información disponible |
-| Parametros totales | 752.167.744 |
+| Arquitectura | Vision-language (encoder de visión + lector de texto) en formato GGUF para llama.cpp; detalles internos del transformer no disponibles |
+| Parametros totales | 752.167.744 (metadatos del Hub) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q5_K_M (proyector de visión); el lector de texto se distribuye en Q4_K_M |
-| Idiomas soportados | Chino (zh), inglés (en) |
+| Tipos de cuantizacion | Q4_K_M para el lector de texto y proyector de visión reducido a ~4x (Q5_K_M mix); el repositorio compara con Q8_0 y F16 |
+| Idiomas soportados | Chino (zh) e inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (compatible con llama.cpp) |
+| Formato de pesos | GGUF (llama.cpp), con artefacto mmproj separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo base MiniCPM-OCR-1.0 de OpenBMB es un modelo de visión-lenguaje orientado a OCR y parsing de documentos, con un codificador de visión acoplado a un modelo de lenguaje mediante un proyector multimodal (mmproj). La información disponible no detalla la arquitectura interna del transformer, el número de tokens de entrenamiento ni si se aplicaron técnicas de RLHF o DPO.
+Se trata de una cuantización, no de un entrenamiento nuevo. El modelo base openbmb/MiniCPM-OCR-1.0 es un modelo de imagen-a-texto orientado a OCR y análisis de documentos, con un encoder de visión acoplado a un lector de texto mediante un proyector multimodal. En esta publicación el proyector se ha reducido a aproximadamente una cuarta parte de su tamaño original (525.857.280 bytes frente a 901.017.536 bytes en F16), mientras que el lector se distribuye en Q4_K_M.
 
-La contribución específica de esta cuantización es un proyector de visión reducido a Q5_K_M (525.857.280 bytes) que se combina con el lector Q4_K_M oficial de OpenBMB (529 MB). El autor reporta que esta mezcla reproduce el texto del modelo original en la mayoría de los casos evaluados, aunque puede heredar sus errores y muestra pequeñas diferencias en caracteres chinos manuscritos, transcripciones fonéticas y puntuación.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni sobre innovaciones técnicas internas del modelo base. El autor de la cuantización documenta únicamente el proceso de compresión y una evaluación comparativa frente a las versiones Q8_0 y F16 en OmniDocBench y en un PDF rasterizado del USGS.
 
 ## Capacidades
 
-- Extracción de texto OCR a partir de imágenes de documentos escaneados.
-- Reconocimiento y reconstrucción de estructuras de tablas.
-- Parsing de documentos con salida en formato texto estructurado.
-- Procesamiento de contenido en chino e inglés.
-- Pipeline image-text-to-text compatible con llama.cpp.
-- Capacidad conversacional (etiqueta conversational en el repositorio).
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni modo de pensamiento en la información disponible.
+- Reconocimiento óptico de caracteres (OCR) sobre texto escaneado e impreso en chino e inglés.
+- Análisis de documentos con estructura: encabezados, párrafos y orden de lectura.
+- Reconocimiento y reconstrucción de tablas, incluido el mantenimiento de la disposición de celdas.
+- Generación de texto conversacional condicionada a imagen (pipeline image-text-to-text).
+- Procesamiento local mediante llama.cpp, sin dependencia de servicios en la nube.
+- Soporte de etiquetas think: no disponible en la información proporcionada.
+- Soporte de tool calling o function calling: no disponible.
+- Capacidades de agente o razonamiento multi-paso: no disponible.
+- Capacidades de audio o vídeo: no disponible.
 
 ## Casos de uso
 
-- Digitalización de archivos escaneados en local: el modelo procesa imágenes de documentos y devuelve el texto extraído sin enviar datos a servicios externos, lo que resulta adecuado para documentos sensibles y entornos sin conexión.
-- Extracción de tablas de informes y facturas: el modelo reconoce la disposición de tablas (8 de 24 regiones con layout exacto en la primera muestra de OmniDocBench) y puede integrarse en pipelines de contabilidad o auditoría documental.
-- Procesamiento por lotes en hardware de consumo: con 1.055 MB de pesos totales, cabe en equipos con GPU modesta o incluso en CPU, permitiendo ejecutar OCR masivo en estaciones de trabajo sin aceleradores dedicados.
-- Indexación de documentación técnica bilingüe chino-inglés: al soportar ambos idiomas, es útil para digitalizar manuales o normativas mixtas y alimentar sistemas de búsqueda o RAG.
-- Automatización de entrada de datos en entornos Apple Silicon: el autor reporta pruebas en Apple M4, por lo que encaja en flujos de trabajo con llama.cpp en macOS.
-- Preprocesado de documentos para pipelines de IA: la salida estructurada puede alimentar etapas posteriores de extracción de información o clasificación documental.
+- Digitalización de documentos escaneados en local: el paquete completo ocupa unos 1,0 GB, por lo que puede ejecutarse en portátiles sin GPU dedicada para convertir facturas, contratos o formularios en texto plano.
+- Extracción de tablas de informes técnicos: el modelo mantiene la disposición de las celdas (15 de 15 tablas exactas en la muestra de confirmación de OmniDocBench), lo que permite volcar tablas a CSV o Markdown con fidelidad estructural.
+- Procesamiento de PDF rasterizados en pipelines de datos: el autor valida el flujo con Haystack sobre dos páginas del informe USGS 2026 Aluminum, con 8 de 8 encabezados y 24 de 24 celdas de referencia correctos en ambos brazos de comparación.
+- Indexación de archivo histórico en chino e inglés: al soportar ambos idiomas, es adecuado para digitalizar fondos documentales bilingües y alimentar motores de búsqueda o RAG.
+- OCR en entornos con recursos restringidos: el ahorro de 375 MB frente al paquete F16 facilita el despliegue en contenedores, dispositivos edge o máquinas virtuales con cuotas de memoria ajustadas.
+- Evaluación comparativa de cuantizaciones: el repositorio incluye métricas de Q5_K_M, Q8_0 y F16 sobre las mismas muestras, útil para decidir el equilibrio entre tamaño y precisión antes de desplegar en producción.
+- Preprocesado de documentación para modelos de lenguaje: la salida de texto estructurado puede alimentar etapas posteriores de resumen, extracción de entidades o generación de informes.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en OmniDocBench (no verificados):
-
-Muestra inicial de 24 regiones (sample_first24):
+Resultados declarados por el autor de la cuantización (no verificados) sobre opendatalab/OmniDocBench. La muestra "sample_first24" evalúa 24 regiones y la "sample_next48" evalúa 48 regiones.
 
 | Metrica | Q5_K_M (este repo) | Q8_0 (mradermacher) | F16 (OpenBMB) |
 |---|---|---|---|
-| Bytes de visión | 525.857.280 | 616.813.984 | 901.017.536 |
-| Bytes combinados | 1.054.964.096 | 1.145.920.800 | 1.430.124.352 |
-| Lecturas normalizadas exactas | 12 | 12 | 12 |
-| Distancia de edición media (%) | 1,1147 | 1,1322 | 1,0446 |
-| Layouts de tabla exactos | 8 | 8 | 8 |
+| Vision bytes (first24 / next48) | 525.857.280 | 616.813.984 | 901.017.536 |
+| Total bytes (first24 / next48) | 1.054.964.096 | 1.145.920.800 | 1.430.124.352 |
+| Lecturas normalizadas exactas (de 24) | 12 | 12 | 12 |
+| Distancia de edición media % (first24) | 1,1147 | 1,1322 | 1,0446 |
+| Tablas exactas (de 24 regiones) | 8 | 8 | 8 |
 | Salidas truncadas | 0 | 0 | 0 |
-| Tiempo por pasada (s) | 96,83 | 97,93 | 103,45 |
-
-Muestra de confirmación de 48 regiones (sample_next48):
-
-| Metrica | Q5_K_M (este repo) | Q8_0 (mradermacher) | F16 (OpenBMB) |
-|---|---|---|---|
-| Lecturas normalizadas exactas | 25 | 25 | 25 |
-| Distancia de edición media (%) | 2,7011 | 2,592 | 2,592 |
-| Layouts de tabla exactos | 15 | 15 | 15 |
+| Segundos por pasada (first24) | 96,83 | 97,93 | 103,45 |
+| Lecturas normalizadas exactas (de 48) | 25 | 25 | 25 |
+| Distancia de edición media % (next48) | 2,7011 | 2,592 | 2,592 |
+| Tablas exactas (de 48 regiones) | 15 | 15 | 15 |
 | Salidas truncadas | 0 | 0 | 0 |
-| Tiempo por pasada (s) | 120,66 | 94,69 | 85,61 |
+| Segundos por pasada (next48) | 120,66 | 94,69 | 85,61 |
 
-El autor indica además que, en 48 páginas adicionales, la versión reducida devolvió el mismo texto que el original en los 16 pasajes impresos, las 16 tablas y 13 de las 16 notas en chino.
+Prueba adicional con Haystack sobre el informe USGS 2026 Aluminum (dos páginas rasterizadas):
+
+| Metrica | Valor |
+|---|---|
+| Bytes del lector y proyector compactos | 1.054.964.096 |
+| Bytes del lector y proyector originales | 1.430.124.352 |
+| Bytes del modelo de layout compartido | 136.837.160 |
+| Páginas ordenadas correctamente (de 2) | 2 |
+| Encabezados de referencia correctos (de 8) | 8 |
+| Celdas de referencia correctas (de 24) | 24 |
+| Páginas con salida idéntica (de 2) | 2 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,1 GB para los pesos combinados en Q5_K_M + Q4_K_M; con overhead de contexto y activaciones, el consumo real será algo mayor (no se especifica en la información disponible).
-- GPU recomendadas: no se detallan GPU concretas; el autor reporta pruebas en Apple M4.
-- Cabe en GPU de consumo: sí, por el tamaño reducido de los pesos es viable en GPU de gama media y baja, así como en CPU.
-- Opciones de despliegue: llama.cpp (formato GGUF nativo); el repositorio incluye el proyector mmproj y el lector Q4_K_M.
-- Latencia y throughput: el autor reporta tiempos de pasada de 96,83 s (24 regiones) y 120,66 s (48 regiones) en su entorno de prueba, sin especificar el hardware exacto de esas mediciones.
+- VRAM estimada: el paquete combinado ocupa unos 1,0 GB en disco; en inferencia con llama.cpp se puede ejecutar íntegramente en CPU, y con GPU el consumo de VRAM se sitúa en torno a 1-2 GB sumando pesos y buffers de contexto (estimación orientativa, no publicada por el autor).
+- GPU recomendadas: no se especifican en la información disponible. Por tamaño, cualquier GPU con 2 GB o más de VRAM es suficiente; no se requieren A100 ni H100.
+- Cabe en GPU de consumo: sí, en tarjetas de gama baja y media (por ejemplo, GTX 1650, RTX 3050 o superiores) y en equipos sin GPU mediante ejecución en CPU.
+- Opciones de despliegue: llama.cpp (formato nativo del repositorio), servidores compatibles con GGUF y flujos de Haystack para lectura de PDF.
+- Latencia y throughput: el autor reporta 96,83 s por pasada en la muestra de 24 regiones y 120,66 s en la de 48 regiones con Q5_K_M; no se indica el hardware empleado ni el throughput en tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Proyector de visión | Tamaño combinado | Licencia | Formato |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| MiniCPM-OCR-1.0-mmproj-Q5_K_M-GGUF (este) | 752 M | Q5_K_M (526 MB) | 1.055 MB | Apache 2.0 | GGUF |
-| mradermacher/MiniCPM-OCR-1.0-GGUF (Q8_0) | 752 M | Q8_0 (617 MB) | 1.146 MB | Apache 2.0 | GGUF |
-| openbmb/MiniCPM-OCR-1.0-gguf (Q4_K_M + F16) | 752 M | F16 (901 MB) | 1.430 MB | Apache 2.0 | GGUF |
-
-Las tres variantes comparten el mismo modelo base y licencia; la diferencia principal es el tamaño del proyector y su impacto en precisión y espacio en disco. En la muestra de 48 regiones, la versión Q8_0 y la F16 obtuvieron una distancia de edición media ligeramente mejor (2,592 %) que la Q5_K_M (2,7011 %), mientras que en la muestra de 24 regiones la F16 fue la mejor (1,0446 %).
+| MiniCPM-OCR-1.0-mmproj-Q5_K_M-GGUF (este repo) | 752.167.744 | No disponible | Apache 2.0 | GGUF | Proyector de visión reducido ~4x; 1,0 GB totales |
+| MiniCPM-OCR-1.0 Q8_0 (mradermacher) | 752.167.744 (base) | No disponible | Apache 2.0 | GGUF | 1,15 GB totales; distancia de edición 2,592 % en next48 |
+| MiniCPM-OCR-1.0 F16 (OpenBMB) | 752.167.744 | No disponible | Apache 2.0 | GGUF / pesos originales | 1,43 GB totales; referencia de calidad |
+| Otros modelos OCR de la misma categoría | No disponible | No disponible | No disponible | No disponible | No se han encontrado alternativas comparables en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- Los resultados de benchmarks son declarados por el autor y están marcados como no verificados.
-- El autor advierte de que la cuantización reducida puede reproducir los errores del modelo original y que, para escritura china manuscrita o transcripciones fonéticas, conviene usar el proyector original si el espacio lo permite.
-- Se reportan diferencias en dos caracteres chinos de una nota y en la puntuación de otras dos, así como cambios en símbolos fonéticos de una tabla de vocabulario en la primera muestra.
-- Ninguna de las tres variantes recuperó dos nombres manuscritos en un ejemplo reportado en el issue 56 del repositorio de OpenBMB.
-- El soporte de idiomas se limita a chino e inglés.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base y los datos de entrenamiento pueden tener condiciones adicionales no detalladas en la información disponible.
-- No se documentan longitudes de contexto ni comportamiento en documentos de gran tamaño.
+- Sesgos conocidos: no se documentan en la información disponible; al estar entrenado principalmente en chino e inglés, el rendimiento en otros idiomas no está garantizado.
+- Riesgo de alucinación: como todo modelo generativo aplicado a OCR, puede producir texto plausible pero incorrecto en documentos de baja calidad o con tipografías inusuales; la distancia de edición media del 2,7 % en la muestra de confirmación indica que persisten errores de transcripción.
+- Limitaciones de contexto e idioma: la longitud de contexto no está publicada; el soporte lingüístico declarado se limita a zh y en.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base openbmb/MiniCPM-OCR-1.0 y de los componentes de terceros incluidos.
+- Caveats para producción: los resultados de benchmarks están declarados por el autor y marcados como no verificados; las muestras son pequeñas (24 y 48 regiones, dos páginas de PDF), por lo que no constituyen una validación exhaustiva. El proyector de visión reducido puede degradar la precisión en imágenes de alta resolución o documentos densos.
+- El repositorio tiene 0 likes y algo más de 1000 descargas en la fecha de consulta, lo que indica una adopción limitada y poca validación comunitaria.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/strangelab/MiniCPM-OCR-1.0-mmproj-Q5_K_M-GGUF
+- Repositorio Hugging Face: https://huggingface.co/strangelab/MiniCPM-OCR-1.0-mmproj-Q5_K_M-GGUF
 - Modelo base: https://huggingface.co/openbmb/MiniCPM-OCR-1.0
-- Versión GGUF oficial de OpenBMB: https://huggingface.co/openbmb/MiniCPM-OCR-1.0-gguf
-- Versión Q8_0 de mradermacher: https://huggingface.co/mradermacher/MiniCPM-OCR-1.0-GGUF
-- Dataset OmniDocBench: https://huggingface.co/datasets/opendatalab/OmniDocBench/tree/aa1ee96d106dbe53d0
-- Issue reportado sobre nombres manuscritos: https://github.com/OpenBMB/MiniCPM-OCR/issues/56
+- Dataset de evaluación OmniDocBench: https://huggingface.co/datasets/opendatalab/OmniDocBench
+- Documento de prueba USGS 2026 Aluminum: https://pubs.usgs.gov/periodicals/mcs2026/mcs2026-aluminum.pdf

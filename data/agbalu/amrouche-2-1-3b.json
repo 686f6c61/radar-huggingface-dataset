@@ -132,16 +132,5 @@
       "value": 7.54
     }
   ],
-  "sources": [
-    {
-      "title": "agbalu/Amrouche-1.3B · Hugging Face",
-      "url": "https://huggingface.co/agbalu/Amrouche-1.3B",
-      "snippet": "A machine translation model for Kabyle (Taqbaylit, kab), fine-tuned from NLLB-200-distilled-1.3B on 544,729 human-authored pairs — everything in the AƔBALU parallel corpus that NLLB did not mine itself. It beats its own base model in all four directions, and by the widest margin where it matters ..."
-    },
-    {
-      "title": "GitHub - abderahmane-ai/agbalu: Kabyle (Taqbaylit) NLP built from the ...",
-      "url": "https://github.com/abderahmane-ai/agbalu/tree/main",
-      "snippet": "Twenty repositories on the Hugging Face Hub under agbalu, twelve models and eight datasets, plus the organization Space. Every model loads with transformers and torch alone, without this repository."
-    }
-  ]
+  "sources": []
 }

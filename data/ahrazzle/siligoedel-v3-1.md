@@ -2,101 +2,100 @@
 
 ## Resumen
 
-SiliGoedel-V3.1 es un modelo especializado en demostración automática de teoremas en Lean 4, desarrollado por Moissanite Labs / Foundation-0 (usuario ahrazzle) como una actualización directa de SiliGoedel-V3, que a su vez deriva del Goedel-Prover-V3 de Princeton. El modelo genera pasos de demostración para enunciados matemáticos ya formalizados en Lean 4 y está diseñado para ejecutarse en GPUs de consumo con 8 GiB de memoria, lo que lo hace accesible para búsqueda de pruebas local en hardware modesto.
+SiliGoedel-V3.1 es un checkpoint de investigación publicado por ahrazzle (Moissanite Labs / Foundation-0) que parte de PrincetonPLI/Goedel-Prover-V3, un demostrador de teoremas para Lean 4. El modelo escribe pasos de demostración en Lean 4 para enunciados ya formalizados y está optimizado para ejecutarse en GPU de consumo con 8 GiB de VRAM. La versión 3.1 añade el Schmitt Proof-Loop Stabilizer, un filtro de estado entero integrado en el bucle de generación que detecta repeticiones periódicas exactas de tácticas y penaliza su continuación.
 
-La innovación principal de esta versión es el Schmitt Proof-Loop Stabilizer, un filtro de estado entero integrado en el bucle de generación que detecta sufijos periódicos exactos (periodo de 3 a 64 tokens con al menos 12 tokens coincidentes) y penaliza continuaciones repetitivas cuando el modelo queda atrapado en bucles de tácticas como `rw [...]` o `simp [...]`. Los pesos se mantienen byte a byte idénticos a los de V3, con una compresión de 2,5299 bits por peso mediante empaquetado en retículos D4/E8 y un sidecar de recuperación en BF16 de rango 16.
+La relevancia de este checkpoint es doble: por un lado demuestra una pila de cuantización por retículos (D4/E8) que comprime los pesos a 2,5299 bits por peso con un archivo de 7,9215 GiB más un sidecar de recuperación de 97,07 MiB; por otro, cuantifica con rigor el efecto del estabilizador sobre un conjunto de 80 teoremas retenidos. El resultado es honesto y acotado: reduce un 28,57 % los bucles de tácticas rechazados por el compilador (de 21 a 15 sobre 320 intentos) sin alterar Pass@1 (8/80) ni Pass@4 (20/80).
 
-El modelo no es un asistente conversacional general: solo demuestra enunciados previamente formalizados en Lean 4, requiere GPU CUDA y el kernel `libsili_vertical.so` incluido, y su licencia Apache 2.0 se hereda del modelo base.
+No es un modelo de chat general: solo prueba enunciados formalizados en Lean 4 y requiere GPU CUDA junto con la librería de runtime C11/CUDA incluida. La licencia es Apache 2.0 heredada del modelo base.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Goedel-Prover-V3) con cuantizacion en reticulos D4/E8 |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Empaquetado en reticulos (lattice packing) a 2,5299 bits por peso; sidecar de recuperacion BF16 de rango 16 |
-| Idiomas soportados | Ingles |
+| Arquitectura | No disponible (modelo base PrincetonPLI/Goedel-Prover-V3; pesos cuantizados con empaquetado por retículos D4/E8) |
+| Parámetros totales | No disponible (851 tensores de texto en el archivo `.slqw`; el tamaño del archivo es 7,9215 GiB a 2,5299 bpw) |
+| Parámetros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | Cuantización por retículos D4/E8 a 2,5299 bits por peso, más sidecar de recuperación de rango 16 en BF16 (`lora_k1_recovery.safetensors`, 97,07 MiB) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 (heredada de PrincetonPLI/Goedel-Prover-V3) |
-| Formato de pesos | Archivo `.slqw v4` (7,9215 GiB, 851 tensores de texto) mas sidecar `lora_k1_recovery.safetensors` (97,07 MiB) |
+| Formato de pesos | Archivo `.slqw` v4 (851 tensores de texto) más `lora_k1_recovery.safetensors` en BF16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Goedel-Prover-V3 de Princeton y aplica una pila de cuantizacion propia denominada SiliQuant, que empaqueta los pesos en retículos D4 y E8 con un error de redondeo Voronoi de 0,0. El contenedor `.slqw v4` contiene 851 tensores de texto a 2,5299 bits por peso, acompañado de un sidecar de recuperación en BF16 de rango 16 para corregir la pérdida de precisión. Los pesos son byte a byte idénticos a los de SiliGoedel-V3, sin recuantización.
+La información disponible no detalla la arquitectura interna del modelo base ni los datos de entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO). Lo que sí se documenta es la pila de compresión: los pesos se empaquetan mediante cuantización por retículos D4/E8 hasta 2,5299 bits por peso, con un error de ida y vuelta de Voronoi de 0,0 y un sidecar de recuperación de rango 16 en BF16 que se usa para reconstruir la precisión. El archivo `.slqw` v4 y el sidecar son idénticos byte a byte a los de la versión V3, sin recuantización.
 
-La novedad técnica de V3.1 es el Schmitt Proof-Loop Stabilizer, un filtro de estado entero con histéresis de dos umbrales: un contador sube 2 mientras persiste un bucle y baja 1 en caso contrario, activándose en 8 y desactivándose por debajo de 4. Cuando está activo, penaliza como máximo 4 tokens de continuación exacta con un valor de 10,0, nunca bloquea el token de fin de secuencia y se limpia por completo al romperse el bucle. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+La innovación técnica de la versión 3.1 es el Schmitt Proof-Loop Stabilizer, un filtro de estado entero en el bucle de generación. Detecta sufijos periódicos exactos con periodo de 3 a 64 tokens que coinciden durante al menos 12 tokens, de modo que las demostraciones Lean normales, que reutilizan `rw`, `simp` y nombres de binder de forma deliberada, no se ven afectadas. Aplica histéresis de dos umbrales: un contador sube 2 mientras persiste el bucle y baja 1 en caso contrario, activándose en 8 y desactivándose solo por debajo de 4. Mientras está activo penaliza como máximo 4 tokens exactos de continuación con 10,0, nunca bloquea el token de fin de secuencia y se limpia por completo cuando el bucle se rompe.
 
 ## Capacidades
 
-- Generación de pasos de demostración en Lean 4 para enunciados matemáticos formalizados.
-- Búsqueda de pruebas con múltiples intentos (Pass@1 y Pass@4 evaluados).
-- Estabilización de bucles de tácticas mediante el Schmitt Proof-Loop Stabilizer.
-- Ejecución en GPUs de consumo con 8 GiB de VRAM (7,2335 GiB pico medidos en RTX 3080 Laptop).
-- Integración con el verificador `lean 4.36.0` y `leanchecker --fresh` con axiomas estrictos vacíos.
-- No soporta tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento explícito según la información disponible.
-- Capacidad multilingüe limitada al inglés.
+- Generación de pasos de demostración en Lean 4 para enunciados matemáticos ya formalizados.
+- Búsqueda de demostraciones con múltiples intentos (evaluado con k = 4, es decir, 320 candidatos sobre 80 teoremas).
+- Verificación offline mediante `lean 4.36.0` y `leanchecker --fresh` con axiomas estrictamente vacíos (`[]`).
+- Estabilización de bucles de tácticas: reduce un 28,57 % los bucles rechazados por el compilador (de 21 a 15 sobre 320 intentos) con 0 de 30 intervenciones falsas sobre demostraciones correctas.
+- Ejecución en GPU de consumo con 8 GiB de VRAM (7,2335 GiB de pico medidos en una RTX 3080 Laptop).
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso fuera del bucle de prueba, visión, audio ni modo thinking.
 
 ## Casos de uso
 
-- Búsqueda local de pruebas en Lean 4: un investigador puede ejecutar el modelo en un portátil con RTX 3080 para generar candidatos de demostración sobre teoremas formalizados, verificándolos después con `leanchecker --fresh` sin depender de servicios en la nube.
-- Integración en pipelines de verificación formal: el modelo puede insertarse en un flujo de CI que reciba enunciados Lean 4 y genere tácticas candidatas, usando el filtro Schmitt para reducir tokens desperdiciados en bucles.
-- Evaluación comparativa de cuantización: al mantener pesos idénticos a V3, sirve como banco de pruebas para medir el impacto de filtros de generación sobre la tasa de bucles rechazados por el compilador (reducción del 28,57% reportada).
-- Generación de candidatos para Pass@k: con 4 intentos por teorema, el modelo alcanza 20/80 en el conjunto de evaluación, útil para sistemas que combinan varios candidatos y seleccionan el que verifica.
-- Docencia e investigación en demostración automática: permite experimentar con modelos de prueba de teoremas en hardware asequible sin necesidad de clústeres.
-- Prototipado de asistentes de formalización: como generador de borradores de tácticas que un humano revisa y corrige antes de enviar a Lean.
+- Búsqueda local de demostraciones Lean 4 en portátil: el modelo cabe en 7,2335 GiB de VRAM y permite iterar sobre enunciados formalizados sin depender de un clúster, a 5,11-5,45 tok/s en una RTX 3080 Laptop.
+- Generación masiva de candidatos en servidor: en una A100 alcanza 112,82 tok/s, lo que permite lanzar k = 4 o más candidatos por teorema y filtrar con `leanchecker` en pipelines por lotes.
+- Integración en pipelines de verificación formal: el modelo produce tácticas que se validan offline con `lean 4.36.0` y `leanchecker --fresh` con axiomas vacíos, encajando en un flujo de CI que solo acepta demostraciones que compilan.
+- Mitigación de bucles de tácticas en presupuestos de tokens ajustados: el estabilizador Schmitt evita que el modelo consuma el resto del presupuesto repitiendo `rw [...]` o `simp [...]`, lo que reduce el gasto en generaciones fallidas.
+- Reproducibilidad de investigación: el checkpoint conserva los pesos byte a byte respecto a V3, de modo que cualquier comparación entre ambas versiones aísla el efecto del filtro de generación sin confundirlo con cambios de cuantización.
+- Evaluación de técnicas de cuantización de bajo bit: el par `.slqw` v4 a 2,5299 bpw más sidecar de rango 16 sirve como referencia para medir la pérdida de calidad de una pila de retículos D4/E8 frente a pesos completos.
+- Docencia y experimentación con asistentes de demostración: al ejecutarse en hardware modesto, permite montar entornos de práctica de Lean 4 con verificación automática de los intentos del estudiante.
 
 ## Benchmarks y rendimiento
 
-| Metrica | SiliGoedel-V3.1 | SiliGoedel-V3 |
-|---|---|---|
-| Pass@1 (80 teoremas) | 8/80 | 8/80 |
-| Pass@4 (80 teoremas) | 20/80 | 20/80 |
-| Intentos verificados | 30/320 | 30/320 |
-| Bucles de táctica rechazados | 15/320 | 21/320 |
-| Reducción de bucles | 28,57% | referencia |
-| Intervenciones falsas positivas | 0/30 | no aplica |
-| Violaciones de axiomas | 0 | 0 |
-| VRAM pico (RTX 3080 Laptop) | 7,2335 GiB | 7,2335 GiB |
-| Velocidad (RTX 3080 Laptop) | 5,11 a 5,45 tok/s | no disponible |
-| Velocidad (A100) | 112,82 tok/s | no disponible |
+| Métrica | Valor |
+|---|---|
+| Pass@1 (k = 1, 80 teoremas retenidos) | 8/80 |
+| Pass@4 (k = 4, 80 teoremas retenidos) | 20/80 |
+| Bucles de tácticas rechazados por el compilador | 15 de 320 intentos (frente a 21 de 320 en V3; reducción del 28,57 %) |
+| Intervenciones falsas sobre demostraciones correctas | 0 de 30 |
+| Throughput en RTX 3080 Laptop | 5,11-5,45 tok/s |
+| Throughput en A100 | 112,82 tok/s |
+| VRAM pico en RTX 3080 Laptop | 7,2335 GiB |
+| Error de ida y vuelta de Voronoi | 0,0 |
 
-Evaluación sobre 80 teoremas Lean 4 Pure-`Init` retenidos, con k=4 y 320 candidatos por brazo, RNG emparejado por secuencia y verificación offline con `lean 4.36.0` y `leanchecker --fresh` con axiomas vacíos estrictos.
+La evaluación se realizó sobre 80 teoremas Lean 4 retenidos de Pure-`Init`, con k = 4 (320 candidatos por brazo), RNG acoplado por secuencia y calificación offline con `lean 4.36.0` más `leanchecker --fresh` con axiomas `[]`. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 7,2335 GiB pico medidos en RTX 3080 Laptop; el archivo de pesos ocupa 7,9215 GiB más 97,07 MiB de sidecar.
-- GPU recomendadas: RTX 3080 Laptop (8 GiB) como referencia mínima; A100 para máximo rendimiento (112,82 tok/s).
-- Cabe en GPU de consumo con 8 GiB o más; no se reportan pruebas en GPUs de 6 GiB o menos.
-- Requiere GPU CUDA y el kernel `libsili_vertical.so` incluido en el repositorio; la librería es `custom-cuda`, por lo que no es compatible con vLLM, llama.cpp, Ollama ni TGI estándar.
-- Latencia y throughput: 5,11 a 5,45 tok/s en RTX 3080 Laptop; 112,82 tok/s en A100.
+- VRAM estimada para inferencia: 7,2335 GiB de pico medidos en una RTX 3080 Laptop; el archivo de pesos ocupa 7,9215 GiB más 97,07 MiB de sidecar, por lo que se necesita una GPU con al menos 8 GiB.
+- GPU recomendadas: RTX 3080 Laptop (medido), A100 (medido a 112,82 tok/s). No se documentan mediciones en otras GPU.
+- Cabe en GPU de consumo: sí, en tarjetas con 8 GiB o más, según la medición en RTX 3080 Laptop.
+- Opciones de despliegue: runtime CUDA propio incluido en el repositorio (librería C11/CUDA, librería `custom-cuda`, scripts `*_verify.py`). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 5,11-5,45 tok/s en RTX 3080 Laptop y 112,82 tok/s en A100.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Pass@1 / Pass@4 | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Pass@1 / Pass@4 (80 teoremas) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SiliGoedel-V3.1 | no disponible | no disponible | 8/80 y 20/80 | Apache 2.0 | Hugging Face |
-| SiliGoedel-V3 | no disponible | no disponible | 8/80 y 20/80 | Apache 2.0 | Hugging Face |
-| Goedel-Prover-V3 (PrincetonPLI) | no disponible | no disponible | no disponible en esta ficha | Apache 2.0 | Hugging Face |
+| SiliGoedel-V3.1 | No disponible (851 tensores, 2,5299 bpw, 7,9215 GiB) | No disponible | 8/80 y 20/80 | Apache 2.0 | Hugging Face, 156 descargas |
+| Goedel-Prover-V3-D4-E8-8GB-v3-mlabs (V3) | No disponible (mismos pesos byte a byte) | No disponible | 8/80 y 20/80 | Apache 2.0 | Hugging Face |
+| PrincetonPLI/Goedel-Prover-V3 (base) | No disponible | No disponible | No disponible | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de benchmarks de Goedel-Prover-V3 en la información proporcionada para comparar directamente.
+La única comparación cuantitativa publicada es frente a la versión V3 del mismo autor, con pesos idénticos y resultados de prueba idénticos, diferenciándose solo en la reducción de bucles de tácticas (21 a 15 de 320 intentos). No se dispone de datos de rendimiento del modelo base sin cuantizar ni de otros demostradores Lean 4 en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo conversacional general; solo demuestra enunciados ya formalizados en Lean 4.
-- El filtro Schmitt reduce bucles rechazados pero no mejora Pass@1 ni Pass@4 en el conjunto evaluado: no convierte demostraciones fallidas en exitosas.
-- Requiere GPU CUDA y el kernel propietario `libsili_vertical.so`; no funciona con runtimes estándar de inferencia.
-- Idiomas soportados limitados al inglés.
-- La licencia Apache 2.0 se hereda de Goedel-Prover-V3; conviene revisar el enlace de licencia del repositorio base antes de uso comercial.
-- Riesgo de alucinación en pasos de táctica no verificables; toda salida debe validarse con `leanchecker`.
-- No se dispone de información sobre sesgos, longitud de contexto ni número de parámetros totales.
-- El modelo tiene 43 descargas y 0 likes en el momento de la consulta, lo que indica adopción muy limitada y poca validación comunitaria.
+- No es un modelo de chat general: solo genera demostraciones para enunciados ya formalizados en Lean 4.
+- El estabilizador Schmitt no mejora la tasa de éxito: Pass@1 (8/80) y Pass@4 (20/80) son idénticos a los de V3, por lo que solo ahorra tokens en intentos fallidos.
+- Requiere GPU CUDA y la librería de runtime C11/CUDA incluida; no se documenta ejecución en CPU ni en otros backends.
+- Solo soporta inglés como idioma declarado.
+- La evaluación se limita a 80 teoremas retenidos de Pure-`Init` con k = 4; no hay datos sobre otros dominios matemáticos ni sobre conjuntos de mayor tamaño.
+- Checkpoint de investigación: el propio autor lo marca como iteración de investigación conservada para reproducibilidad, distinta o superada por sus lanzamientos de consumo principales.
+- Riesgo de alucinación en tácticas: el modelo puede producir pasos que no compilan, motivo por el que la verificación con `leanchecker` es obligatoria en producción.
+- La licencia Apache 2.0 se hereda del modelo base; conviene revisar el archivo LICENSE del repositorio de PrincetonPLI para confirmar las condiciones aplicables.
+- No se documentan sesgos conocidos ni limitaciones de contexto más allá de la ausencia de datos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ahrazzle/SiliGoedel-V3.1
-- Release padre V3: https://huggingface.co/ahrazzle/SiliGoedel-V3
+- Checkpoint relacionado (SchmittTrigger v3.1): https://huggingface.co/ahrazzle/Goedel-Prover-V3-D4-E8-8GB-SchmittTrigger-v3.1-mlabs
+- Versión padre (V3): https://huggingface.co/ahrazzle/Goedel-Prover-V3-D4-E8-8GB-v3-mlabs
 - Colección Flagship: https://huggingface.co/collections/ahrazzle/best-in-class-standard-stack-6b060e6988afd65942cd7768
-- Repositorio SiliQuant: https://github.com/Moissanite-Labs/siliquant
-- Licencia Apache 2.0 de Goedel-Prover-V3: https://github.com/princeton-pli/Goedel-Prover-V3/blob/main/LICENSE
-- Modelo base PrincetonPLI/Goedel-Prover-V3: https://huggingface.co/PrincetonPLI/Goedel-Prover-V3
+- Moissanite Quant (código de cuantización): https://github.com/Moissanite-Labs/quant
+- Licencia Apache 2.0 del modelo base: https://github.com/princeton-pli/Goedel-Prover-V3/blob/main/LICENSE

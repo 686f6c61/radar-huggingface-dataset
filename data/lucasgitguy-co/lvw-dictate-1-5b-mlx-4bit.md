@@ -2,99 +2,103 @@
 
 ## Resumen
 
-LvW-Dictate-1.5B-MLX-4bit es una cuantizacion en 4 bits del modelo LvW-Dictate-1.5B, publicada por el usuario Lucasgitguy-co en Hugging Face. Se trata de una conversion realizada con `mlx_lm.convert`, la herramienta oficial de Apple MLX, y distribuida en formato MLX para su ejecucion eficiente en hardware Apple Silicon. El modelo base es un transformer tipo Llama de aproximadamente 1.080 millones de parametros reales (1.078.285.824 segun los safetensors), lo que lo situa en la gama de modelos pequenos orientados a tareas de dictado y transcripcion de voz, a juzgar por su nombre.
+LvW-Dictate-1.5B-MLX-4bit es la version cuantizada a 4 bits en formato MLX del modelo LvW-Dictate-1.5B, desarrollado por Lucasgitguy-co. Se trata de un modelo de generacion de texto de arquitectura Llama con 1.500 millones de parametros, orientado a tareas conversacionales y de limpieza de dictado (correccion de texto dictado, eliminacion de disfluencias), segun se deduce de los datasets empleados en su entrenamiento: `Lucasgitguy-co/lvw-dictate-cleanup` y `amaai-lab/DisfluencySpeech`.
 
-Su relevancia actual radica en dos factores: por un lado, permite ejecutar un modelo de 1.5B en equipos de consumo con GPU integrada de Apple (el smoke test reporta 0,767 GB de memoria pico y 176 tok/s de generacion en un M4 de 16 GB); por otro, el autor publica una evaluacion rigurosa de la degradacion por cuantizacion mediante divergencia KL frente al modelo BF16, algo poco habitual en repositorios de cuantizacion de modelos pequenos. La licencia Apache 2.0 facilita su uso comercial y su integracion en productos derivados.
+El modelo esta disenado para ejecutarse en Apple Silicon mediante la libreria MLX, lo que permite inferencia local en equipos Mac con memoria unificada. La version 4-bit reduce el peso del repositorio a unos 0,6 GB, facilitando su despliegue en hardware de consumo. Su relevancia actual radica en que ofrece una alternativa ligera y de licencia Apache 2.0 para tareas de post-procesado de voz a texto y generacion conversacional en ingles, con un coste computacional muy bajo.
 
-El modelo esta pensado para escenarios de inferencia local en macOS, donde el backend MLX ofrece mejor rendimiento que las alternativas en CPU. No obstante, la cuantizacion a 4 bits introduce una degradacion medible (KLD medio de 0,2803 frente a 0,0030 del 8 bits), lo que condiciona su uso en tareas que requieran alta fidelidad respecto al modelo original.
+La cuantizacion se ha realizado con `mlx_lm.convert` y el tooling `lvw-calibrate`, e incluye datos de calibracion y evaluacion de divergencia KL frente al modelo BF16 original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Llama (inferido de los tags `llama` y del modelo base) |
-| Parametros totales | 1.078.285.824 |
+| Arquitectura | Llama (transformer decoder-only) |
+| Parametros totales | 1.5B (segun nombre del modelo; recuento sin verificar) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits (MLX); el modelo base dispone de variantes MLX 8 bits, GGUF y OpenVINO int8/int4 |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | 4-bit (MLX); el modelo base dispone tambien de variantes 8-bit MLX, GGUF y OpenVINO int8/int4 |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX, 4 bits) |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base LvW-Dictate-1.5B es un transformer de tipo Llama con aproximadamente 1.080 millones de parametros, segun los pesos publicados. La model card de esta variante cuantizada no detalla la composicion del dataset de entrenamiento ni si se aplicaron tecnicas de RLHF o DPO; unicamente remite a la carpeta `training/` del repositorio base para explicar como se entreno y como reentrenarlo. Tampoco se especifica el numero de tokens de entrenamiento ni la ventana de contexto nativa.
+El modelo sigue una arquitectura transformer decoder-only de tipo Llama, con 1.500 millones de parametros. La version aqui descrita es una cuantizacion a 4 bits generada con `mlx_lm.convert` a partir del modelo base LvW-Dictate-1.5B (commit `3c46930`), utilizando el conjunto de calibracion incluido en el repositorio (`calibration/`). No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
-La innovacion tecnica de esta publicacion reside en el proceso de cuantizacion y su evaluacion. La conversion se realizo con `mlx_lm.convert` y el autor publica un conjunto de calibracion (`calibration/`) con un fichero de validacion (`heldout.txt`) sobre el que mide la divergencia KL respecto al modelo BF16, siguiendo la metodologia de `llama-perplexity` para GGUF: 32 fragmentos de 512 tokens, puntuando la segunda mitad de cada uno (8.160 tokens en total). Ademas, el autor mantiene herramientas propias (`lvw-calibrate`, `lvw-clone`) para generar cuantizaciones dinamicas y reproducir los benchmarks.
+Los datasets referenciados en la model card (`Lucasgitguy-co/lvw-dictate-cleanup` y `amaai-lab/DisfluencySpeech`) sugieren un entrenamiento orientado a la correccion de texto dictado y la eliminacion de disfluencias del habla. El repositorio incluye una carpeta `training/` que documenta el proceso de entrenamiento y fine-tuning, y una carpeta `calibration/` con el conjunto de calibracion, el conjunto de evaluacion (held-out) y los comandos empleados para generar las cuantizaciones dinamicas GGUF.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva con un modelo de 1,5B parametros, adecuado para tareas de lenguaje natural de complejidad baja o media.
-- El nombre del modelo ("Dictate") sugiere un entrenamiento orientado a tareas de dictado o transcripcion, aunque la model card no documenta explicitamente capacidades de voz; no disponible la confirmacion de entrada o salida de audio.
-- Inferencia local en Apple Silicon mediante la libreria MLX, con soporte de generacion greedy y muestreo estandar.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso en la informacion disponible.
-- Capacidades multilingues no documentadas; el smoke test se realiza en ingles.
-- No se documentan modos especiales (thinking mode, vision, audio) en la model card.
+- Generacion de texto en ingles con estilo conversacional.
+- Limpieza y correccion de texto dictado (eliminacion de disfluencias, repeticiones y muletillas), segun los datasets de entrenamiento.
+- Generacion autoregresiva estandar con decodificacion greedy y muestreo.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso explicito.
+- Capacidades multilingues limitadas al ingles.
+- No se documentan capacidades de vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Dictado y transcripcion asistida en local: si el modelo base esta entrenado para tareas de dictado, esta variante permite ejecutarlo en un Mac sin conexion a internet, con 0,767 GB de memoria pico y mas de 170 tok/s de generacion en un M4 de 16 GB, lo que lo hace viable para procesar audio transcrito en tiempo casi real.
-- Prototipado rapido en macOS: desarrolladores que quieran validar un pipeline de generacion de texto en un portatil Apple pueden usar este modelo con `mlx_lm.generate` sin necesidad de GPU dedicada ni servicios en la nube.
-- Aplicaciones de escritorio con privacidad por diseno: al ejecutarse integramente en el dispositivo, el modelo es adecuado para herramientas de correccion, resumen o reescritura de texto donde los datos no deben salir del equipo del usuario.
-- Educacion e investigacion: su tamano reducido y su licencia Apache 2.0 lo hacen util para experimentar con cuantizacion, medir degradacion (KLD) y comparar backends (MLX frente a OpenVINO o llama.cpp) en trabajos academicos o docentes.
-- Generacion de texto de bajo coste en produccion ligera: para tareas de clasificacion, extraccion de entidades o generacion de respuestas cortas en un servicio macOS, el modelo ofrece 125 tok/s en 4 bits con un consumo de memoria inferior a 1 GB.
-- Base para fine-tuning local: la carpeta `training/` del repositorio base documenta como reentrenar el modelo, de modo que equipos pequenos pueden adaptarlo a dominios especificos (legal, medico, atencion al cliente) sin infraestructura de GPU dedicada.
-- Evaluacion de cuantizaciones: el conjunto de calibracion y los scripts publicados permiten reproducir la comparativa entre MLX 8 bits, MLX 4 bits, OpenVINO int8/int4 y GGUF Q4_K_M, util para ingenieros que necesiten elegir el formato optimo para su despliegue.
+- Post-procesado de transcripciones de voz: el modelo puede recibir texto dictado con disfluencias (repeticiones, muletillas, falsos arranques) y devolver una version limpia y gramaticalmente correcta, aprovechando su entrenamiento sobre `DisfluencySpeech` y `lvw-dictate-cleanup`.
+- Asistentes de escritura por dictado en macOS: al ejecutarse con MLX sobre Apple Silicon, puede integrarse en aplicaciones nativas de Mac para corregir texto dictado en tiempo real con un consumo de memoria inferior a 1 GB.
+- Generacion de texto conversacional ligera en local: adecuado para chatbots o asistentes de bajo coste en ingles que deban ejecutarse en portatiles sin GPU dedicada.
+- Prototipado rapido de pipelines de NLP: su tamano reducido (0,6 GB) y su licencia Apache 2.0 lo hacen util para experimentar con tecnicas de cuantizacion y evaluacion de divergencia KL en entornos de investigacion.
+- Fine-tuning sobre dominios especificos de dictado: el repositorio incluye documentacion de entrenamiento (`training/`) que facilita adaptar el modelo a vocabularios o estilos de dictado concretos.
+- Evaluacion comparativa de cuantizaciones: el modelo sirve como referencia para medir el impacto de la cuantizacion 4-bit MLX frente a BF16, 8-bit MLX, GGUF y OpenVINO en terminos de KLD y velocidad.
 
 ## Benchmarks y rendimiento
 
-La model card publica una comparativa de divergencia KL frente al modelo BF16 sobre el texto de validacion del autor (8.160 tokens puntuados) y velocidad de generacion en un Apple M4 con 16 GB:
+La model card incluye una tabla de divergencia KL frente al modelo BF16 (medida sobre 32 chunks de 512 tokens, puntuando la segunda mitad de cada uno, 8.160 tokens en total) y velocidad de generacion (128 tokens nuevos, greedy, Apple M4 con 16 GB):
 
-| Variante | KLD medio | Percentil 99 | Mismo token top | tok/s |
+| Variante | KLD media | Percentil 99 | Mismo token top | tok/s |
 |---|---:|---:|---:|---:|
-| MLX 8 bits | 0,0030 | 0,015 | 96,9% | 75,0 |
-| MLX 4 bits (este repo) | 0,2803 | 1,640 | 72,3% | 125,1 |
-| OpenVINO int8 (CPU) | 0,0076 | 0,036 | 94,6% | 30,5 |
-| OpenVINO int4 (CPU) | 0,1377 | 0,806 | 80,7% | 21,0 |
-| GGUF Q4_K_M (referencia) | 0,1144 | no disponible | no disponible | no disponible |
-| GGUF Q4_K_M dinamico (referencia) | 0,0221 | no disponible | no disponible | no disponible |
+| MLX 8bit | 0.0030 | 0.015 | 96.9% | 75.0 |
+| MLX 4bit (este repo) | 0.2803 | 1.640 | 72.3% | 125.1 |
+| OpenVINO int8 (CPU) | 0.0076 | 0.036 | 94.6% | 30.5 |
+| OpenVINO int4 (CPU) | 0.1377 | 0.806 | 80.7% | 21.0 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El unico dato de calidad es la divergencia KL y la coincidencia del token mas probable frente al modelo BF16.
+Como referencia, la tabla GGUF del mismo autor, medida sobre el mismo texto con llama.cpp, reporta Q4_K_M con KLD 0.1144 en modo plano y 0.0221 en modo dinamico.
+
+Smoke test greedy incluido en la model card: prompt "The capital of France is", salida "Paris", 40.802 tokens/s de procesamiento de prompt, 176.111 tokens/s de generacion y 0.767 GB de memoria pico.
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 0,767 GB de memoria pico durante la generacion en el smoke test (modelo de 0,6 GB en disco). En la practica, menos de 1 GB de memoria unificada.
-- GPU recomendadas: Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra) con backend MLX en la GPU. El benchmark se realizo en un M4 de 16 GB.
-- Cabe en GPU de consumo: si, en cualquier Mac con chip Apple Silicon y al menos 8 GB de memoria unificada. No esta pensado para GPUs NVIDIA o AMD, ya que el formato es MLX.
-- Opciones de despliegue: `mlx_lm` (libreria oficial de Apple MLX), `mlx_lm.generate` para CLI y `mlx_lm.server` para servir el modelo por HTTP. Para otros backends existen las variantes GGUF (llama.cpp, Ollama) y OpenVINO del mismo modelo base.
-- Latencia y throughput: 125,1 tok/s en generacion (128 tokens nuevos, greedy, M4 de 16 GB); 40,8 tok/s en procesamiento de prompt segun el smoke test. El modelo 8 bits baja a 75,0 tok/s; OpenVINO int8 en CPU rinde 30,5 tok/s e int4 21,0 tok/s.
+- VRAM/memoria estimada para inferencia: aproximadamente 0,77 GB de memoria pico segun el smoke test del autor (modelo 4-bit, repo de 0,6 GB).
+- GPU recomendadas: Apple Silicon (M1/M2/M3/M4) con MLX; el autor reporta pruebas en Apple M4 con 16 GB de memoria unificada.
+- Cabe en GPU de consumo: si, en equipos Apple Silicon con al menos 8 GB de memoria unificada; tambien en GPUs NVIDIA de gama baja si se convierte a otro formato, aunque el repo solo distribuye pesos MLX.
+- Opciones de despliegue: `mlx_lm` (libreria nativa del repo), `mlx_lm.generate` para CLI. Para otros entornos seria necesario convertir a GGUF (existe repo GGUF del mismo autor) o a OpenVINO (existen variantes int8/int4).
+- Latencia y throughput: 125,1 tok/s en generacion greedy con MLX 4-bit en Apple M4 (16 GB); 40,802 tok/s de procesamiento de prompt y 176,111 tok/s de generacion en el smoke test.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Calidad (KLD vs BF16) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| LvW-Dictate-1.5B MLX 4 bits (este) | 1,08B | no disponible | 0,2803 | Apache 2.0 | MLX, safetensors |
-| LvW-Dictate-1.5B MLX 8 bits | 1,08B | no disponible | 0,0030 | Apache 2.0 | MLX, safetensors |
-| LvW-Dictate-1.5B GGUF Q4_K_M dinamico | 1,08B | no disponible | 0,0221 | Apache 2.0 | GGUF (llama.cpp, Ollama) |
-| LvW-Dictate-1.5B OpenVINO int8 | 1,08B | no disponible | 0,0076 | Apache 2.0 | OpenVINO (CPU) |
+| LvW-Dictate-1.5B-MLX-4bit | 1.5B | no disponible | MLX 4-bit | Apache 2.0 | KLD 0.2803 frente a BF16; 125.1 tok/s en M4 |
+| LvW-Dictate-1.5B-MLX-8bit | 1.5B | no disponible | MLX 8-bit | Apache 2.0 | KLD 0.0030; 75.0 tok/s en M4 |
+| LvW-Dictate-1.5B-GGUF (Q4_K_M) | 1.5B | no disponible | GGUF | Apache 2.0 | KLD 0.1144 plano / 0.0221 dinamico con llama.cpp |
+| OpenVINO int8 (CPU) | 1.5B | no disponible | OpenVINO | Apache 2.0 | KLD 0.0076; 30.5 tok/s en CPU |
 
-No se dispone de informacion sobre modelos comparables de otros autores (por ejemplo, Qwen2.5-1.5B o Llama-3.2-1B en sus variantes MLX) dentro de la informacion proporcionada, por lo que la comparativa se limita a las variantes del mismo modelo base. En terminos de calidad por bit, el GGUF dinamico y el OpenVINO int8 superan claramente al MLX 4 bits en KLD, aunque a costa de menor velocidad en el caso de OpenVINO.
+Todas las alternativas comparadas son variantes de cuantizacion del mismo modelo base LvW-Dictate-1.5B. No se dispone de comparativas con modelos de otros autores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 4 bits introduce una degradacion notable: KLD medio de 0,2803 y coincidencia del token top del 72,3% frente al BF16, muy por encima del 0,0030 del MLX 8 bits. Para tareas sensibles a la fidelidad, se recomienda la variante de 8 bits o el GGUF dinamico.
-- Riesgo de alucinacion: al ser un modelo de 1,5B, su capacidad de razonamiento y su fiabilidad factual son limitadas; no se han publicado evaluaciones de alucinacion.
-- Sesgos conocidos: no documentados en la model card; al no detallarse la composicion del dataset de entrenamiento, no es posible evaluar sesgos de genero, raza o idioma.
-- Limitaciones de contexto e idioma: la longitud de contexto no esta especificada y no se documentan los idiomas soportados; el unico ejemplo publicado esta en ingles.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion, pero conviene verificar la licencia del modelo base y de los datos de calibracion incluidos en el repositorio.
-- Dependencia de hardware Apple: el formato MLX solo se ejecuta de forma nativa en Apple Silicon; en otros entornos hay que recurrir a las variantes GGUF u OpenVINO.
-- Madurez del proyecto: el repositorio tiene 46 descargas y 0 likes en el momento de la consulta, y el autor es un particular, no una organizacion consolidada; conviene tratar la documentacion y el soporte como propios de un proyecto personal.
-- Fecha de creacion futura (2026-12-06) segun los metadatos de Hugging Face, lo que puede indicar un error de reloj o una publicacion programada; no afecta al contenido pero si a la trazabilidad.
+- La cuantizacion 4-bit MLX introduce una divergencia KL notable (0.2803 de media, 1.640 en el percentil 99) frente al modelo BF16, con solo un 72.3% de coincidencia en el token top; para tareas sensibles a la precision puede ser preferible la variante 8-bit o GGUF dinamica.
+- El modelo solo soporta ingles; no se documenta soporte multilingue.
+- No se dispone de informacion sobre la longitud de contexto maxima, lo que limita su uso en tareas que requieran ventanas largas.
+- Riesgo de alucinacion inherente a modelos de 1.5B parametros; no se han publicado evaluaciones de factualidad.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y los datasets de entrenamiento pueden tener condiciones adicionales que no se detallan en la model card.
+- El recuento de parametros no esta verificado y no debe inferirse el tamano de pesos ni la VRAM a partir de el.
+- El modelo esta empaquetado exclusivamente para MLX; su uso fuera de Apple Silicon requiere conversion previa.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Lucasgitguy-co/LvW-Dictate-1.5B-MLX-4bit
+- Hugging Face: https://huggingface.co/Lucasgitguy-co/LvW-Dictate-1.5B-MLX-4bit
 - Modelo base: https://huggingface.co/Lucasgitguy-co/LvW-Dictate-1.5B
 - Variante GGUF: https://huggingface.co/Lucasgitguy-co/LvW-Dictate-1.5B-GGUF
-- Herramienta de calibracion: https://github.com/Gitguy268/lvw-calibrate
-- Script de benchmark KLD: https://github.com/Gitguy268/lvw-clone/tree/main/bench-sweep
+- Tooling de calibracion: https://github.com/Gitguy268/lvw-calibrate
+- Script de evaluacion KLD: https://github.com/Gitguy268/lvw-clone/tree/main/bench-sweep
+- Dataset de limpieza de dictado: https://huggingface.co/datasets/Lucasgitguy-co/lvw-dictate-cleanup
+- Dataset DisfluencySpeech: https://huggingface.co/datasets/amaai-lab/DisfluencySpeech

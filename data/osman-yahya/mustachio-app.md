@@ -2,102 +2,103 @@
 
 ## Resumen
 
-mustachio-app es un ajuste fino del modelo Gemma 4 E2B instruct de Google, desarrollado por el usuario osman-yahya, orientado exclusivamente a implementar el contrato de asistente de una aplicación móvil de nombre "feast". No se trata de un modelo conversacional general: está entrenado para llamar a 16 herramientas concretas de la app (9 siempre activas, 7 adicionales cuando la memoria de la aplicación está habilitada), referirse a restaurantes y amigos mediante códigos que la app asigna (`R1`, `F1`, `G1`, `L1`) y presentar borradores, comparticiones y guardados como tarjetas que el usuario confirma.
+mustachio-app es un ajuste fino (LoRA fusionado) de google/gemma-4-E2B-it, orientado exclusivamente a la aplicación móvil de restauración "feast". El modelo está entrenado sobre el contrato de asistente propio de la app: 16 herramientas (9 siempre activas y 7 adicionales cuando la memoria de la app está activada), referencias a restaurantes y amigos mediante códigos (`R1`, `F1`, `G1`, `L1`), y respuestas limitadas a un máximo de 3 llamadas a herramientas por mensaje y 3 frases por respuesta, con una ventana de contexto de 2.048 tokens.
 
-El modelo parte del checkpoint móvil de Gemma 4 E2B (cuantización QAT) y se distribuye como bundle LiteRT-LM de 2,37 GB, con cuantización int4 por bloques, proyección de embeddings en int8 y activaciones en coma flotante. Soporta turco (incluido turco mixto con inglés y mensajes solo ASCII) e inglés, con una ventana de contexto de 2.048 tokens.
-
-Su relevancia radica en que demuestra un patrón de despliegue en dispositivo para asistentes de dominio cerrado: un ajuste LoRA fusionado sobre un modelo pequeño, con vocabulario recortado al 72,3 % de las filas originales para reducir el tamaño del bundle sin alterar ninguna salida en las pruebas, y una mejora medida muy grande frente al modelo base en la tarea específica (93,4 % frente a 40,8 % en la suite de la app).
+El modelo se distribuye en formato LiteRT-LM para ejecución on-device en teléfonos, cuantizado en int4 por bloques de 32 con proyección de embeddings en int8. Incluye un vocabulario recortado a 189.436 filas (72,3 % del original) que mantiene las entradas usadas en turco e inglés. Es relevante porque demuestra un caso de uso muy específico de ajuste fino de un modelo pequeño para tool calling estructurado en dispositivo, con mejoras sustanciales frente al modelo base en la tarea concreta de la app. No es un modelo de chat general: solo funciona con el prompt, las declaraciones de herramientas, el formato de mensajes y el validador de la app.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Gemma 4 E2B), ajuste LoRA fusionado; bundle LiteRT-LM |
-| Parametros totales | no disponible (idénticos al modelo base tras fusionar el LoRA) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 2.048 tokens |
-| Tipos de cuantizacion | int4 por bloques (tamaño de bloque 32), int8 para la proyección de embeddings por capa, activaciones en coma flotante (`gemma4_mixed48_b32`) |
-| Idiomas soportados | turco (incluye turco mixto con inglés y ASCII) e inglés |
-| Licencia | Apache 2.0 (licencia Gemma 4 del modelo base) |
-| Formato de pesos | LiteRT-LM (`mustachio-app.litertlm`, 2,37 GB); vocabulario recortado a 189.436 filas de 262.144 |
-| Tamano del repo | 2,4 GB |
-| Runtime | `litert-lm` (backend CPU; solo texto, sin visión ni audio) |
+| Arquitectura | Transformer de Gemma 4 (base: google/gemma-4-E2B-it, checkpoint móvil QAT) |
+| Parametros totales | no disponible (mismo número que el modelo base tras fusionar LoRA) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 2.048 tokens (bundle `mustachio-app-c2048.litertlm`); 4.096 tokens en el export original `mustachio-app.litertlm` |
+| Tipos de cuantizacion | int4 por bloques (block size 32), int8 para la proyección de embeddings por capa, activaciones en float (`gemma4_mixed48_b32`) |
+| Idiomas soportados | turco (tr), inglés (en), incluyendo mensajes mixtos turco/inglés y solo ASCII |
+| Licencia | Apache 2.0 (enlace a Gemma 4 license) |
+| Formato de pesos | LiteRT-LM (`.litertlm`), bundles de 2,37 GB cada uno |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de la familia Gemma 4, en su variante E2B (checkpoint móvil con cuantización QAT del modelo base `google/gemma-4-E2B-it`). Sobre él se aplicó un ajuste fino LoRA de rango 16 en todas las proyecciones de atención y MLP, durante 1 época (12.431 pasos), y el adaptador se fusionó antes de la exportación, de modo que el bundle final tiene exactamente los parámetros del modelo base. Un segundo experimento que entrenaba en completo las 10 capas superiores y congelaba el resto perdió más precisión tras la cuantización int4 (6 frente a 2 respuestas erróneas de 380 en el conjunto de desarrollo), por lo que se descartó.
+El modelo parte de google/gemma-4-E2B-it, un checkpoint móvil con cuantización consciente del entrenamiento (QAT). Sobre él se aplicó un LoRA de rango 16 en todas las proyecciones de atención y MLP, durante 1 época (12.431 pasos), que se fusionó antes de la exportación, de modo que el bundle tiene exactamente los parámetros del modelo base. Un segundo experimento que entrenó en completo las 10 capas superiores y congeló el resto perdió más precisión frente a la cuantización int4 (6 frente a 2 de 380 respuestas en dev).
 
-Los datos de entrenamiento consisten en 14.509 conversaciones (61.886 mensajes supervisados y 30.611 llamadas que cubren las 16 herramientas), construidas etiqueta primero dentro de vecindarios generados aleatoriamente para que resultados, menús, horarios, distancias y seguimientos sean coherentes. Gemma 4 31B reescribió los mensajes de usuario en seis registros (casual, híbrido turco/inglés, limpio, ASCII, divagante y telegráfico) y las respuestas; solo se conservó una reescritura de código si mantenía todos los argumentos y no añadía ninguno, y una respuesta solo si pasaba las comprobaciones de la app. El bundle recorta tres tablas de vocabulario a las 189.436 filas (72,3 %) que usan 3.500 millones de caracteres de texto turco e inglés más los datos de entrenamiento, copiando cada fila conservada bit a bit y sin tocar ningún peso del transformer.
+Los datos de entrenamiento consisten en 14.509 conversaciones (61.886 mensajes supervisados, 30.611 llamadas sobre las 16 herramientas), construidas etiqueta-primero dentro de un vecindario generado aleatoriamente para que resultados, menús, horarios, distancias y seguimientos sean coherentes. Gemma 4 31B reescribió los mensajes de usuario (seis registros: casual, híbrido turco/inglés, limpio, ASCII, divagante, telegráfico) y las respuestas; se conservó una reescritura solo si mantenía todos los argumentos y no añadía nada, y una respuesta solo si pasaba las comprobaciones de la app. Además, el vocabulario se recortó a 189.436 filas (72,3 % de 262.144) copiando cada fila bit a bit, sin tocar pesos del transformer; en los conjuntos de evaluación, 456 de 456 respuestas coinciden con el bundle sin recortar (2,86 GB).
 
 ## Capacidades
 
-- Llamada a herramientas (tool calling) en el formato nativo de Gemma 4, limitada a 16 herramientas de la app, con un máximo de 3 herramientas por mensaje.
-- Referencia a entidades mediante códigos de la app (`R1` para restaurantes, `F1` para amigos, `G1`, `L1`), incluyendo argumentos, orden de llamadas y coherencia entre ellos.
-- Generación de respuestas de como máximo 3 frases que pasan la validación de respuesta de la app (palabras obligatorias y prohibidas).
-- Presentación de borradores, comparticiones y guardados como tarjetas que el usuario debe confirmar; el modelo no afirma haber enviado una tarjeta.
-- Comprensión de turco tal como se escribe, incluidos mensajes mixtos turco/inglés y mensajes solo ASCII.
-- Razonamiento de seguimiento multi-turno dentro de un vecindario coherente (resultados, menús, horarios, distancias).
-- No soporta visión ni audio: el bundle es solo texto y el runtime no debe solicitar esos backends.
-- No es un modelo de chat general: solo funciona con el prompt, las declaraciones de herramientas, las líneas de mensaje y el validador de la app.
+- Generación de texto en turco e inglés, incluyendo mensajes mixtos turco/inglés y solo ASCII.
+- Tool calling / function calling sobre 16 herramientas definidas por la app (9 siempre activas, 7 adicionales con la memoria de la app activada).
+- Referencias a entidades mediante códigos de la app (`R1`, `F1`, `G1`, `L1`) para restaurantes y amigos.
+- Borradores, compartición y guardado representados como tarjetas que el usuario confirma.
+- Restricciones de formato integradas: máximo 3 llamadas a herramientas por mensaje y 3 frases por respuesta.
+- Razonamiento multi-paso limitado al flujo de la app (selección de herramienta, argumentos, orden y validación).
+- Capacidad multilingüe centrada en turco e inglés; otros alfabetos se aceptan pero se dividen en tokens byte-level y no se midieron.
+- No soporta visión ni audio (bundle solo texto).
 
 ## Casos de uso
 
-- Asistente integrado en la app feast para dispositivos móviles: el modelo gestiona la conversación del usuario y traduce cada petición en llamadas a las herramientas de la app (búsqueda de restaurantes, consulta de menús, horarios y distancias) dentro de los 2.048 tokens de contexto.
-- Reservas y guardados con confirmación: el modelo genera tarjetas de borrador, compartición o guardado que el usuario confirma, sin afirmar nunca que la acción ya se ha ejecutado, lo que encaja con flujos de confirmación en dos pasos.
-- Consultas de menú y restricciones dietéticas: responde sobre platos y menús de restaurantes referenciados por código, con la salvedad documentada de que puede listar un plato excluido por una alergia.
-- Compartición social dentro de la app: usa los códigos de amigos (`F1`) para preparar tarjetas de compartición de restaurantes o platos con los contactos adecuados.
-- Soporte multilingüe en turco para usuarios móviles: atiende mensajes en turco informal, híbrido turco/inglés o solo ASCII, útil para una base de usuarios turca que escribe de forma heterogénea.
-- Despliegue en dispositivo sin conexión: al ser un bundle LiteRT-LM de 2,37 GB con cuantización int4, puede ejecutarse en el propio teléfono en el backend CPU, evitando enviar conversaciones a un servidor.
-- Evaluación de contratos de asistente cerrado: sirve como referencia para medir cómo un ajuste LoRA pequeño sobre un modelo E2B multiplica la tasa de acierto en una tarea de dominio muy restringida (93,4 % frente a 40,8 %).
+- Asistente de reservas y recomendaciones dentro de la app feast: el modelo selecciona entre las 16 herramientas, construye argumentos con los códigos de restaurante y amigo (`R1`, `F1`) y responde en menos de 3 frases, encajando en la ventana de 2.048 tokens del contrato de la app.
+- Gestión de memoria de la app: con la memoria activada, el modelo puede usar las 7 herramientas adicionales para recuperar preferencias, historial o contactos del usuario y aplicarlas en la conversación.
+- Borradores y tarjetas de confirmación: genera borradores de mensajes o comparticiones que se presentan como tarjetas que el usuario confirma, sin afirmar nunca que una tarjeta ya se ha enviado.
+- Ejecución on-device en teléfonos: el bundle `mustachio-app-c2048.litertlm` reduce la memoria privada de 1.018–1.021 MB a 425–432 MB (LiteRT-LM 0.19.1) y mejora la velocidad de prefill/decode unas 1,2 veces, lo que permite inferencia local en dispositivos móviles.
+- Atención al cliente en turco con mensajes informales o mixtos: el ajuste cubre seis registros de usuario (casual, híbrido, limpio, ASCII, divagante, telegráfico), adecuado para usuarios que escriben de forma coloquial o con caracteres ASCII.
+- Filtrado de dietas y alérgenos en menús: el modelo maneja turnos de dieta (aunque con fallos conocidos al listar platos que las alergias del usuario descartan), útil como base para validación adicional en la app.
+- Integración en pipelines de agentes con validación estricta: el validador de la app rechazó 0 llamadas en los conjuntos de evaluación, lo que lo hace apto para flujos donde cada llamada debe cumplir esquema, argumentos y orden.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre un conjunto reservado de 51 conversaciones (76 turnos) en un vecindario de muestra no presente en el entrenamiento, y sobre 100 conversaciones de desarrollo reservadas (380 mensajes supervisados). Un turno de la suite se considera correcto solo si todas las llamadas son correctas (herramienta, argumentos, códigos y orden), la respuesta pasa la comprobación de la app y contiene las palabras obligatorias y ninguna prohibida. El bundle se ejecutó en el backend CPU de LiteRT-LM.
+Evaluado sobre un conjunto reservado de 51 conversaciones (76 turnos) en un vecindario no presente en entrenamiento, y sobre 100 conversaciones dev reservadas (380 mensajes supervisados). Un turno pasa solo si todas las llamadas son correctas (herramienta, argumentos, códigos, orden), la respuesta pasa la comprobación de la app y contiene las palabras requeridas y ninguna prohibida. Bundle ejecutado en el backend CPU de LiteRT-LM.
 
-| Modelo | Suite de la app (76 turnos) | Dev (380 objetivos) | Llamadas en dev | Frases en dev |
-|---|---|---|---|---|
-| Gemma 4 E2B original (bundle de Google, solo texto) | 40,8 % | 55,0 % | 33,7 % | 76,3 % |
-| mustachio-app | 93,4 % | 98,9 % | 99,5 % | 98,4 % |
+| | App suite (76 turnos) | Dev (380 objetivos) | Llamadas dev | Frases dev |
+| --- | --- | --- | --- | --- |
+| Stock Gemma 4 E2B (bundle de Google, solo texto) | 40,8 % | 55,0 % | 33,7 % | 76,3 % |
+| **mustachio-app** | **93,4 %** | **98,9 %** | **99,5 %** | **98,4 %** |
 
-El autor indica que ninguna llamada fue rechazada por el validador de la app en ninguno de los dos conjuntos y que ninguna respuesta afirmó haber enviado una tarjeta. Los fallos conocidos son listar un plato excluido por la alergia del usuario cuando se pide un menú (2 de los 3 turnos de dieta de la suite y 2 de 22 frases de desarrollo con dieta) y confundir un plato con un tipo de restaurante o viceversa. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Fallos conocidos: listar un plato que las reglas de alergia del usuario descartan cuando se pide un menú (2 de los 3 turnos de dieta de la suite, 2 de 22 frases dev bajo dieta), y confundir un plato con un tipo de restaurante o viceversa.
+
+Rendimiento del bundle de 2.048 tokens frente al original (CPU de escritorio Intel i5-14600KF, 4 hilos, LiteRT-LM CPU backend, prompt de 1.929 tokens):
+
+| | `mustachio-app.litertlm` | `mustachio-app-c2048.litertlm` |
+| --- | ---: | ---: |
+| Memoria privada, LiteRT-LM 0.19.1 | 1.018–1.021 MB | **425–432 MB** |
+| Working set, LiteRT-LM 0.19.1 | 2.443–2.446 MB | **1.850–1.857 MB** |
+| Memoria privada, build LiteRT-LM 0.18.0 de la app | 1.014–1.017 MB | **423–425 MB** |
+| Velocidad prefill / decode, ejecuciones emparejadas | 1× | ~1,2× más rápido |
+| Caché de pesos empaquetada (XNNPack, escrita en la primera carga) | 1.247 MB | 1.247 MB |
+
+En la suite y dev, el bundle de 2.048 tokens produce 76 de 76 respuestas idénticas en la suite (93,4 %) y 377 de 380 idénticas en dev (todas puntúan igual: 98,9 % ok, llamadas 99,5 %, frases 98,4 %); las 3 diferencias son prompts en el límite de 2.048 tokens.
 
 ## Requisitos de hardware
 
-- El bundle ocupa 2,37 GB en disco y está pensado para ejecutarse en el propio dispositivo móvil mediante LiteRT-LM, no en servidores GPU.
-- Al ser un modelo E2B con cuantización int4, cabe en memoria de teléfonos de gama media-alta; no se especifica la VRAM o RAM mínima exacta.
-- No se documentan GPU recomendadas ni requisitos de VRAM para escritorio en la información disponible.
-- Despliegue mediante `pip install litert-lm`; el runtime debe usar el backend CPU y no solicitar backends de visión ni audio.
-- No se documentan latencia ni throughput estimados.
-- No se mencionan opciones de despliegue alternativas (vLLM, llama.cpp, Ollama, TGI), que en principio no aplican al formato `.litertlm`.
+- VRAM/RAM estimada: el bundle `mustachio-app-c2048.litertlm` ocupa 2,37 GB en disco y unos 425–432 MB de memoria privada en CPU (LiteRT-LM 0.19.1) con prompt de 1.929 tokens; working set de 1.850–1.857 MB. La caché de pesos empaquetada XNNPack añade 1.247 MB escritos en la primera carga.
+- GPU recomendadas: no disponible en la información proporcionada; el modelo está pensado para CPU móvil con LiteRT-LM. En GPU se indica usar activaciones float32.
+- Cabe en GPU de consumo: no disponible; el bundle está orientado a teléfonos y ejecución en CPU.
+- Opciones de despliegue: `pip install litert-lm`; backend CPU de LiteRT-LM; en GPU, activaciones float32. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no se publican valores absolutos de tokens por segundo; solo la mejora relativa de ~1,2× en prefill/decode del bundle de 2.048 tokens frente al de 4.096.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| mustachio-app | no disponible (base E2B, LoRA fusionado) | 2.048 tokens | Asistente de app con 16 herramientas, solo texto, bundle LiteRT-LM | Apache 2.0 | Hugging Face |
-| osman-yahya/mustachio-e2b | no disponible (base E2B, LoRA) | no disponible | Asistente de app con 15 herramientas en formato nativo de Gemma 4 | no disponible | Hugging Face |
-| google/gemma-4-E2B-it | no disponible | no disponible | Modelo instruct general de Google, checkpoint móvil QAT | Licencia Gemma 4 | Hugging Face |
+| Modelo | Parámetros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
+| --- | --- | --- | --- | --- | --- |
+| mustachio-app | igual que Gemma 4 E2B (no disponible) | 2.048 tokens (bundle c2048); 4.096 en el original | 93,4 % suite / 98,9 % dev | Apache 2.0 | LiteRT-LM, 2,37 GB |
+| google/gemma-4-E2B-it (stock, bundle de Google solo texto) | no disponible | no disponible | 40,8 % suite / 55,0 % dev | Apache 2.0 (Gemma 4 license) | LiteRT-LM |
+| Gemma 4 31B (usado como reescritor en entrenamiento) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparación con alternativas de la misma categoría (asistentes de dominio cerrado sobre modelos pequeños) no está disponible en la información proporcionada. El único punto de comparación cuantitativo es el modelo base, que obtiene 40,8 % frente al 93,4 % de mustachio-app en la suite de la app.
+No se dispone de comparativas con otras alternativas de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de chat general: solo funciona con el prompt, las declaraciones de herramientas, las líneas de mensaje y el validador específicos de la app feast; fuera de ese contrato su comportamiento no está garantizado.
-- Ventana de contexto de solo 2.048 tokens, insuficiente para conversaciones largas o documentos extensos.
-- Idiomas limitados a turco e inglés; el texto en otros alfabetos se acepta pero se divide en tokens a nivel de byte y el modelo no fue medido en esos casos.
-- Fallos conocidos en restricciones dietéticas: puede listar un plato excluido por una alergia (2 de 3 turnos de dieta en la suite) y confundir un plato con un tipo de restaurante.
-- Riesgo de alucinación en argumentos de herramientas fuera del vecindario de entrenamiento; el autor no documenta una evaluación fuera de los conjuntos reservados descritos.
-- El recorte de vocabulario al 72,3 % degrada potencialmente el rendimiento en idiomas distintos del turco y el inglés, aunque mantiene idénticas las 456 respuestas medidas.
-- Licencia Apache 2.0 heredada del modelo base, sujeta a los términos de la licencia Gemma 4 enlazada por el autor; conviene revisar las condiciones de uso comercial de dicha licencia.
-- Sin soporte de visión ni audio; el runtime no debe solicitar esos backends.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta, sin pipeline declarado ni resultados de benchmarks estándar publicados.
+- El modelo solo funciona con el prompt, las declaraciones de herramientas, las líneas de mensaje y el validador de la app; no es un modelo de chat general.
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible.
+- Riesgo de alucinación: el validador de la app rechazó 0 llamadas en los conjuntos de evaluación y ninguna respuesta afirmó que se hubiera enviado una tarjeta; aun así, persisten fallos en turnos de dieta (listar platos que las alergias descartan) y confusiones entre plato y tipo de restaurante.
+- Limitación de contexto: usar con 2.048 tokens o menos; un prompt más largo se trunca o se reenvía (la model card se corta en ese punto). El export original tiene caché de 4.096 tokens.
+- Limitación de idioma: turco e inglés; otros alfabetos se aceptan pero se dividen en tokens byte-level y no se midieron.
+- Restricciones de licencia: Apache 2.0, con enlace a la licencia de Gemma 4; verificar los términos de la licencia de Gemma 4 para uso comercial.
+- Caveats de producción: no solicitar backend de visión ni audio (bundle solo texto); en GPU usar activaciones float32; el vocabulario recortado no afecta a las respuestas medidas (456 de 456 idénticas), pero el comportamiento en otros alfabetos no está medido.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/osman-yahya/mustachio-app
-- Modelo relacionado mustachio-e2b: https://huggingface.co/osman-yahya/mustachio-e2b
-- Perfil del autor en Hugging Face: https://huggingface.co/osman-yahya/models
+- Hugging Face: https://huggingface.co/osman-yahya/mustachio-app
 - Modelo base: https://huggingface.co/google/gemma-4-E2B-it
 - Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
-- Repositorio mustachio en GitHub (proyecto no relacionado): https://github.com/activecampaign/mustachio
-- Cuenta de Instagram mustachio.ai (no relacionada): https://www.instagram.com/mustachio.ai/

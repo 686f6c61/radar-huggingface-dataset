@@ -9,11 +9,11 @@
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
-  "library": null,
+  "library": "nexttransformer",
   "languages": [],
   "tags": [
-    "safetensors",
     "nexttransformer",
+    "safetensors",
     "mixture-of-experts",
     "moe-d768-240tpp",
     "hc",

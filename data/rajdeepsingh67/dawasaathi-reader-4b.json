@@ -82,6 +82,19 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Reading medicine lines from real Indian pharmacy invoices",
+      "dataset": "Real Indian Pharmacy Invoices (held-out, 33 bills)",
+      "metric": "Medicine lines read right (%)",
+      "value": 71.4
+    },
+    {
+      "task": "Reading medicine lines from real Indian pharmacy invoices",
+      "dataset": "Real Indian Pharmacy Invoices (blind, 68 bills, pre-registered)",
+      "metric": "Medicine lines read right (%)",
+      "value": 60
+    }
+  ],
   "sources": []
 }

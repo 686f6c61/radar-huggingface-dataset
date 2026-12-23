@@ -1,99 +1,79 @@
 # reaperdoesntknow/Qwen3-1.7B-Distilled-30B-A3B-SFT
 
 ## Resumen
+Qwen3-1.7B-Distilled-30B-A3B-SFT es un modelo denso de 1.700 millones de parametros (2.031.739.904 pesos segun los metadatos del Hub) publicado por el usuario reaperdoesntknow, que parte de Qwen3-1.7B y lo entrena en dos fases: primero destila conocimiento de un profesor MoE de 30B (Qwen3-30B-A3B-Instruct-2507) sobre 6.122 muestras de razonamiento STEM con cadena de pensamiento, y despues aplica un ajuste supervisado (SFT) sobre datos de instrucciones legales. El resultado es un modelo pequeno orientado a dispositivos de borde (edge) con una columna vertebral de razonamiento estructurado.
 
-Qwen3-1.7B-Distilled-30B-A3B-SFT es un modelo de lenguaje denso de 1.700 millones de parametros publicado por el usuario reaperdoesntknow (asociado a Convergent Intelligence LLC) sobre la arquitectura Qwen3. Se construye en dos etapas: primero una destilacion de conocimiento desde el modelo MoE Qwen3-30B-A3B-Instruct-2507 (30.000 millones de parametros totales, unos 3.000 millones activos) sobre 6.122 muestras de chain-of-thought de ambito STEM, y despues un ajuste supervisado (SFT) sobre datos de instrucciones legales.
-
-La propuesta metodologica es explicita: ensenar primero *como razonar* (destilacion con perdida ponderada por la derivacion) y despues *sobre que razonar* (SFT de dominio). El resultado es un modelo desplegable en hardware de borde, sin coste de enrutamiento MoE, orientado a tareas de razonamiento estructurado y analisis juridico en ingles.
-
-Es relevante porque documenta una receta reproducible de destilacion de un MoE grande a un denso pequeno con una funcion de perdida no estandar (55% cross-entropy ponderada en la region de prueba, 45% divergencia KL a temperatura 2.0), y porque su licencia Apache 2.0 permite uso comercial sin restricciones.
+El modelo es relevante porque propone una hipotesis concreta de entrenamiento: ensenar primero a razonar (destilacion) y despues sobre que razonar (SFT), de modo que el ajuste final aplique estructuras de razonamiento ya aprendidas a un dominio nuevo en lugar de memorizar plantillas. La licencia es Apache 2.0 y el unico idioma declarado es ingles. El repositorio ocupa 4,1 GB en formato safetensors.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia Qwen3), sin mezcla de expertos |
-| Parametros totales | 2.031.739.904 (aproximadamente 2,03 B) |
-| Parametros activos | No aplica (modelo denso) |
+| Arquitectura | Transformer denso basado en Qwen3-1.7B (sin routing MoE en despliegue) |
+| Parametros totales | 2.031.739.904 (aprox. 1,7B) |
+| Parametros activos | No aplica (modelo denso; el profesor era MoE con unos 3B activos) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada (pesos en safetensors; cuantizaciones GGUF/AWQ no documentadas) |
+| Tipos de cuantizacion | No disponible |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
-| Tamano del repositorio | 4,1 GB |
-| Modelo base | reaperdoesntknow/Qwen3-1.7B-Distilled-30B-A3B |
-| Profesor de destilacion | Qwen/Qwen3-30B-A3B-Instruct-2507 (MoE, 30B totales / ~3B activos) |
-| Pipeline | No disponible |
 
 ## Arquitectura y entrenamiento
+La arquitectura es un transformer denso derivado de Qwen3-1.7B. El entrenamiento se divide en dos etapas. En la etapa 1 (destilacion de conocimiento) el estudiante se destila desde Qwen3-30B-A3B-Instruct-2507, un MoE de 30B totales y unos 3B activos por token, sobre 6.122 muestras STEM de cadena de pensamiento procedentes de 12 datasets de 0xZee (fisica, algebra lineal, ecuaciones diferenciales, electromagnetismo, matematicas, ingenieria, mecanica clasica, mecanica teorica, calculo avanzado, fisica moderna, fisiologia y biologia molecular), con particion 95/5 (5.815 de entrenamiento y 307 de evaluacion), semilla 42, 1 epoca, batch efectivo 8, AdamW con weight decay 0,01, learning rate 1,5e-5 a 1e-6 con coseno y 30 pasos de warmup, clipping 1,0, temperatura 2,0 y precision bf16.
 
-El modelo es un transformer denso de la familia Qwen3 con 2.031.739.904 parametros, derivado de Qwen3-1.7B. La etapa 1 de destilacion parte de Qwen3-30B-A3B-Instruct-2507 como profesor: un MoE de 30.000 millones de parametros totales y aproximadamente 3.000 millones activos por token. El estudiante aprende de la distribucion completa del profesor pero se despliega como modelo denso, eliminando el coste de enrutamiento.
-
-Los datos de la etapa 1 son 6.122 muestras de chain-of-thought STEM agregadas de 12 subconjuntos de 0xZee (Physics 2.254, Linear Algebra 667, Differential Equations 636, Electromagnetism 580, Mathematics 576, Engineering 574, Classical Mechanics 343, Theoretical Mechanics 307, Advanced Calculus 268, Modern Physics 177, Physiology 114, Molecular Biology 71), mas KK04/LogicInference_OA en los metadatos. Se barajaron con semilla 42 y se dividieron 95/5 (5.815 de entrenamiento, 307 de evaluacion), en una sola epoca con precision bf16, AdamW (weight decay 0,01), learning rate 1,5e-5 a 1e-6 con coseno y 30 pasos de warmup, clipping de gradiente 1,0 y batch efectivo de 8.
-
-La innovacion principal es la funcion de perdida: `L = 0,55 * CE_weighted + 0,45 * KD_kl`. La cross-entropy pondera los tokens de la region de derivacion (entre "Proof:" y "Final Answer:") con un peso que decae linealmente de 2,5x a 1,5x, de modo que los errores en los pasos intermedios penalizan mas que los errores en la cadena de respuesta final. La divergencia KL se calcula a temperatura 2,0 escalada por T al cuadrado, lo que expone al estudiante el paisaje de probabilidad completo del profesor y no solo su token top-1. La etapa 2 aplica SFT con TRL SFTTrainer sobre Alignment-Lab-AI/Lawyer-Instruct, con formato de instruccion/respuesta, 1 epoca y batch efectivo de 8 (2 x 4 de acumulacion de gradiente). El autor justifica el orden STEM y luego legal por el solapamiento estructural entre derivacion matematica y argumentacion juridica: identificacion de premisas, encadenamiento logico y manejo de excepciones.
+La funcion de perdida combina dos terminos: entropia cruzada ponderada por prueba (55%), que amplifica el peso de los tokens dentro de la region de derivacion entre "Proof:" y "Final Answer:" con un peso que decae linealmente de 2,5x a 1,5x, y divergencia KL de destilacion (45%) frente a las distribuciones del profesor a temperatura 2,0, escalada por T al cuadrado. La etapa 1 produce el checkpoint intermedio reaperdoesntknow/Qwen3-1.7B-STEM-Proof-Distilled. En la etapa 2 se aplica SFT con TRL SFTTrainer sobre Alignment-Lab-AI/Lawyer-Instruct (pares instruccion/respuesta de conceptos legales, analisis de casos e interpretacion estatutaria), tambien con particion 95/5, 1 epoca y batch efectivo 8 (2 x 4 de acumulacion de gradiente). Los hiperparametros restantes de la etapa 2 estan truncados en la model card.
 
 ## Capacidades
-
-- Generacion de texto en ingles con formato de derivacion estructurada (problema, prueba, respuesta final).
-- Razonamiento matematico y cientifico paso a paso en fisica, algebra lineal, ecuaciones diferenciales, electromagnetismo, mecanica clasica y teoria, calculo avanzado, biologia molecular y fisiologia.
-- Razonamiento logico e inferencia, apoyado en el conjunto KK04/LogicInference_OA.
-- Analisis y razonamiento juridico en ingles: conceptos legales, analisis de casos, interpretacion estatutaria y argumentacion estructurada (etapa SFT).
-- Seguimiento de instrucciones en formato `### Instruction:` / `### Response:`.
-- No se documenta soporte de tool calling, function calling, uso de agentes, vision, audio ni modo de pensamiento explicito con etiquetas think en la informacion disponible.
-- Capacidad multilingue limitada al ingles segun los metadatos del repositorio.
+- Generacion de texto y razonamiento estructurado paso a paso en dominios STEM (fisica, matematicas, ingenieria, biologia) mediante derivaciones explicitas.
+- Resolucion de problemas matematicos y fisicos con formato de prueba ("Problem:", "Proof:", "Final Answer:").
+- Razonamiento legal e instrucciones en dominio juridico tras la etapa de SFT (analisis de casos, interpretacion de normas, conceptos legales).
+- Inferencia logica, segun el dataset KK04/LogicInference_OA incluido en los metadatos.
+- Seguimiento de instrucciones en formato "### Instruction:" / "### Response:".
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: solo ingles declarado.
+- Capacidades especiales (modo thinking, vision, audio): no disponible en la informacion proporcionada.
 
 ## Casos de uso
-
-- Tutoria STEM automatizada: el modelo genera derivaciones paso a paso con separacion explicita entre prueba y respuesta final, lo que permite mostrar al estudiante el desarrollo intermedio y no solo el resultado; es adecuado porque la perdida ponderada por la derivacion prioriza precisamente esa region.
-- Generacion de problemas resueltos para plataformas educativas: se puede usar para producir pares pregunta-derivacion-respuesta en fisica, algebra lineal o ecuaciones diferenciales a partir de enunciados, aprovechando el formato de entrenamiento de la etapa 1.
-- Asistente de analisis juridico preliminar en ingles: redaccion de borradores de analisis de casos, resumenes de interpretacion estatutaria y esquemas argumentativos; el SFT sobre Lawyer-Instruct le da el registro y la estructura, aunque requiere revision humana.
-- Clasificacion y extraccion de razonamiento en documentacion tecnica: al estar entrenado para explicitar cadenas de derivacion, sirve para tareas donde se necesita justificar una conclusion con pasos verificables en lugar de una respuesta directa.
-- Despliegue en borde o entornos con GPU consumer: con aproximadamente 2,03 B de parametros y pesos safetensors de 4,1 GB en el repositorio, cabe en tarjetas de gama media y permite inferencia local sin dependencia de API, algo relevante para entornos con requisitos de privacidad.
-- Prototipado rapido de pipelines de razonamiento: como modelo denso sin enrutamiento MoE, la latencia es predecible y simplifica el despliegue en servidores de inferencia estandar frente a un profesor MoE de 30B.
-- Evaluacion comparativa de tecnicas de destilacion: sirve como referencia reproducible para investigar el efecto de la ponderacion de la region de derivacion y de la temperatura KL en modelos pequenos.
+- Tutoria STEM en dispositivos de borde: con 1,7B de parametros y licencia Apache 2.0, el modelo puede ejecutarse en portatiles o mini-PC para generar derivaciones paso a paso de problemas de fisica y matematicas, manteniendo el formato de prueba aprendido en la destilacion.
+- Asistente de resolucion de ejercicios universitarios: el sesgo de perdida ponderada por prueba favorece cadenas de derivacion correctas frente a respuestas plausibles pero mal justificadas, lo que es adecuado para generar soluciones explicadas en algebra lineal, ecuaciones diferenciales o mecanica.
+- Generacion de explicaciones tecnicas en ingles para documentacion de ingenieria: el modelo puede estructurar derivaciones y justificaciones de calculos en un formato consistente de problema-prueba-respuesta.
+- Prototipado de asistente legal en ingles: tras el SFT sobre Lawyer-Instruct, puede redactar analisis estructurados de conceptos legales y casos, util como primera capa en herramientas internas de revision documental.
+- Filtrado y clasificacion de razonamientos en pipelines de datos: al estar entrenado para producir derivaciones estructuradas, puede usarse para generar cadenas de pensamiento sinteticas que alimenten otros procesos de destilacion o evaluacion.
+- Despliegue en entornos con recursos limitados sin GPUs de datacenter: al ser un modelo denso de 1,7B sin overhead de routing MoE, simplifica la inferencia en CPU o GPU consumer frente al profesor de 30B.
+- Base para ajuste fino adicional en dominios concretos: su columna vertebral de razonamiento destilado sirve como punto de partida para SFT en nuevos dominios con presupuestos de computo reducidos.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. La model card describe la metodologia de entrenamiento y las hiperparametros, pero no incluye tablas de MMLU, GSM8K, HumanEval ni evaluaciones equivalentes para este checkpoint.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia por tamano, un modelo de 2,03 B en bf16 requiere del orden de 4-5 GB de VRAM solo para pesos, mas la cache KV; en cuantizacion de 8 bits rondaria los 2-3 GB y en 4 bits aproximadamente 1,5-2 GB. Estas cifras son estimaciones por tamano, no datos publicados por el autor.
-- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano, el modelo es compatible con GPU consumer de gama media y alta (por ejemplo, series RTX 3060 en adelante con cuantizacion) y con aceleradores de datacenter (A100, H100) para despliegues de mayor concurrencia.
-- Cabe en GPU consumer: si, previsiblemente en tarjetas con 6-8 GB de VRAM o mas en bf16, y en tarjetas de 4 GB con cuantizacion. No hay confirmacion oficial en la model card.
-- Opciones de despliegue: no se documentan en la informacion disponible. Al ser un modelo de la familia Qwen3 con pesos safetensors, los runners habituales de esa familia (vLLM, TGI, llama.cpp u Ollama tras conversion a GGUF) son candidatos tecnicos, pero el autor no los menciona.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita en la model card. Como referencia por tamano (1,7B de parametros, 2.031.739.904 pesos), en bf16/fp16 rondaria unos 4 GB de pesos, y en cuantizaciones de 8 y 4 bits aproximadamente 2 GB y 1 GB respectivamente; estas cifras son estimaciones basadas en el numero de parametros, no datos publicados.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Cabe en GPU consumer: por tamano, si, en tarjetas con 4-8 GB de VRAM o superiores; no hay confirmacion del autor.
+- Opciones de despliegue: no disponible en la informacion proporcionada (formato safetensors; no se mencionan vLLM, llama.cpp, Ollama ni TGI).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Qwen3-1.7B-Distilled-30B-A3B-SFT (este) | 2,03 B densos | No disponible | Apache 2.0 | Destilado de un MoE de 30B y ajustado con SFT legal; solo ingles |
-| Qwen3-1.7B (base de la familia) | ~1,7 B densos | No disponible en esta ficha | Apache 2.0 | Modelo generalista multilingue de Qwen; no especializado en derivaciones STEM |
-| Qwen3-30B-A3B-Instruct-2507 (profesor) | 30 B totales / ~3 B activos | No disponible en esta ficha | Apache 2.0 | MoE de referencia usado como profesor; mayor capacidad pero mayor coste de despliegue |
-| Qwen3-1.7B-STEM-Proof-Distilled (etapa 1) | ~1,7 B densos | No disponible | Apache 2.0 | Checkpoint intermedio del mismo autor, solo con la fase de destilacion STEM |
-
-La comparativa se limita a los modelos citados en la informacion proporcionada; no hay datos de benchmarks que permitan ordenar el rendimiento relativo.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3-1.7B-Distilled-30B-A3B-SFT | 1,7B (dense) | No disponible | Sin benchmarks publicados | Apache 2.0 | Hugging Face |
+| Qwen3-1.7B (base) | 1,7B | No disponible | No disponible en esta ficha | Apache 2.0 (segun Qwen3) | Hugging Face |
+| Qwen3-30B-A3B-Instruct-2507 (profesor) | 30B totales, ~3B activos | No disponible | No disponible en esta ficha | Apache 2.0 (segun Qwen3) | Hugging Face |
+| reaperdoesntknow/Qwen3-1.7B-STEM-Proof-Distilled (etapa 1) | 1,7B | No disponible | Sin benchmarks publicados | Apache 2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
-
-- Entrenado exclusivamente en ingles segun los metadatos; el rendimiento en castellano u otros idiomas no esta documentado y previsiblemente sera pobre.
-- El ajuste SFT de la etapa 2 se realiza sobre un unico conjunto de instrucciones legales (Lawyer-Instruct), lo que puede estrechar el estilo de respuesta hacia el dominio juridico y degradar el seguimiento de instrucciones generales.
-- Riesgo de alucinacion en contenido legal y cientifico: un modelo de 2 B de parametros con SFT de dominio puede producir citas, articulos o resultados plausibles pero incorrectos; no debe usarse como fuente de asesoramiento juridico sin verificacion humana.
-- La destilacion desde un profesor MoE de 30B no garantiza que el estudiante reproduzca la calidad del profesor; la model card no aporta evaluaciones que cuantifiquen la brecha.
-- El entrenamiento se realizo en 1 epoca sobre 5.815 muestras en la etapa 1, un volumen modesto que limita la generalizacion fuera de los dominios cubiertos.
-- La longitud de contexto no esta documentada en la informacion disponible, por lo que no se debe asumir la ventana nativa de Qwen3 sin verificar la configuracion del repositorio.
-- No se documentan politicas de seguridad, filtrado de contenido ni evaluaciones de sesgo; antes de un uso en produccion conviene realizar pruebas propias de sesgo y robustez.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar las condiciones de los conjuntos de datos de entrenamiento (0xZee, Lawyer-Instruct, LogicInference_OA) por si imponen restricciones adicionales.
-- El repositorio tiene 775 descargas y 0 likes en el momento de la consulta, y no consta pipeline declarado; es un checkpoint de investigacion con poca validacion externa.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; al entrenarse solo en ingles y con datasets STEM y legales, es probable un sesgo hacia esos dominios y hacia el formato de respuesta ensenado.
+- Riesgo de alucinacion: la model card no reporta evaluaciones de factualidad; en dominios legales y cientificos, las derivaciones plausibles pueden contener errores, especialmente con solo 6.122 muestras de destilacion y 1 epoca.
+- Limitaciones de contexto o idioma: solo ingles declarado; la longitud de contexto no esta documentada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribucion y conservacion del aviso de licencia; no se indican restricciones adicionales.
+- Caveats para produccion: la model card esta truncada en los hiperparametros de la etapa 2; no hay benchmarks, ni informacion de tool calling, ni de cuantizaciones; los metadatos muestran 816 descargas y 0 likes, lo que indica un modelo poco validado por la comunidad; el pipeline no esta declarado.
+- El nombre del repositorio menciona "30B-A3B", pero el modelo desplegado es denso de 1,7B; no debe confundirse con el profesor MoE.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/reaperdoesntknow/Qwen3-1.7B-Distilled-30B-A3B-SFT
-- Modelo base (etapa previa): https://huggingface.co/reaperdoesntknow/Qwen3-1.7B-Distilled-30B-A3B
-- Checkpoint de la etapa 1: https://huggingface.co/reaperdoesntknow/Qwen3-1.7B-STEM-Proof-Distilled
+- Modelo base (etapa 1): https://huggingface.co/reaperdoesntknow/Qwen3-1.7B-STEM-Proof-Distilled
 - Profesor de destilacion: https://huggingface.co/Qwen/Qwen3-30B-A3B-Instruct-2507
-- Conjunto de datos SFT legal: https://huggingface.co/datasets/Alignment-Lab-AI/Lawyer-Instruct
-- Conjuntos de datos STEM (autor 0xZee): https://huggingface.co/0xZee
+- Dataset de SFT legal: https://huggingface.co/datasets/Alignment-Lab-AI/Lawyer-Instruct
 - Documentacion de TRL SFTTrainer: https://huggingface.co/docs/trl/en/sft_trainer
+- Autor de los datasets STEM: https://huggingface.co/0xZee

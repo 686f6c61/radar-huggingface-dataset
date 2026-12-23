@@ -5,7 +5,7 @@
   "author": "Altworld",
   "url": "https://huggingface.co/Altworld/Hemmingway-1",
   "created_at": "2026-09-20T12:10:31.000Z",
-  "updated_at": "2026-12-13T14:49:19.000Z",
+  "updated_at": "2026-12-22T22:03:57.000Z",
   "license": "cc-by-nc-4.0",
   "license_family": "non-commercial",
   "pipeline_tag": "text-generation",
@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 884,
-  "downloads_30d": 2369,
+  "downloads_30d": 2378,
   "trending_score": 20,
   "parameters": 26895998464,
   "parameters_human": "26.90B",
@@ -51,5 +51,26 @@
   "renamed_to": "HemmingwayAI/Hemmingway-1",
   "renamed_at": "2026-11-11T02:16:05.939Z",
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Altworld | Free AI Game — Life Simulator & Story Sandbox",
+      "url": "https://altworld.io/",
+      "snippet": "Altworld is an AI game — a freeform life sim. You describe what your character does in plain language, and the world responds with …Read more"
+    },
+    {
+      "title": "AI Games Online — Free Browser AI Games | Altworld",
+      "url": "https://altworld.io/play",
+      "snippet": "Play free AI games in your browser: AI life simulators, text adventures, RPGs, alternate history, and multiplayer worlds with …Read more"
+    },
+    {
+      "title": "Alt World",
+      "url": "https://www.altworld.net/",
+      "snippet": "Alt World Loading Alt World...Read more"
+    },
+    {
+      "title": "Altworld by Altworld",
+      "url": "https://altworld.itch.io/altworld",
+      "snippet": "In Altworld, the infinite freedom of generative AI meets the thrilling stakes of real game design. Every coin you spend, every enemy …Read more"
+    }
+  ]
 }

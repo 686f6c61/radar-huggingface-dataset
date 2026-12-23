@@ -2,58 +2,50 @@
 
 ## Resumen
 
-Stanza-eu es el paquete de modelos de procesamiento del lenguaje natural para euskera (codigo ISO `eu`) desarrollado por el Stanford NLP Group dentro del proyecto Stanza. No se trata de un unico modelo generativo, sino de una coleccion de modelos especializados de analisis linguistico que cubren la cadena completa de procesamiento: tokenizacion, analisis morfologico, lematizacion, etiquetado de partes de la oracion (POS), analisis de dependencias y reconocimiento de entidades nombradas (NER). El repositorio se distribuye con la etiqueta `token-classification` y esta pensado para ser consumido a traves de la libreria Python `stanza`.
+Stanza para euskera (eu) es el paquete de modelos lingüísticos que el grupo Stanford NLP publica dentro del proyecto Stanza, una suite de procesamiento del lenguaje natural que cubre desde la tokenización hasta el análisis sintáctico y el reconocimiento de entidades. El repositorio `stanfordnlp/stanza-eu` contiene los modelos entrenados específicamente para euskera, empaquetados con la librería `stanza` y etiquetados como `token-classification`.
 
-El modelo resuelve el problema del analisis gramatical y estructural de textos en euskera, una lengua aglutinante y de morfologia compleja para la que existen pocos recursos NLP de calidad. Su relevancia radica en que ofrece una pipeline preentrenada y lista para usar en una lengua de bajos recursos, con licencia Apache 2.0 que permite uso comercial sin restricciones. La version publicada corresponde a la release 1.16.0 del proyecto Stanza y el repositorio ocupa 4,1 GB, reflejando que contiene multiples submodelos y vocabularios.
+El modelo resuelve el pipeline completo de análisis lingüístico para euskera: segmentación de frases y palabras, lematización, etiquetado morfosintáctico (POS), análisis de dependencias y reconocimiento de entidades nombradas. Es relevante porque el euskera es una lengua de recursos limitados y con una morfología aglutinante muy compleja, y Stanza ofrece modelos entrenados sobre corpus anotados (Universal Dependencies, entre otros) con una interfaz homogénea respecto al resto de idiomas soportados.
 
-A diferencia de los LLM generativos, Stanza-eu no produce texto libre: es un conjunto de clasificadores y etiquetadores entrenados para tareas linguisticas discretas. Esto lo hace adecuado para tareas de preprocesamiento, anotacion de corpus y construccion de pipelines de NLP clasico, no para generacion.
+La versión empaquetada en este repositorio es la 1.16.0 (tag `v1.16.0`), con licencia Apache 2.0 y un tamaño de repositorio de 4,6 GB, lo que refleja el conjunto de pesos de los distintos componentes del pipeline. La model card no detalla arquitectura, número de parámetros ni longitud de contexto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Redes neuronales recurrentes (BiLSTM) con embeddings contextuales, segun la pipeline de Stanza; no disponible el detalle exacto por submodelo |
+| Arquitectura | no disponible (pipeline de modelos neuronales de Stanza; la model card no especifica la arquitectura de cada componente) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (procesa a nivel de frase/oracion, no ventana fija documentada) |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Euskera (`eu`) |
+| Idiomas soportados | euskera (eu) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Pesos propietarios de Stanza (`.pt`), cargados via libreria `stanza`; no disponible en safetensors ni GGUF |
-| Tamano del repositorio | 4,1 GB |
-| Version del modelo | 1.16.0 |
-| Pipeline declarada | token-classification |
-| Libreria | stanza |
+| Formato de pesos | pesos del paquete Stanza (repositorio de 4,6 GB); la model card no detalla formatos como safetensors o GGUF |
 
 ## Arquitectura y entrenamiento
 
-Stanza es un toolkit de analisis linguistico que combina tokenizacion basada en reglas y modelos neuronales, seguida de una pipeline de etiquetado con redes BiLSTM y embeddings contextuales para las tareas de POS, morfologia, lematizacion, dependencias y NER. Cada tarea se entrena como un clasificador independiente sobre corpus anotados. El modelo para euskera se entrena sobre los treebanks y corpus disponibles en Universal Dependencies y otros recursos anotados para la lengua.
+La model card no proporciona detalles sobre la arquitectura interna de los componentes de Stanza para euskera, ni sobre el número de tokens de entrenamiento, la composición del dataset o si se aplicaron técnicas de ajuste como RLHF o DPO. Stanza se describe en la propia card como una colección de herramientas para el análisis lingüístico, desde texto bruto hasta análisis sintáctico y reconocimiento de entidades, con modelos de última generación para cada idioma.
 
-No se dispone en la informacion proporcionada del numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se aplicaron tecnicas de RLHF o DPO (no aplicables en un modelo discriminativo de este tipo). La innovacion principal del proyecto es la integracion de una pipeline completa y multilingue con modelos especificos por idioma, mantenida de forma automatica mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`.
+El repositorio se genera automáticamente mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`, y la versión corresponde a la 1.16.0 de Stanza. No se documentan innovaciones técnicas específicas para este paquete en la información disponible.
 
 ## Capacidades
 
-- Tokenizacion de texto en euskera.
-- Segmentacion en frases y oraciones.
-- Analisis morfologico y etiquetado de partes de la oracion (POS tagging).
-- Lematizacion.
-- Analisis de dependencias sintacticas (dependency parsing).
-- Reconocimiento de entidades nombradas (NER).
-- No soporta generacion de texto, razonamiento, codigo ni matematicas.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- Capacidad multilingue limitada al euskera en este paquete concreto.
-- No dispone de modo thinking, vision ni audio.
+- Tokenización y segmentación de frases y palabras en euskera.
+- Lematización y etiquetado morfosintáctico (POS tagging).
+- Análisis de dependencias sintácticas.
+- Reconocimiento de entidades nombradas (NER), coherente con la etiqueta `token-classification`.
+- Procesamiento de texto en euskera exclusivamente (idioma declarado: `eu`).
+- Integración con la librería `stanza` y su API de pipeline.
+- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Anotacion linguistica de corpus en euskera: util para investigadores que necesitan generar treebanks o corpus etiquetados con POS, lemas y dependencias de forma automatica antes de revision manual.
-- Preprocesamiento para pipelines de NLP: servir como primer eslabon (tokenizacion, lematizacion, NER) en sistemas de busqueda, indexacion o analisis de texto en euskera.
-- Extraccion de entidades nombradas en documentos: identificar personas, organizaciones y lugares en textos administrativos o periodisticos en euskera para tareas de enriquecimiento de datos.
-- Analisis sintactico para educacion linguistica: generar arboles de dependencias que ayuden a estudiantes o docentes a visualizar la estructura gramatical de oraciones en euskera.
-- Normalizacion y lematizacion en motores de busqueda: reducir variantes morfologicas del euskera a su lema para mejorar la recuperacion de documentos.
-- Construccion de datasets supervisados: usar las etiquetas del modelo como preetiquetado (weak supervision) para acelerar el entrenamiento de modelos propios en euskera.
-- Analisis de opinion o mineria de textos: combinar POS y NER con reglas para extraer sujetos y objetos en resenas o noticias.
+- Análisis lingüístico de corpus en euskera: el pipeline de Stanza permite procesar textos en euskera y obtener tokenización, POS, lemas y dependencias para estudios lingüísticos o construcción de corpus anotados.
+- Reconocimiento de entidades nombradas en documentos en euskera: útil para extraer nombres de personas, organizaciones y lugares en textos administrativos o periodísticos.
+- Preprocesamiento para búsqueda y recuperación de información: la lematización y el etiquetado POS facilitan la normalización de consultas y documentos en euskera antes de indexarlos.
+- Análisis sintáctico para sistemas de extracción de relaciones: las dependencias sintácticas permiten identificar sujetos, objetos y modificadores en frases en euskera.
+- Enriquecimiento de datos para entrenamiento de otros modelos: el pipeline puede anotar automáticamente corpus en euskera para generar datos etiquetados.
+- Integración en aplicaciones de procesamiento de lenguaje natural para euskera: al ser un paquete de la librería `stanza`, se puede invocar desde Python en pipelines de análisis textual.
+- Análisis de opiniones o reseñas en euskera: la combinación de POS y NER ayuda a estructurar el contenido de textos breves antes de un análisis posterior.
 
 ## Benchmarks y rendimiento
 
@@ -61,37 +53,32 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma exacta; el repositorio de 4,1 GB incluye todos los submodelos, pero la carga en memoria de la pipeline completa suele requerir del orden de varios GB de RAM.
-- GPU recomendadas: no disponible; el modelo puede ejecutarse en CPU para volumenes moderados y en GPU consumer (por ejemplo, RTX 3060 o superiores) si se procesan lotes grandes.
-- Cabe en GPU consumer: si, siempre que se disponga de RAM/VRAM suficiente para cargar los submodelos; no se especifica el minimo exacto.
-- Opciones de despliegue: libreria Python `stanza` (unico metodo documentado); no se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; el repositorio ocupa 4,6 GB en disco, pero no se detalla el consumo en memoria de cada componente.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: la librería `stanza` (Python) es la vía documentada; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma | Tareas | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| stanfordnlp/stanza-eu | Euskera | Tokenizacion, POS, lemas, dependencias, NER | Apache 2.0 | Pesos Stanza (`.pt`) | Hugging Face |
-| spaCy (modelos `xx` o especificos) | Multiples, cobertura de euskera limitada | Tokenizacion, POS, dependencias, NER | MIT (libreria) / modelos con licencias propias | Propietario spaCy | pip / web |
-| UDPipe (modelos Universal Dependencies) | Multiples, incluye euskera | Tokenizacion, POS, lemas, dependencias | Modelos derivados de UD (varia) | Propietario UDPipe | Web / descarga |
+| Modelo | Idioma | Tarea | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| stanfordnlp/stanza-eu | Euskera (eu) | Pipeline lingüístico (tokenización, POS, dependencias, NER) | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada; la comparativa se limita a cobertura, licencia y formato.
+No se dispone de información sobre modelos comparables en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo discriminativo: no genera texto ni responde preguntas; usarlo para generacion produciria resultados invalidos.
-- Cobertura limitada al euskera; no procesa otras lenguas.
-- Posibles sesgos heredados de los corpus de entrenamiento (Universal Dependencies y otros), con dominio y genero no documentados.
-- Riesgo de errores en textos ruidosos, dominios especializados o lenguaje informal no representado en el corpus de entrenamiento.
-- Sin datos publicos de benchmarks que permitan estimar su precision en produccion.
-- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las licencias de los corpus subyacentes si se redistribuyen los pesos.
-- El repositorio es grande (4,1 GB) y la carga de la pipeline completa puede ser costosa en entornos con poca memoria.
-- La fecha de actualizacion del repositorio (2026) no implica necesariamente reentrenamiento; el versionado corresponde a la release de Stanza.
+- El modelo está entrenado y declarado exclusivamente para euskera; no debe esperarse un rendimiento adecuado en otros idiomas.
+- La model card no documenta sesgos conocidos ni tasas de error; no hay información sobre riesgos de alucinación, aunque al ser un modelo de etiquetado y análisis (no generativo) el riesgo de alucinación es distinto al de un modelo de lenguaje.
+- No se especifican limitaciones de longitud de contexto; el comportamiento con textos muy largos no está documentado.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones de los corpus de entrenamiento subyacentes, que no se detallan en la información disponible.
+- El repositorio se actualiza automáticamente; la versión 1.16.0 corresponde al tag indicado, y cambios futuros pueden alterar el comportamiento del pipeline.
+- No se documentan requisitos de hardware ni latencias, por lo que el dimensionamiento en producción debe validarse empíricamente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/stanfordnlp/stanza-eu
-- Web del proyecto Stanza: https://stanfordnlp.github.io/stanza
+- Hugging Face: https://huggingface.co/stanfordnlp/stanza-eu
+- Web oficial de Stanza: https://stanfordnlp.github.io/stanza
 - Repositorio GitHub de Stanza: https://github.com/stanfordnlp/stanza
-- Repositorio de modelos de Hugging Face de Stanza: https://github.com/stanfordnlp/huggingface-models
-- Universal Dependencies (corpus de referencia): https://universaldependencies.org

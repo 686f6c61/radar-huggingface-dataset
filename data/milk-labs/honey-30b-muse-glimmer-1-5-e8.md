@@ -2,98 +2,105 @@
 
 ## Resumen
 
-Honey-30B-Muse-Glimmer-1.5-E8 es una build de solo texto derivada de meta-models/Muse-Glimmer-1.5-30B, publicada por milk-labs. Su rasgo diferencial no es una mejora de capacidad, sino un esquema de compresion de pesos propietario: transformadas de Hadamard aleatorizadas de 512 puntos, cuantizacion en retículo E8xE8 de 16 dimensiones y un formato empaquetado denominado honey-e8xe8-v1. El artefacto completo ocupa 12.50 GiB en disco, un 57 % menos que el artefacto E8 sin empaquetar (28.84 GiB).
+Honey-30B-Muse-Glimmer-1.5-E8 es un modelo de generacion de texto derivado de meta-models/Muse-Glimmer-1.5-30B, publicado por milk-labs con licencia Apache-2.0. Su rasgo distintivo no es la arquitectura base, sino el metodo de compresion: combina transformadas de Hadamard aleatorizadas de 512 puntos con cuantizacion en retículo E8×E8 de 16 dimensiones, empaquetando grupos de 16 pesos en un unico codigo de 50-56 bits. El resultado es un artefacto completo de 12,50 GiB en disco, un 57 % menor que la version E8 sin empaquetar (28,84 GiB).
 
-El modelo conserva 27.855B parametros de texto en 52 capas de transformer, con 417 matrices lineales cuantizadas que suman 26.51B parametros. Sobre esa base se aplico un fine-tuning LoRA de rango 16 restringido a atencion, fusionado en 260 proyecciones y entrenado durante 40 pasos sobre HuggingFaceSwarms/FineSwarms-Math, lo que redujo la perplejidad de validacion de 1.5912 a 1.4521 (un 8.74 %).
+El modelo subyacente es un transformer de 52 capas con 27.855B parametros de texto (el nombre "30B" proviene del modelo multimodal original, del que aqui se eliminan el codificador de imagen y el proyector). Sobre esa base se aplico un LoRA de rango 16 en las proyecciones de atencion (260 proyecciones), entrenado durante 40 pasos sobre HuggingFaceSwarms/FineSwarms-Math y ya fusionado en los pesos. La perplexity de validacion con el adaptador activo bajo de 1,5912 a 1,4521 antes de la fusion y recuantizacion.
 
-Su relevancia actual es de investigacion en compresion de modelos: demuestra un pipeline de cuantizacion en reticulos con verificacion bit a bit de 417/417 matrices tras empaquetar y desempaquetar. No es un modelo listo para produccion sin el runtime del codec Honey, y la model card no documenta capacidades, idiomas ni benchmarks estandar.
+Su relevancia es doble: por un lado, demuestra una via de cuantizacion de lattice distinta de las habituales (GPTQ, AWQ, bitsandbytes) con verificacion bit a bit de 417/417 matrices tras empaquetar y desempaquetar; por otro, es un caso practico de distribucion de un modelo de ~28B en un espacio de 12,5 GiB, aunque a costa de requerir un runtime propio (el codec Honey) que ni Transformers ni MLX-LM estandar pueden decodificar directamente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso, 52 capas, derivado de Muse-Glimmer-1.5-30B |
-| Parametros totales | 27.855B (texto); 26.51B en 417 matrices lineales cuantizadas |
+| Arquitectura | Transformer, 52 capas; configuracion upstream de tipo multimodal (vision) pero release solo texto |
+| Parametros totales | 27,855B (modelo de texto); 26,51B en 417 matrices lineales cuantizadas |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Cuantizacion en reticolo E8xE8 de 16 dimensiones con transformada de Hadamard aleatorizada de 512 puntos; indices de 50-56 bits por vector; escalas por fila en FP16; formato empaquetado honey-e8xe8-v1 |
+| Tipos de cuantizacion | E8×E8 lattice quantization de 16 dimensiones con Hadamard aleatorizado de 512 puntos; indices de 50-56 bits por vector; escalas de fila en FP16; formato empaquetado honey-e8xe8-v1; 8-bit (segun tag) |
 | Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 (con atribucion obligatoria a FineSwarms-Math, incluidas muestras CC BY 4.0 de AoPS procedentes de NVIDIA Nemotron-SFT-Math-v4) |
-| Formato de pesos | honey-e8xe8-v1 empaquetado en 12 shards (12.4060 GiB) + embeddings en BF16 (2.5049 GiB) + normas en BF16 (0.0026 GiB); release completa 12.5041 GiB |
+| Licencia | Apache-2.0 (conservar avisos upstream) |
+| Formato de pesos | safetensors empaquetados (12 shards, 12,4060 GiB) + release GGUF separado de 15,86 GiB en milk-labs/Honey-30B-Muse-Glimmer-1.5-GGUF |
+
+Desglose del artefacto (GiB): pesos lineales empaquetados 9,8984; normas BF16 0,0026; embeddings BF16 2,5049; 12 shards 12,4060; release completo 12,5041.
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Muse-Glimmer-1.5-30B, un transformer de 52 capas y 27.855B parametros de texto. La intervencion principal es de compresion: 417 matrices lineales (26.51B parametros) se transforman mediante Hadamard aleatorizada de 512 puntos y se cuantizan sobre el reticolo E8xE8 en bloques de 16 dimensiones. El codec usa indices de longitud fija de 50 a 56 bits por vector de 16 dimensiones; dos familias de matrices requieren 52 bits porque su libro de codigos exacto excede la capacidad de 51 bits. Cada matriz empaquetada reconstruye exactamente las coordenadas cuantizadas originales, las ganancias y las escalas de fila FP16, con verificacion bit a bit de 417/417 matrices.
+La base es el transformer Muse-Glimmer-1.5-30B de 52 capas. Honey sustituye las matrices lineales (417 matrices, 26,51B parametros) por representaciones en retículo E8×E8: cada vector de 16 pesos se transforma con una matriz de Hadamard aleatorizada de 512 puntos y se codifica en un indice de anchura fija. Dos familias de matrices necesitan 52 bits porque su codebook exacto excede la capacidad de 51 bits. Todas las matrices empaquetadas reconstruyen exactamente las coordenadas cuantizadas originales, las ganancias y las escalas de fila FP16, segun la verificacion del exportador (417/417 matrices).
 
-El fine-tuning es un LoRA de rango 16 aplicado solo a capas de atencion, fusionado en 260 proyecciones, entrenado durante 40 pasos sobre FineSwarms-Math. La perplejidad de validacion en held-out bajo de 1.5912 a 1.4521. La model card no documenta el numero de tokens de preentrenamiento, la composicion del dataset de la base ni si hubo RLHF o DPO. Las cifras de tamano descritas corresponden a almacenamiento en disco; el consumo de memoria en inferencia depende del runtime.
+El ajuste fino es un LoRA de rango 16 limitado a atencion, entrenado 40 pasos sobre FineSwarms-Math, fusionado en 260 proyecciones. La perplexity de held-out bajo de 1,5912 a 1,4521 con el adaptador activo en la comparacion previa a la fusion y recuantizacion; la perplexity del checkpoint fusionado distribuido no se ha medido. El release GGUF anade una segunda etapa de cuantizacion con perdida para compatibilidad, por lo que sus salidas pueden diferir del release E8. La revision base del modelo es 4bc2b4050e6e7ea0d989131dbe55d7eb5b1a72aa.
 
 ## Capacidades
 
-- Generacion de texto: unica modalidad declarada (inputs y outputs de texto).
-- Razonamiento y matematicas: el fine-tuning se realizo sobre un dataset de matematicas (FineSwarms-Math), aunque no se publican evaluaciones de capacidad.
-- Codigo: no documentado en la informacion disponible.
-- Vision y audio: no soportados; el modelo es explicitamente text-only.
-- Tool calling / function calling: no documentado.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingues: no documentadas; el campo de idiomas no esta disponible.
-- Modo de pensamiento (etiquetas think): no documentado.
-- Decodificacion especulativa: no documentada.
+- Generacion de texto autoregresiva en modo solo texto; el release no acepta imagenes (sin codificador ni proyector).
+- Razonamiento y matematicas: el ajuste se realizo sobre FineSwarms-Math, con mejora medida de perplexity en ese dominio.
+- Conversacional (pipeline_tag text-generation, tag conversational).
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes o razonamiento multi-paso: no disponible.
+- Modo thinking: no disponible.
 
 ## Casos de uso
 
-- Investigacion en compresion de modelos: replicar el pipeline RHT-512 + E8xE8 + empaquetado para estudiar la relacion entre bits por vector (50-56 bits por 16 dimensiones) y calidad de reconstruccion, usando la verificacion bit a bit como criterio de correccion.
-- Evaluacion de codecs de cuantizacion: comparar el formato honey-e8xe8-v1 frente a alternativas como GPTQ, AWQ o cuantizacion entera estandar en terminos de tamano en disco (12.50 GiB frente a 28.84 GiB del artefacto sin empaquetar) y fidelidad de pesos.
-- Fine-tuning ligero sobre dominios matematicos: el LoRA de rango 16 en atencion, entrenado en 40 pasos, sirve como referencia de coste minimo de adaptacion y de su efecto medible en perplejidad (1.5912 a 1.4521).
-- Distribucion de checkpoints en entornos con almacenamiento limitado: el empaquetado reduce el artefacto a 12.50 GiB, util para mover pesos entre nodos o archivar revisiones.
-- Banco de pruebas de runtimes de inferencia: validar la integracion del runtime del codec Honey en motores de servicio y medir el coste de desempaquetado en memoria frente al almacenamiento en disco.
-- Generacion de texto en experimentos academicos: uso como modelo de solo texto de 27.855B parametros en tareas internas de generacion, siempre que se disponga del runtime Honey y se acepte la ausencia de benchmarks publicos.
+- Investigacion en cuantizacion de lattice: el modelo sirve como referencia reproducible para comparar E8×E8 frente a GPTQ/AWQ/bitsandbytes en un transformer de 52 capas, con verificacion bit a bit de la reconstruccion y perplexity medida en FineSwarms-Math.
+- Evaluacion de codecs de pesos comprimidos: util para validar pipelines de empaquetado/desempaquetado (formato honey-e8xe8-v1) y medir el coste real de memoria en runtime frente al tamano en disco.
+- Experimentos de ajuste fino sobre modelos comprimidos: el flujo LoRA rango 16 en atencion, fusionado y recuantizado, es replicable como plantilla para adaptar modelos cuantizados a dominios matematicos.
+- Inferencia en CPU de bajo presupuesto: el quickstart de referencia corre en Linux x86-64 con 4 nucleos y 16 GiB de RAM (RSS pico de 11,583 GiB en la prueba de humo), apto para entornos sin GPU donde el objetivo es correccion, no velocidad.
+- Generacion de continuaciones cortas y verificacion de integridad: el loader de referencia emite exactamente el numero de tokens solicitado con decodificacion greedy, adecuado para smoke tests de releases (las pruebas con "The capital of France is" y "The capital of Japan is" produjeron " Paris." y " Tokyo.").
+- Despliegue via GGUF en Ollama o llama.cpp: para entornos que priorizan compatibilidad sobre fidelidad numerica, el release GGUF de 15,86 GiB incluye Modelfile y checksums y no requiere descargar los pesos E8.
+- Base para desarrollos de runtime propios: el codigo del codec (repositorio honey) permite integrar la decodificacion E8 en servidores personalizados, aunque hoy el loader MLX solo ha pasado pruebas cortas en CPU Linux y Apple silicon/Metal es experimental.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato cuantitativo de calidad es la perplejidad de validacion en held-out sobre FineSwarms-Math:
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Los unicos datos cuantitativos son:
 
-| Metrica | Antes del fine-tuning | Despues del fine-tuning | Variacion |
-|---|---|---|---|
-| Perplejidad held-out (FineSwarms-Math) | 1.5912 | 1.4521 | -8.74 % |
-
-No hay datos de MMLU, HumanEval, GSM8K ni de comparativas con modelos de la misma categoria.
+| Metrica | Valor |
+|---|---|
+| Perplexity held-out FineSwarms-Math (adaptador activo, pre-fusion) | 1,4521 (frente a 1,5912 sin adaptador) |
+| Matrices verificadas bit a bit tras empaquetar/desempaquetar | 417/417 |
+| Reduccion de tamano vs. E8 sin empaquetar (28,84 GiB) | 57 % |
+| Prueba de humo (3 prompts, 2 tokens, 4 nucleos CPU) | 828,3 s, RSS pico 11,583 GiB |
 
 ## Requisitos de hardware
 
-- Almacenamiento en disco: 12.5041 GiB para la release completa (12 shards de pesos de 12.4060 GiB, embeddings BF16 de 2.5049 GiB y normas BF16 de 0.0026 GiB).
-- VRAM estimada para inferencia: no disponible. La model card advierte que las cifras de 12.50 GiB describen almacenamiento en disco y que la memoria en inferencia depende del runtime; el desempaquetado de 417 matrices cuantizadas y los embeddings en BF16 (2.5049 GiB) implican una huella en memoria superior al tamano en disco.
-- GPU recomendadas: no disponibles. Con 27.855B parametros, el despliegue en precision completa o BF16 excede con holgura GPUs de consumo; no se especifican modelos concretos (A100, H100, RTX 4090).
-- Cabe en GPU de consumo: no disponible; no se documenta ningun camino de ejecucion en GPUs de consumo.
-- Opciones de despliegue: requiere el runtime del codec Honey (repositorio milk-labs-ai/honey). No se documenta soporte en vLLM, llama.cpp, Ollama ni TGI; el formato honey-e8xe8-v1 no es GGUF ni safetensors estandar.
-- Latencia y throughput: no disponibles.
+- VRAM/RAM estimada: el release E8 ocupa 12,5041 GiB en disco; en inferencia, 9,9010 GiB de matrices empaquetadas y normas si residen en memoria, mas 2,5049 GiB de embeddings mapeados en memoria (memory-mapped). El uso real depende de paginas mapeadas, buffers de capa desempaquetados, activaciones, longitud de secuencia, batch y runtime. No se establece un minimo de RAM.
+- Prueba verificada: Linux x86-64, 4 nucleos CPU, limite de 16 GiB de memoria, RSS pico 11,583 GiB.
+- GPU recomendadas: no disponibles en la informacion proporcionada. El loader de referencia es solo CPU; MLX en Apple silicon y Metal es experimental.
+- Cabe en GPU consumer: no disponible (no se documenta ruta GPU funcional).
+- Opciones de despliegue: runtime Honey (generate_packed.py, codec compilado con GCC/OpenMP, Python 3.12, uv); GGUF para Ollama y llama.cpp (release separado de 15,86 GiB); loader MLX (experimental). Transformers y MLX-LM estandar no pueden decodificar las matrices empaquetadas.
+- Latencia y throughput: el loader CPU de referencia no tiene KV cache ni parada temprana por EOS y recalcula el prefijo completo por 52 capas en cada paso; puede tardar minutos por token. La prueba de humo no establece throughput ni memoria para contextos largos.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo ni de especificaciones de los modelos base y alternativas en la informacion proporcionada, por lo que la comparativa cuantitativa no esta disponible. Los unicos elementos comparables documentados son el tamano del artefacto y el formato:
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Honey-30B-Muse-Glimmer-1.5-E8 | 27.855B (texto) | No disponible | Apache-2.0 | honey-e8xe8-v1 empaquetado (12.50 GiB) | Fine-tuning LoRA rango 16 en atencion; requiere runtime Honey |
-| Muse-Glimmer-1.5-30B (base) | No disponible | No disponible | No disponible | No disponible | Revision base 4bc2b4050e6e7ea0d989131dbe55d7eb5b1a72aa |
-| Artefacto E8 sin empaquetar | 27.855B (texto) | No disponible | Apache-2.0 | E8 sin empaquetar (28.84 GiB) | Referencia de tamano citada por el autor; un 57 % mayor |
+| Honey-30B-Muse-Glimmer-1.5-E8 | 27,855B texto | No disponible | safetensors empaquetados E8×E8 (12,50 GiB) | Apache-2.0 | Hugging Face + runtime Honey |
+| Honey-30B-Muse-Glimmer-1.5-GGUF | 27,855B texto | No disponible | GGUF con cuantizacion adicional (15,86 GiB) | Apache-2.0 | Hugging Face, Ollama/llama.cpp |
+| Muse-Glimmer-1.5-30B (base) | 30B (multimodal) | No disponible | Pesos BF16 sin empaquetar | No disponible | meta-models |
+| E8 sin empaquetar (artefacto de referencia) | 27,855B texto | No disponible | E8 sin comprimir (28,84 GiB) | Apache-2.0 | Referencia del autor |
+
+No se dispone de datos de rendimiento de los modelos comparables en la informacion proporcionada, por lo que la comparativa se limita a parametros, tamano, formato y licencia.
 
 ## Limitaciones y advertencias
 
-- Dependencia de runtime propietario: los pesos usan el formato honey-e8xe8-v1 y necesitan el codec Honey; no hay conversion documentada a GGUF, safetensors ni otros formatos de motores estandar.
-- Ausencia total de benchmarks: no hay evaluaciones de MMLU, HumanEval, GSM8K ni de calidad multilingue, por lo que no se puede estimar su rendimiento frente a alternativas.
-- Contexto e idiomas sin documentar: se desconoce la longitud de contexto maxima y el conjunto de idiomas soportados.
-- Solo texto: no hay soporte de vision, audio ni otras modalidades.
-- Riesgo de alucinacion: no cuantificado; al ser un modelo de generacion de texto sin evaluaciones publicadas, el riesgo no puede acotarse.
-- Sesgos: no documentados por el autor.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero obliga a conservar los avisos upstream y la atribucion de FineSwarms-Math, incluidas las muestras CC BY 4.0 de AoPS procedentes de NVIDIA Nemotron-SFT-Math-v4.
-- Fine-tuning muy corto: 40 pasos de LoRA de rango 16 solo en atencion; la mejora de perplejidad (8.74 %) es el unico indicador de calidad y se limita a un dominio matematico.
-- Memoria en inferencia no acotada: el tamano en disco (12.50 GiB) no equivale al consumo de VRAM, que depende del runtime y del desempaquetado.
-- Madurez: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin senales de adopcion ni soporte de la comunidad.
+- Runtime propietario: los pesos no son cargables con Transformers ni MLX-LM estandar; requieren el codec Honey o el GGUF alternativo.
+- El release GGUF anade una cuantizacion con perdida adicional, por lo que las salidas pueden diferir del release E8; la evaluacion de perplexity solo cubre el E8.
+- Perplexity del checkpoint fusionado y recuantizado distribuido: no medida; la mejora de 8,74 % corresponde al adaptador activo antes de fusionar.
+- Solo texto: la configuracion upstream aun declara arquitectura de vision, pero el release no acepta imagenes (sin codificador ni proyector).
+- Sin KV cache en el loader de referencia: coste por token muy alto (minutos por paso en CPU) y sin parada temprana por EOS; no apto para produccion interactiva tal cual.
+- La prueba de humo (3 prompts, 2 tokens) no valida contextos largos, batches grandes ni estabilidad numerica extendida.
+- Sesgos conocidos: no disponibles. Riesgo de alucinacion: no evaluado en la informacion proporcionada.
+- Idiomas soportados: no disponibles.
+- Licencia Apache-2.0: uso comercial permitido, pero deben conservarse los avisos upstream (NOTICE del repositorio).
+- El recuento de parametros del Hub (11,97B elementos almacenados, incluidos bytes empaquetados y escalas) no refleja el tamano real del modelo (27,855B); no debe usarse para estimar VRAM.
+- El adaptador swarm_lora.safetensors ya esta fusionado: no debe cargarse de nuevo.
+- Apple silicon y Metal: experimentales; solo hay pruebas cortas en CPU Linux.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/milk-labs/Honey-30B-Muse-Glimmer-1.5-E8
-- Repositorio del codec y runtime Honey: https://github.com/milk-labs-ai/honey
-- Modelo base: meta-models/Muse-Glimmer-1.5-30B (revision 4bc2b4050e6e7ea0d989131dbe55d7eb5b1a72aa)
-- Dataset de fine-tuning: HuggingFaceSwarms/FineSwarms-Math
-- Dataset referenciado en la atribucion: NVIDIA Nemotron-SFT-Math-v4 (muestras AoPS, CC BY 4.0)
+- Release GGUF: https://huggingface.co/milk-labs/Honey-30B-Muse-Glimmer-1.5-GGUF
+- Repositorio del codec y runtime: https://github.com/milk-labs-ai/honey
+- Documentacion de runtimes (MLX): https://github.com/milk-labs-ai/honey/blob/224fb183793bc768d4854f01225d6eb13edfa356/docs/RUNTIMES.md#mlx
+- Checkpoint fijado con manifiesto verificado: https://huggingface.co/milk-labs/Honey-30B-Muse-Glimmer-1.5-E8/tree/7698363c2cfba38bbfa19438ca61043409a7cdb6
+- Modelo base: meta-models/Muse-Glimmer-1.5-30B
+- Dataset de ajuste: HuggingFaceSwarms/FineSwarms-Math

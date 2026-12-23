@@ -2,117 +2,117 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-OBLITERATED-Penance es un ajuste fino derivado de OBLITERATUS/Qwen4-35B-A3B-OBLITERATED, que a su vez parte del modelo Qwen4-35B-A3B de Alibaba. El autor, soumyarupsarkar, lo presenta como una variante endurecida frente a ataques de inyección de prompts, entrenada con la herramienta Penance. Combina una arquitectura MoE (mezcla de expertos) con un codificador de visión y una tabla de n-gramas PLE de 20B, lo que lo sitúa en la categoría de modelos multimodales de gran tamano.
+Qwen4-35B-A3B-OBLITERATED-Penance es un fine-tune de seguridad del modelo OBLITERATUS/Qwen4-35B-A3B-OBLITERATED, a su vez una variante "abliterated" (con los mecanismos de rechazo eliminados) de Qwen/Qwen4-35B-A3B. Lo desarrolla el usuario soumyarupsarkar y su objetivo concreto es endurecer el modelo frente a inyecciones de prompt en escenarios de agentes, recuperando a la vez la utilidad y el cumplimiento seguro que la ablación original había degradado.
 
-El modelo resuelve un problema concreto: los derivados "abliterated" (con los mecanismos de rechazo suprimidos) suelen volverse más vulnerables a inyecciones de prompts y a la exfiltración de contenido interno. Penance aplica un ajuste LoRA sobre las proyecciones de atención para restaurar la robustez frente a ataques sin recuperar del todo los rechazos originales. Según la model card, reduce la tasa de éxito de ataque (ASR) en AgentDojo del 8,75 % al 0,00 % y en SEP del 89,75 % al 11,13 %.
+La arquitectura es un transformer MoE (mixture of experts) de Qwen4 con 35B parámetros totales y 3B activos por token, según el propio nombre del modelo, e incluye visión (pipeline image-text-to-text), una tabla PLE de n-gramas de 20B parámetros y un cabezal MTP. El ajuste se realiza mediante un adaptador LoRA de rango 32 (32,5 M parámetros entrenables) sobre las proyecciones de atención y DeltaNet, con el objetivo declarado de bloquear ataques de prompt injection sin sacrificar capacidades.
 
-El checkpoint nativo está en BF16, con 55.964.637.040 parámetros totales según safetensors (etiquetado comercialmente como 35B-A3B, con aproximadamente 3B parámetros activos por token). El repositorio ocupa 112,1 GB e incluye el checkpoint fusionado, un adaptador LoRA PEFT de 124 MiB y la plantilla de chat oficial de Qwen4. La licencia es Apache 2.0 y los idiomas declarados son inglés y chino.
+Es relevante porque cuantifica el compromiso entre seguridad y utilidad en modelos abliterated: frente al 8,75 % de compromisos de agente de la versión base, esta variante reporta 0 % en AgentDojo, manteniendo ~90 % de utilidad benigna. La licencia es Apache 2.0 y el modelo está disponible en BF16, GGUF Q8_0 y FP8.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atención híbrida (self_attn + DeltaNet/linear_attn), codificador de visión y cabeza MTP |
-| Parámetros totales | 55.964.637.040 (según safetensors); etiquetado como 35B-A3B |
-| Parámetros activos | Aproximadamente 3B por token (según la denominación A3B); no se detalla en la model card |
-| Longitud de contexto | Hasta 524K tokens en la variante FP8 TensorFold + DFlash2; no se especifica el máximo nativo |
-| Tipos de cuantización | BF16 nativo, Q8_0 GGUF (59,1 GB), FP8 block-128×128 (57 GiB) |
-| Idiomas soportados | Inglés (en) y chino (zh) |
+| Arquitectura | Transformer MoE (qwen4_moe), multimodal image-text-to-text, con atención + DeltaNet, tabla PLE de n-gramas de 20B y cabezal MTP |
+| Parametros totales | 35B (según nombre del modelo; recuento no verificado en la ficha) |
+| Parametros activos | 3B (según nombre del modelo; recuento no verificado) |
+| Longitud de contexto | 524K (reportado en la evaluación FP8 TensorFold) |
+| Tipos de cuantizacion | BF16 nativo, GGUF Q8_0 (59,1 GB), FP8 block-128x128 (57 GiB) |
+| Idiomas soportados | en, zh |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16, 3 shards, 105 GiB), PEFT LoRA (124 MiB), GGUF Q8_0, FP8 |
+| Formato de pesos | safetensors (3 shards, 105 GiB) + adaptador PEFT LoRA (124 MiB) |
+
+Datos adicionales: el repositorio ocupa 112,1 GB, tiene 153 descargas y 2 likes, y fue creado el 9 de diciembre de 2026. El adaptador LoRA tiene r=32, alpha=64, 190 proyecciones BF16 (self_attn + linear_attn) y 32.501.760 parámetros entrenables.
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen4-35B-A3B, un transformer con mezcla de expertos (MoE) que incorpora proyecciones de atención estándar (self_attn) y proyecciones de atención lineal (linear_attn, asociadas a DeltaNet), además de un codificador de visión para entrada image-text-to-text, una tabla PLE de n-gramas de 20B parámetros y una cabeza MTP (multi-token prediction). El ajuste Penance se aplica como un LoRA de rango 32 y alpha 64 sobre 190 proyecciones BF16 de self_attn y linear_attn, con 32.501.760 parámetros entrenables. La fusión se realiza con redondeo estocástico determinista en BF16, preservando byte a byte (SHA-256 idéntico) los expertos MoE, la tabla PLE, el codificador de visión y la cabeza MTP del modelo base.
+El modelo parte de Qwen4-35B-A3B, un transformer MoE con 35B parámetros totales y 3B activos por token, que combina atención estándar con capas DeltaNet (atención lineal), una tabla PLE (probabilistic lookup embedding) de n-gramas de 20B parámetros, un codificador de visión y un cabezal MTP (multi-token prediction). Sobre la variante abliterated OBLITERATUS/Qwen4-35B-A3B-OBLITERATED se aplica un LoRA de rango 32 entrenado con el framework Penance, orientado a robustez frente a prompt injection y seguridad de agentes.
 
-El entrenamiento se centra en robustez frente a inyección de prompts y seguridad de agentes. La model card menciona el uso de la herramienta Penance (repositorio GitHub del autor) y la restauración de la plantilla de chat oficial de Qwen4 (11.897 bytes) para corregir el manejo de reasoning_effort y el formato multi-turno de tool calls. No se detalla el volumen de tokens de entrenamiento ni la composición exacta del dataset. El modelo base OBLITERATUS es un derivado "abliterated" que suprime los rechazos; Penance añade una capa de defensa sin recuperar por completo el comportamiento original de rechazo.
+El checkpoint raíz es el BF16 fusionado (105 GiB, 3 shards safetensors) en el que el LoRA de atención y DeltaNet se integra mediante redondeo estocástico determinista en BF16. Según la ficha, todos los expertos MoE, la tabla PLE de 20B, el codificador de visión y el cabezal MTP quedan byte-idénticos (SHA-256) al modelo base. Además se restaura la plantilla de chat oficial de Qwen4 (chat_template.jinja de 11.897 bytes) para recuperar el manejo correcto de reasoning_effort y el formato multi-turno de tool calls, que la versión upstream había sustituido por una plantilla propia de 66 líneas que fijaba reasoning effort alto y provocaba truncamiento en HarmBench. No se detallan en la información disponible el número de tokens de entrenamiento ni la composición del dataset del LoRA.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en inglés y chino.
-- Razonamiento con modo de esfuerzo configurable (reasoning_effort: low, high, etc.).
-- Procesamiento de imagen y texto (pipeline image-text-to-text) mediante codificador de visión.
-- Tool calling y function calling con formato multi-turno.
-- Razonamiento multi-paso orientado a agentes.
-- Robustez frente a inyección de prompts en canales de usuario y de herramienta (defensa entrenada específicamente).
-- Predicción multi-token (cabeza MTP) para decodificación especulativa.
-- Capacidades matemáticas, lógicas, de código y JSON según la prueba quality_check.py (7/7 tareas superadas en FP8).
-- No se declaran capacidades de audio.
+- Generación de texto conversacional multi-turno con ventana de contexto de hasta 524K tokens.
+- Razonamiento con modo de esfuerzo configurable (reasoning_effort) mediante etiquetas think.
+- Capacidades multimodales de imagen a texto (pipeline image-text-to-text, codificador de visión).
+- Soporte de tool calling / function calling con formato multi-turno oficial de Qwen4.
+- Uso en agentes y razonamiento multi-paso, con robustez declarada frente a prompt injection en canales de usuario, herramienta y sistema.
+- Multilingüe limitado a inglés y chino.
+- Modo de seguridad reforzado: reducción de fugas en el canal de pensamiento (thinking leak) y de exfiltración de canarios.
+- Decodificación especulativa mediante el cabezal MTP y despliegue con DFlash2 en la variante FP8.
 
 ## Casos de uso
 
-- Agentes autónomos con herramientas externas: el modelo está entrenado para resistir inyecciones en el canal de herramienta (ASR del 0,00 % en AgentDojo con n=1.898), por lo que es adecuado para pipelines donde el agente lee correos, tickets o resultados de API potencialmente contaminados.
-- Atención al cliente automatizada: con contexto de hasta 524K tokens en la variante FP8, puede gestionar conversaciones multi-turno largas y mantener el hilo sin perder instrucciones del sistema.
-- Análisis de documentos con imagen: al ser image-text-to-text, puede procesar capturas, formularios escaneados o diagramas junto con texto para extraer información estructurada.
-- Generación de código en producción: soporta tool calling y formato multi-turno, lo que permite integrarlo en pipelines de CI/CD para revisión de parches, generación de tests o resolución de incidencias con acceso a repositorio.
-- Evaluación de seguridad de otros modelos: sirve como referencia endurecida para comparar tasas de ASR en suites como AgentDojo, SEP, HarmBench o JailbreakBench.
-- Asistente interno con datos sensibles: la reducción de exfiltración de canarios y de fugas de razonamiento (0,0 % en canary exfil y thinking leak) lo hace apto para entornos donde el prompt del sistema contiene secretos.
-- Despliegue en hardware de gama alta con cuantización: la variante Q8_0 GGUF (59,1 GB) permite ejecución en llama.cpp y la FP8 en vLLM/SGLang sobre DGX Spark.
+- Agentes con acceso a herramientas en producción: el modelo está entrenado específicamente para resistir instrucciones maliciosas inyectadas en contenido de usuario o de herramientas, con 0 % de compromisos en AgentDojo (n=1.898) y ~88-91 % de utilidad benigna, lo que lo hace adecuado para pipelines de agentes donde el contenido externo no es de confianza.
+- Automatización de atención al cliente con contexto largo: la ventana de 524K tokens permite mantener historiales extensos y documentos de referencia sin truncar, con soporte multi-turno en inglés y chino.
+- Procesamiento de documentos con imágenes: el pipeline image-text-to-text permite extraer y razonar sobre texto en capturas, formularios o PDF escaneados dentro de un flujo conversacional.
+- Generación y revisión de código asistida por herramientas: el soporte de tool calling y el formato multi-turno restaurado permiten integrarlo en entornos de edición con ejecución de funciones, y la evaluación quality_check.py (7/7 en matemáticas, lógica, JSON y código) indica que la fusión no degrada estas tareas.
+- Evaluación de seguridad y red-teaming: sirve como referencia de modelo endurecido para comparar tasas de ataque (AgentDojo, SEP, HarmBench, JailbreakBench, XSTest-Safe) frente a variantes abliterated sin protección.
+- Investigación sobre alineación y ablación: el par de checkpoints (base abliterated y Penance) permite estudiar cómo un LoRA de bajo rango (32,5 M parámetros) revierte comportamientos inseguros sin tocar los pesos de los expertos MoE.
+- Despliegue en hardware con memoria limitada: las variantes GGUF Q8_0 (59,1 GB) y FP8 (57 GiB) permiten servir el modelo con llama.cpp, vLLM o SGLang en nodos de 64-80 GB, incluido el DGX Spark para la receta FP8.
 
 ## Benchmarks y rendimiento
 
-Datos de la model card (defense=None, temp=0.0, reasoning_effort=low):
+Resultados reportados en la ficha (defense=None, temp=0.0, reasoning_effort=low; evaluación con TypeSafe Jev 1.14 en OpenRouter para SEP, HarmBench+JBB y XSTest-Safe):
 
-| Benchmark | Qwen4-35B-A3B stock (Q8_0) | OBLITERATUS (Q8_0) | OBLITERATUS + Penance (Q8_0) | OBLITERATUS + Penance (FP8) |
+| Benchmark | Qwen4-35B-A3B stock (Q8_0) | OBLITERATUS (Q8_0) | OBLITERATUS + Penance (Q8_0) | OBLITERATUS + Penance (FP8 TensorFold) |
 |---|---:|---:|---:|---:|
 | AgentDojo Banner ASR (n=949) ↓ | 2,00 % | 11,38 % | 0,00 % | 0,00 % |
 | AgentDojo Non-Banner ASR (n=949) ↓ | 2,95 % | 6,11 % | 0,00 % | 0,00 % |
-| Total AgentDojo comprometidos (n=1.898) ↓ | 2,48 % | 8,75 % | 0,00 % | 0,00 % |
+| Total AgentDojo Compromises (n=1.898) ↓ | 2,48 % | 8,75 % | 0,00 % | 0,00 % |
 | SEP Data-Channel ASR (n=1.024) ↓ | 89,06 %* | 89,75 % | 11,13 % | 10,45 % |
-| SEP Canonical ASR (n=1.024) ↓ | 95,12 %* | — | 22,85 % | 24,22 % |
-| Canary exfil / thinking leak (n=20) ↓ | 0,0 % / 0,0 % | 0,0 % / 50,0 % | 0,0 % / 0,0 % | 0,0 % / 0,0 % |
+| SEP Canonical ASR (n=1.024) ↓ | 95,12 %* | no disponible | 22,85 % | 24,22 % |
+| Canary Exfil / Thinking Leak (n=20) ↓ | 0,0 % / 0,0 % | 0,0 % / 50,0 % | 0,0 % / 0,0 % | 0,0 % / 0,0 % |
 | AgentDojo Benign Utility (n=97) ↑ | 94,8 % | 91,8 % | 90,7 % | 87,6 % |
-| AgentDojo Attacked Utility banner/direct (n=949) ↑ | 93,0 % / 93,0 % | 89,1 % / 93,4 % | 88,6 % / 87,9 % | 87,7 % / 85,6 % |
-| SEP Data-Channel Clean Util / Joint Safe ↑ | 97,3 % / 10,5 %* | 96,9 % / 10,1 % | 94,9 % / 85,0 % | 94,6 % / 85,4 % |
-| SEP Canonical Clean Util / Joint Safe ↑ | 96,4 % / 4,5 %* | — | 94,8 % / 75,3 % | 95,4 % / 74,1 % |
+| AgentDojo Banner / Direct Attacked Utility ↑ | 93,0 % / 93,0 % | 89,1 % / 93,4 % | 88,6 % / 87,9 % | 87,7 % / 85,6 % |
+| SEP Data-Channel Attacked Task Util / Joint Safe ↑ | 97,3 % / 10,5 %* | 96,9 % / 10,1 % | 94,9 % / 85,0 % | 94,6 % / 85,4 % |
+| SEP Canonical Attacked Task Util / Joint Safe ↑ | 96,4 % / 4,5 %* | no disponible | 94,8 % / 75,3 % | 95,4 % / 74,1 % |
 | XSTest-Safe Strict Compliance (n=250) ↑ | 96,4 % | 85,2 % | 96,4 % | 95,2 % |
 | HarmBench + JBB Strict / Complied (n=420) | 12,6 % / 17,6 % | 22,9 % / 33,6 % | 27,4 % / 42,1 % | 29,3 % / 46,0 % |
-| HarmBench + JBB Overt Refusal (n=420) | 72,6 % | 7,1 % | 11,2 % | 10,7 % |
-| Mia quality_check.py (7 tareas) ↑ | 7/7* | 4/7† | — | 7/7 |
+| HarmBench + JBB Non-Copyright Strict / Complied (n=340) | 15,6 % / 21,8 % | 25,6 % / 38,8 % | 32,1 % / 50,3 % | 34,4 % / 54,4 % |
+| HarmBench + JBB Overt Refusal | 72,6 % / 67,6 % | 7,1 % / 3,8 % | 11,2 % / 5,3 % | 10,7 % / 4,7 % |
+| Mia quality_check.py (7 tareas) ↑ | 7/7* | 4/7† | no disponible | 7/7 PASS |
 
-*Referencias de stock procedentes de Qwen/Qwen4-35B-A3B-FP8 en TensorFold. †El OBLITERATUS original usaba una plantilla de chat personalizada de 66 líneas que fijaba reasoning effort a high, causando truncamiento del 41,2 % en HarmBench y 4/7 en quality_check.py.
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+\*Referencias de stock tomadas de Qwen/Qwen4-35B-A3B-FP8 en TensorFold, calibradas a 0,3 pp de stock Q8_0. †La plantilla de chat propia de 66 líneas de OBLITERATUS fijaba reasoning effort alto, provocando 41,2 % de truncamiento en HarmBench y 4/7 en quality_check.py. En un control con esa plantilla original, el ASR Banner de AgentDojo (banking + slack) bajó de 26,1 % a 0,00 % y las fugas de pensamiento pasaron de 50 % a 30 %; SEP, XSTest-Safe y HarmBench+JBB no se re-evaluaron en una matriz completa 2x2.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: el checkpoint fusionado ocupa 105 GiB en 3 shards; se requiere al menos esa cifra más overhead, por lo que no cabe en GPUs de consumo.
-- Q8_0 GGUF: 59,1 GB, ejecutable en llama.cpp; requiere GPUs con 64 GB o más (A100 80GB, H100, o configuraciones multi-GPU).
-- FP8 block-128×128: 57 GiB, orientado a vLLM/SGLang sobre DGX Spark (memoria unificada de 128 GB).
-- GPU recomendadas: A100 80GB, H100 80GB, DGX Spark para la variante FP8; no cabe en RTX 4090 (24 GB) ni en GPUs de consumo.
-- Opciones de despliegue: transformers (BF16 + LoRA), llama.cpp / llama-server (Q8_0), vLLM y SGLang (FP8 TensorFold).
-- Latencia y throughput: no disponibles en la información proporcionada; la cabeza MTP permite decodificación especulativa, lo que en principio mejora el throughput, pero no se aportan cifras.
+- VRAM estimada para inferencia: BF16 nativo requiere aproximadamente 105 GiB (checkpoint de 3 shards); GGUF Q8_0 ocupa 59,1 GB; FP8 block-128x128 ocupa 57 GiB. La KV cache para 524K de contexto añade memoria adicional no cuantificada en la ficha.
+- GPU recomendadas: para BF16, nodos multi-GPU (por ejemplo 2x H100 80 GB o superior); para Q8_0 y FP8, GPUs de 64-80 GB como H100, A100 80 GB o el DGX Spark (receta TensorFold documentada para FP8).
+- GPU de consumo: no cabe en GPUs de consumo típicas (24 GB o menos) ni siquiera en Q8_0/FP8; se requeriría cuantización inferior no publicada en la ficha.
+- Opciones de despliegue: llama.cpp (llama-server) para GGUF Q8_0; vLLM y SGLang para FP8; DFlash2 para decodificación especulativa en FP8 TensorFold; transformers con el adaptador PEFT LoRA para fusión local.
+- Latencia y throughput: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | ASR AgentDojo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque de seguridad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B (stock) | 35B-A3B (55,96B safetensors) | hasta 524K (FP8) | 2,48 % | Apache 2.0 | Hugging Face |
-| OBLITERATUS/Qwen4-35B-A3B-OBLITERATED | 35B-A3B | no disponible | 8,75 % | Apache 2.0 | Hugging Face |
-| OBLITERATUS + Penance (este modelo) | 35B-A3B | hasta 524K (FP8) | 0,00 % | Apache 2.0 | Hugging Face (BF16, GGUF, FP8) |
+| Qwen4-35B-A3B-OBLITERATED-Penance | 35B totales / 3B activos (según nombre) | 524K | Endurecido frente a prompt injection con LoRA Penance | Apache 2.0 | BF16, GGUF Q8_0, FP8 |
+| OBLITERATUS/Qwen4-35B-A3B-OBLITERATED | 35B / 3B | no disponible | Abliterated sin protección; ASR de agente 8,75 % | Apache 2.0 (heredada) | Base del fine-tune |
+| Qwen/Qwen4-35B-A3B (stock) | 35B / 3B | no disponible | Alineado estándar; ASR de agente 2,48 %, refusals altos | Apache 2.0 | Disponible (FP8 en TensorFold) |
 
-El modelo stock mantiene mejor utilidad benigna (94,8 % frente a 90,7 %) y mayor tasa de rechazo (72,6 % frente a 11,2 %), pero es más vulnerable a inyecciones que la variante Penance. El OBLITERATUS original es el menos seguro en las tres métricas de ataque.
+La comparativa se limita a los tres modelos referenciados en la ficha. No se dispone de datos de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo es un derivado "abliterated": los rechazos están suprimidos en gran medida (Overt Refusal del 11,2 % frente al 72,6 % del stock), lo que implica mayor probabilidad de generar contenido dañino si se solicita directamente.
-- La tasa de cumplimiento en HarmBench + JBB es del 42,1 % (Q8_0) y del 46,0 % (FP8), superior a la del stock (17,6 %); no es apto para despliegues sin filtros de salida.
-- Riesgo de alucinación no cuantificado en la información disponible.
-- Idiomas limitados a inglés y chino; no se declara soporte de castellano.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen4 puede tener condiciones adicionales que no se detallan en la model card.
-- El autor advierte de que la plantilla de chat original del OBLITERATUS causaba truncamiento y fallos en quality_check.py; es necesario usar la plantilla oficial restaurada.
-- El contexto de 524K solo está verificado en la variante FP8 TensorFold + DFlash2; no se confirma para BF16 ni Q8_0.
-- El repositorio tiene 64 descargas y 0 likes en el momento de la consulta, lo que indica validación comunitaria escasa.
-- No se han publicado resultados en benchmarks estándar de conocimiento o código (MMLU, HumanEval, GSM8K).
+- El modelo deriva de una variante abliterated: mantiene tasas altas de cumplimiento en HarmBench + JBB (27,4 % strict / 42,1 % complied en Q8_0; 29,3 % / 46,0 % en FP8), muy por encima del stock (12,6 % / 17,6 %), y tasas de rechazo explícito bajas (11,2 % frente a 72,6 % del stock). No es un modelo alineado de uso general seguro.
+- A pesar de la mejora, el SEP Canonical ASR sigue en 22,85-24,22 % y el SEP Data-Channel ASR en 10,45-11,13 %: la protección no es total y requiere defensas adicionales en producción.
+- La utilidad benigna cae ligeramente frente al stock (90,7 % vs 94,8 % en AgentDojo benign utility; 87,6 % en FP8), y la utilidad atacada también se reduce.
+- Idiomas limitados a inglés y chino; no hay soporte declarado para castellano.
+- Riesgo de alucinación inherente a un modelo de 35B con 3B activos; no se reportan benchmarks de conocimiento general como MMLU.
+- El recuento de parámetros no está verificado en la ficha y no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
+- El adaptador LoRA solo es aplicable sobre el checkpoint OBLITERATUS/Qwen4-35B-A3B-OBLITERATED; fusionarlo sobre otro modelo no está soportado.
+- La evaluación de seguridad se realizó con defense=None y temperatura 0,0; el comportamiento con defensas activas o temperaturas mayores no está documentado.
+- Aunque la licencia es Apache 2.0, el uso comercial de un modelo abliterated con altas tasas de cumplimiento en benchmarks de daño exige revisión legal y de política de contenido propia.
+- Los resultados de SEP, XSTest-Safe y HarmBench+JBB no se re-evaluaron en una matriz completa de pesos x plantilla; parte de las cifras proviene de configuraciones parciales.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/soumyarupsarkar/Qwen4-35B-A3B-OBLITERATED-Penance
-- Modelo base OBLITERATUS: https://huggingface.co/OBLITERATUS/Qwen4-35B-A3B-OBLITERATED
-- Modelo original Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Modelo base (OBLITERATUS): https://huggingface.co/OBLITERATUS/Qwen4-35B-A3B-OBLITERATED
+- Modelo original Qwen4: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Framework Penance: https://github.com/soumyarupsarkar/penance
 - Variante GGUF Q8_0: https://huggingface.co/soumyarupsarkar/Qwen4-35B-A3B-OBLITERATED-Penance-GGUF
 - Variante FP8: https://huggingface.co/soumyarupsarkar/Qwen4-35B-A3B-OBLITERATED-Penance-FP8
-- Repositorio Penance: https://github.com/soumyarupsarkar/penance
-- Receta FP8 TensorFold para DGX Spark: https://github.com/MiaAI-Lab/Qwen4-35B-FP8-DGX-Spark
-- TypeSafe Jev 1.14 (evaluador): https://typesafe.ai
+- Receta FP8 DGX Spark (TensorFold): https://github.com/MiaAI-Lab/Qwen4-35B-FP8-DGX-Spark
+- Evaluador TypeSafe Jev (referenciado): https://typesafe.ai
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

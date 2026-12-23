@@ -2,59 +2,56 @@
 
 ## Resumen
 
-NexteraBERTv2-JaEn-small es un codificador bidireccional (encoder) bilingüe japonés-inglés de 85,8 millones de parámetros desarrollado por RikkaBotan. Está preentrenado con modelado de lenguaje enmascarado (MLM) sobre 145.500 millones de tokens y se distribuye bajo licencia MIT, lo que permite uso comercial sin restricciones. Su pipeline declarado en Hugging Face es `fill-mask`.
+NexteraBERTv2-JaEn-small es un codificador bidireccional (encoder) bilingue japones-ingles de 85,8 millones de parametros desarrollado por RikkaBotan. Emplea una arquitectura hibrida denominada NexteraBERT v2 que combina mezcladores lineales en coste (MultiheadLily y BGM2S), atencion de ventana deslizante de 256 tokens y atencion global con SSSMax, disenada para procesar contextos largos con un coste computacional reducido. Se entreno con modelado de lenguaje enmascarado (MLM) sobre 145.500 millones de tokens procedentes de corpus japoneses e ingleses de alta calidad.
 
-El modelo forma parte de una familia de cuatro tamaños (extratiny, tiny, small y base) y se distingue por su arquitectura híbrida orientada a contexto largo: combina mezcladores lineales en coste (MultiheadLily y BGM2S de espacio de estados), atención de ventana deslizante de 256 tokens y atención global con SSSMax (Stable Scalable-Softmax) en solo tres de sus 18 bloques. Esta mezcla busca mantener la selectividad de la atención en entradas largas sin el coste cuadrático de la atención completa.
+El modelo forma parte de una familia de cuatro tamanos (extratiny, tiny, small y base) y se distribuye con licencia MIT, lo que permite uso comercial sin restricciones. Su relevancia actual reside en que ofrece una alternativa ligera y de codigo abierto a ModernBERT-Ja y LINE DistilBERT para tareas de comprension del lenguaje en japones, con resultados competitivos en el benchmark JGLUE (media de 88,00 en 11 tareas) y un ecosistema de variantes ya ajustadas para tareas especificas como JComQA, JCoLA, JNLI, JSICK, JSNLI, KU RTE, JSTS, Livedoor, toxicidad, MARC-ja y WRIME.
 
-Es relevante porque ofrece una alternativa compacta y de licencia permisiva para tareas de comprensión y clasificación en japonés e inglés, con resultados publicados en JGLUE que lo sitúan en la media de 88,00 puntos en 11 tareas, comparable a codificadores japoneses de tamaño similar como ModernBERT-Ja o LINE DistilBERT.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder híbrido bidireccional con bloques MultiheadLily (8), atención de ventana deslizante (5), atención global con SSSMax (3) y BGM2S (2); MLP con squared-ReLU; 4 conexiones skip MUDD |
-| Parámetros totales | 85.823.504 (85,8 M, incluidas embeddings) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (el modelo se describe como de contexto largo; ventana de atención local de 256 tokens) |
-| Tipos de cuantización | No disponible (pesos en safetensors; cuantizaciones compatibles con transformers no especificadas) |
-| Idiomas soportados | Japonés (ja) e inglés (en) |
+| Arquitectura | NexteraBERT v2 (encoder hibrido: MultiheadLily, atencion de ventana deslizante, atencion global con SSSMax y BGM2S) |
+| Parametros totales | 85.823.504 (85,8 M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (disena para contexto largo; ventana deslizante de 256 tokens en 5 bloques) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Japones (ja) e ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (también PyTorch) |
-| Cabezas de atención | 8 query, 4 key/value (GQA) |
-| Bloques / anchura | 18 bloques / 512 |
-| Tokens de preentrenamiento | 145.500 millones |
-| Tamaño del repositorio | 0,7 GB |
+| Formato de pesos | safetensors (con codigo personalizado `custom_code`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder de 18 bloques con anchura 512 y MLP de squared-ReLU. Los mezcladores de tokens se distribuyen en cuatro tipos: ocho bloques MultiheadLily (mezclador líquido con gating dependiente de la entrada, derivado de redes de tiempo constante líquido, de coste lineal en la longitud de entrada), cinco bloques de atención de ventana deslizante de 256 tokens, tres bloques de atención global con SSSMax (que escala los logits de atención con el número de claves para mantener la selectividad en entradas largas) y dos bloques BGM2S (mezclador de espacio de estados con query agrupada bidireccional, también de coste lineal). Todos los bloques de atención y BGM2S usan cabezas GQA (8 query, 4 key/value), y cuatro conexiones skip MUDD conectan salidas de bloques tempranos con bloques posteriores.
+El modelo consta de 18 bloques, cada uno con un mezclador de tokens y una MLP con activacion squared-ReLU. Los mezcladores se distribuyen asi: 8 bloques MultiheadLily (mezclador liquido con compuerta dependiente de la entrada, derivado de redes de tiempo constante liquido, con coste lineal en la longitud de entrada), 5 bloques de atencion de ventana deslizante de 256 tokens, 3 bloques de atencion global con SSSMax (Stable Scalable-Softmax, que escala los logits de atencion segun el numero de claves para mantener la selectividad en entradas largas) y 2 bloques BGM2S (mezclador de espacio de estados bidireccional con grouped-query). Todos los bloques de atencion y BGM2S usan cabezas grouped-query con 8 cabezas de consulta y 4 de clave/valor. Ademas, cuatro conexiones residuales MUDD propagan las salidas de bloques tempranos a bloques posteriores.
 
-El preentrenamiento se realizó con MLM sobre 145.500 millones de tokens procedentes de siete conjuntos de datos: hotchpotch/fineweb-2-edu-japanese, epfml/FineWeb2-HQ, HuggingFaceFW/finewiki, hpprc/llmjp-kaken, openbmb/Ultra-FineWeb-L1, HuggingFaceTB/dclm-edu y openbmb/UltraData-Code. No se informa de fases de RLHF, DPO ni ajuste por instrucciones, lo cual es coherente con un encoder de MLM. La innovación técnica principal es la combinación de mezcladores lineales y atención global selectiva para reducir el coste en secuencias largas manteniendo capacidad de recuperación global en un subconjunto de capas.
+El preentrenamiento se realizo con modelado de lenguaje enmascarado (MLM) sobre 145.500 millones de tokens. Los conjuntos de datos utilizados incluyen hotchpotch/fineweb-2-edu-japanese, epfml/FineWeb2-HQ, HuggingFaceFW/finewiki, hpprc/llmjp-kaken, openbmb/Ultra-FineWeb-L1, HuggingFaceTB/dclm-edu y openbmb/UltraData-Code. No se especifica en la informacion disponible si se aplicaron tecnicas de RLHF o DPO, algo esperable en un encoder MLM.
 
 ## Capacidades
 
-- Relleno de máscaras (fill-mask) y modelado de lenguaje enmascarado bidireccional en japonés e inglés.
-- Generación de representaciones contextuales para clasificación de secuencias, etiquetado de tokens y tareas de comprensión.
-- Procesamiento de contexto largo gracias a la combinación de mezcladores lineales y atención global con SSSMax.
-- Capacidades multilingües limitadas a japonés e inglés.
-- Base para ajuste fino en tareas de inferencia de lenguaje natural, similitud semántica, análisis de sentimiento, toxicidad y recuperación de información (existen modelos ajustados publicados para JGLUE y MS MARCO en japonés).
-- No dispone de soporte documentado de tool calling, function calling, agentes, razonamiento multi-paso, visión ni audio.
+- Generacion de representaciones contextuales bidireccionales para texto en japones e ingles.
+- Relleno de mascaras (fill-mask / masked language modeling).
+- Comprension lectora y respuesta a preguntas (via variantes ajustadas como JComQA).
+- Inferencia de lenguaje natural (JNLI, JSNLI, JSICK).
+- Analisis de similitud semantica y recuperacion (JSTS, modelo de embeddings MS MARCO).
+- Clasificacion de texto: analisis de sentimiento (WRIME), toxicidad, clasificacion de temas (Livedoor, MARC-ja).
+- Aceptabilidad gramatical (JCoLA) y reconocimiento de implicacion textual (KU RTE).
+- Procesamiento de contexto largo gracias a la combinacion de mezcladores lineales y atencion global selectiva.
+- No soporta tool calling, agentes ni razonamiento multi-paso, al ser un encoder y no un modelo generativo.
 
 ## Casos de uso
 
-- Clasificación de texto en japonés e inglés: ajustando una cabeza de clasificación sobre las representaciones del encoder se pueden resolver tareas como análisis de sentimiento (MARC-ja, WRIME) o detección de toxicidad, con puntuaciones publicadas de 96,20 y 91,01 respectivamente.
-- Búsqueda semántica y recuperación de información: el modelo ajustado NexteraBERTv2-JaEn-small-msmarco-ja sirve como base para embeddings de frases en japonés, útil en motores de búsqueda y sistemas RAG.
-- Inferencia de lenguaje natural y similitud semántica: tareas JNLI, JSNLI, JSICK y JSTS con resultados entre 87,36 y 93,09, aplicables a sistemas de preguntas y respuestas y deduplicación de contenidos.
-- Filtrado de contenido en plataformas: la tarea de toxicidad y MARC-ja permiten construir clasificadores de moderación para foros y comentarios en japonés.
-- Procesamiento de documentos largos: la arquitectura de contexto largo con mezcladores lineales permite codificar artículos, contratos o informes extensos para extracción de información y resumen extractivo.
-- Etiquetado de secuencias y extracción de entidades: el encoder bidireccional es adecuado para NER y chunking en corpus bilingües japonés-inglés.
-- Relleno de máscaras en herramientas de edición y autocompletado: el pipeline fill-mask permite sugerir tokens enmascarados en textos japoneses o ingleses, útil en correctores y asistentes de escritura.
+- Clasificacion de documentos japoneses a gran escala: el modelo puede procesar articulos, resenas o tickets y asignarles categorias (temas, toxicidad, sentimiento) con un coste de inferencia bajo gracias a sus 85,8 M de parametros y mezcladores lineales, adecuado para pipelines de moderacion de contenido en produccion.
+- Busqueda semantica y recuperacion de informacion en japones: la variante NexteraBERTv2-JaEn-small-msmarco-ja permite generar embeddings de frases y documentos para motores de busqueda vectorial, con soporte de contexto largo que reduce la necesidad de trocear documentos extensos.
+- Respuesta a preguntas extractiva sobre corpus japoneses: ajustando el encoder (o usando la variante jcomqa) se puede construir un sistema de QA sobre documentacion tecnica o legal, aprovechando la ventana de contexto extendida para incluir varios parrafos de evidencia.
+- Analisis de sentimiento y emociones en redes sociales: la variante ajustada en WRIME permite clasificar opiniones de usuarios japoneses en tiempo real, con latencia baja al caber en CPU o GPU consumer.
+- Deteccion de toxicidad en foros y comentarios: la variante toxicity ofrece una precision del 91,01% en el benchmark JGLUE, util para sistemas de moderacion automatizada que requieren alto rendimiento y bajo coste.
+- Clasificacion de noticias y documentos empresariales: la variante Livedoor (98,32% de precision) permite enrutar noticias o contratos hacia departamentos o categorias concretas en flujos de trabajo documentales.
+- Generacion de embeddings para sistemas RAG bilingues japones-ingles: el modelo puede indexar documentos en ambos idiomas y servir como recuperador en arquitecturas de generacion aumentada por recuperacion, aprovechando su naturaleza bilingue.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en JGLUE (conjuntos de test), media de cinco modelos por tarea (validación cruzada de 5 folds o 5 semillas):
+Resultados en JGLUE (conjuntos de test), media de cinco modelos por tarea (validacion cruzada de 5 folds; 5 semillas para JSICK y WRIME):
 
-| Tarea | Métrica | Puntuación |
+| Tarea | Metrica | Puntuacion |
 |---|---|---:|
 | JComQA | accuracy | 83,38 ± 1,25 |
 | JCoLA | accuracy | 81,93 ± 1,20 |
@@ -67,60 +64,56 @@ Resultados publicados en JGLUE (conjuntos de test), media de cinco modelos por t
 | Toxicity | accuracy | 91,01 ± 1,64 |
 | MARC-ja | accuracy | 96,20 ± 0,20 |
 | WRIME | accuracy | 92,69 ± 0,45 |
-| Media (11 tareas) | | 88,00 ± 0,40 |
+| **Media (11 tareas)** | | **88,00 ± 0,40** |
 
-Comparativa con otros encoders japoneses (parámetros con embeddings incluidos):
+Comparativa con otros encoders (ordenados por numero de parametros, incluidas embeddings):
 
-| Modelo | Parámetros | Media JGLUE |
-|---|---:|---:|
-| NexteraBERTv2-JaEn-extratiny | 31 M | 85,15 ± 0,33 |
-| ModernBERT-Ja-30M | 37 M | 85,98 |
-| NexteraBERTv2-JaEn-tiny | 52 M | 85,98 ± 0,26 |
-| LINE DistilBERT | 68 M | 85,60 |
-| ModernBERT-Ja-70M | 70 M | No disponible en el extracto |
-| NexteraBERTv2-JaEn-small | 85,8 M | 88,00 ± 0,40 |
+| Modelo | Parametros | JComQA | JCoLA | JNLI | JSICK | JSNLI | KU RTE | JSTS | Livedoor | Toxicity | MARC-ja | WRIME | Media |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| NexteraBERTv2-JaEn-extratiny | 31M | 75,07 | 79,57 | 87,16 | 88,73 | 91,53 | 60,24 | 84,06 | 97,77 | 86,97 | 95,54 | 90,01 | 85,15 |
+| ModernBERT-Ja-30M | 37M | 80,95 | 78,85 | 88,69 | 84,39 | 91,79 | 61,13 | 85,94 | 97,20 | 89,33 | 95,87 | 91,61 | 85,98 |
+| NexteraBERTv2-JaEn-tiny | 52M | 79,02 | 80,61 | 88,87 | 89,49 | 92,26 | 60,00 | 85,63 | 98,07 | 84,83 | 96,00 | 90,98 | 85,98 |
+| LINE DistilBERT | 68M | 76,39 | 81,04 | 87,49 | 83,66 | 91,42 | 60,24 | 84,57 | 97,26 | 91,46 | 95,91 | 92,16 | 85,60 |
+| ModernBERT-Ja-70M | 70M | 85,65 | 80,26 | 90,33 | 85,01 | 92,73 | 60,08 | … | … | … | … | … | … |
+| **NexteraBERTv2-JaEn-small** | **85,8M** | **83,38** | **81,93** | **90,69** | **90,46** | **93,09** | **62,82** | **87,36** | **98,32** | **91,01** | **96,20** | **92,69** | **88,00** |
 
-La model card incluye además gráficas de JGLUE y JMTEB frente al cómputo estimado de preentrenamiento, sin valores numéricos adicionales en el texto disponible.
+La model card incluye ademas graficas de JGLUE y JMTEB frente al coste de preentrenamiento estimado. Los datos de ModernBERT-Ja-70M estan parcialmente truncados en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un modelo de 85,8 M de parámetros, los pesos en fp32 ocupan aproximadamente 0,34 GB y en fp16/bf16 unos 0,17 GB; con overhead de activaciones y contexto largo, cabe holgadamente en GPUs de 4-8 GB.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4070, RTX 4090) es suficiente; para lotes grandes o secuencias muy largas se recomiendan A100 o H100.
-- Cabe en GPU consumer: sí, en prácticamente cualquier GPU con al menos 2-4 GB de VRAM.
-- Opciones de despliegue: transformers (librería declarada, con `custom_code`), endpoints compatibles según los tags del Hub; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: al tratarse de un modelo de 85,8 M de parametros, en precision completa (fp32) ocupa aproximadamente 0,34 GB; en fp16/bf16, unos 0,17 GB; en cuantizacion de 8 bits, unos 0,09 GB. El tamano del repositorio es de 0,7 GB.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM es suficiente. Funciona en CPU sin problemas para inferencia por lotes moderados.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer (GTX 1050, RTX 2060, RTX 3060, RTX 4090, etc.) e incluso en Raspberry Pi o CPUs modernas.
+- Opciones de despliegue: transformers con `trust_remote_code=True` (requiere codigo personalizado `custom_code`), exportacion a ONNX, y potencialmente llama.cpp/Ollama si se convierte a GGUF (no confirmado en la informacion disponible). No se menciona soporte nativo de vLLM o TGI.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Media JGLUE | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | JGLUE medio | Licencia | Disponibilidad |
 |---|---:|---|---:|---|---|
-| NexteraBERTv2-JaEn-small | 85,8 M | Contexto largo (longitud exacta no disponible) | 88,00 | MIT | Hugging Face |
-| ModernBERT-Ja-70M | 70 M | No disponible | No disponible en el extracto | No disponible | Hugging Face |
-| LINE DistilBERT | 68 M | No disponible | 85,60 | No disponible | Hugging Face |
-| NexteraBERTv2-JaEn-tiny | 52 M | Contexto largo (longitud exacta no disponible) | 85,98 | MIT | Hugging Face |
-| ModernBERT-Ja-30M | 37 M | No disponible | 85,98 | No disponible | Hugging Face |
+| **NexteraBERTv2-JaEn-small** | 85,8M | No disponible (disena para contexto largo) | 88,00 | MIT | Hugging Face |
+| ModernBERT-Ja-70M | 70M | No disponible | No disponible (datos parciales) | No disponible en la informacion | Hugging Face (sbintuitions) |
+| LINE DistilBERT | 68M | No disponible | 85,60 | No disponible en la informacion | Hugging Face |
+| NexteraBERTv2-JaEn-tiny | 52M | No disponible | 85,98 | MIT | Hugging Face |
+| ModernBERT-Ja-30M | 37M | No disponible | 85,98 | No disponible en la informacion | Hugging Face (sbintuitions) |
 
-El modelo small supera en media JGLUE a los codificadores japoneses de tamaño comparable listados, con una ventaja de aproximadamente 2 puntos sobre LINE DistilBERT y ModernBERT-Ja-30M, y de 2,02 puntos sobre su hermano tiny.
+El modelo small supera a los encoders de tamano similar en la media de JGLUE (88,00 frente a 85,98 de ModernBERT-Ja-30M, 85,98 de NexteraBERTv2-JaEn-tiny y 85,60 de LINE DistilBERT), con mejoras destacadas en JSTS (87,36), JSICK (90,46) y KU RTE (62,82).
 
 ## Limitaciones y advertencias
 
-- Es un encoder de MLM, no un modelo generativo de instrucciones: no debe esperarse diálogo abierto ni seguimiento de instrucciones sin ajuste fino.
-- Cobertura lingüística limitada a japonés e inglés; el rendimiento en otros idiomas no está documentado.
-- Los intervalos de confianza publicados reflejan la variación entre folds o semillas, no el error de muestreo del conjunto de test.
-- Riesgo de alucinación no aplica en el sentido generativo, pero sí existe riesgo de predicciones erróneas en fill-mask y clasificación, especialmente en dominios fuera de los datos de preentrenamiento.
-- La longitud máxima de contexto no está especificada en la información disponible; debe validarse empíricamente antes de usar secuencias muy largas.
-- El repositorio requiere `custom_code` (código personalizado de transformers), lo que implica confiar en el código del autor y revisar su compatibilidad con la versión de la librería.
-- Licencia MIT: permite uso comercial, modificación y redistribución con atribución y sin garantía.
-- El modelo tiene muy pocas descargas y likes en el Hub (6 descargas, 0 likes en el momento de la consulta), por lo que la validación comunitaria es escasa.
-- No se documentan sesgos específicos ni evaluaciones de seguridad más allá de la tarea de toxicidad de JGLUE.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible. Al entrenarse con corpus web (FineWeb, FineWiki, DCLM), es probable que herede sesgos de esos datos.
+- Riesgo de alucinacion: al ser un encoder MLM y no un modelo generativo, el riesgo de alucinacion se limita a las tareas de fill-mask, donde puede producir sustituciones plausibles pero incorrectas.
+- Limitaciones de contexto o idioma: solo soporta japones e ingles; no se especifica la longitud maxima de contexto efectiva, aunque la arquitectura esta disenada para contexto largo. El rendimiento en otros idiomas no esta garantizado.
+- Restricciones de licencia: licencia MIT, permite uso comercial, modificacion y redistribucion sin restricciones significativas, siempre que se incluya el aviso de copyright.
+- Caveats para produccion: requiere `trust_remote_code=True` en transformers debido a la arquitectura personalizada (`custom_code`), lo que implica ejecutar codigo del autor. No se han publicado datos de latencia ni throughput. La puntuacion de KU RTE (62,82 ± 3,49) tiene un intervalo de confianza amplio, lo que sugiere variabilidad en esa tarea. El numero de descargas (202) y likes (1) es bajo, lo que indica una adopcion limitada y poca validacion comunitaria.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/RikkaBotan/NexteraBERTv2-JaEn-small
-- Familia NexteraBERTv2-JaEn-extratiny: https://huggingface.co/RikkaBotan/NexteraBERTv2-JaEn-extratiny
-- Familia NexteraBERTv2-JaEn-tiny: https://huggingface.co/RikkaBotan/NexteraBERTv2-JaEn-tiny
-- Familia NexteraBERTv2-JaEn-base: https://huggingface.co/RikkaBotan/NexteraBERTv2-JaEn-base
-- Modelo de embeddings MS MARCO en japonés: https://huggingface.co/RikkaBotan/NexteraBERTv2-JaEn-small-msmarco-ja
-- Ajustes JGLUE: https://huggingface.co/RikkaBotan/NexteraBERTv2-JaEn-small-jcomqa, https://huggingface.co/RikkaBotan/NexteraBERTv2-JaEn-small-jcola, https://huggingface.co/RikkaBotan/NexteraBERTv2-JaEn-small-jnli, https://huggingface.co/RikkaBotan/NexteraBERTv2-JaEn-small-jsick, https://huggingface.co/RikkaBotan/NexteraBERTv2-JaEn-small-jsnli, https://huggingface.co/RikkaBotan/NexteraBERTv2-JaEn-small-kurte, https://huggingface.co/RikkaBotan/NexteraBERTv2-JaEn-small-jsts, https://huggingface.co/RikkaBotan/NexteraBERTv2-JaEn-small-livedoor, https://huggingface.co/RikkaBotan/NexteraBERTv2-JaEn-small-toxicity, https://huggingface.co/RikkaBotan/NexteraBERTv2-JaEn-small-marc_ja, https://huggingface.co/RikkaBotan/NexteraBERTv2-JaEn-small-wrime
-- Modelo de referencia para el protocolo de evaluación: https://huggingface.co/sbintuitions/modernbert-ja-130m
-- No se han encontrado papers, blogs ni demos adicionales en la información proporcionada.
+- Variante extratiny: https://huggingface.co/RikkaBotan/NexteraBERTv2-JaEn-extratiny
+- Variante tiny: https://huggingface.co/RikkaBotan/NexteraBERTv2-JaEn-tiny
+- Variante base: https://huggingface.co/RikkaBotan/NexteraBERTv2-JaEn-base
+- Modelos ajustados JGLUE: https://huggingface.co/RikkaBotan/NexteraBERTv2-JaEn-small-jcomqa, https://huggingface.co/RikkaBotan/NexteraBERTv2-JaEn-small-jcola, https://huggingface.co/RikkaBotan/NexteraBERTv2-JaEn-small-jnli, https://huggingface.co/RikkaBotan/NexteraBERTv2-JaEn-small-jsick, https://huggingface.co/RikkaBotan/NexteraBERTv2-JaEn-small-jsnli, https://huggingface.co/RikkaBotan/NexteraBERTv2-JaEn-small-kurte, https://huggingface.co/RikkaBotan/NexteraBERTv2-JaEn-small-jsts, https://huggingface.co/RikkaBotan/NexteraBERTv2-JaEn-small-livedoor, https://huggingface.co/RikkaBotan/NexteraBERTv2-JaEn-small-toxicity, https://huggingface.co/RikkaBotan/NexteraBERTv2-JaEn-small-marc_ja, https://huggingface.co/RikkaBotan/NexteraBERTv2-JaEn-small-wrime
+- Modelo de embeddings MS MARCO: https://huggingface.co/RikkaBotan/NexteraBERTv2-JaEn-small-msmarco-ja
+- Modelo de referencia para el protocolo de evaluacion: https://huggingface.co/sbintuitions/modernbert-ja-130m
+- Conjuntos de datos: https://huggingface.co/datasets/hotchpotch/fineweb-2-edu-japanese, https://huggingface.co/datasets/epfml/FineWeb2-HQ, https://huggingface.co/datasets/HuggingFaceFW/finewiki, https://huggingface.co/datasets/hpprc/llmjp-kaken, https://huggingface.co/datasets/openbmb/Ultra-FineWeb-L1, https://huggingface.co/datasets/HuggingFaceTB/dclm-edu, https://huggingface.co/datasets/openbmb/UltraData-Code

@@ -2,102 +2,103 @@
 
 ## Resumen
 
-Ocean Blue - Blue-12 es un adaptador LoRA sobre Qwen2.5-14B-Instruct publicado por cipherxsnier (Thomas Lee Harvey, aioceanblue.com). Se presenta como la duodécima generación de un bucle de auto-mejora en el que el propio modelo genera respuestas, las verifica y se destila sobre sí mismo. El adaptador parte de Blue-5 como ancestro-profesor y sube el estudiante de 7B a 14B, manteniendo el mismo esquema de destilación.
+Ocean Blue - Blue-12 es un adaptador LoRA publicado por cipherxsnier (Thomas Lee Harvey, aioceanblue.com) sobre el modelo base Qwen/Qwen2.5-14B-Instruct. Segun la model card, se trata de la duodecima generacion de la familia "Ocean Blue", entrenada mediante un bucle de auto-mejora que escalo el estudiante de 7B a 14B y lo destilo usando como ancestro-profesor al campeon anterior (Blue-5) junto con respuestas propias verificadas.
 
-El modelo hereda la arquitectura transformer decoder-only de Qwen2.5-14B-Instruct (14.700 millones de parámetros, contexto nativo de 32.768 tokens ampliable a 131.072 mediante YaRN) y añade un ajuste fino orientado a código, uso de herramientas y conocimiento general. El repositorio pesa 0,6 GB, lo que corresponde únicamente a los pesos del adaptador LoRA, no al modelo completo.
+El modelo se presenta como especializado en generacion de codigo y conocimiento general (ciencia, sentidos, psicologia, social, medico), con enfasis en respuestas verificadas contra tests antes de incorporarlas al entrenamiento. Su relevancia practica es limitada: el repositorio contiene unicamente los pesos del adaptador LoRA (0.6 GB), no el modelo completo, y requiere descargar Qwen2.5-14B-Instruct como base.
 
-Es relevante como ejemplo de pipeline de auto-destilación con verificación de respuestas (el código se ejecuta contra tests antes de incorporarse al entrenamiento) y como caso de estudio de evaluación con conjuntos congelados y test de signos emparejado. No obstante, la model card incluye enlaces promocionales de verificación de pago y los benchmarks son propios del autor, sin validación externa.
+No hay informacion en la model card sobre arquitectura interna del adaptador, hiperparametros de entrenamiento, composicion exacta del dataset ni detalles del bucle de auto-mejora mas alla de la descripcion cualitativa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5) con adaptador LoRA (PEFT) |
-| Parametros totales | 14.700 millones (modelo base Qwen2.5-14B-Instruct); el adaptador LoRA añade un subconjunto no especificado |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32.768 tokens nativos; 131.072 con YaRN (heredado del base) |
-| Tipos de cuantizacion | no disponible en el adaptador; el base admite GPTQ, AWQ, GGUF, bitsandbytes (4/8 bits) |
-| Idiomas soportados | no disponible en la model card; el base Qwen2.5 soporta 29 idiomas |
-| Licencia | Apache 2.0 |
+| Arquitectura | LoRA (PEFT) sobre Qwen2.5-14B-Instruct (transformer decoder-only) |
+| Parametros totales | No disponible (adaptador LoRA; el modelo base tiene 14B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada del base Qwen2.5-14B-Instruct, no especificada en la ficha) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors del adaptador; el base admite cuantizacion estandar de Qwen2.5) |
+| Idiomas soportados | No disponibles |
+| Licencia | Apache-2.0 |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se monta sobre Qwen2.5-14B-Instruct, un transformer decoder-only con atención de múltiples cabeceras con query/key/value bias, RoPE, RMSNorm pre-normalización y SwiGLU en las capas feed-forward. El entrenamiento descrito en la model card es un bucle de auto-mejora: se parte de las respuestas del campeón anterior (Blue-5, basado en un estudiante de 7B), se añade una pasada de profesor y las respuestas propias verificadas del modelo. Solo se incorporan al dataset las respuestas de código que pasan sus tests, de modo que nada sin verificar entra en el entrenamiento.
+El modelo es un adaptador LoRA sobre Qwen2.5-14B-Instruct, un transformer decoder-only de la familia Qwen2.5. La model card no detalla el rango del adaptador, los modulos objetivo ni los hiperparametros de entrenamiento.
 
-El ajuste usa una única época sobre datos de código para evitar memorización y selecciona el checkpoint final mediante un "Monte Carlo pick" sobre el conjunto de desarrollo reservado, ganando un weight soup con coeficiente 0,5. El dataset combina conocimiento semilla amplio (ciencia, sentidos, psicología, social, médico) con código, buscando no diluir la capacidad de programación. No se detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo RLHF o DPO; la model card solo menciona destilación y verificación por tests.
+Segun la model card, el entrenamiento forma parte de un bucle de auto-mejora iterativo ("self-improvement loop") en el que Blue-12 es la generacion 12. El proceso descrito incluye: (1) escalar el estudiante de 7B a 14B; (2) destilar con Blue-5 como ancestro-profesor y con las propias respuestas verificadas del modelo; (3) verificar cada respuesta de codigo ejecutandola contra tests antes de incluirla en el entrenamiento; (4) una sola epoca sobre datos de codigo para evitar memorizacion; (5) seleccion Monte Carlo del mejor checkpoint y merge (weight soup 0.5 gano en dev retenido). Tambien se menciona conocimiento semilla amplio en ciencia, sentidos, psicologia, social y medico sin diluir el codigo. No se especifican el numero de tokens de entrenamiento ni la composicion exacta del dataset.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general, heredados de Qwen2.5-14B-Instruct.
-- Generación de código con verificación contra tests durante el entrenamiento (HumanEval, MBPP, Code Bench v2).
-- Uso de herramientas y function calling, reforzado explícitamente (el conjunto "Senses / tool use" sube de 28,1 a 89,6 según el autor).
-- Razonamiento multi-paso y resolución de problemas de tipo traza/orden (aunque el propio autor señala un descenso en Ocean Blue bench v1 en estos puzzles).
-- Conocimiento en dominios científicos, médicos, psicológicos y sociales, según los conjuntos de evaluación del autor.
-- Capacidades multilingües heredadas del base Qwen2.5 (29 idiomas), aunque no verificadas en el adaptador.
-- No se documenta modo thinking explícito, visión ni audio.
+- Generacion de texto y codigo en el dominio de programacion (segun la model card, evaluado en HumanEval, MBPP y Code Bench v2).
+- Razonamiento y conocimiento en dominios evaluados por la card: ciencia, psicologia, social, sentidos y uso de herramientas (tool use), y conocimiento medico (evaluacion de examen).
+- Uso de herramientas / sentidos: la card reporta una mejora notable en el conjunto "Senses / tool use (96)".
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Capacidades especiales (vision, audio, modo thinking): no disponibles.
+- No se documenta soporte explicito de function calling, agentes multi-paso ni modo de razonamiento extendido mas alla de lo heredado del base Qwen2.5-14B-Instruct.
 
 ## Casos de uso
 
-- Asistencia de programación en producción: el adaptador se integra sobre Qwen2.5-14B-Instruct y puede usarse en pipelines de generación de código con tests automáticos, aprovechando que el entrenamiento solo aceptó respuestas que pasaban sus pruebas.
-- Agentes con tool calling: la mejora reportada en el conjunto de uso de herramientas (28,1 a 89,6) lo hace adecuado para agentes que invocan APIs y funciones en varios pasos.
-- Automatización de tareas de razonamiento estructurado: con 32.768 tokens de contexto nativo puede manejar documentos largos y conversaciones multi-turno con historial extenso.
-- Evaluación comparativa de pipelines de auto-mejora: sirve como referencia para investigadores que quieran reproducir o auditar un bucle de destilación con verificación.
-- Despliegue en hardware de gama alta con cuantización: al ser un adaptador sobre un base de 14B, puede servirse con vLLM o TGI en una sola GPU de 24-48 GB en FP16 o en 4 bits.
-- Prototipado de asistentes de conocimiento general: los conjuntos de ciencia, psicología y social sugieren utilidad en tareas de Q&A divulgativo, siempre con revisión humana.
-- Investigación sobre sesgos y alucinación en modelos auto-destilados: el modelo es un caso útil para estudiar cómo la auto-destilación afecta a la calibración.
+- Generacion de codigo asistida en entornos de desarrollo: el adaptador se carga sobre Qwen2.5-14B-Instruct mediante PEFT y puede integrarse en pipelines de autocompletado o generacion de funciones; la card reporta 79.9 en HumanEval y 71.4 en MBPP, adecuado para tareas de codigo de dificultad media.
+- Revision y correccion de codigo en CI/CD: el modelo se puede desplegar detras de un servicio de inferencia para sugerir parches o explicar fallos, aprovechando su entrenamiento con respuestas verificadas contra tests.
+- Agente de terminal "Ocean Code": la card indica que este modelo impulsa Ocean Code, un agente de codigo de terminal gratuito con nivel Pro de pago (15 USD/mes); puede usarse como backend en ese flujo.
+- Asistencia en dominios de conocimiento general: la card reporta mejoras en ciencia (95.0) y conocimiento medico (81.3 en MMLU medical), por lo que puede emplearse en tareas de preguntas y respuestas de dominio, siempre con validacion humana y sin uso como consejo medico.
+- Evaluacion comparativa de adaptadores LoRA: util como referencia para estudiar tecnicas de destilacion y auto-mejora con verificacion de codigo antes de entrenar.
+- Prototipado de asistentes con tool use: la mejora reportada en "Senses / tool use" sugiere su uso en escenarios donde el modelo debe invocar herramientas sencillas, aunque conviene validar el comportamiento en produccion.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card, comparando Blue-12 con el campeón anterior Blue-5 sobre conjuntos congelados y el mismo harness:
+Resultados publicados en la model card frente al campeon anterior (Blue-5), con los mismos conjuntos congelados y el mismo harness:
 
 | Test | Blue-5 (anterior) | Blue-12 |
 |---|---|---|
-| HumanEval | 81,1 | 79,9 |
-| MBPP (500) | 62,8 | 71,4 |
-| Code Bench v2 (200) | 50,5 | 61,0 |
-| MMLU medical (300, solo evaluación) | 75,0 | 81,3 |
-| Science (100) | 64,0 | 95,0 |
-| Senses / tool use (96) | 28,1 | 89,6 |
-| Psychology (100) | 34,0 | 67,0 |
-| Social (100) | 59,0 | 92,0 |
-| Ocean Blue bench v1 (300) | 54,7 | 45,7 |
+| HumanEval | 81.1 | 79.9 |
+| MBPP (500) | 62.8 | 71.4 |
+| Code Bench v2 (200) | 50.5 | 61.0 |
+| Medical exam (MMLU medical, 300, solo evaluacion) | 75.0 | 81.3 |
+| Science (100) | 64.0 | 95.0 |
+| Senses / tool use (96) | 28.1 | 89.6 |
+| Psychology (100) | 34.0 | 67.0 |
+| Social (100) | 59.0 | 92.0 |
+| Ocean Blue bench v1 (300) | 54.7 | 45.7 |
 
-El autor reporta un test de signos emparejado agrupado con 181 respuestas correctas más que Blue-5 (p < 0,001). No hay resultados de benchmarks públicos independientes (MMLU completo, GSM8K, etc.) en la información disponible.
+La card reporta un test de signos emparejado agrupado con 181 preguntas mas acertadas que Blue-5 (p < 0.001). Advertencias del propio autor: HumanEval baja 1.2 puntos (dentro del margen permitido) y Ocean Blue bench v1 cae 9 puntos. No se proporcionan resultados frente a modelos externos como Qwen2.5-14B-Instruct base, GPT-4, Claude o Llama, por lo que la comparacion solo es interna a la familia Ocean Blue.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA ocupa 0,6 GB; el modelo base Qwen2.5-14B-Instruct requiere aproximadamente 28 GB en FP16.
-- VRAM estimada para inferencia: ~28-30 GB en FP16, ~8-10 GB en cuantización de 4 bits (solo pesos del base; sumar overhead de contexto y KV cache).
-- GPU recomendadas: A100 40/80 GB, H100, L40S para FP16; RTX 4090 (24 GB) o RTX 3090 en 4 bits.
-- Cabe en GPU de consumo (RTX 4090, 3090) solo con cuantización de 4 bits y contextos moderados.
-- Opciones de despliegue: transformers + PEFT (como indica la model card), vLLM o TGI fusionando el adaptador en el base, llama.cpp/Ollama tras convertir a GGUF.
-- Latencia y throughput: no disponibles.
+- El adaptador LoRA ocupa 0.6 GB en disco; la VRAM depende del modelo base Qwen2.5-14B-Instruct.
+- Inferencia en precision completa (bf16/fp16) del base 14B: aproximadamente 28-32 GB de VRAM, recomendable A100 40GB, H100 o dos GPU de 24 GB con sharding.
+- Cuantizacion en 8 bits: alrededor de 16-18 GB de VRAM, cabe en RTX 4090 (24 GB) o A6000.
+- Cuantizacion en 4 bits (GPTQ/AWQ/GGUF Q4): aproximadamente 9-11 GB de VRAM, cabe en RTX 4090, RTX 3090 y tarjetas consumer de 12-16 GB.
+- Opciones de despliegue: la card muestra carga con `transformers` + `peft` (`PeftModel.from_pretrained`). Para servido en produccion se puede usar vLLM o TGI con soporte de adaptadores LoRA, o convertir el adaptador a GGUF para llama.cpp/Ollama (no documentado en la ficha).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Ocean Blue - Blue-12 | 14,7B (base) + LoRA | 32.768 (131.072 con YaRN) | Apache 2.0 | Adaptador auto-destilado, benchmarks solo del autor |
-| Qwen2.5-14B-Instruct | 14,7B | 32.768 (131.072 con YaRN) | Apache 2.0 | Base oficial, benchmarks públicos amplios |
-| Qwen2.5-Coder-14B-Instruct | 14,7B | 32.768 (131.072 con YaRN) | Apache 2.0 | Especializado en código, con evaluación independiente |
-| DeepSeek-Coder-V2-Lite-Instruct | 15,7B (2,4B activos, MoE) | 128.000 | DeepSeek License | MoE, buenos resultados en código |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Ocean Blue - Blue-12 (adaptador) | 14B (base Qwen2.5-14B-Instruct) | No disponible | HumanEval 79.9, MBPP 71.4 (card) | Apache-2.0 | Hugging Face (adaptador LoRA) |
+| Qwen2.5-14B-Instruct (base) | 14B | 128K tokens (segun documentacion de Qwen2.5) | No comparado en la card | Apache-2.0 | Hugging Face |
+| Ocean Blue Blue-5 (anterior) | 7B (segun la card) | No disponible | HumanEval 81.1, MBPP 62.8 (card) | No disponible | No disponible |
+| Otros adaptadores LoRA sobre Qwen2.5-14B | 14B (base) | Heredado del base | No disponible | Variable | Hugging Face |
+
+No hay datos comparativos frente a modelos de referencia como Llama 3.1 8B/70B, DeepSeek-Coder o Qwen2.5-Coder en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks son propios del autor, con conjuntos pequeños (96-500 preguntas) y sin validación externa; los saltos en "Science" (64 a 95) y "Senses/tool use" (28,1 a 89,6) deben interpretarse con cautela.
-- HumanEval baja 1,2 puntos respecto a Blue-5 y Ocean Blue bench v1 cae 9 puntos; el autor reconoce que los puzzles de traza/orden empeoran.
-- No se documentan sesgos conocidos ni evaluación de seguridad; el conocimiento médico se limita a un benchmark de conocimiento y no constituye consejo médico.
-- Riesgo de alucinación inherente al base Qwen2.5-14B-Instruct y potencialmente amplificado por la auto-destilación sobre respuestas propias.
-- Idiomas soportados no documentados en el adaptador; conviene validar el comportamiento multilingüe antes de producción.
-- La model card incluye enlaces promocionales a un servicio de pago (piloto de 998 USD) y a una web de verificación; no son parte del modelo y deben tratarse con escepticismo.
-- Licencia Apache 2.0 permite uso comercial, pero el adaptador depende del base Qwen2.5-14B-Instruct, cuya licencia también es Apache 2.0; verificar términos del base en despliegues.
-- El repositorio solo contiene el adaptador LoRA; es imprescindible descargar el base para usarlo.
+- Es un adaptador LoRA, no un modelo completo: requiere descargar y cargar Qwen2.5-14B-Instruct como base; el repositorio no contiene los pesos base.
+- El autor declara explicitamente que el examen medico es solo un benchmark de conocimiento y no constituye consejo medico.
+- El modelo se presenta como resultado de un bucle de auto-mejora con verificacion de codigo, pero no se documentan detalles reproducibles del proceso (dataset, hiperparametros, semillas), lo que limita la auditabilidad.
+- La model card incluye contenido promocional (enlaces a servicios de pago, plan Pro de Ocean Code, pilotos de AgentProof) que no debe interpretarse como validacion independiente del rendimiento.
+- El modelo cae 9 puntos en Ocean Blue bench v1 respecto a Blue-5 y 1.2 puntos en HumanEval; el propio autor reconoce que los puzzles de traza/orden son un punto debil pendiente.
+- No hay informacion sobre sesgos, riesgos de alucinacion, idiomas soportados ni evaluaciones de seguridad.
+- Aunque la licencia declarada es Apache-2.0, conviene verificar los terminos del modelo base Qwen2.5-14B-Instruct antes de uso comercial.
+- El numero de descargas (67) y likes (0) es muy bajo; no hay evidencia de uso en produccion ni validacion por terceros.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/cipherxsnier/ocean-blue-blue12
+- Modelo en Hugging Face: https://huggingface.co/cipherxsnier/ocean-blue-blue12
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-14B-Instruct
+- Ocean Code (agente de terminal): https://huggingface.co/cipherxsnier/ocean-code
 - Web del autor: https://aioceanblue.com
-- Verificación gratuita (según la model card): https://aioceanblue.com/agentproof/prove/
-- Piloto de pago (según la model card): https://buy.stripe.com/fZu6oG7UH9Nr0cPdosa7E3j
+- AgentProof (verificacion): https://aioceanblue.com/agentproof/
+- Entrada firmada de la model card: https://aioceanblue.com/agentproof/log/3tnwhgnhzzssa

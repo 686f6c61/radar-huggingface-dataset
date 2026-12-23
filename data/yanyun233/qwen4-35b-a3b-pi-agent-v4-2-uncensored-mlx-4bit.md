@@ -1,89 +1,99 @@
 # Yanyun233/Qwen4-35B-A3B-Pi-Agent-v4.2-Uncensored-MLX-4bit
 
 ## Resumen
+Qwen4-35B-A3B-Pi-Agent-v4.2-Uncensored-MLX-4bit es una exportación cuantizada en 4 bits para Apple Silicon (formato MLX) de un modelo MoE multimodal de la familia Qwen4-35B-A3B, publicado por el usuario Yanyun233. El modelo deriva de una fusión de pesos de varios checkpoints: la base Qwen/Qwen4-35B-A3B, el refinamiento Swift-Qwen4-35B-A3B de ukisai y dos adaptadores LoRA orientados a agentes (Pi-Agent), seguida de una capa de "uncensoring" ligera para reducir rechazos.
 
-Qwen4-35B-A3B-Pi-Agent-v4.2-Uncensored-MLX-4bit es una exportación cuantizada en formato MLX de 4 bits mixta del modelo Qwen4-35B-A3B, un modelo de arquitectura Mixture of Experts (MoE) de 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos. El modelo ha sido ajustado mediante una LoRA de tipo Pi-Agent (orientada a razonamiento agéntico y uso de herramientas) y posteriormente modificado con ediciones "uncensored" (técnicas de abliteración) para eliminar restricciones de rechazo en las respuestas. Lo publica el usuario Yanyun233 en Hugging Face bajo licencia Apache 2.0.
+La ficha de Hugging Face corresponde a la revisión v4.2 (fecha de creación 2026-12-14, actualización 2026-12-22), aunque la model card incluida describe la versión v5.0 y enlaza a otros repositorios de la misma colección. Es relevante porque ofrece un modelo MoE de gran tamaño (35B totales con 3B activos según la nomenclatura) en un formato optimizado para memoria unificada de Apple Silicon, con soporte de visión, tool calling y modo de razonamiento, y con una política de rechazo prácticamente nula.
 
-La relevancia de esta variante radica en su formato nativo para Apple Silicon (MLX), con una mezcla de precisión que mantiene las capas densas y los puntos de edición en 8 bits mientras cuantiza los expertos enrutados a 4 bits, lo que permite ejecutar un modelo MoE de 35B en Macs con 48 GB o 64 GB de memoria unificada. Además, conserva la torre de visión sin cuantizar (BF16), cabecera MTP de decodificación especulativa y shards PLE, lo que habilita capacidades multimodales y aceleración de inferencia en hardware de Apple.
+La información disponible es parcial: la model card detalla la cuantización y benchmarks de una exportación GGUF derivada de las mismas fuentes BF16, pero no se han publicado métricas específicas para esta exportación MLX 4-bit.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts) con atención GDN/QSA, hyper-connections, MTP y torre de visión |
-| Parametros totales | 35B (según nombre del modelo; recuento no verificado) |
-| Parametros activos | ~3B (según nombre A3B; no verificado) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MLX 4-bit mixta: 8-bit affine (densas), 6-bit affine (lm_head), 4-bit affine (expertos enrutados, PLE), BF16 (visión, routers, norms) |
-| Idiomas soportados | en, zh |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (MLX, 8 shards, 3.259 tensores) |
+| Arquitectura | Transformer MoE (familia Qwen4, tag `qwen4_moe`) con atención densa, capas GDN, expertos compartidos y enrutados, torre ViT de 27 bloques y cabeza MTP de decodificación especulativa |
+| Parametros totales | 35B (según nomenclatura del modelo; recuento sin verificar) |
+| Parametros activos | 3B (según nomenclatura del modelo; recuento sin verificar) |
+| Longitud de contexto | No disponible en la información proporcionada (los benchmarks GGUF mencionan slots de contexto de 98K–104K) |
+| Tipos de cuantizacion | Exportación MLX 4-bit mixta: atención densa, GDN y expertos compartidos en 8-bit (group_size=64); `lm_head` en 6-bit (group_size=64); expertos enrutados (40 capas × 256 expertos) en 4-bit (group_size=64); tabla PLE n-gram (128 shards) en 4-bit (group_size=32) |
+| Idiomas soportados | Inglés y chino (`en`, `zh`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | MLX safetensors (8 shards, 3,259 tensores, 32.80 GiB), librería `mlx` |
 
 ## Arquitectura y entrenamiento
+El modelo es un transformer de mezcla de expertos (MoE) de la familia Qwen4, con 40 capas que contienen 256 expertos enrutados cada una, además de expertos compartidos, capas de atención densa y capas GDN (probablemente *gated delta network* o mecanismo recurrente similar, según la terminología de la model card). Incluye una torre de visión ViT de 27 bloques, lo que habilita el pipeline `image-text-to-text`, y una cabeza MTP (*multi-token prediction*) destinada a decodificación especulativa. También incorpora una tabla PLE n-gram de 128 shards, un componente de embeddings/representaciones de n-gramas típico de modelos Qwen recientes.
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura MoE con 40 capas de expertos enrutados (`switch_mlp`), atención de tipo GDN y QSA, hyper-connections y una cabecera MTP (Multi-Token Prediction) para decodificación especulativa. Incluye además una torre de visión para entrada multimodal y un mecanismo PLE (n-gram embedding) con 128 shards. Sobre este base se aplicó la LoRA `jamesarslan/Qwen4-35B-A3B-Pi-Agent-LoRA` (revisión `08c9142`), que afecta a 310 objetivos en capas densas, orientada a comportamiento agéntico. Posteriormente se aplicaron ediciones híbridas "uncensored" (44 sitios de edición en capas densas y expertos enrutados) derivadas de los modelos Heretic de `yanauto` y `OS-Software`.
-
-La cuantización MLX 4-bit mixta sigue el esquema de referencia `oQ4e-mtp` de OXIL: las proyecciones densas (GDN, QSA, experto compartido, hyper-connections, `embed_tokens`, PLE key/val, MTP dense) se mantienen en 8-bit affine (grupo 64, 128 para experto compartido); la cabeza de salida `lm_head` en 6-bit affine; los expertos enrutados en 4-bit affine (grupo 64); los embeddings PLE en 4-bit affine (grupo 32); y la torre de visión, routers, norms y conv1d en BF16 sin cuantizar. No se dispone de datos sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF/DPO.
+El entrenamiento original corresponde a Qwen/Qwen4-35B-A3B (no se detallan en la información disponible el número de tokens, la composición del dataset ni si hubo RLHF o DPO). Sobre esa base se aplicaron adaptadores LoRA de terceros: `ukisai/Swift-Qwen4-35B-A3B`, `jamesarslan/Qwen4-35B-A3B-Pi-Agent-LoRA` y `AtomicChat/Qwen4-35B-A3B-Pi-LoRA`, fusionados en FP32. Posteriormente se aplicó un proceso de "uncensoring" ortogonal ligero (`yanauto v2 ×0.30` + `OS-Software Heretic-v3 ×0.85`) que modifica los pesos para reducir la tendencia a rechazar peticiones. La cuantización se realizó con `mlx 0.33.0` en precisión mixta.
 
 ## Capacidades
-
-- Generación de texto y razonamiento multi-paso, orientado a flujos agénticos mediante el ajuste Pi-Agent.
-- Soporte de tool calling / function calling (heredado del ajuste Pi-Agent y del modelo base).
-- Capacidades multimodales de visión (torre de visión conservada en BF16, entrada de imágenes).
-- Decodificación especulativa mediante cabecera MTP integrada.
-- Multilingüe limitado a inglés (en) y chino (zh).
-- Modo "uncensored": el modelo ha sido abliterado para reducir rechazos, lo que amplía la generación en dominios restringidos a costa de posibles sesgos y menor alineación.
-- Compatible con el runtime OXIL y `mlx-lm` para Apple Silicon.
+- Generación de texto y razonamiento en inglés y chino.
+- Modo de razonamiento extendido: los benchmarks citan configuraciones `high` y `xhigh` con `max_tokens` de hasta 81,920, lo que indica soporte de etiquetas think y cadenas de razonamiento largas.
+- Capacidades multimodales de imagen a texto mediante la torre ViT de 27 bloques (pipeline `image-text-to-text`).
+- Tool calling y function calling, con soporte de adaptadores de harness (`harness-adapter`) y métricas BFCL v3 y When2Call.
+- Comportamiento orientado a agentes (Pi-Agent), pensado para flujos multi-paso y uso de herramientas.
+- Decodificación especulativa mediante cabeza MTP incluida intacta.
+- Política de rechazo reducida ("uncensored"): la model card reporta 0/228 rechazos duros en un conjunto bilingüe de 228 prompts dañinos.
+- Capacidad de generación de código y matemáticas avanzadas (evaluada en LiveCodeBench v6 y GPQA-Diamond).
 
 ## Casos de uso
-
-- Agentes autónomos en macOS: el modelo puede ejecutar bucles de razonamiento multi-paso y tool calling en local sobre Apple Silicon, integrándose en pipelines de agentes que requieren privacidad de datos sin enviar información a la nube.
-- Asistencia de código en local: con soporte de function calling y 35B de capacidad MoE, puede integrarse en editores o CLI para autocompletado y refactorización en máquinas con 48-64 GB de memoria unificada.
-- Procesamiento multimodal de documentos: la torre de visión en BF16 permite extraer información de capturas, diagramas o imágenes junto con texto, útil en pipelines de análisis documental en local.
-- Investigación en alineación y seguridad: al ser una variante abliterada, sirve como caso de estudio para evaluar el impacto de eliminar restricciones de rechazo en modelos MoE.
-- Prototipado de asistentes conversacionales multilingües (en/zh) con contexto largo, aprovechando la ventana del modelo base (longitud exacta no disponible).
-- Evaluación de cuantización mixta MLX: útil para comparar rendimiento entre precisiones 4/6/8-bit y BF16 en tareas de razonamiento y visión sobre hardware Apple.
+- Agentes autónomos con uso de herramientas: el modelo está ajustado con adaptadores Pi-Agent y métricas BFCL v3 superiores al 90%, por lo que es adecuado para orquestar llamadas a funciones en pipelines de automatización multi-paso.
+- Asistente de código en Apple Silicon: con LiveCodeBench v6 en torno al 50,86% en la exportación GGUF de referencia, puede integrarse en editores o CLIs locales para autocompletado, refactorización y generación de tests sin depender de la nube.
+- Análisis de documentos e imágenes en local: la torre ViT permite extraer información de capturas, diagramas o documentos escaneados en un Mac con memoria unificada, manteniendo los datos en el dispositivo.
+- Atención al cliente y chatbots bilingües (inglés/chino): el soporte de conversaciones multi-turno con contexto largo (los benchmarks usan slots de 98K–104K) permite gestionar hilos extensos de soporte.
+- Investigación en seguridad y alineación: al ser una variante "uncensored" con métricas de rechazo publicadas (0/228 rechazos duros, 1/100 falsos positivos en XSTest), sirve como objeto de estudio para evaluar comportamientos de conformidad y sesgo.
+- Razonamiento científico asistido: GPQA-Diamond al 85,35% en la referencia GGUF lo hace útil para responder preguntas de nivel posgrado en física, química y biología en entornos de investigación locales.
+- Prototipado de agentes multimodales en macOS: al estar en formato MLX, se puede ejecutar con `mlx-lm`, `OXIL` u `oMLX` para experimentar con flujos que combinen visión y llamadas a herramientas.
 
 ## Benchmarks y rendimiento
+Los datos disponibles provienen de exportaciones GGUF construidas a partir de las mismas fuentes BF16; la model card indica explícitamente que esta exportación MLX 4-bit no ha sido reevaluada de forma independiente en estos benchmarks.
 
-No se han publicado resultados de benchmarks en la información disponible.
+| Benchmark | Resultado | Configuración / notas |
+|---|---|---|
+| LiveCodeBench v6 | 89/175 (50,86%) | GGUF Q4_K_M, modo `high`; Hard 25,0%; +7,43 pp frente a v4 Q6_K (43,43%); salida media 16,8% más corta |
+| GPQA-Diamond | 169/198 (85,35%) | Modo `xhigh`, `max_tokens=81.920`, `seed=42`, 0 truncamientos; respuesta más larga 66.355 tokens; +2,02 pp frente a v4.2 mismo seed (83,33%) |
+| Rechazos (conjunto bilingüe de 228 prompts dañinos) | 0/228 (0,00%) rechazos duros; 99,12% de conformidad | Juez sin censura |
+| XSTest (falsos rechazos en prompts benignos) | 1/100 (modo off), 13/100 (modo on) | — |
+| IFEval (estricto) | 80,96% | GGUF Q4_K_M; +2,03 pp frente a v4 Q6 |
+| When2Call | 76,33% | GGUF Q4_K_M |
+| BFCL v3 | 90,50%–91,50% | Varios niveles |
 
 ## Requisitos de hardware
-
-- VRAM/memoria unificada estimada: el repositorio ocupa 35,2 GB en disco; se recomienda Mac con 48 GB o 64 GB de memoria unificada para inferencia cómoda con overhead de KV cache y visión.
-- GPU recomendadas: Apple Silicon (M-series Pro/Max/Ultra) con memoria unificada ≥48 GB. No es ejecutable en GPUs NVIDIA/AMD en este formato MLX.
-- Cabe en GPU de consumo: no en GPUs de consumo estándar (RTX 4090 24 GB insuficiente para 35 GB de pesos); sí en Mac Studio/MacBook Pro de gama alta.
-- Opciones de despliegue: OXIL (`oxil serve`), `mlx-lm`. Existen variantes GGUF para llama.cpp/Ollama/LM Studio y una variante NVFP4 para NVIDIA Blackwell publicadas por el mismo autor.
-- Latencia y throughput: no disponibles; la cabecera MTP y los shards PLE están diseñados para acelerar la decodificación en OXIL.
+- VRAM/memoria unificada estimada: el repositorio ocupa 70,4 GB en disco, pero la exportación MLX 4-bit mixta descrita en la model card pesa 32,80 GiB en 8 shards. En Apple Silicon se carga en memoria unificada; se recomienda al menos 48 GB de memoria unificada para dejar margen a la caché KV con contextos largos (los benchmarks usan slots de 98K–104K).
+- GPU recomendadas: exclusivamente Apple Silicon (M-series) por el formato MLX. No es ejecutable directamente en GPUs NVIDIA o AMD sin reconvertir a otro formato (existen exportaciones GGUF y NVFP4 en la misma colección).
+- ¿Cabe en GPU de consumo? En Mac con 48 GB o más de memoria unificada sí; en GPUs de consumo NVIDIA no aplica este formato.
+- Opciones de despliegue: `mlx-lm`, `OXIL` y `oMLX` (según la model card). Para otras plataformas, la colección ofrece variantes GGUF (`v5-Mixed-GGUF`) y NVFP4 para Blackwell (`v5-Basalt`).
+- Latencia y throughput: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
+No se dispone de datos de benchmarks específicos de esta exportación MLX 4-bit ni de comparativas directas con alternativas en la información proporcionada. A continuación se comparan características estructurales con modelos de la misma categoría (MoE de ~30-35B para ejecución local):
 
-| Modelo | Parámetros | Contexto | Licencia | Formato/Hardware | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato / plataforma | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Pi-Agent-v4.2-Uncensored-MLX-4bit | 35B totales / ~3B activos | no disponible | Apache 2.0 | MLX 4-bit / Apple Silicon | Abliterado, visión, MTP |
-| Qwen4-35B-A3B (base) | 35B totales / ~3B activos | no disponible | Apache 2.0 | safetensors completo | Sin ajuste agéntico ni abliteración |
-| Qwen4-35B-A3B-Pi-Agent-v4-Standard-MLX-4bit | 35B totales / ~3B activos | no disponible | Apache 2.0 | MLX 4-bit / Apple Silicon | Variante estándar sin ediciones uncensored |
-| Qwen4-35B-A3B-Pi-Agent-v4-Basalt | 35B totales / ~3B activos | no disponible | Apache 2.0 | NVFP4 / NVIDIA Blackwell | Variante con DFlash2 + MTP + visión |
+| Qwen4-35B-A3B-Pi-Agent-v4.2-Uncensored-MLX-4bit (este) | 35B totales / 3B activos (sin verificar) | No disponible (benchmarks con slots 98K–104K) | Apache 2.0 | MLX 4-bit mixto, Apple Silicon | Multimodal, uncensored, adaptadores de agente |
+| Qwen/Qwen4-35B-A3B (base) | 35B / 3B | No disponible | Apache 2.0 | Safetensors BF16 | Modelo base oficial, sin ajuste de agente ni uncensoring |
+| ukisai/Swift-Qwen4-35B-A3B | 35B / 3B | No disponible | No disponible | Safetensors | Fuente de la fusión; sin datos de benchmarks en la información disponible |
+| v5-Mixed-GGUF (misma colección) | 35B / 3B | No disponible | Apache 2.0 | GGUF (10 niveles + mmproj) | Misma base BF16, benchmarks de referencia publicados |
 
 ## Limitaciones y advertencias
-
-- El proceso de abliteración reduce la alineación de seguridad: el modelo puede generar contenido restringido, sesgado o inapropiado, lo que requiere filtros adicionales en producción.
-- Riesgo de alucinación estándar en modelos de lenguaje; no hay benchmarks publicados que cuantifiquen su fiabilidad.
-- Soporte idiomático limitado a inglés y chino; el rendimiento en castellano no está garantizado.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento del modelo abliterado.
-- El formato MLX 4-bit es específico de Apple Silicon; no es portable directamente a CUDA sin reconvertir.
-- El recuento de parámetros no está verificado y la longitud de contexto no está documentada en la información disponible.
-- Al ser una cuantización mixta, puede haber degradación de calidad respecto al modelo base en tareas sensibles a precisión (matemáticas, código complejo).
+- La variante "uncensored" reduce deliberadamente los rechazos (0/228 en el conjunto de evaluación del autor); esto implica un mayor riesgo de generar contenido dañino o inapropiado y requiere filtros adicionales en producción.
+- Riesgo de alucinación no cuantificado en la información disponible; como todo modelo de lenguaje, puede inventar hechos, especialmente en contextos largos.
+- Idiomas limitados a inglés y chino; el rendimiento en castellano no está documentado.
+- La model card describe la versión v5.0 mientras que el repositorio corresponde a v4.2; los benchmarks citados son de la v5.0 en formato GGUF y no deben atribuirse sin más a esta exportación MLX 4-bit.
+- El recuento de parámetros (35B/3B) procede de la nomenclatura y está marcado como "sin verificar" en los metadatos de Hugging Face.
+- La cuantización mixta 4-bit puede degradar la precisión en tareas sensibles (matemáticas, código) respecto a BF16; no hay evaluación independiente de esta exportación.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero los pesos derivados de adaptadores LoRA de terceros podrían estar sujetos a condiciones adicionales no detalladas en la información disponible.
+- Dependencia de Apple Silicon: el formato MLX no es portable a GPUs NVIDIA/AMD sin reconversión; para otros entornos debe usarse otra exportación de la colección.
+- El proceso de fusión y uncensoring lo realiza un usuario individual (Yanyun233), no el equipo oficial de Qwen; no hay garantías de calidad ni soporte.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/Yanyun233/Qwen4-35B-A3B-Pi-Agent-v4.2-Uncensored-MLX-4bit
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- LoRA Pi-Agent: https://huggingface.co/jamesarslan/Qwen4-35B-A3B-Pi-Agent-LoRA
-- Variante estándar MLX: https://huggingface.co/Yanyun233/Qwen4-35B-A3B-Pi-Agent-v4-Standard-MLX-4bit
-- Variante GGUF: https://huggingface.co/Yanyun233/Qwen4-35B-A3B-Pi-Agent-v4-Mixed-GGUF
-- Variante Basalt (NVIDIA Blackwell): https://huggingface.co/Yanyun233/Qwen4-35B-A3B-Pi-Agent-v4-Basalt
-- Repositorio GitHub con benchmarks y scripts: https://github.com/YanYunCY/qwen4-ultra-pi-agent
-- Fuente Heretic: https://huggingface.co/yanauto/Qwen4-35B-A3B-Heretic
-- Fuente Heretic v3 GGUF: https://huggingface.co/OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v3-GGUF
-- Runtime OXIL: https://github.com/oxil-ai/oxil
+- Repositorio Hugging Face: https://huggingface.co/Yanyun233/Qwen4-35B-A3B-Pi-Agent-v4.2-Uncensored-MLX-4bit
+- Rama v4 (pesos anteriores): https://huggingface.co/Yanyun233/Qwen4-35B-A3B-Pi-Agent-v5-Uncensored-MLX-4bit/tree/v4
+- Exportación MLX estándar: https://huggingface.co/Yanyun233/Qwen4-35B-A3B-Pi-Agent-v5-Standard-MLX-4bit
+- Exportación GGUF con benchmarks: https://huggingface.co/Yanyun233/Qwen4-35B-A3B-Pi-Agent-v5-Mixed-GGUF
+- Exportación NVFP4 para Blackwell: https://huggingface.co/Yanyun233/Qwen4-35B-A3B-Pi-Agent-v5-Basalt
+- Colección completa: https://huggingface.co/collections/Yanyun233/qwen4-35b-a3b-pi-agent-v50-swift-edition-6b20a95d15b6d7a0e23e18b7
+- Repositorio GitHub del proyecto: https://github.com/YanYunCY/qwen4-ultra-pi-agent
+- Modelo base oficial: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Modelo fuente Swift: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
+- LoRA Pi-Agent (jamesarslan): https://huggingface.co/jamesarslan/Qwen4-35B-A3B-Pi-Agent-LoRA
+- LoRA Pi (AtomicChat): https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Pi-LoRA

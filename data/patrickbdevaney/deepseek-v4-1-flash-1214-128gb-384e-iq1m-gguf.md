@@ -2,52 +2,53 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-128GB-384E-IQ1M-GGUF es una cuantización GGUF del modelo DeepSeek-V4.1-Flash-1214, publicada por el usuario patrickbdevaney. El modelo base es un transformer de tipo Mixture of Experts (MoE) desarrollado por DeepSeek, con 551.880.835.512 parámetros totales según los metadatos del Hub. Esta variante concreta conserva los 384 expertos enrutados por capa: 312 expertos del pool original más 72 expertos adicionales que la versión U312 había podado, almacenados en un pool IQ1_M independiente por capa (20,8 GiB en total).
+DeepSeek-V4.1-Flash-1214-128GB-384E-IQ1M-GGUF es una cuantización GGUF de tipo MoE (mixture of experts) del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214, publicada por el usuario patrickbdevaney. El archivo contiene los 384 expertos enrutados por capa del modelo original, empaquetados en 7 shards que suman 127.169.650.688 bytes (unos 118,4 GiB de tensores), con una mezcla de cuantizaciones IQ1_M, MXFP4, IQ2_XXS, IQ2_XS y Q3_K en los expertos, y NVFP4 con escala por tensor en atención, indexador y experto compartido.
 
-El modelo está pensado para ejecutarse en hardware con memoria limitada, como una Jetson AGX Thor, mediante un runtime "tiered" implementado en un fork de llama.cpp. En modo tiered, los 312 expertos originales residen en memoria y los 72 expertos restantes permanecen en disco, con una caché de slots por capa que se gestiona entre pasos de forward. El GGUF ocupa 127.169.650.688 bytes repartidos en 7 shards de como máximo 20 GB, e incluye un proyector de visión y un drafter DSpark para decodificación especulativa.
+Su relevancia radica en que permite ejecutar un modelo MoE de gran tamaño (551.880.835.512 parámetros según los metadatos del Hub) en hardware de memoria limitada, como una Jetson AGX Thor, mediante un runtime "tiered" implementado en un fork de llama.cpp (rama `v41-384-tiered`). En modo tiered, 312 expertos por capa permanecen residentes y los 72 restantes se cargan bajo demanda desde disco con una caché LRU por capa, de modo que cada token sigue siendo enrutado sobre los 384 expertos.
 
-Su relevancia radica en que permite ejecutar un modelo MoE de más de 550.000 millones de parámetros en un único dispositivo con 128 GB de memoria, a costa de un runtime personalizado y de requisitos de almacenamiento NVMe rápido para los expertos en disco.
+El modelo incluye además un proyector de visión (`mmproj`, 972.208.160 bytes) y un drafter DSpark en Q8_0 (7.976.913.344 bytes) para decodificación especulativa. La licencia declarada es MIT. No se dispone de información sobre idiomas soportados ni sobre el pipeline en los metadatos del Hub.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Mixture of Experts) con 384 expertos enrutados por capa, atención NVFP4, indexer y shared expert |
+| Arquitectura | Transformer MoE (mixture of experts) con 384 expertos enrutados por capa, ruta densa NVFP4 (GPTQ) y tablas Engram; detalles de capas y atención no disponibles |
 | Parametros totales | 551.880.835.512 (metadatos del Hub) |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (el router selecciona top-6 expertos por token según la model card) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ1_M (mayoría de expertos enrutados), MXFP4 (bit-exact del original), IQ2_XXS, IQ2_XS, Q3_K; NVFP4 con escala por tensor para atención, indexer y shared expert; BF16 para el router |
+| Tipos de cuantizacion | IQ1_M (mayoría de expertos), MXFP4 (bit-exact del origen), IQ2_XXS, IQ2_XS, Q3_K, NVFP4 con escala F32 por tensor, BF16 (router), Q8_0 (drafter DSpark), BF16 (proyector de visión) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (7 shards, 127.169.650.688 bytes totales); proyector de visión en GGUF BF16 (972.208.160 bytes); drafter DSpark en GGUF Q8_0 (7.976.913.344 bytes) |
+| Formato de pesos | GGUF (7 shards de hasta 20 GB, `llama-gguf-split`; archivo sin dividir de 127.169.650.688 bytes, sha256 `8ab29006a7cf759d1281a6841d59d05853e83a80a5f34674b847bb652088a5ec`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE con 384 expertos enrutados por capa. En esta cuantización, los expertos 0..311 corresponden a los pools de la versión U312 (mayoritariamente IQ1_M, con slots MXFP4 bit-exact del original, IQ2_XXS, IQ2_XS y Q3_K), mientras que los expertos 312..383 son los 72 expertos podados por U312, almacenados como un pool IQ1_M adicional por capa (20,8 GiB en 40 capas). El router se mantiene en BF16 con 384 filas por capa (las 312 originales más los expertos tail). La atención, el indexer y el shared expert usan NVFP4 con una escala F32 por tensor. Las tablas Engram no están incluidas en el GGUF y deben construirse localmente como archivos de filas.
+El modelo base es un transformer MoE con 384 expertos enrutados por capa. Esta cuantización conserva los 312 expertos de la variante U312 sin cambios (pools mayoritariamente IQ1_M con slots MXFP4 bit-exactos del origen, IQ2_XXS, IQ2_XS y Q3_K) y añade los 72 expertos por capa que U312 había podado, almacenados como un pool IQ1_M adicional por capa (20,8 GiB en total sobre 40 capas). El router está en BF16 con 384 filas por capa; la atención, el indexador y el experto compartido usan NVFP4 con una escala F32 por tensor. Nada se recuantizó desde otro GGUF.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO. Como innovaciones técnicas destacables, el GGUF incluye un runtime "tiered" en un fork de llama.cpp (rama `v41-384-tiered`, commit `40b326ae2c89`) que permite dos modos de carga: resident (todos los 384 expertos en memoria) y tiered (312 expertos residentes y 72 en disco con una caché de slots LRU por capa, por defecto `LLAMA_TIERED_K=16`). En modo tiered, los expertos tail no cacheados se enmascaran del top-6 del router y los pesos se renormalizan; la caché se actualiza solo entre forwards, de modo que la salida depende del historial de peticiones y no del timing de E/S. También incluye un drafter DSpark Q8_0 para decodificación especulativa y un proyector de visión BF16.
+El runtime del fork `v41-384-tiered` de llama.cpp implementa dos modos seleccionables con `LLAMA_TIERED`: residente (carga los 384 expertos) y tiered (312 residentes y 72 en disco con una caché de slots por capa, `LLAMA_TIERED_K`, por defecto 16, con política LRU). En modo tiered con `LLAMA_TIERED_MISS=fetch` (por defecto), un experto no cacheado se recupera del GGUF con `O_DIRECT` antes de ejecutar la capa, de modo que la salida coincide con la del modo residente a costa de latencia; `LLAMA_TIERED_MISS=mask` enmascara el experto no cacheado del top-6 del router, es más rápido pero con pérdida y dependiente del historial de peticiones. El archivo usa alineación de 4096 bytes para que cada slice de experto tail empiece en un offset de 4 KiB. Las tablas Engram no están incluidas en el GGUF y deben construirse localmente. No se dispone de datos sobre tokens de entrenamiento, composición del dataset ni métodos de alineación (RLHF/DPO) del modelo base.
 
 ## Capacidades
 
-- Generación de texto conversacional (tag `conversational` en el Hub).
-- Razonamiento y matemáticas: capacidades inferidas del modelo base DeepSeek-V4.1-Flash-1214, aunque no se detallan en la información disponible.
-- Generación de código: no se especifica en la model card, pero es esperable en un modelo DeepSeek de esta familia.
-- Visión: soportada mediante el proyector `mmproj-DeepSeek-V4.1-Flash-1214-bf16.gguf` (972.208.160 bytes).
-- Decodificación especulativa: soportada mediante el drafter `dspark-DeepSeek-V4.1-Flash-1214-Q8_0.gguf` (7.976.913.344 bytes).
+- Generación de texto conversacional (etiqueta `conversational` en el Hub).
+- Razonamiento y matemáticas: no disponible en la información proporcionada.
+- Generación de código: no disponible en la información proporcionada.
+- Visión: sí, mediante el proyector `mmproj-DeepSeek-V4.1-Flash-1214-bf16.gguf` (972.208.160 bytes).
 - Tool calling / function calling: no disponible en la información proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible (idiomas no disponibles en el Hub).
-- Modo thinking: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Decodificación especulativa: sí, mediante el drafter DSpark `dspark-DeepSeek-V4.1-Flash-1214-Q8_0.gguf` (7.976.913.344 bytes).
+- Ejecución tiered con caché de expertos en disco: sí, con el fork de llama.cpp rama `v41-384-tiered`.
+- Endpoints compatibles: etiqueta `endpoints_compatible` en el Hub.
 
 ## Casos de uso
 
-- Inferencia local en Jetson AGX Thor: el modelo está diseñado para ejecutarse en un dispositivo con 128 GB de memoria mediante el modo tiered, manteniendo 312 expertos residentes y sirviendo los 72 restantes desde NVMe con una caché LRU por capa. Es adecuado cuando se quiere ejecutar un MoE de más de 550.000 millones de parámetros en un único nodo edge.
-- Servicio de chat conversacional con memoria limitada: el tag `conversational` y el modo resident/tiered permiten desplegar un asistente multi-turno en hardware que no puede alojar los 118,4 GiB de tensores completos, aceptando una degradación controlada en la selección de expertos cuando la caché no cubre el top-6 del router.
-- Análisis de imágenes con el proyector de visión: el archivo `mmproj-DeepSeek-V4.1-Flash-1214-bf16.gguf` habilita tareas de visión-lenguaje sobre el mismo runtime, útil para inspección visual en entornos edge.
-- Aceleración de generación con decodificación especulativa: el drafter DSpark Q8_0 permite reducir la latencia de decodificación en modo resident o tiered, adecuado para aplicaciones interactivas donde el tiempo por token es crítico.
-- Investigación sobre enrutamiento MoE y poda de expertos: al conservar los 384 expertos (312 originales más 72 podados por U312) en un único GGUF, el modelo sirve para estudiar el impacto de los expertos tail en la calidad de salida comparando los modos resident y tiered.
-- Evaluación de cuantizaciones extremas IQ1_M en modelos de gran escala: el GGUF combina IQ1_M, MXFP4, IQ2_XXS, IQ2_XS, Q3_K y NVFP4 en un mismo archivo, lo que permite analizar el compromiso entre tamaño y calidad por tipo de tensor.
-- Despliegue en equipos multi-GPU o Apple Silicon: el repositorio de portabilidad (`PORTING/`) incluye recetas investigadas (no probadas) para DGX Spark, RTX 50/40/30, H100/H200/B200, Apple Silicon, AMD Strix Halo/Radeon/Instinct, Intel Arc y CPU, lo que facilita adaptar el runtime a otras plataformas.
+- Inferencia de un MoE de 551.880 millones de parámetros en una Jetson AGX Thor: el modo tiered mantiene residentes 312 expertos por capa y recupera los 72 restantes desde NVMe con `O_DIRECT`, permitiendo ejecutar el modelo completo en un dispositivo con memoria inferior a los 118,4 GiB de tensores.
+- Despliegue en estaciones de trabajo con GPU de consumo (RTX 30/40/50) o Apple Silicon: el repositorio incluye recetas investigadas (no probadas) en `PORTING/` para DGX Spark, RTX 50/40/30, multi-GPU, H100/H200/B200, Apple Silicon, AMD Strix Halo/Radeon/Instinct, Intel Arc y CPU.
+- Servicio conversacional multimodal: combinando el GGUF con el proyector `mmproj` en BF16 se habilita entrada de imagen junto con texto en un pipeline de llama.cpp.
+- Aceleración de generación con decodificación especulativa: el drafter DSpark en Q8_0 permite proponer tokens candidatos y verificarlos con el modelo principal, reduciendo la latencia por token en modo residente.
+- Evaluación comparativa de cuantizaciones extremas: el archivo permite medir la degradación de calidad de IQ1_M frente a las rutas MXFP4/IQ2/Q3 y frente a la variante U312, ya que comparte byte a byte los pools de 312 expertos con esta última.
+- Investigación sobre enrutamiento MoE con expertos en disco: los modos `fetch` y `mask` permiten estudiar el impacto de la latencia de E/S y del enmascarado de expertos en la calidad de salida y en el throughput.
+- Integración en pipelines compatibles con endpoints: la etiqueta `endpoints_compatible` sugiere su uso tras una capa de servicio HTTP, aunque no se detalla el servidor concreto.
 
 ## Benchmarks y rendimiento
 
@@ -55,45 +56,38 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el GGUF contiene 118,4 GiB de tensores. En modo resident se necesita memoria libre suficiente para el archivo completo más `LLAMA_TIERED_RESERVE_GIB` (por defecto 8 GiB). En modo tiered, los 312 expertos residentes ocupan aproximadamente 97,7 GiB (junto con el resto de tensores U312) y los 72 expertos tail (20,8 GiB) permanecen en disco.
-- Caché tiered: cada slot de caché almacena un experto tail y ocupa 7,4 MiB por capa, es decir, 0,288 GiB por unidad de `k` sobre 40 capas. Con `LLAMA_TIERED_K=16` por defecto, la caché añade aproximadamente 4,6 GiB.
-- GPU recomendadas: Jetson AGX Thor (objetivo principal del autor). El repositorio `PORTING/` incluye recetas investigadas, no probadas, para DGX Spark, RTX 50/40/30-series, H100/H200/B200, Apple Silicon, AMD Strix Halo/Radeon/Instinct e Intel Arc.
-- Cabe en consumer GPU: no en una sola GPU consumer con menos de 128 GB; requiere un rig multi-GPU o hardware con 128 GB de memoria unificada.
-- Almacenamiento: se recomienda NVMe rápido para las lecturas tiered de los expertos tail (`O_DIRECT` donde esté disponible).
-- Opciones de despliegue: exclusivamente el fork de llama.cpp rama `v41-384-tiered` (commit `40b326ae2c89`). El llama.cpp upstream no puede cargarlo (tensores de expertos por pool, NVFP4 con escala por tensor y almacén de filas Engram). Una compilación antigua del fork sin runtime tiered solo carga el archivo en modo resident.
-- Variables de entorno relevantes: `LLAMA_TIERED` (off/on/auto, por defecto auto), `LLAMA_TIERED_K` (16), `LLAMA_TIERED_RESERVE_GIB` (8), `LLAMA_TIERED_STRICT` (1), `LLAMA_TIERED_IO_THREADS` (8), `LLAMA_TIERED_STAGING_MB` (256), `LLAMA_TIERED_STATS` (archivo de estadísticas de aciertos, lecturas y tiempos de espera).
-- Latencia y throughput: no disponible.
+- VRAM/RAM estimada: 118,4 GiB de tensores en el GGUF; el repo completo ocupa 136,1 GB. En modo residente hay que cargar los 384 expertos; en modo tiered, 312 expertos residentes más una caché de `LLAMA_TIERED_K` expertos tail por capa (por defecto 16).
+- GPU recomendadas: Jetson AGX Thor (objetivo principal, con binarios aarch64 CUDA 13); el repositorio incluye recetas investigadas para DGX Spark, RTX 30/40/50, H100/H200/B200, Apple Silicon, AMD Strix Halo/Radeon/Instinct, Intel Arc y CPU.
+- GPU de consumo: no hay datos de que quepa completo en una GPU de consumo; las recetas para RTX 30/40/50 están investigadas pero no probadas.
+- Opciones de despliegue: exclusivamente el fork de llama.cpp rama `v41-384-tiered` (commit `b3c889c8a4df`, tag `v41-1214-384-bin1`); llama.cpp upstream no puede cargarlo por los tensores de expertos por pool, el NVFP4 con escala por tensor y el almacén de filas Engram. Binarios precompilados en la release `v41-1214-384-bin1` (Linux aarch64 CUDA 13; x86_64 CUDA 13 y 12.8; todos ejecutables en CPU) con `SHA256SUMS`.
+- Latencia y throughput: no disponibles; la model card indica que el modo tiered es más lento cuando debe esperar lecturas de disco y que `mask` es más rápido pero con pérdida.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-128GB-384E-IQ1M-GGUF (este) | 551.880.835.512 | no disponible | MIT | GGUF (7 shards, 127,2 GB) | 384 expertos por capa, runtime tiered en fork de llama.cpp |
-| DeepSeek-V4.1-Flash-1214-128GB-312E-IQ1M-GGUF | no disponible | no disponible | MIT | GGUF | 312 expertos por capa; mismo proyector de visión y drafter DSpark; base byte a byte de esta versión |
-| DeepSeek-V4.1-Flash-1214 (modelo base) | 551.880.835.512 (según metadatos) | no disponible | no disponible | no disponible | Modelo original de DeepSeek; esta cuantización deriva de él |
-
-No se dispone de información sobre otros modelos comparables de la misma categoría en la documentación proporcionada.
+| DeepSeek-V4.1-Flash-1214-128GB-384E-IQ1M-GGUF (este) | 551.880.835.512 | no disponible | IQ1_M, MXFP4, IQ2_XXS, IQ2_XS, Q3_K, NVFP4 | MIT | 384 expertos por capa; requiere fork de llama.cpp |
+| DeepSeek-V4.1-Flash-1214-128GB-312E-IQ1M-GGUF | no disponible | no disponible | IQ1_M, MXFP4, IQ2_XXS, IQ2_XS, Q3_K, NVFP4 | no disponible | 312 expertos por capa; misma base byte a byte en los pools U312; 97,7 GiB con el resto de tensores |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 (base) | no disponible | no disponible | pesos originales (no disponible) | no disponible | Modelo de referencia sin cuantizar |
 
 ## Limitaciones y advertencias
 
-- Requiere un fork específico de llama.cpp (`v41-384-tiered`, commit `40b326ae2c89`); el llama.cpp upstream no puede cargar el archivo.
-- Las tablas Engram no están incluidas en el GGUF y deben construirse localmente como archivos de filas, igual que en la versión U312.
-- En modo tiered, los expertos tail no cacheados se enmascaran del top-6 del router y los pesos se renormalizan, por lo que la salida puede diferir de la del modelo con los 384 expertos residentes.
-- La salida en modo tiered depende del historial de peticiones (la caché se actualiza solo entre forwards), lo que introduce no determinismo entre ejecuciones con distinto historial.
-- Se recomienda NVMe rápido para las lecturas tiered; un almacenamiento lento degrada la latencia.
-- `LLAMA_TIERED_STRICT=1` (por defecto) aborta en lugar de reducir silenciosamente la caché, lo que puede provocar fallos de carga si la memoria no alcanza.
-- Las recetas de portabilidad a otras plataformas (DGX Spark, RTX, H100/H200/B200, Apple Silicon, AMD, Intel Arc, CPU) están investigadas pero no probadas.
-- Riesgo de alucinación: no disponible en la información proporcionada; es un riesgo general de los modelos de lenguaje.
-- Sesgos conocidos: no disponible.
-- Limitaciones de contexto o idioma: no disponible (longitud de contexto e idiomas no especificados).
-- Restricciones de licencia: licencia MIT, que permite uso comercial, modificación y redistribución con atribución y aviso de licencia. No obstante, la licencia del modelo base DeepSeek-V4.1-Flash-1214 no se detalla en la información disponible y conviene verificarla antes de uso comercial.
-- Cuantización IQ1_M en la mayoría de expertos enrutados: es una cuantización de muy baja precisión que puede degradar la calidad respecto al modelo original; no se han publicado benchmarks que cuantifiquen la pérdida.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria del funcionamiento.
+- Requiere un fork específico de llama.cpp (rama `v41-384-tiered`); llama.cpp upstream no puede cargar el archivo. Las builds antiguas del fork sin runtime tiered solo cargan en modo residente.
+- Las tablas Engram no están incluidas en el GGUF y deben construirse localmente.
+- El modo `LLAMA_TIERED_MISS=mask` produce salidas con pérdida y dependientes del historial de peticiones; solo `fetch` garantiza equivalencia con el modo residente.
+- La cuantización IQ1_M en la mayoría de expertos es extremadamente agresiva; no hay benchmarks publicados que cuantifiquen la degradación de calidad.
+- Solo la build aarch64 fue ejecutada en una Jetson AGX Thor; el resto de binarios se compilan por GitHub Actions pero no se han probado en hardware.
+- Las recetas de portabilidad a otras plataformas están investigadas pero no probadas.
+- No hay información sobre sesgos, riesgo de alucinación, idiomas soportados ni longitud de contexto del modelo base.
+- La licencia MIT se declara en el Hub y en la model card; no se detallan restricciones adicionales del modelo base.
+- El autor del repositorio es un usuario individual (patrickbdevaney), no el laboratorio DeepSeek; conviene verificar la procedencia y la integridad mediante los sha256 publicados.
 
 ## Enlaces
 
-- Hugging Face (este modelo): https://huggingface.co/patrickbdevaney/DeepSeek-V4.1-Flash-1214-128GB-384E-IQ1M-GGUF
+- Hugging Face: https://huggingface.co/patrickbdevaney/DeepSeek-V4.1-Flash-1214-128GB-384E-IQ1M-GGUF
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Versión U312 (312 expertos): https://huggingface.co/patrickbdevaney/DeepSeek-V4.1-Flash-1214-128GB-312E-IQ1M-GGUF
+- Variante U312: https://huggingface.co/patrickbdevaney/DeepSeek-V4.1-Flash-1214-128GB-312E-IQ1M-GGUF
 - Fork de llama.cpp (rama `v41-384-tiered`): https://github.com/patrickbdevaney/llama.cpp/tree/v41-384-tiered
-- Repositorio de portabilidad y recetas: https://github.com/patrickbdevaney/deepseek-v4.1-flash-reap-thor/tree/main/PORTING
+- Release de binarios `v41-1214-384-bin1`: https://github.com/patrickbdevaney/llama.cpp/releases/tag/v41-1214-384-bin1
+- Documentación de binarios precompilados: https://github.com/patrickbdevaney/llama.cpp/blob/v41-384-tiered/docs/PREBUILT.md
+- Recetas de portabilidad: https://github.com/patrickbdevaney/deepseek-v4.1-flash-reap-thor/tree/main/PORTING

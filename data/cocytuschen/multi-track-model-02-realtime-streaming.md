@@ -2,91 +2,84 @@
 
 ## Resumen
 
-Multi-Track Model 02: real-time streaming es un modelo de investigación de 1.720.574.976 parámetros construido a partir de Qwen3-1.7B mediante fine-tuning completo. Lo desarrolla el autor independiente CocytusChen dentro del proyecto Multi-Track Model, y su objetivo no es conversar de forma convencional, sino investigar modelos de lenguaje en streaming y full-duplex: escuchar texto que llega por partes, pensar mientras el usuario todavía habla y decidir con su propio reloj cuándo responder, cuándo seguir escuchando, cuándo comprobar tras un silencio o cuándo detenerse ante una interrupción.
+Multi-Track Model 02: real-time streaming (B3 final) es un modelo de investigación desarrollado por CocytusChen dentro del proyecto Multi-Track Model. Se trata de un Qwen3-1.7B completamente ajustado (fine-tuned) para procesar texto que llega de forma incremental en el tiempo: el modelo escucha mientras el usuario "habla" (texto simulado que llega palabra a palabra), piensa mientras el usuario sigue escribiendo y decide por sí mismo cuándo responder, cuándo seguir escuchando, cuándo hacer un check-in tras un silencio y cuándo detenerse ante una interrupción. Aborda así el problema del turn-taking en tiempo real en conversaciones full-duplex, un área poco explorada en modelos de lenguaje convencionales.
 
-La propuesta técnica consiste en 42 marcadores de un solo token (ids 151669-151710) que ocupan filas de embedding sin usar de Qwen3, junto con un reloj simulado donde un paso de decodificación equivale a 1/50 s y un tick a 10 pasos (0,2 s). El modelo se entrenó con un mix de 23.527 filas y 15,84 millones de tokens, y se distribuye bajo licencia Apache 2.0 en formato safetensors para Transformers.
-
-Es relevante ahora porque explora una línea poco cubierta en modelos abiertos: la gestión explícita del turno de palabra y del tiempo en lugar de la generación por turnos cerrados. Conviene subrayar que no es un modelo de chat listo para usar: requiere un driver event-driven que inserte los tokens del usuario en sus instantes de llegada y avance el reloj con cada token del modelo; con una plantilla de chat estándar se comporta como un Qwen3-1.7B más débil.
+El modelo no es un chat model convencional: requiere un driver dirigido por eventos que inserte los tokens del usuario en sus momentos de llegada y avance un reloj simulado con cada token generado. Con una plantilla de chat estándar se comporta como un Qwen3-1.7B degradado. Es relevante como base de investigación sobre modelos de lenguaje en streaming, latencia de respuesta y gestión de interrupciones, no como asistente de propósito general. La licencia es Apache 2.0 y los pesos están en safetensors.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only basado en Qwen3-1.7B, con 42 marcadores adicionales en filas de embedding sin usar |
-| Parametros totales | 1.720.574.976 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (el modelo base Qwen3-1.7B no se especifica en la información proporcionada) |
-| Tipos de cuantizacion | No disponible (los pesos se publican en safetensors; no se documentan cuantizaciones) |
-| Idiomas soportados | Inglés únicamente |
+| Arquitectura | Transformer decoder (Qwen3) con marcadores de tiempo y reloj simulado |
+| Parametros totales | 1.720.574.976 (~1,7 B) |
+| Parametros activos | no disponible (no se indica si es MoE; Qwen3-1.7B es denso) |
+| Longitud de contexto | no disponible (heredada de Qwen3-1.7B; RoPE base 1e6) |
+| Tipos de cuantizacion | no disponible (pesos en bfloat16) |
+| Idiomas soportados | Ingles (unicamente texto, no audio) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería transformers; repo de 3,5 GB) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-1.7B y añade 42 marcadores de un solo token que ocupan filas de embedding sin utilizar (ids 151669-151710), sin crear filas nuevas. Los marcadores escritos por el modelo son `[t]` (pensar), `[r]` (responder), `[sleep]`, `[sleep k]` con k en {1, 2, 3, 5, 8, 12, 16, 25, 40 ticks} y `[/]` (fin de segmento); los escritos por el entorno son `<in Δ>` seguido de los tokens del usuario que llegan, `<wake k>` y `<now s>`. Los tiempos se truncan a buckets de tick con espaciado logarítmico. El reloj es simulado: un paso de decodificación son 1/50 s, un tick son 10 pasos (0,2 s), cada token del modelo (marcadores incluidos) avanza el reloj un paso, y los tokens de entorno se insertan entre pasos sin avanzar el reloj. Tras cada evento de entrada o wake, el modelo escribe un marcador de modo; `[sleep k]` despierta a los k ticks y `[sleep]` despierta con la siguiente entrada o a los 40 ticks.
+El modelo parte de Qwen3-1.7B y añade 42 marcadores de un solo token que ocupan filas de embedding no utilizadas (ids 151669-151710), sin crear filas nuevas. Los marcadores escritos por el modelo incluyen `[t]` (pensar), `[r]` (responder), `[sleep]`, `[sleep k]` (dormir k ticks) y `[/]` (fin de segmento); los escritos por el entorno incluyen `<in Δ>` seguido de los tokens del usuario que llegan, `<wake k>` y `<now s>` (tiempo desde la última palabra de entrada). Los tiempos se cuantizan en buckets logarítmicos. El reloj simulado avanza a 50 pasos por segundo (1 tick = 10 pasos = 0,2 s) y cada token escrito por el modelo, marcadores incluidos, avanza el reloj un paso; los tokens del entorno se insertan entre pasos sin avanzarlo.
 
-La decodificación es event-driven: el driver (en `rtstream/drivers/` del repositorio de GitHub, con vLLM) ejecuta muchos episodios por rondas, entrega los tokens de entorno que tocan, deja decodificar a cada episodio despierto hasta su siguiente llegada, un sleep o un fin de segmento, y usa prefix caching para prellenar solo la cola nueva. Los números reportados usan la regla `tsample` (`rtstream/drivers/steprule.py`): en cada paso de escucha, la decisión de abrir respuesta (`[r]` frente a cualquier otra cosa) se muestrea de la probabilidad del propio modelo con temperatura 1, y el resto de tokens se decodifican de forma greedy. El `generation_config.json` incluido es el valor por defecto de chat del modelo base y no corresponde a la decodificación usada en los resultados reportados.
-
-El entrenamiento parte de BT, el modelo SFT boundary-teacher del experimento (Qwen3-1.7B con los 42 marcadores, entrenado antes con episodios en streaming y publicado como `CocytusChen/multi-track-model-02-realtime-streaming-bt-init`). Se hizo una época sobre el mix build-3: 23.527 filas y 15,84 millones de tokens (sha256 `34cb62fba3a95f42da5597a9835be717277b85a466fdee79da9ae145f18a5144`). El dataset publicado contiene ese mix sin 49 filas de WildChat (45 filas distintas) retiradas en una revisión de privacidad posterior al entrenamiento; la model card indica que el dataset card da los digests reducidos. Este checkpoint es el guardado final de la build 3 ("B3 final" en el informe).
+El entrenamiento consta de dos fases: primero se entrenó BT (boundary-teacher SFT), un Qwen3-1.7B con los 42 marcadores sobre episodios en streaming, disponible como `CocytusChen/multi-track-model-02-realtime-streaming-bt-init`; después se realizó una época de fine-tuning sobre la mezcla build-3: 23.527 filas y 15,84M de tokens. El dataset publicado excluye 49 filas de WildChat (45 filas distintas) eliminadas tras una revisión de privacidad posterior al entrenamiento. La decodificación de los números reportados usa la regla `tsample`: en cada paso de escucha, la decisión de abrir una respuesta (`[r]`) se muestrea de la probabilidad del modelo a temperatura 1, y el resto de tokens son greedy. La decodificación es dirigida por eventos, con prefix caching que solo prefill la cola nueva, sobre vLLM.
 
 ## Capacidades
 
-- Decisión autónoma de turno de palabra: el modelo elige entre pensar (`[t]`), responder (`[r]`), dormir (`[sleep]` / `[sleep k]`) y cerrar segmento (`[/]`).
-- Gestión de silencios: comprobaciones (check-ins) tras pausas mediante `<now s>` y `[sleep k]`.
-- Interrupciones: capacidad de detenerse ante una interjección del usuario.
-- Razonamiento durante la escucha: piensa mientras el usuario todavía está hablando, antes de decidir responder.
-- Procesamiento de entrada en streaming: consume texto que llega palabra a palabra con estadísticas de pausa y muletillas (habla simulada, no audio).
-- Generación de texto en inglés, heredada de Qwen3-1.7B, aunque degradada respecto al base cuando se usa con plantilla de chat.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo thinking en el sentido habitual de los modelos de chat; el "pensamiento" aquí es el marcador `[t]` dentro del reloj simulado.
+- Escucha incremental de texto que llega en el tiempo (streaming de entrada simulado, palabra a palabra con estadísticas de pausas y muletillas).
+- Decisión autónoma de turn-taking: cuándo responder, cuándo seguir escuchando y cuándo detenerse ante una interrupción del usuario.
+- Gestión de silencios: puede emitir `[sleep k]` para esperar un número determinado de ticks o `[sleep]` para esperar la siguiente entrada (hasta 40 ticks).
+- Check-ins tras silencios prolongados.
+- Razonamiento intercalado mientras el usuario sigue "hablando" (marcador `[t]`).
+- Generación de texto en inglés únicamente; la entrada es texto simulado de habla, no audio.
+- No es apto como chat model convencional ni como asistente general.
 
 ## Casos de uso
 
-- Investigación en modelos full-duplex: el escenario principal es reproducir episodios con el driver event-driven y comparar reglas de decisión (por ejemplo `tsample` frente a greedy) para estudiar cuándo un modelo debe abrir turno. Es adecuado porque el reloj y los marcadores hacen medible la latencia de respuesta en ticks.
-- Estudio de turn-taking y check-ins: con los scripts de ejemplo `wait_checkin.json` y `spoken_math.json` se puede observar cómo el modelo espera, duerme y comprueba tras silencios, y ajustar los umbrales (`--taus`) en la evaluación.
-- Análisis de interrupciones: el script `interjection.json` permite estudiar si el modelo se detiene ante una interjección, un comportamiento difícil de evaluar en modelos de chat por turnos.
-- Simulación de diálogo hablado sin audio: al usar texto que llega con estadísticas de pausa y muletillas, sirve para prototipar pipelines de voz-a-texto que necesiten un módulo de decisión de turno antes de integrar TTS/ASR reales.
-- Evaluación de técnicas de decodificación con prefix caching: el driver con vLLM y rondas de episodios es un banco de pruebas para medir el coste de prellenar solo la cola nueva en flujos de entrada incremental.
-- Reproducción de experimentos académicos: el repositorio incluye receta de datos, informe y comandos de evaluación, por lo que es adecuado para replicar resultados y comparar con el modelo BT inicial (`...-bt-init`).
-- No es adecuado como asistente general ni en entornos de producción o críticos para la seguridad, según la propia model card.
+- Investigación en turn-taking full-duplex: estudiar políticas de cuándo interrumpir, esperar o responder en conversaciones en tiempo real, usando los episodios y drivers del repositorio.
+- Prototipado de asistentes de voz en streaming: simular el flujo de un agente conversacional que escucha y decide la latencia de respuesta antes de integrar audio real.
+- Estudio de gestión de interrupciones: evaluar cómo un modelo reacciona cuando el usuario interrumpe a mitad de respuesta, con los scripts de demostración como `interjection.json`.
+- Investigación en modelado temporal: analizar cómo cuantizar el tiempo en buckets logarítmicos afecta a la decisión de respuesta, reutilizando los marcadores y el reloj simulado.
+- Benchmarking de decodificación dirigida por eventos: comparar reglas de muestreo (como `tsample`) en episodios concurrentes sobre vLLM con prefix caching.
+- Base para transfer learning: usar los pesos o el dataset como punto de partida para modelos full-duplex con entrada de audio real.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona filas de evaluación ("chat rows of the evaluation") y un informe en el repositorio de GitHub, pero no incluye cifras concretas (MMLU, HumanEval, GSM8K u otras) en el material proporcionado.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona evaluaciones de streaming (comando `rtstream.eval.threshold_eval`) y filas de evaluación de chat que muestran un comportamiento degradado frente a Qwen3-1.7B con plantilla estándar, pero no incluye cifras concretas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. Con 1.720.574.976 parámetros, en bfloat16 los pesos ocupan aproximadamente 3,4 GB, a lo que hay que sumar caché KV y el overhead del driver; el repo pesa 3,5 GB.
-- GPU recomendadas: la model card indica que la evaluación con vLLM se ejecutó en una sola GPU (`CUDA_VISIBLE_DEVICES=0`), sin especificar modelo. No se detallan GPU concretas (A100, H100, RTX 4090, etc.).
-- Cabe en GPU consumer: por tamaño de pesos es plausible en GPUs de 8-16 GB en bfloat16, pero no se documenta ningún requisito ni prueba concreta.
-- Opciones de despliegue: vLLM con el driver del repositorio (`rtstream/drivers/`, `rtstream.eval.threshold_eval`, `rtstream.demo_replay`); carga con Transformers 4.57.1 y 5.19.0 verificada en CPU. No se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. El reloj es simulado (1 paso = 1/50 s, 1 tick = 0,2 s) y el repositorio no tiene driver de reloj real ("no wall-clock driver"), por lo que no hay medidas de latencia en tiempo real.
+- VRAM estimada para inferencia: unos 3,5 GB en bfloat16 para los pesos, más overhead de KV cache; una GPU de 8-12 GB debería ser suficiente para episodios individuales.
+- GPU recomendadas: cualquier GPU moderna de consumo (RTX 3060/4090) o de datacenter (A100, H100) para ejecutar muchos episodios concurrentes con vLLM.
+- Cabe con holgura en GPUs de consumo dado el tamaño de ~1,7 B parámetros.
+- Opciones de despliegue: vLLM (entorno del repositorio, con drivers en `rtstream/drivers/`), Transformers 4.57.1 y 5.19.0 (verificados para carga correcta con RoPE base 1e6). No se menciona soporte para llama.cpp, Ollama o TGI.
+- Latencia y throughput: el reloj simulado corre a 50 pasos/s (1 tick = 0,2 s); no hay driver de tiempo real (wall-clock) en el repositorio, toda la decodificación usa el reloj simulado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Multi-Track Model 02 (este) | 1.720.574.976 | No disponible | Streaming full-duplex con reloj simulado y 42 marcadores | Apache 2.0 | Hugging Face, 0 descargas, 0 likes |
-| Qwen3-1.7B (base) | ~1,7B | No disponible en la información | Chat/generación estándar por turnos | Apache 2.0 (según el modelo base) | Ampliamente disponible |
-| Multi-Track Model 02 BT-init (`...-bt-init`) | No disponible | No disponible | SFT boundary-teacher previo, misma familia | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Enfoque | Licencia |
+|---|---|---|---|---|
+| Multi-track model 02 (B3 final) | ~1,7 B | no disponible | Streaming full-duplex, turn-taking simulado | Apache 2.0 |
+| Qwen3-1.7B (base) | ~1,7 B | no disponible | Chat general, razonamiento | Apache 2.0 |
+| CocytusChen/multi-track-model-02-realtime-streaming-bt-init | ~1,7 B | no disponible | SFT boundary-teacher, fase inicial del mismo experimento | Apache 2.0 |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada; la model card solo señala cualitativamente que, con plantilla de chat, este modelo se comporta como un Qwen3-1.7B más débil.
+Es un modelo especializado: frente a Qwen3-1.7B estándar, sacrifica capacidad de chat general a cambio de políticas temporales de streaming; frente a su propio checkpoint inicial (BT), añade una época adicional de fine-tuning sobre la mezcla build-3.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de chat drop-in: requiere el driver event-driven y el formato de marcadores; con plantilla de chat estándar rinde peor que Qwen3-1.7B.
-- Solo inglés; no hay soporte multilingüe documentado.
-- La entrada de usuario es habla simulada en texto (llegada palabra a palabra con estadísticas de pausa y muletillas), no audio real.
-- El repositorio no incluye driver de reloj real: toda la decodificación, incluida la demo, corre sobre reloj simulado, lo que limita su uso directo en producción.
-- `generation_config.json` no refleja la decodificación usada en los resultados reportados; hay que usar la regla `tsample` y los ajustes del repositorio.
-- Riesgo de incompatibilidad con Transformers antiguos: sin `rope_theta` a nivel superior, Transformers 4.57 carga RoPE base 10000 en silencio en lugar de 1e6; los loaders del repo rechazan cualquier base distinta de 1e6.
-- Dataset reducido tras el entrenamiento por privacidad (49 filas de WildChat, 45 distintas, eliminadas), por lo que el dataset publicado no reproduce exactamente el mix de entrenamiento.
-- Uso previsto exclusivamente de investigación; la model card desaconseja producción, entornos críticos para la seguridad y uso como asistente general.
-- Sesgos conocidos y tasa de alucinación: no disponibles en la información proporcionada.
-- Licencia Apache 2.0: permite uso comercial, pero el uso previsto declarado es de investigación.
+- No es un chat model convencional: con plantilla de chat estándar se comporta como un Qwen3-1.7B más débil; requiere el driver dirigido por eventos del repositorio.
+- Solo inglés; el stream del usuario es texto simulado de habla, no audio, por lo que no cubre directamente casos de uso de voz real.
+- No apto para producción, entornos críticos de seguridad ni como asistente general, según indica el propio autor.
+- El repositorio no incluye driver de tiempo real (wall-clock): toda la decodificación corre sobre reloj simulado.
+- `generation_config.json` refleja los valores por defecto de chat del modelo base, no la decodificación usada en los números reportados (regla `tsample`).
+- Versiones antiguas de Transformers (por ejemplo 4.57) pueden cargar silenciosamente RoPE base 10000 en lugar de 1e6 si no se respeta el campo `rope_theta` de `config.json`; los loaders del repositorio verifican que sea 1e6.
+- El dataset publicado omite 49 filas de WildChat eliminadas por privacidad tras el entrenamiento, por lo que no reproduce exactamente la mezcla de entrenamiento (sha256 documentado en la model card).
+- Sesgos y riesgo de alucinación: no se documentan evaluaciones específicas; al derivar de Qwen3-1.7B, hereda sus sesgos generales y su riesgo de alucinación.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/CocytusChen/multi-track-model-02-realtime-streaming
-- Modelo base BT-init: https://huggingface.co/CocytusChen/multi-track-model-02-realtime-streaming-bt-init
-- Dataset: https://huggingface.co/datasets/CocytusChen/multi-track-model-02-realtime-streaming
-- Repositorio de código, receta de datos e informe: https://github.com/CocytusChen/multi-track-model (carpeta `experiments/02-realtime-streaming/`)
+- Checkpoint inicial BT: https://huggingface.co/CocytusChen/multi-track-model-02-realtime-streaming-bt-init
+- Dataset de entrenamiento: https://huggingface.co/datasets/CocytusChen/multi-track-model-02-realtime-streaming
+- Repositorio con código, receta de datos, informe y comandos de evaluación: https://github.com/CocytusChen/multi-track-model (carpeta `experiments/02-realtime-streaming/`)

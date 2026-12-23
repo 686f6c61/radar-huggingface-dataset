@@ -2,96 +2,119 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Uncensored-exl3-2.12bpw es una cuantizacion EXL3 de 2,12 bits por peso del modelo OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored, un modelo de mezcla de expertos (MoE) de 95.000 millones de parametros totales con 7.000 millones activos, segun la nomenclatura A7B del identificador. La cuantizacion la ha realizado Honkware mediante su herramienta BlockQuant y esta pensada para cargarse con ExLlamaV3, la libreria de inferencia de turboderp.
+NemoChonk-Nano-95B-A7B-Uncensored-exl3-2.12bpw es una cuantización EXL3 de 2,12 bits por peso del modelo OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored, realizada por Honkware con la herramienta BlockQuant. El nombre indica una arquitectura MoE con 95.000 millones de parámetros totales y 7.000 millones activos, aunque el autor advierte de que el recuento de parámetros no está verificado. El modelo base está etiquetado como "uncensored" y "abliterated", y soporta entrada de imagen y texto (pipeline image-text-to-text).
 
-El modelo base es una variante "uncensored" y "abliterated" con capacidades de vision (pipeline image-text-to-text), lo que significa que acepta imagenes y texto como entrada. El repositorio ocupa 29,7 GB y requiere aproximadamente 26,1 GiB de VRAM, lo que permite ejecutar un modelo de 95B en GPUs de consumo de gama alta o en GPUs de servidor de un solo nodo, algo inviable con los pesos en precision completa.
+La relevancia de esta publicación reside en el formato: EXL3 a 2,12 bpw comprime el modelo hasta 30,2 GB en disco y unos 26,5 GiB de VRAM, lo que permite ejecutar un modelo de escala 95B en GPUs de consumo de gama alta (24 GB o más con offload parcial) o en una única GPU profesional de 40 GB. El coste es una degradación medible: la perplejidad pasa de 5,81 en el modelo sin cuantizar a 6,65 (+14,5 %), con una KL media de 0,1339.
 
-La relevancia de esta ficha radica en que muestra un caso extremo de cuantizacion agresiva (2,12 bpw) sobre un modelo MoE multimodal, con codebook mul1, torre de vision a 6 bits y un drafter MTP a 3 bits. Es un artefacto muy especializado, sin descargas ni likes en el momento de la consulta, orientado a usuarios que necesitan ejecutar localmente un modelo grande con requisitos de memoria minimos.
+Se trata de un artefacto de inferencia (la model card indica `inference: false` para el formato y requiere el cargador ExLlamaV3). La licencia declarada es la Mistral 5 Ecosystem Open Weight License, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) transformer multimodal; el modelo base es de tipo NemoChonk, arquitectura exacta no disponible |
-| Parametros totales | 95B segun el identificador del modelo; 14.825.429.727 parametros en los pesos del repositorio (metadatos del Hub, afectados por la cuantizacion) |
-| Parametros activos | 7B (segun la nomenclatura A7B del identificador) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | EXL3 a 2,12 bpw (este repositorio); variantes hermanas a 2,60, 3,12, 3,60 y 4,12 bpw |
-| Idiomas soportados | No disponibles |
-| Licencia | mistral-5-ecosystem-open-weight-license (hereda la del modelo base; la cuantizacion no anade restricciones) |
-| Formato de pesos | safetensors con formato EXL3 (libreria exllamav3) |
+| Arquitectura | MoE (según nomenclatura A7B; arquitectura interna no detallada en la información disponible) |
+| Parametros totales | 95B (recuento sin verificar según Hugging Face) |
+| Parametros activos | 7B (según nomenclatura A7B; sin verificar) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | EXL3 (2,12 bpw en este repo; hermanos a 2,60, 3,12, 3,60 y 4,12 bpw) |
+| Idiomas soportados | no disponible |
+| Licencia | mistral-5-ecosystem-open-weight-license |
+| Formato de pesos | safetensors con EXL3 (librería exllamav3) |
+| Bits por peso | 2,12 |
+| Codebook | mul1 |
+| Head bits | 3 |
+| Vision tower | 6 bits |
+| MTP drafter | 4 bits |
+| Out-scales | auto |
+| Filas/columnas de calibración | 250 / 2048 |
+| Versión ExLlamaV3 | 1.7.4 |
+| Tamaño del repo | 30,2 GB |
+| VRAM estimada | 26,5 GiB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE multimodal de 95B parametros totales y 7B activos, con torre de vision para tareas image-text-to-text. La model card de la cuantizacion no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. El sufijo "Uncensored" y el tag "abliterated" indican que el modelo base ha sido modificado para eliminar o reducir los mecanismos de rechazo y las restricciones de contenido, presumiblemente mediante tecnicas de abliteration sobre las direcciones de rechazo en los pesos.
+El modelo base es un modelo de mezcla de expertos (MoE) de 95B parámetros totales con 7B activos por token, según la convención de nombres. La información disponible no detalla el número de expertos, la dimensión oculta, el número de capas ni la longitud de contexto. El repositorio incluye un "vision tower" cuantizado a 6 bits y un "MTP drafter" a 4 bits, lo que indica que el modelo base incorpora codificador visual y decodificación especulativa multi-token (MTP) para acelerar la generación.
 
-La cuantizacion EXL3 emplea un codebook mul1, 3 bits para las cabezas de atencion, 6 bits para la torre de vision, 3 bits para el drafter MTP (multi-token prediction) y out-scales en modo automatico, calibrada con 250 filas y 2048 columnas usando ExLlamaV3 1.7.4. La presencia de un drafter MTP sugiere soporte de decodificacion especulativa nativa en el modelo base, aunque la model card no lo describe explicitamente.
+El proceso de cuantización se realizó con BlockQuant sobre ExLlamaV3 1.7.4, usando codebook mul1, head bits 3, out-scales automáticos y calibración con 250 filas de 2048 columnas. La evaluación de calidad se hizo sobre wiki2 con 10 secuencias de 2048 tokens frente a la referencia sin cuantizar (PPL 5,81). No se dispone de información sobre el dataset de entrenamiento del modelo base, el número de tokens, ni si hubo RLHF o DPO. El etiquetado "abliterated" sugiere una modificación posterior para eliminar mecanismos de rechazo, pero los detalles no están en la información proporcionada.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato chat.
-- Procesamiento de imagenes y texto (image-text-to-text), con torre de vision cuantizada a 6 bits.
-- Razonamiento multi-turno y conversaciones con historial.
-- Capacidades de codigo y matematicas: no confirmadas en la informacion disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles; el modelo no declara idiomas.
-- Modo "uncensored"/"abliterated": el modelo base esta modificado para reducir rechazos, lo que afecta al comportamiento en contenido sensible.
-- Decodificacion especulativa mediante drafter MTP (3 bits), segun la receta de cuantizacion.
+- Generación de texto conversacional (pipeline `conversational`).
+- Entrada multimodal de imagen y texto (`image-text-to-text`) mediante el vision tower cuantizado a 6 bits.
+- Decodificación especulativa mediante MTP drafter cuantizado a 4 bits, orientada a reducir latencia.
+- Razonamiento y generación de código: no confirmado explícitamente en la información disponible.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible.
+- Multilingüismo: no disponible (idiomas no declarados).
+- Comportamiento "uncensored" / "abliterated": el modelo base está modificado para reducir rechazos, según las etiquetas del repositorio.
+- Modo thinking con etiquetas think: no disponible.
 
 ## Casos de uso
 
-- Inferencia local de un modelo de 95B en una sola GPU: con 26,1 GiB de VRAM, el modelo cabe en GPUs de 32 GB o en configuraciones de 24 GB con offload parcial, permitiendo ejecutar un MoE grande en estaciones de trabajo sin cluster.
-- Analisis de imagenes en local: el pipeline image-text-to-text permite describir, clasificar o extraer informacion de imagenes sin enviar datos a servicios en la nube, util en entornos con requisitos de privacidad.
-- Servidor compatible con OpenAI: mediante TabbyAPI se expone una API HTTP compatible con clientes OpenAI, lo que facilita integrar el modelo en aplicaciones existentes sin reescribir el codigo cliente.
-- Chat conversacional en interfaz local: con text-generation-webui y el loader ExLlamaV3 se obtiene una UI de chat multi-turno para uso personal o de laboratorio.
-- Investigacion sobre cuantizacion extrema: el repositorio sirve como caso de estudio de EXL3 a 2,12 bpw sobre un MoE multimodal, util para medir la degradacion de calidad frente a las variantes de 2,60 a 4,12 bpw.
-- Experimentacion con modelos sin filtros: para investigadores que estudian el comportamiento de modelos abliterated en tareas de red teaming o evaluacion de seguridad, siempre dentro de los terminos de la licencia.
-- Prototipado de pipelines multimodales: la API Python de ExLlamaV3 permite embeber el modelo en scripts propios para procesar lotes de imagenes y texto.
+- Asistente conversacional multimodal local: el modelo acepta imagen y texto, por lo que puede usarse en aplicaciones de escritorio o servidores privados para describir imágenes, responder preguntas sobre capturas o documentos escaneados sin enviar datos a la nube.
+- Despliegue en una única GPU de 40 GB (A100 40GB, A6000): con 26,5 GiB de VRAM el modelo cabe con margen para caché KV y contexto, lo que permite servir un modelo de escala 95B en infraestructura de un solo nodo.
+- Servidor compatible con OpenAI mediante TabbyAPI: la model card indica que TabbyAPI actúa como servidor HTTP compatible con OpenAI, de modo que el modelo puede sustituir a una API externa en clientes existentes sin cambios de código.
+- Investigación sobre cuantización extrema: el repositorio publica métricas KL y perplejidad para cinco niveles de bpw (2,12 a 4,12), lo que lo convierte en un banco de pruebas para estudiar la relación entre bits por peso y degradación en modelos MoE de gran escala.
+- Evaluación de modelos "abliterated" en entornos controlados: útil para investigadores que estudian el efecto de la eliminación de rechazos en modelos MoE y su impacto en calidad y seguridad.
+- Integración en pipelines de Python con la API directa de ExLlamaV3: para aplicaciones que necesitan control fino sobre la generación (temperatura, top-p, streaming) sin levantar un servidor HTTP.
+- Chat local con interfaz web: text-generation-webui con el cargador ExLlamaV3 permite usar el modelo en un entorno de escritorio para pruebas interactivas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card solo incluye métricas de fidelidad de la cuantización frente al modelo sin cuantizar:
+
+| BPW | Tamaño | VRAM | med KL | mean KL | p95 KL | PPL | ΔPPL |
+|---|---|---|---|---|---|---|---|
+| 2,12 (este repo) | 30,2 GB | 26,5 GiB | 0,0585 | 0,1339 | 0,4735 | 6,65 | +14,5 % |
+| 2,60 | 35,9 GB | 31,8 GiB | 0,0253 | 0,0617 | 0,2214 | 6,16 | +6,08 % |
+| 3,12 | 42,8 GB | 38,3 GiB | 0,0134 | 0,0309 | 0,1081 | 5,97 | +2,85 % |
+| 3,60 | 48,5 GB | 43,6 GiB | 0,0080 | 0,0181 | 0,0631 | 5,89 | +1,41 % |
+| 4,12 | 54,6 GB | 49,2 GiB | 0,0047 | 0,0104 | 0,0347 | 5,86 | +0,88 % |
+
+Evaluado en wiki2, 10×2048, frente a la referencia sin cuantizar (PPL 5,81).
 
 ## Requisitos de hardware
 
-- VRAM estimada: 26,1 GiB para la variante de 2,12 bpw (29,7 GB en disco). Las variantes hermanas requieren 31,4 GiB (2,60 bpw), 37,1 GiB (3,12 bpw), 42,4 GiB (3,60 bpw) y 48,1 GiB (4,12 bpw).
-- GPU recomendadas: A100 40 GB, A100 80 GB, H100, L40S 48 GB o RTX 6000 Ada 48 GB para las variantes de mayor bpw. Para la de 2,12 bpw, una RTX 5090 de 32 GB o una RTX 4090 de 24 GB con offload parcial de capas.
-- Cabe en consumer GPU: si, en GPUs de 32 GB sin offload; en GPUs de 24 GB requiere offload parcial o reducir contexto.
-- Opciones de despliegue: TabbyAPI (servidor HTTP compatible con OpenAI), text-generation-webui (loader ExLlamaV3), ExLlamaV3 (API Python directa). No es compatible con llama.cpp, Ollama, vLLM ni TGI, ya que el formato EXL3 solo lo carga ExLlamaV3.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: 26,5 GiB para los pesos en EXL3 a 2,12 bpw; hay que sumar la caché KV y los buffers de contexto, cuyo tamaño depende de la longitud de contexto (no disponible).
+- GPU recomendadas: A100 40GB, A6000 48GB o H100 para ejecución completa en una sola tarjeta con margen.
+- GPUs de consumo: no cabe en tarjetas de 24 GB (RTX 4090, RTX 3090) sin offload a CPU o memoria del sistema; con offload parcial puede funcionar, pero con penalización de latencia.
+- Opciones de despliegue: ExLlamaV3 (API Python), TabbyAPI (servidor HTTP compatible con OpenAI), text-generation-webui (cargador ExLlamaV3).
+- vLLM, llama.cpp, Ollama y TGI no son compatibles con el formato EXL3 según la información disponible.
+- Latencia y throughput: no disponibles. El repositorio incluye un MTP drafter a 4 bits que, según la estructura del formato, está destinado a decodificación especulativa, pero no se publican cifras de rendimiento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Formato / bpw | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Uncensored-exl3-2.12bpw | 95B totales / 7B activos | No disponible | EXL3 2,12 bpw | mistral-5-ecosystem-open-weight-license | Hugging Face, 0 descargas |
-| NemoChonk-Nano-95B-A7B-Uncensored-exl3-4.12bpw | 95B totales / 7B activos | No disponible | EXL3 4,12 bpw | mistral-5-ecosystem-open-weight-license | Hugging Face (variante hermana) |
-| OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored | 95B totales / 7B activos | No disponible | Pesos originales | mistral-5-ecosystem-open-weight-license | Hugging Face (modelo base) |
+| NemoChonk-Nano-95B-A7B-Uncensored-exl3-2.12bpw | 95B totales / 7B activos (sin verificar) | no disponible | EXL3, 2,12 bpw, 30,2 GB | mistral-5-ecosystem-open-weight-license | Hugging Face (159 descargas) |
+| NemoChonk-Nano-95B-A7B-Uncensored-exl3-2.60bpw | 95B / 7B | no disponible | EXL3, 2,60 bpw, 35,9 GB | misma | Hugging Face (repo hermano) |
+| NemoChonk-Nano-95B-A7B-Uncensored-exl3-4.12bpw | 95B / 7B | no disponible | EXL3, 4,12 bpw, 54,6 GB | misma | Hugging Face (repo hermano) |
+| OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored (base) | 95B / 7B | no disponible | pesos sin cuantizar | misma | Hugging Face |
 
-No se dispone de datos de rendimiento ni de modelos comparables de otros autores en la informacion proporcionada.
+No se dispone de información sobre modelos comparables de otros autores en la información proporcionada. La comparación más directa es con los repositorios hermanos del mismo autor a distintos bpw, que permiten intercambiar calidad por VRAM: 2,12 bpw exige 26,5 GiB con +14,5 % de perplejidad, mientras que 4,12 bpw exige 49,2 GiB con +0,88 %.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 2,12 bpw es extremadamente agresiva y previsiblemente degrada la calidad respecto a las variantes de 3,12 bpw o superiores; no hay benchmarks publicados que cuantifiquen la perdida.
-- El modelo base es "uncensored" y "abliterated": no aplica filtros de seguridad estandar, por lo que puede generar contenido sensible o inapropiado. No es apto para aplicaciones de cara al publico sin moderacion adicional.
-- Riesgo de alucinacion: no evaluado en la informacion disponible; los modelos cuantizados a muy bajos bits suelen aumentar la tasa de errores factuales.
-- Idiomas soportados no declarados: no se puede garantizar un rendimiento correcto fuera del idioma o idiomas de entrenamiento del modelo base.
-- La licencia mistral-5-ecosystem-open-weight-license impone condiciones de uso comercial que deben revisarse en el repositorio del modelo base antes de desplegarlo en produccion.
-- El formato EXL3 solo es compatible con ExLlamaV3; no se puede usar con llama.cpp, vLLM, Ollama ni TGI, lo que limita las opciones de despliegue.
-- El repositorio no tiene descargas ni likes en el momento de la consulta; no hay evidencia de comunidad que valide su funcionamiento.
-- La torre de vision se cuantiza a 6 bits y el drafter MTP a 3 bits, lo que puede afectar a la precision en tareas visuales y a la calidad de la decodificacion especulativa.
+- Degradación de calidad: a 2,12 bpw la perplejidad aumenta un 14,5 % y la KL media es 0,1339, con un p95 de 0,4735; para tareas sensibles a la precisión conviene usar 3,12 bpw o superior.
+- Recuento de parámetros sin verificar: Hugging Face advierte explícitamente de que no se infiera tamaño de pesos ni VRAM a partir del recuento; los 95B/7B provienen de la nomenclatura y no de una verificación.
+- Modelo "uncensored" y "abliterated": el modelo base está modificado para reducir rechazos, lo que puede aumentar el riesgo de generar contenido inapropiado o dañino; no es adecuado para aplicaciones orientadas al público sin filtros adicionales.
+- Riesgo de alucinación: no cuantificado en la información disponible; los modelos abliterated suelen mostrar una calibración alterada, pero no hay datos que lo confirmen.
+- Licencia: Mistral 5 Ecosystem Open Weight License; es necesario revisar los términos del modelo base antes de uso comercial, ya que la cuantización no añade restricciones pero tampoco las elimina.
+- Idiomas y contexto no declarados: no se puede garantizar el rendimiento en castellano ni en contextos largos sin pruebas propias.
+- Compatibilidad restringida: solo funciona con ExLlamaV3 y cargadores que lo soporten (TabbyAPI, text-generation-webui); no es utilizable con vLLM, llama.cpp, Ollama ni TGI.
+- Repositorio con pocas descargas (159) y sin likes: no hay evidencia comunitaria de validación ni de estabilidad en producción.
+- El campo `inference: false` en la model card indica que el formato no es compatible con la inferencia estándar de Hugging Face Transformers.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Honkware/NemoChonk-Nano-95B-A7B-Uncensored-exl3-2.12bpw
 - Modelo base: https://huggingface.co/OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored
-- Coleccion de cuantizaciones EXL3: https://huggingface.co/collections/Honkware/nemochonk-nano-95b-a7b-uncensored-exl3-6b264c204f572e3dc363b3f2
-- Variante 2,60 bpw: https://huggingface.co/Honkware/NemoChonk-Nano-95B-A7B-Uncensored-exl3-2.60bpw
-- Variante 3,12 bpw: https://huggingface.co/Honkware/NemoChonk-Nano-95B-A7B-Uncensored-exl3-3.12bpw
-- Variante 3,60 bpw: https://huggingface.co/Honkware/NemoChonk-Nano-95B-A7B-Uncensored-exl3-3.60bpw
-- Variante 4,12 bpw: https://huggingface.co/Honkware/NemoChonk-Nano-95B-A7B-Uncensored-exl3-4.12bpw
+- Colección de cuantizaciones EXL3 del autor: https://huggingface.co/collections/Honkware/nemochonk-nano-95b-a7b-uncensored-exl3-6b264c204f572e3dc363b3f2
+- Repo hermano 2,60 bpw: https://huggingface.co/Honkware/NemoChonk-Nano-95B-A7B-Uncensored-exl3-2.60bpw
+- Repo hermano 3,12 bpw: https://huggingface.co/Honkware/NemoChonk-Nano-95B-A7B-Uncensored-exl3-3.12bpw
+- Repo hermano 3,60 bpw: https://huggingface.co/Honkware/NemoChonk-Nano-95B-A7B-Uncensored-exl3-3.60bpw
+- Repo hermano 4,12 bpw: https://huggingface.co/Honkware/NemoChonk-Nano-95B-A7B-Uncensored-exl3-4.12bpw
 - ExLlamaV3: https://github.com/turboderp-org/exllamav3
+- BlockQuant (herramienta de cuantización): https://github.com/Honkware/blockquant
 - TabbyAPI: https://github.com/theroyallab/tabbyAPI
 - text-generation-webui: https://github.com/oobabooga/text-generation-webui
-- BlockQuant: https://github.com/Honkware/blockquant

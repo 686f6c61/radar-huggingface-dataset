@@ -39,5 +39,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "stanfordnlp (Stanford NLP) – Models - Hugging Face",
+      "url": "https://huggingface.co/stanfordnlp/models",
+      "snippet": "Follow. 662. AI & ML interests. None defined yet. Recent Activity. AngledLuffa updated a model in about 16 hours. stanfordnlp/stanza-lv · AngledLuffa updated a ..."
+    }
+  ]
 }

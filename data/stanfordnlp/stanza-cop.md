@@ -2,90 +2,84 @@
 
 ## Resumen
 
-Stanza para copto (código ISO 639-3 `cop`) es un paquete de modelos de procesamiento del lenguaje natural publicado por el Stanford NLP Group dentro de su toolkit Stanza. No es un modelo generativo ni un LLM, sino una coleccion de modelos especializados de etiquetado de secuencias (token classification) que cubren la cadena completa de analisis linguistico: tokenizacion, segmentacion de frases, lematizacion, etiquetado morfosintactico (POS), analisis de dependencias y reconocimiento de entidades nombradas. El repositorio corresponde a la version 1.16.0 del modelo y se distribuye con licencia Apache 2.0.
+Stanza-cop es el paquete de modelos de análisis lingüístico de Stanza para el copto (código ISO `cop`), distribuido por el Stanford NLP Group. Stanza es una colección de herramientas de procesamiento del lenguaje natural que cubre desde la tokenización hasta el análisis sintáctico y el reconocimiento de entidades, y este repositorio contiene los modelos entrenados específicamente para el copto.
 
-La relevancia de este paquete es doble. Por un lado, el copto es una lengua muerta con un corpus limitado y escasa representacion en herramientas NLP, por lo que disponer de un pipeline completo y mantenido facilita la investigacion en filologia copta, papirologia y estudios del cristianismo primitivo. Por otro lado, el modelo forma parte de la infraestructura mas amplia de Stanza, que permite procesar texto crudo y obtener anotaciones linguisticas estructuradas en formato CoNLL-U, integrables en pipelines de humanidades digitales.
+El repositorio está etiquetado como `token-classification` y se usa a través de la librería `stanza`, que carga el pipeline completo de procesamiento lingüístico para el idioma. Es un recurso relevante para investigadores en filología copta, estudios del cristianismo antiguo y lingüística histórica que necesitan análisis morfosintáctico automatizado de textos coptos.
 
-El repositorio ocupa 2.1 GB, un tamano coherente con un paquete que incluye multiples modelos (tokenizador, etiquetadores, parser de dependencias y NER) y sus embeddings asociados. La ficha tecnica siguiente refleja unicamente los datos disponibles en la informacion proporcionada.
+La versión del modelo es la 1.16.0 y el repositorio ocupa 2,5 GB. La licencia es Apache 2.0, lo que permite uso comercial y académico sin restricciones significativas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (pipeline de modelos de etiquetado de secuencias de Stanza; la model card no detalla la arquitectura interna) |
+| Arquitectura | Pipeline de modelos neuronales de Stanza (tokenización, etiquetado morfosintáctico, análisis de dependencias y NER); arquitectura concreta no disponible |
 | Parametros totales | No disponible |
-| Parametros activos | No aplica (no es un modelo MoE) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
 | Idiomas soportados | Copto (`cop`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No disponible (pesos gestionados por la libreria `stanza`; el repo ocupa 2.1 GB) |
+| Formato de pesos | Pesos de Stanza (archivos `.pt` de PyTorch gestionados por la librería `stanza`); no disponible en GGUF ni safetensors |
 
 ## Arquitectura y entrenamiento
 
-La model card no proporciona detalles sobre la arquitectura interna de los modelos que componen el paquete. Stanza, como framework, emplea habitualmente redes neuronales recurrentes (BiLSTM) y, en versiones recientes, arquitecturas basadas en transformers para las distintas tareas del pipeline, pero la informacion disponible no confirma cual de estas opciones se usa en el modelo de copto ni especifica el numero de capas, dimensiones ocultas o parametros totales.
+Stanza es un conjunto de herramientas de análisis lingüístico que encadena varios modelos neuronales: tokenización, segmentación de frases, etiquetado de partes de la oración, lematización, análisis de dependencias y reconocimiento de entidades nombradas. Cada componente se entrena de forma independiente sobre corpus anotados del idioma correspondiente. La arquitectura concreta de cada componente (por ejemplo, si usa BiLSTM o transformers) no se detalla en la información disponible.
 
-Tampoco se documentan en la informacion proporcionada el volumen de tokens de entrenamiento, la composicion del corpus (probablemente textos coptos anotados manualmente, dado el caracter de lengua muerta), ni si se aplicaron tecnicas de ajuste fino supervisado o entrenamiento multi-tarea. El paquete se genera automaticamente mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`, lo que sugiere un proceso de publicacion estandarizado para todos los idiomas soportados por Stanza.
+No se proporcionan en la información disponible datos sobre el número de tokens de entrenamiento, la composición del corpus, ni si se aplicaron técnicas de ajuste fino con retroalimentación humana (RLHF/DPO). El modelo se actualizó por última vez el 20 de diciembre de 2026 y corresponde a la versión 1.16.0 de Stanza.
 
 ## Capacidades
 
-- Tokenizacion y segmentacion de frases en texto copto.
-- Lematizacion de formas coptas.
-- Etiquetado morfosintactico (POS tagging) segun el esquema universal de Stanza.
-- Analisis de dependencias sintacticas (dependency parsing).
-- Reconocimiento de entidades nombradas (NER), si el paquete incluye el modelo correspondiente para copto.
-- Produccion de anotaciones en formato CoNLL-U, compatibles con herramientas de linguistica de corpus.
-- Procesamiento por lotes de documentos mediante la API de Stanza.
-- No soporta generacion de texto, razonamiento, codigo, matematicas ni vision.
-- No dispone de tool calling, function calling ni capacidades de agente.
-- Capacidad multilingue limitada al copto; no traduce ni procesa otras lenguas.
+- Tokenización y segmentación de frases en copto.
+- Etiquetado de partes de la oración (POS tagging) y análisis morfológico.
+- Lematización de formas coptas.
+- Análisis de dependencias sintácticas.
+- Reconocimiento de entidades nombradas (NER), según el pipeline estándar de Stanza.
+- Procesamiento por lotes de documentos en copto.
+- Integración con la librería `stanza` de Python para pipelines programáticos.
+- No se indica soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multimodales.
 
 ## Casos de uso
 
-- Filologia copta digital: procesar transcripciones de manuscritos coptos para obtener analisis morfosintactico y lemas, facilitando la creacion de ediciones criticas anotadas y concordancias.
-- Papirologia y estudios del cristianismo primitivo: anotar corpus de textos coptos (evangelios, actas, documentos legales) para estudiar patrones lexicos y sintacticos con metodos cuantitativos.
-- Construccion de corpus anotados: generar automaticamente anotaciones CoNLL-U que sirvan como base para entrenar o evaluar otros modelos de NLP para lenguas historicas.
-- Busqueda linguistica en archivos digitales: indexar colecciones de textos coptos por lema, categoria gramatical o dependencia sintactica, habilitando busquedas avanzadas en bibliotecas digitales.
-- Docencia universitaria de copto: usar el pipeline para generar analisis gramaticales de ejemplo que apoyen la ensenanza del idioma en cursos de filologia.
-- Investigacion en linguistica historica: comparar estructuras sintacticas del copto con las de otras lenguas coptas o egipcias mediante las anotaciones de dependencias producidas por el modelo.
-- Preprocesamiento para proyectos de humanidades digitales: integrar el modelo en pipelines que alimenten visores de textos anotados o herramientas de analisis estadistico de corpus.
+- Análisis filológico de textos coptos: investigadores pueden procesar corpus de manuscritos coptos para obtener lematización, etiquetado morfológico y análisis sintáctico automatizado, acelerando el estudio de textos patrísticos y bíblicos.
+- Construcción de corpus anotados: el pipeline permite generar anotaciones automáticas que luego se revisan manualmente, facilitando la creación de recursos lingüísticos para una lengua con pocos datos anotados.
+- Búsqueda y recuperación de información en corpus coptos: con lematización y POS tagging, se pueden construir índices de búsqueda que normalicen variantes ortográficas y formas flexionadas.
+- Estudios diacrónicos y dialectales: el análisis morfosintáctico automatizado permite comparar estructuras gramaticales entre distintos períodos o dialectos del copto (sahídico, boháirico, etc.).
+- Enseñanza y aprendizaje del copto: herramientas educativas pueden usar el pipeline para ofrecer análisis gramatical de oraciones introducidas por el usuario.
+- Integración en plataformas de humanidades digitales: el modelo puede incorporarse a pipelines de procesamiento de textos antiguos dentro de proyectos de digitalización y análisis de colecciones de manuscritos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de precision, recall o F1 para las tareas del pipeline (tokenizacion, POS, dependencias o NER) en copto.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Al tratarse de un paquete de modelos de etiquetado de secuencias de tamano moderado (el repo completo ocupa 2.1 GB), es probable que quepa en GPUs de consumo, pero no se confirma en la informacion proporcionada.
-- GPU recomendadas: no disponible. Stanza puede ejecutarse en CPU, aunque el rendimiento sera menor; para procesamiento por lotes se recomienda una GPU con al menos 8 GB de VRAM, si bien este dato no procede de la documentacion oficial.
-- Cabe en GPU de consumo: probablemente si, dado el tamano del paquete, pero no confirmado.
-- Opciones de despliegue: la libreria `stanza` de Python es la via oficial. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que estan orientadas a modelos generativos y no aplican a este tipo de pipeline.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; el repositorio ocupa 2,5 GB, lo que sugiere que el pipeline completo puede cargarse en GPU de consumo, aunque no se especifica el desglose por componente.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no confirmada en la información disponible; por el tamaño del repositorio es plausible que funcione en GPUs con al menos 4-8 GB de VRAM, pero no hay datos oficiales.
+- Opciones de despliegue: librería `stanza` de Python (PyTorch). No se indica soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma | Tareas | Licencia | Disponibilidad |
+| Modelo | Idioma | Tipo | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Stanza cop (este modelo) | Copto | Tokenizacion, POS, lemas, dependencias, NER | Apache 2.0 | Hugging Face, libreria Stanza |
-| Stanza para otras lenguas historicas (p. ej. latin, grc) | Latin, griego antiguo, etc. | Mismo pipeline | Apache 2.0 | Hugging Face, libreria Stanza |
-| spaCy para lenguas con soporte limitado | Variable | Tokenizacion, POS, dependencias | MIT | pip, GitHub |
+| stanfordnlp/stanza-cop | Copto | Pipeline lingüístico Stanza | Apache 2.0 | Hugging Face |
+| Modelos Stanza para otros idiomas antiguos (p. ej. griego antiguo, latín) | Griego antiguo, latín | Pipeline lingüístico Stanza | Apache 2.0 | Hugging Face |
+| Modelos UDPipe para copto | Copto | Pipeline de análisis morfosintáctico | No disponible | No disponible |
 
-No se dispone de informacion sobre alternativas especificas para copto con las que comparar parametros, contexto o rendimiento. La comparativa se limita a senalar que Stanza ofrece paquetes equivalentes para otras lenguas historicas dentro del mismo framework.
+No se dispone de datos comparativos de rendimiento entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en una unica lengua (copto); no debe usarse para otras lenguas ni para tareas generativas.
-- No es un LLM: no genera texto, no responde preguntas y no soporta razonamiento ni codigo.
-- Al estar entrenado sobre un corpus limitado de una lengua muerta, la cobertura lexica puede ser reducida y la precision puede degradarse en textos con ortografia o variantes dialectales poco representadas.
-- No se documentan en la informacion disponible los sesgos del corpus de entrenamiento ni las metricas de calidad por tarea.
-- Riesgo de errores en la anotacion automatica: las salidas deben validarse manualmente en contextos filologicos criticos.
-- Licencia Apache 2.0 permite uso comercial, pero la ausencia de garantias es la habitual en software de codigo abierto.
-- El repositorio se actualiza periodicamente (ultima actualizacion registrada en diciembre de 2026), por lo que la version 1.16.0 puede quedar obsoleta; conviene fijar la version en produccion.
-- No se proporcionan instrucciones de despliegue fuera de la libreria `stanza`.
+- El modelo está entrenado exclusivamente para copto; no debe esperarse un rendimiento adecuado en otros idiomas.
+- Al ser un pipeline de análisis lingüístico y no un modelo generativo, no produce texto ni responde preguntas; su función es el etiquetado y análisis estructural.
+- No se dispone de información sobre sesgos, tasas de alucinación ni precisión en dominios específicos (por ejemplo, papiros frente a textos literarios).
+- La calidad del análisis depende del corpus de entrenamiento, que no se detalla; en textos con ortografía inusual o fragmentarios puede degradarse.
+- La licencia Apache 2.0 permite uso comercial, pero el usuario debe verificar las condiciones de los corpus subyacentes si redistribuye datos derivados.
+- No se especifican limitaciones de longitud de contexto; el procesamiento es por frases o documentos según la configuración del pipeline.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/stanfordnlp/stanza-cop
+- Hugging Face: https://huggingface.co/stanfordnlp/stanza-cop
 - Sitio web de Stanza: https://stanfordnlp.github.io/stanza
 - Repositorio GitHub de Stanza: https://github.com/stanfordnlp/stanza
-- Repositorio de generacion de modelos para Hugging Face: https://github.com/stanfordnlp/huggingface-models

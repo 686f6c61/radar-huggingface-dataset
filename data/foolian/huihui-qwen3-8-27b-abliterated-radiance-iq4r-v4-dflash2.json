@@ -5,7 +5,7 @@
   "author": "Foolian",
   "url": "https://huggingface.co/Foolian/Huihui-Qwen3.8-27B-abliterated-Radiance-IQ4R-V4-DFlash2",
   "created_at": "2026-12-18T22:15:08.000Z",
-  "updated_at": "2026-12-18T22:18:03.000Z",
+  "updated_at": "2026-12-22T15:11:16.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

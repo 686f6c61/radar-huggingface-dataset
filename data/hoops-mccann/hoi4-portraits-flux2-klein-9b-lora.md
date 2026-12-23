@@ -2,77 +2,85 @@
 
 ## Resumen
 
-El modelo `Hoops-McCann/hoi4-portraits-flux2-klein-9b-lora` es un adaptador LoRA (Low-Rank Adaptation) diseñado para generar retratos de personajes con el estilo artistico del videojuego Hearts of Iron IV (HOI4), desarrollado por Paradox Interactive. El adaptador se aplica sobre el modelo base `black-forest-labs/FLUX.2-klein-base-9B-fp8`, un modelo de difusion de texto a imagen de 9 mil millones de parametros en formato fp8. El autor, Hoops-McCann, lo publica bajo licencia MIT, aunque el modelo base mantiene su propia licencia no comercial.
+`Hoops-McCann/hoi4-portraits-flux2-klein-9b-lora` es un LoRA de estilo (no un modelo completo) para el modelo base `black-forest-labs/FLUX.2-klein-base-9B-fp8`, orientado a generar y transformar retratos con la estetica de los retratos de Hearts of Iron IV (HOI4). Lo publica el usuario Hoops-McCann y se distribuye bajo licencia MIT en un repositorio de 6,1 GB con la libreria `diffusers` y pipeline `image-to-image`.
 
-El adaptador permite tanto generacion de texto a imagen como edicion de imagen a imagen, manteniendo la identidad, la direccion de la mirada y la expresion de la persona representada. Esta pensado para integrarse en flujos de trabajo de ComfyUI mediante el repositorio publico `comfyui-hoi4-portraits`, y utiliza el trigger `hoi4_portrait style` para activar el estilo. Es relevante para desarrolladores y modders que necesitan producir retratos coherentes con la estetica de HOI4 de forma rapida y reproducible.
+El artefacto principal es un checkpoint entrenado durante 2500 pasos, `hoi4_portrait_flux2_klein_9b_lora_000002500.safetensors`, que se aplica con la etiqueta de activacion `hoi4_portrait style` a fuerza 1.00 mediante `LoraLoaderModelOnly`. Esta pensado para el modelo FLUX.2 Klein 9B destilado y es compatible con las variantes completas, FP8 y GGUF del mismo.
 
-El repositorio tiene un tamano de 6.1 GB, lo que sugiere que incluye los pesos del adaptador y posiblemente el modelo base en formato fp8. No se proporcionan detalles sobre el dataset de entrenamiento ni el proceso de ajuste, pero el resultado es un adaptador ligero que modifica los pesos del modelo base sin necesidad de reentrenamiento completo.
+Su relevancia es acotada pero practica: permite a creadores de contenido y modders de HOI4 generar retratos consistentes en ese estilo con solo 4 pasos de muestreo (CFG 1.0, FLUX guidance 1.0, Euler, scheduler simple), lo que reduce drasticamente el coste computacional frente a flujos de difusion tradicionales de 20-50 pasos. No es un modelo de lenguaje ni tiene capacidades de texto, razonamiento o codigo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre FLUX.2 Klein 9B (modelo de difusion transformer) |
-| Parametros totales | No disponible (el adaptador LoRA no especifica; el modelo base tiene 9B) |
+| Arquitectura | LoRA de difusion sobre FLUX.2 Klein 9B (transformer de difusion; arquitectura interna del base no detallada) |
+| Parametros totales | No disponible para el LoRA; modelo base de 9B (segun nombre del modelo) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de imagen, no procesa secuencias de texto) |
-| Tipos de cuantizacion | No disponible (el modelo base se distribuye en fp8) |
-| Idiomas soportados | No disponible (modelo de imagen; los prompts se escriben en ingles en los ejemplos) |
-| Licencia | MIT (adaptador); el modelo base FLUX.2 Klein 9B tiene licencia no comercial |
-| Formato de pesos | No disponible (se usa con diffusers y ComfyUI; probablemente safetensors) |
+| Longitud de contexto | No aplica (modelo de imagen) |
+| Tipos de cuantizacion | Compatible con variantes FP8 y GGUF del modelo base destilado; el LoRA se distribuye en safetensors |
+| Idiomas soportados | No disponible (modelo de imagen; los prompts de ejemplo estan en ingles) |
+| Licencia | MIT |
+| Formato de pesos | safetensors (LoRA); el base en FP8 y GGUF segun variante |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA, una tecnica de adaptacion de bajo rango que introduce matrices de pesos adicionales en las capas del modelo base, permitiendo ajustar su comportamiento sin modificar los pesos originales. El modelo base es FLUX.2 Klein 9B, un modelo de difusion de texto a imagen desarrollado por Black Forest Labs, que utiliza una arquitectura transformer con atencion de multiples cabezas y un codificador de texto. El adaptador se entrena especificamente para producir retratos con el estilo visual de HOI4, caracterizado por fondos neutros, iluminacion uniforme y un acabado pictorico.
+El repositorio contiene un LoRA de estilo entrenado sobre FLUX.2 Klein 9B en su variante destilada. El LoRA se aplica como adaptador sobre el transformer de difusion del modelo base mediante `LoraLoaderModelOnly` en ComfyUI, con fuerza 1.00. El checkpoint incluido corresponde al paso 2500 de entrenamiento (`hoi4_portrait_flux2_klein_9b_lora_000002500.safetensors`).
 
-No se dispone de informacion publica sobre el dataset de entrenamiento, el numero de pasos, ni el metodo de optimizacion (si se uso RLHF, DPO u otro). La model card solo indica que el adaptador se usa con el trigger `hoi4_portrait style` y que en el modo texto a imagen los prompts deben describir unicamente a la persona, sin mencionar estilo, fondo, iluminacion o encuadre. En el modo imagen a imagen, se debe mantener la identidad, la direccion de la mirada y la expresion de la persona original.
+No se detallan en la informacion disponible el numero de tokens o imagenes del dataset, la composicion del conjunto de entrenamiento, ni si se emplearon tecnicas como RLHF, DPO o regularizacion especifica. El flujo recomendado usa el modelo destilado con 4 pasos, CFG 1.0, FLUX guidance 1.0, sampler Euler y scheduler simple, lo que aprovecha la destilacion del base para inferencia rapida. El pipeline del proyecto integra ademas una ruta de restauracion opcional (Adonis Base a Post restoration) que no forma parte del LoRA en si.
 
 ## Capacidades
 
-- Generacion de retratos con estilo Hearts of Iron IV a partir de descripciones de texto (por ejemplo, "un hombre irlandes de mediana edad con pelo corto y ondulado oscuro y bigote, vistiendo un traje civil oscuro").
-- Edicion de imagen a imagen: transforma una fotografia o retrato existente en un retrato con estetica HOI4, conservando la identidad, la orientacion de la cara y la expresion, asi como los objetos que la persona sostiene o lleva.
-- Integracion nativa con ComfyUI mediante los flujos de trabajo del repositorio `comfyui-hoi4-portraits`.
-- Uso del trigger `hoi4_portrait style` para activar el estilo en prompts de texto.
-- Compatible con el pipeline de diffusers para image-to-image, lo que permite su uso en scripts personalizados de Python.
-- No soporta tool calling, agentes ni razonamiento multi-paso, ya que es un modelo de generacion de imagenes, no de lenguaje.
+- Generacion de imagenes text-to-image con el estilo HOI4 mediante la etiqueta `hoi4_portrait style`.
+- Transformacion image-to-image de retratos existentes al estilo HOI4 (pipeline declarado: `image-to-image`).
+- Consistencia de estilo en lotes (batch) con nombre de fichero heredado del input.
+- Control fino mediante seeds fijos, randomizacion, incremento o decremento de semilla tras generar.
+- Compatibilidad con flujos ComfyUI y Comfy Cloud (importacion via Models → Import, tipo LoRA).
+- No soporta tool calling, agentes, razonamiento multi-paso, vision analitica, audio ni capacidades multilingues de texto.
 
 ## Casos de uso
 
-- Creacion de retratos para mods de Hearts of Iron IV: los modders pueden generar rapidamente retratos de lideres politicos, generales o personajes historicos con el estilo oficial del juego, manteniendo coherencia visual en sus modificaciones.
-- Produccion de assets para juegos de estrategia con estetica similar: estudios independientes o aficionados pueden usar el adaptador para generar retratos de personajes en un estilo pictorico uniforme, reduciendo el tiempo de produccion de arte.
-- Prototipado de personajes para narrativas historicas o alternativas: escritores o creadores de contenido pueden visualizar personajes ficticios con apariencia realista y estilo de juego, util para novelas visuales o campanas de rol.
-- Edicion de retratos existentes: mediante image-to-image, se puede convertir una fotografia de un actor o una ilustracion en un retrato estilo HOI4, preservando la identidad, lo que es util para proyectos de fans que recrean eventos historicos.
-- Generacion de avatares o perfiles en comunidades de modding: los usuarios pueden crear retratos personalizados para sus propios mods o para compartir en foros, manteniendo la estetica del juego.
-- Automatizacion de pipelines de arte en produccion: al integrarse en ComfyUI, el adaptador puede formar parte de un flujo de trabajo automatizado que genere decenas de retratos con variaciones controladas, acelerando la produccion de contenido para juegos o proyectos multimedia.
+- Creacion de retratos para mods de Hearts of Iron IV: el LoRA transforma fotos o retratos generados al estilo del juego con 4 pasos, acelerando la produccion de assets para modders.
+- Generacion de avatares de lideres ficticios en text-to-image: con prompts como el ejemplo del autor (soldado sovietico con cabeza de oso) se obtienen retratos coherentes con la estetica del juego sin necesidad de entrenar un modelo completo.
+- Restauracion y reestilizado de retratos historicos: el pipeline image-to-image con la ruta Adonis Base a Post restoration permite partir de fotografias de baja calidad y devolver retratos estilizados.
+- Produccion por lotes para wikis y contenido de comunidad: el flujo batch con un candidato por input y seeds controladas facilita generar sets homogeneos de retratos para articulos o videos.
+- Prototipado rapido en ComfyUI: al requerir solo 4 pasos y CFG 1.0, es viable iterar decenas de variantes en una GPU consumer antes de seleccionar las definitivas.
+- Integracion en pipelines de generacion automatica de contenido: el checkpoint safetensors y la etiqueta de activacion permiten invocarlo desde scripts basados en diffusers o ComfyUI para generar retratos bajo demanda.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No existen datos sobre metricas como FID, precision de identidad o comparaciones con otros adaptadores de estilo. El rendimiento depende del modelo base FLUX.2 Klein 9B y de la GPU utilizada.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- No se proporcionan requisitos oficiales en la informacion disponible.
-- El modelo base FLUX.2 Klein 9B en fp8 requiere tipicamente una GPU con al menos 16 GB de VRAM para inferencia, aunque esto no esta confirmado por el autor. GPU recomendadas: RTX 4090, A100, H100.
-- El adaptador LoRA en si es ligero, pero el repositorio de 6.1 GB sugiere que puede incluir el modelo base, por lo que se necesita espacio de almacenamiento suficiente.
-- Para ejecutar con ComfyUI, se requiere una instalacion funcional de ComfyUI y los nodos correspondientes del repositorio `comfyui-hoi4-portraits`.
-- Tambien puede usarse con la libreria diffusers de Python, lo que permite despliegue en entornos con GPU NVIDIA o Apple Silicon (aunque no se especifica soporte para MPS).
+- VRAM estimada: no disponible de forma explicita. El modelo base es de 9B en formato FP8, lo que situa el requisito tipico en el rango de 10-16 GB de VRAM para inferencia en FP8, y menos en variantes GGUF cuantizadas; estas cifras son estimaciones generales, no datos del autor.
+- GPU recomendadas: no especificadas por el autor. Por tamano del base (9B FP8), encajan GPUs con 16 GB o mas (RTX 4080/4090, A100, H100); variantes GGUF permiten bajar a GPUs consumer de 8-12 GB.
+- Cabe en GPU consumer: si, previsiblemente en RTX 4090 y, con cuantizacion GGUF, en GPUs de 8-12 GB; no confirmado en la informacion disponible.
+- Opciones de despliegue: ComfyUI (flujo principal documentado), Comfy Cloud, y por compatibilidad declarada con variantes FP8 y GGUF del base, tambien llama.cpp/ComfyUI-GGUF para las variantes cuantizadas. No se menciona vLLM ni TGI (no aplican a difusion).
+- Latencia y throughput: no disponibles; el flujo usa 4 pasos, lo que reduce el coste frente a muestreos de 20-50 pasos, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado otros adaptadores LoRA publicos especificamente dedicados a retratos de Hearts of Iron IV para FLUX.2 Klein 9B. Los adaptadores de estilo generico para modelos de difusion (como los de CivitAI) podrian ser comparables, pero no hay datos suficientes para establecer una comparacion objetiva.
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| hoi4-portraits-flux2-klein-9b-lora | LoRA de estilo sobre FLUX.2 Klein 9B | Base 9B | No aplica | No disponible | MIT | Hugging Face |
+| FLUX.2-klein-base-9B-fp8 (base) | Modelo de difusion text-to-image | 9B | No aplica | No disponible en esta ficha | No disponible en esta ficha | Hugging Face (black-forest-labs) |
+| Otros LoRA de estilo para FLUX | LoRA de estilo | Depende del base | No aplica | No disponible | Variable | Hugging Face / Civitai |
+
+No se dispone de datos de benchmarks ni de comparativas cuantitativas con alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo base FLUX.2 Klein 9B esta sujeto a la FLUX Non-Commercial License, que restringe el uso comercial incluso cuando el adaptador se distribuye bajo MIT. Cualquier proyecto que utilice este adaptador debe cumplir con los terminos del modelo base.
-- El adaptador no elimina las restricciones de licencia del modelo base ni las de los componentes de terceros (ComfyUI, codificador de texto, VAE, imagenes de origen).
-- Hearts of Iron IV es una marca registrada de Paradox Interactive. Este proyecto es una creacion de la comunidad y no esta afiliado ni respaldado por Paradox Interactive.
-- No se documentan sesgos especificos, pero al tratarse de un modelo de generacion de imagenes, puede reflejar sesgos presentes en los datos de entrenamiento del modelo base o del adaptador (por ejemplo, en la representacion de generos, etnias o vestimenta).
-- Riesgo de alucinacion visual: el modelo puede generar detalles inexactos en rostros o accesorios, especialmente en prompts de texto complejos.
-- Limitacion de contexto: el adaptador esta disenado para retratos de busto o medio cuerpo; no genera escenas completas ni fondos elaborados.
-- La informacion sobre el entrenamiento (dataset, hiperparametros) no esta disponible, lo que dificulta la reproducibilidad y la evaluacion de robustez.
+- Es un LoRA de estilo, no un modelo autonomo: requiere el modelo base FLUX.2 Klein 9B destilado (variantes completas, FP8 o GGUF) para funcionar.
+- Solo esta entrenado y validado para el estilo HOI4; fuera de ese dominio el resultado puede degradarse.
+- Los prompts de ejemplo estan en ingles; no hay informacion sobre calidad con prompts en castellano u otros idiomas.
+- Riesgo de alucinacion visual y artefactos propios de modelos de difusion, especialmente en manos, texto y detalles finos; no hay evaluaciones publicadas.
+- Sesgos: no se documentan sesgos conocidos, pero al tratarse de retratos historicos y militares puede reproducir estereotipos presentes en el dataset de entrenamiento (no confirmado).
+- La licencia MIT del LoRA no exime de cumplir la licencia del modelo base FLUX.2 Klein 9B, cuyos terminos no se detallan en la informacion disponible; verificar antes de uso comercial.
+- El flujo recomendado depende de ComfyUI y de una ruta de restauracion opcional (Adonis Base a Post restoration) que anade dependencias externas.
+- No hay informacion sobre el dataset de entrenamiento, por lo que no se puede evaluar la procedencia de las imagenes ni posibles problemas de derechos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Hoops-McCann/hoi4-portraits-flux2-klein-9b-lora
-- Repositorio de flujos de trabajo ComfyUI: https://github.com/klimPaskov/comfyui-hoi4-portraits
-- Modelo base: `black-forest-labs/FLUX.2-klein-base-9B-fp8` (disponible en Hugging Face, sujeto a licencia no comercial)
+- Modelo en Hugging Face: https://huggingface.co/Hoops-McCann/hoi4-portraits-flux2-klein-9b-lora
+- Modelo base: https://huggingface.co/black-forest-labs/FLUX.2-klein-base-9B-fp8
+- Guia de workflows: https://github.com/hoops-mccann-dev/comfyui-hoi4-portraits/blob/codex/portrait-pipeline/docs/workflows.md
+- Referencia de estructura de salida: https://github.com/hoops-mccann-dev/comfyui-hoi4-portraits/blob/codex/portrait-pipeline/docs/output-layout.md

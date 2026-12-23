@@ -2,94 +2,101 @@
 
 ## Resumen
 
-`SZLHOLDINGS/salad-governed-distill-27b-qlora-r1` es un adaptador LoRA (formato PEFT) publicado por SZL Holdings sobre el modelo base `Qwen/Qwen3.8-27B`. La model card lo describe como un resultado de "destilacion gobernada 27B QLoRA r1" y lo etiqueta explicitamente como "training report only", es decir, un artefacto de informe de entrenamiento mas que un modelo listo para produccion. El repositorio ocupa 4,2 GB y se distribuye bajo licencia Apache 2.0.
+`SZLHOLDINGS/salad-governed-distill-27b-qlora-r1` (nombre de visualizacion "Qhapaq governed-distill-27b-qlora-r1") es un adaptador LoRA entrenado mediante QLoRA y SFT sobre el modelo base `Qwen/Qwen3.8-27B`, publicado por la organizacion SZLHOLDINGS. El repositorio se presenta como un "training report" de un pipeline de destilacion gobernada, con un curriculum asociado (`SZLHOLDINGS/ring-curriculum-v1`), y no como un modelo listo para produccion.
 
-La relevancia de esta ficha es mas bien metodologica: el autor publica recibos de evaluacion (receipts) y un manifiesto firmado, pero la propia auditoria incluida en la model card marca como fallida la afirmacion de que los pesos estan fusionados y se pueden cargar directamente. Ademas, el recibo de evaluacion disponible registra un resultado FAIL sobre un modelo estudiante de 0,8B que ya fue retirado del Hub. No hay datos publicados de contexto, idiomas, cuantizacion ni benchmarks de rendimiento del adaptador.
+La relevancia tecnica es limitada: el propio autor etiqueta el estado como "MEASURED" y la unica evaluacion registrada en la model card (`governed-distill-w30-student-eval-20261107.json`) tiene resultado FAIL, ademas de referirse a un modelo distinto (`SZLHOLDINGS/SZL-GovernedDistill-0.8B-v1`) que fue retirado del Hub el 25 de noviembre de 2026. La auditoria incluida en la propia card marca como FAILED la afirmacion de que los pesos estan fusionados y se pueden cargar directamente.
 
-Para un desarrollador o investigador, este repositorio debe tratarse como un adaptador experimental de trazabilidad dudosa: requiere el modelo base Qwen3.8-27B, no incluye pesos fusionados y no ofrece evidencia de calidad utilizable en produccion.
+El repo ocupa 4,2 GB, declara licencia Apache 2.0 y esta etiquetado como `peft`, `lora`, `sft` y `text-generation`, pero no documenta parametros, contexto, idiomas ni datos de entrenamiento mas alla de las referencias al curriculum y a los receipts.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (adaptador LoRA sobre Qwen/Qwen3.8-27B); detalles de la arquitectura base no disponibles |
-| Parametros totales | No disponible (el nombre del repo indica 27B para el modelo base; el adaptador LoRA no declara su numero de parametros) |
-| Parametros activos | No disponible (no se indica que el modelo base sea MoE) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer Qwen/Qwen3.8-27B; arquitectura interna del base no disponible |
+| Parametros totales | No disponible para el adaptador; el base se identifica como 27B en el nombre del repo |
+| Parametros activos | No disponible (no se indica que el base sea MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el nombre indica QLoRA en el entrenamiento, no se especifican formatos de cuantizacion para inferencia) |
+| Tipos de cuantizacion | QLoRA en entrenamiento (segun el nombre del repo); cuantizaciones de inferencia no disponibles |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); no se incluyen pesos fusionados |
-| Libreria | peft |
-| Pipeline | text-generation |
-| Modelo base | Qwen/Qwen3.8-27B |
-| Tamano del repositorio | 4,2 GB |
-| Descargas / likes | 71 descargas, 0 likes |
-| Fecha de creacion / actualizacion | 2026-11-19 / 2026-12-15 |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA); no hay pesos fusionados publicados |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA entrenado con QLoRA y SFT (se citan las librerias `transformers` y `trl` en las etiquetas). La model card menciona un "curriculo" denominado `SZLHOLDINGS/ring-curriculum-v1` y un recibo de entrenamiento (`training_report.json`), pero no se detallan el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo etapas de RLHF o DPO. Tampoco se describe ninguna innovacion tecnica concreta (decodificacion especulativa, atencion lineal, etc.).
+El artefacto es un adaptador LoRA de bajo rango entrenado con QLoRA sobre el modelo base `Qwen/Qwen3.8-27B`. La libreria declarada es `peft` y las etiquetas incluyen `lora`, `sft`, `transformers` y `trl`, lo que indica un ajuste supervisado (SFT) con la pila TRL. El pipeline se describe como "governed distillation" con un curriculum llamado `SZLHOLDINGS/ring-curriculum-v1`, pero la card no publica numero de tokens, composicion del dataset, hiperparametros del LoRA (rango, alpha, modulos objetivo), ni si hubo etapas de RLHF o DPO.
 
-La model card incluye una seccion de auditoria de recibos con manifiestos firmados (`holo/holo-manifest-v1-1.json` y su firma) y una cadena de recibos en SVG. La comprobacion de afirmaciones ("claim check") marca como **FAILED** la declaracion de que los pesos estan fusionados y se pueden cargar directamente, porque no existe `merge_receipt.json` ni el par completo de `model.safetensors`. El unico recibo de evaluacion enlazado (`governed-distill-w30-student-eval-20261107.json`) puntua **FAIL** y corresponde a un modelo estudiante distinto, `SZLHOLDINGS/SZL-GovernedDistill-0.8B-v1`, retirado del Hub el 2026-11-25.
+La card incluye un sistema de "receipts" con manifiestos firmados (`holo/holo-manifest-v1-1.json` y su firma `.sig`) y una seccion de auditoria que verifica las afirmaciones del propio documento. Esa auditoria marca como **FAILED** la afirmacion "merged weights / load directly", porque no existe `merge_receipt.json`. En la practica esto significa que no hay evidencia de que los pesos del adaptador se hayan fusionado con el base ni de que el resultado sea cargable como modelo autonomo. La unica metrica de evaluacion listada (`governed-distill-w30-student-eval-20261107.json`) tiene estado FAIL y corresponde a otro modelo de la organizacion.
 
 ## Capacidades
 
-- Generacion de texto conversacional (pipeline `text-generation`, etiqueta `conversational`).
-- Ajuste fino supervisado (SFT) sobre el modelo base Qwen3.8-27B mediante adaptador LoRA.
-- No se documentan capacidades de razonamiento, codigo, matematicas, vision, audio ni modo "thinking".
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingues: no disponibles (el campo de idiomas no esta informado).
-- Cualquier capacidad heredada del modelo base Qwen3.8-27B no esta verificada en este adaptador.
+- Generacion de texto conversacional, segun el pipeline declarado (`text-generation`, etiqueta `conversational`).
+- Ajuste supervisado (SFT) sobre el modelo base, orientado presumiblemente a tareas del curriculum `ring-curriculum-v1`; el contenido de ese curriculum no se detalla.
+- Capacidades heredadas de `Qwen/Qwen3.8-27B` (razonamiento, codigo, matematicas, multilingue) no verificadas en este adaptador: la card no aporta evaluaciones propias.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponibles (el campo de idiomas esta vacio en el repo).
+- Modo de razonamiento extendido (etiquetas think): no disponible.
+- Vision o audio: no disponible.
 
 ## Casos de uso
 
-- Investigacion de tecnicas de destilacion gobernada: el repositorio sirve como ejemplo de publicacion con recibos firmados y manifiestos de trazabilidad, util para estudiar practicas de auditoria de artefactos de entrenamiento.
-- Reproduccion de experimentos de QLoRA sobre modelos de 27B: un equipo puede cargar el adaptador con PEFT sobre Qwen3.8-27B para inspeccionar el efecto del ajuste, siempre que acepte que no hay pesos fusionados ni evaluacion de calidad.
-- Analisis de pipelines de SFT con TRL: las etiquetas indican `sft` y `trl`, por lo que el artefacto puede usarse como referencia de configuracion de entrenamiento supervisado.
-- Auditoria de integridad de artefactos en el Hub: los manifiestos `holo-manifest-v1-1.json`, su firma y la cadena de recibos permiten practicar verificacion de hashes y firmas en repositorios de modelos.
-- Docencia sobre riesgos de publicacion: el caso ilustra como una model card puede declarar "merged weights" y ser contradicha por su propia auditoria, lo que resulta util como estudio de caso.
-- Experimentacion interna con adaptadores LoRA: solo en entornos de laboratorio y sin expectativas de rendimiento, dado que no hay benchmarks ni recibos de evaluacion validos del adaptador.
+- **Investigacion de pipelines de destilacion gobernada**: el repo sirve como caso de estudio de un flujo con receipts firmados, auditoria de afirmaciones y curriculos versionados; es util para quien disena trazabilidad en entrenamiento, no para quien busca un modelo funcional.
+- **Reproduccion de adaptadores LoRA sobre Qwen3.8-27B**: un equipo con acceso al base puede cargar el adaptador con PEFT y evaluar si el SFT aporta algo en su dominio, siempre que asuma que no hay pesos fusionados ni evaluacion positiva publicada.
+- **Auditoria de model cards**: la seccion "Claim check" y los manifiestos `holo/` son un ejemplo practico de verificacion de afirmaciones tecnicas (por ejemplo, detectar que "merged weights" no esta respaldado por ningun receipt).
+- **Benchmarking interno de SFT con TRL**: el adaptador puede usarse como punto de partida para comparar configuraciones de LoRA/QLoRA sobre el mismo base en tareas conversacionales.
+- **Formacion y docencia**: util para explicar la diferencia entre adaptador PEFT, pesos fusionados y modelo desplegable, y por que un repo etiquetado como `peft` no se carga con `AutoModelForCausalLM` sin el base.
+- **No recomendado para atencion al cliente, generacion de codigo en produccion ni agentes**: no hay evidencia de calidad (la unica evaluacion es FAIL), no hay datos de contexto, idiomas ni tool calling, y la licencia del base debe verificarse por separado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico recibo de evaluacion enlazado registra un resultado FAIL y corresponde a un modelo estudiante distinto (0,8B) ya retirado del Hub, por lo que no es aplicable a este adaptador.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+La unica entrada de evaluacion en la model card es la siguiente, y no corresponde a este adaptador:
+
+| Receipt | Score | Estado | Modelo evaluado | Curriculum |
+|---|---|---|---|---|
+| `governed-distill-w30-student-eval-20261107.json` | FAIL | FAIL | `SZLHOLDINGS/SZL-GovernedDistill-0.8B-v1` (retirado del Hub el 2026-11-25) | `SZLHOLDINGS/governed-distill-4b-sft-v3-topup` (46 ejemplos aceptados por gate, decodificacion con restriccion de copia) |
+| `training_report.json` | - | - | - | `SZLHOLDINGS/ring-curriculum-v1` |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para el adaptador; depende del modelo base Qwen3.8-27B. Como referencia general, un modelo de 27B en precision completa requiere del orden de 54 GB de VRAM solo para pesos, y en cuantizacion de 4 bits alrededor de 14-16 GB, pero estos valores no estan confirmados en la informacion proporcionada.
-- GPU recomendadas: no disponibles. Para el modelo base de 27B serian necesarias GPUs de clase A100/H100 en precision alta, o RTX 4090 para cuantizacion agresiva, pero no hay datos del autor.
-- Cabe en GPU de consumo: no disponible; el adaptador LoRA en si es pequeno (repo de 4,2 GB), pero requiere cargar el modelo base.
-- Opciones de despliegue: PEFT + transformers (segun las etiquetas); no se documentan vLLM, llama.cpp, Ollama ni TGI. Al no haber pesos fusionados, no es directamente desplegable en servidores de inferencia estandar sin fusionar previamente el adaptador.
-- Latencia y throughput: no disponibles.
+- **VRAM para el adaptador**: el repo pesa 4,2 GB en disco; el adaptador en si es mucho menor, pero la inferencia requiere cargar el modelo base `Qwen/Qwen3.8-27B` completo.
+- **VRAM estimada para el base en BF16**: aproximadamente 54 GB de pesos mas overhead de activaciones y KV cache; no cabe en GPU de consumo.
+- **VRAM estimada con cuantizacion de 4 bits**: del orden de 14-16 GB de pesos, lo que permitiria ejecutarlo en una RTX 4090 (24 GB) con contexto moderado; estimacion orientativa, no publicada por el autor.
+- **GPU recomendadas**: A100 80 GB o H100 para BF16; RTX 4090 / RTX 6000 Ada solo con cuantizacion agresiva.
+- **Opciones de despliegue**: PEFT + Transformers para cargar el adaptador sobre el base; vLLM y TGI soportan adaptadores LoRA dinamicos si el base esta soportado; llama.cpp/Ollama requeririan fusionar el adaptador y convertir a GGUF, paso para el que no hay receipt ni instrucciones en la card.
+- **Latencia y throughput**: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han publicado datos de rendimiento del adaptador ni se identifican alternativas comparables en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `SZLHOLDINGS/salad-governed-distill-27b-qlora-r1` | Adaptador LoRA sobre base de 27B | No disponible | Evaluacion FAIL (de otro modelo) | Apache 2.0 | Adaptador PEFT, sin pesos fusionados |
+| `Qwen/Qwen3.8-27B` (base) | 27B | No disponible en esta ficha | No disponible en esta ficha | La del repo del base (no verificada aqui) | Modelo completo en el Hub |
+| Adaptadores LoRA genericos sobre Qwen 27B | Variable (rango del LoRA) | Heredado del base | Habitualmente no publicado | Segun autor | Repos `peft` en el Hub |
 
-| Modelo | Parametros | Contexto | Licencia | Estado |
-|---|---|---|---|---|
-| SZLHOLDINGS/salad-governed-distill-27b-qlora-r1 | Adaptador LoRA sobre 27B | No disponible | Apache 2.0 | Sin pesos fusionados; auditoria FAILED |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible |
+La comparativa relevante es con el propio modelo base: este repo no anade pesos nuevos desplegables, solo un adaptador cuyo efecto no esta cuantificado. Frente a otros adaptadores LoRA de la misma familia, la diferencia es el andamiaje de auditoria (receipts, manifiestos firmados, claim check), no una mejora medida de capacidades.
 
 ## Limitaciones y advertencias
 
-- La model card se etiqueta a si misma como "training report only": es un artefacto de informe de entrenamiento, no un modelo validado para uso.
-- La auditoria interna marca como FAILED la afirmacion de que los pesos estan fusionados y se pueden cargar directamente; no existe `merge_receipt.json` ni el par completo de `model.safetensors`.
-- El unico recibo de evaluacion enlazado puntua FAIL y corresponde a un modelo estudiante distinto (0,8B) retirado del Hub el 2026-11-25.
-- No hay datos de contexto, idiomas, cuantizacion ni benchmarks, por lo que no se puede estimar calidad ni comportamiento.
-- Riesgo de alucinacion y sesgos: no evaluados ni documentados.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen3.8-27B tiene su propia licencia que debe verificarse por separado antes de cualquier uso en produccion.
-- El nombre del repositorio ("salad-...") y el titulo de la model card ("Qhapaq ...") no coinciden, y la propia card indica que el nombre de visualizacion es solo propuesto y el repo id no ha cambiado.
-- No se recomienda su uso en produccion sin una evaluacion independiente y sin fusionar el adaptador con el modelo base.
+- **Sin pesos fusionados**: la auditoria interna de la card marca como FAILED la afirmacion de que los pesos se pueden cargar directamente; es obligatorio disponer de `Qwen/Qwen3.8-27B` para usar el adaptador.
+- **Evaluacion negativa**: el unico receipt de evaluacion tiene estado FAIL y corresponde a otro modelo (`SZL-GovernedDistill-0.8B-v1`), retirado del Hub el 25 de noviembre de 2026.
+- **Documentacion incompleta**: no hay datos de contexto, idiomas, dataset, hiperparametros del LoRA ni composicion del curriculum.
+- **Riesgo de alucinacion**: no evaluado; sin benchmarks no puede acotarse.
+- **Sesgos conocidos**: no documentados; heredados en su caso del modelo base.
+- **Licencia**: el adaptador declara Apache 2.0, pero el uso comercial depende tambien de la licencia de `Qwen/Qwen3.8-27B`, que debe verificarse en su repositorio.
+- **Estado del proyecto**: el repo se describe como "training report only" y "Estate keep: live Salad program hold"; no hay indicios de mantenimiento ni de soporte.
+- **Trazabilidad**: los receipts estan firmados y referenciados por revision del Hub (`1e56d23cf57e`), pero parte de los artefactos figuran como "LFS / not fetched", por lo que su contenido no es verificable sin descarga.
+- **Uso en produccion**: no recomendado sin una evaluacion propia sobre el dominio objetivo.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/SZLHOLDINGS/salad-governed-distill-27b-qlora-r1
+- Repositorio en Hugging Face: https://huggingface.co/SZLHOLDINGS/salad-governed-distill-27b-qlora-r1
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
 - Organizacion SZLHOLDINGS: https://huggingface.co/SZLHOLDINGS
 - GitHub de la organizacion: https://github.com/szl-holdings
-- Recibo de entrenamiento: https://huggingface.co/SZLHOLDINGS/salad-governed-distill-27b-qlora-r1/blob/main/training_report.json
-- Recibo de evaluacion (FAIL, modelo estudiante 0,8B retirado): https://huggingface.co/datasets/SZLHOLDINGS/model-eval-receipts/blob/main/governed-distill-w30-student-eval-20261107.json
-- Manifiesto firmado: https://huggingface.co/SZLHOLDINGS/salad-governed-distill-27b-qlora-r1/blob/1e56d23cf57eafba6ed4ae719ac5fde07182f3c4/holo/holo-manifest-v1-1.json
+- Manifiesto holo: https://huggingface.co/SZLHOLDINGS/salad-governed-distill-27b-qlora-r1/blob/1e56d23cf57eafba6ed4ae719ac5fde07182f3c4/holo/holo-manifest-v1-1.json
+- Firma del manifiesto: https://huggingface.co/SZLHOLDINGS/salad-governed-distill-27b-qlora-r1/blob/1e56d23cf57eafba6ed4ae719ac5fde07182f3c4/holo/holo-manifest-v1-1.json.sig
+- Grafo de receipts: https://huggingface.co/SZLHOLDINGS/salad-governed-distill-27b-qlora-r1/blob/1e56d23cf57eafba6ed4ae719ac5fde07182f3c4/holo/receipt-chain-3d-v1-1.svg
+- Training report: https://huggingface.co/SZLHOLDINGS/salad-governed-distill-27b-qlora-r1/blob/main/training_report.json
+- Receipt de evaluacion: https://huggingface.co/datasets/SZLHOLDINGS/model-eval-receipts/blob/main/governed-distill-w30-student-eval-20261107.json

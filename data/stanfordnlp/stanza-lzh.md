@@ -2,48 +2,51 @@
 
 ## Resumen
 
-Stanza-lzh es el paquete de modelos lingüísticos de Stanza para chino clásico (código ISO 639-3 `lzh`), desarrollado por el Stanford NLP Group. Stanza es una colección de herramientas de análisis lingüístico que cubre desde la tokenización hasta el análisis sintáctico y el reconocimiento de entidades nombradas, con modelos entrenados específicamente para cada idioma. En este caso, el repositorio proporciona los modelos necesarios para procesar texto en chino clásico.
+Stanza-lzh es el paquete de modelos de análisis lingüístico de Stanza para chino clásico (código de idioma `lzh`), desarrollado por el Stanford NLP Group. No es un modelo generativo, sino un conjunto de modelos de etiquetado de tokens y análisis sintáctico que cubren el pipeline completo de procesamiento del lenguaje: segmentación, etiquetado morfosintáctico, lematización, análisis de dependencias y reconocimiento de entidades nombradas.
 
-El repositorio se publica bajo licencia Apache 2.0 y se distribuye a través de la librería Stanza, con un tamaño aproximado de 3,0 GB. La versión del modelo es la 1.16.0, etiquetada como `v1.16.0` en el repositorio. El pipeline declarado en Hugging Face es `token-classification`, aunque el paquete Stanza completo incluye habitualmente múltiples componentes (tokenización, lematización, POS tagging, dependencias y NER) que se descargan y ejecutan de forma conjunta.
+El repositorio corresponde a la versión 1.16.0 de Stanza y se publica bajo licencia Apache 2.0. Su relevancia radica en que el chino clásico es un idioma con recursos escasos y una morfología y sintaxis muy particulares (ausencia de separadores de palabra, partículas funcionales, estructuras de tópico-comentario), por lo que disponer de un pipeline entrenado específicamente para `lzh` permite procesar corpus históricos y literarios sin adaptaciones manuales.
 
-La relevancia de este modelo radica en que el chino clásico es un idioma con muy pocos recursos NLP de calidad en comparación con el chino moderno o el inglés. Stanza ofrece una alternativa mantenida y reproducible para investigadores que trabajan con corpus históricos, filológicos o de humanidades digitales.
+El tamaño del repositorio es de 3,3 GB, lo que refleja que agrupa varios modelos (tokenizador, tagger, lematizador, parser y NER) más sus recursos auxiliares, no un único modelo de parámetros masivos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (paquete de modelos Stanza; habitualmente redes neuronales recurrentes/transformer según el componente) |
+| Arquitectura | No disponible (pipeline de modelos neuronales de Stanza: tokenización, POS, lematización, dependencias y NER) |
 | Parametros totales | No disponible |
-| Parametros activos | No aplica (no es MoE) |
+| Parametros activos | No disponible (no es un modelo MoE) |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
 | Idiomas soportados | Chino clásico (`lzh`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No disponible (distribución vía librería Stanza; tamaño del repo 3,0 GB) |
+| Formato de pesos | Pesos de Stanza (repositorio de 3,3 GB; no se indica safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-La model card no proporciona detalles sobre la arquitectura interna, el número de parámetros ni el proceso de entrenamiento. Stanza, como framework, emplea tradicionalmente modelos neuronales por componente (tokenizador, etiquetador POS, parser de dependencias, reconocedor de entidades) entrenados sobre corpus anotados específicos de cada idioma. Para el chino clásico, los datos de entrenamiento procederían de corpus anotados del idioma, pero no se especifica su composición, tamaño ni si se aplicaron técnicas de ajuste como RLHF o DPO.
+Stanza es una colección de herramientas de análisis lingüístico que encadena varios modelos neuronales sobre texto crudo: segmentación de frases y palabras, etiquetado de partes de la oración, lematización, análisis de dependencias sintácticas y reconocimiento de entidades nombradas. La model card no detalla la arquitectura interna de cada componente (tipo de red, capas, dimensiones) ni los datos de entrenamiento empleados para el modelo `lzh`.
 
-No se documenta ninguna innovación técnica destacable en la información disponible. El repositorio se genera automáticamente mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`, lo que indica que el contenido sigue el formato estándar de exportación de Stanza a Hugging Face.
+La información disponible indica únicamente que se trata de la versión 1.16.0 del paquete, etiquetada como `v1.16.0` en el repositorio, y que la tarjeta y el repositorio se generaron automáticamente mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`. No se documentan detalles sobre número de tokens de entrenamiento, composición del corpus, ni técnicas de ajuste como RLHF o DPO.
 
 ## Capacidades
 
-- Análisis lingüístico de texto en chino clásico: tokenización, etiquetado morfosintáctico (POS), análisis de dependencias y reconocimiento de entidades nombradas, según los componentes incluidos en el paquete Stanza.
-- Procesamiento de texto plano en `lzh` como entrada.
-- Integración con la librería Stanza para pipelines de análisis lingüístico.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso ni modo de pensamiento.
-- No se documentan capacidades multimodales (visión, audio) ni generación de texto.
-- Capacidad multilingüe limitada al chino clásico en este repositorio concreto.
+- Segmentación de texto en frases y palabras para chino clásico, idioma sin separadores explícitos entre palabras.
+- Etiquetado morfosintáctico (POS tagging) de tokens.
+- Lematización.
+- Análisis de dependencias sintácticas.
+- Reconocimiento de entidades nombradas (NER).
+- Procesamiento de texto crudo de extremo a extremo mediante la librería Stanza.
+- No es un modelo generativo: no produce texto, no razona y no soporta tool calling ni agentes.
+- No dispone de modo de razonamiento ni capacidades multimodales (visión, audio).
 
 ## Casos de uso
 
-- Filología y humanidades digitales: procesar corpus de textos clásicos chinos para obtener tokenización, etiquetas POS y árboles de dependencias que faciliten el estudio lingüístico y la anotación automática de ediciones críticas.
-- Construcción de corpus anotados: generar anotaciones lingüísticas preliminares sobre grandes volúmenes de texto clásico para su posterior revisión humana, reduciendo el coste de anotación manual.
-- Búsqueda y recuperación de información en textos históricos: usar las anotaciones (lemas, POS, entidades) para indexar y consultar corpus clásicos con criterios lingüísticos.
-- Análisis de entidades nombradas en textos históricos: identificar nombres de personas, lugares y organizaciones en documentos clásicos para estudios prosopográficos o geográficos.
-- Enseñanza e investigación del chino clásico: proporcionar análisis gramatical automatizado como apoyo a estudiantes e investigadores que necesitan desambiguar estructuras sintácticas.
-- Integración en pipelines de NLP histórico: combinar la salida de Stanza con otras herramientas (por ejemplo, alineamiento de textos o análisis de evolución léxica) para estudios diacrónicos.
+- Procesamiento de corpus de chino clásico para investigación filológica: el pipeline permite segmentar y anotar textos históricos (por ejemplo, clásicos confucianos o textos budistas) sin necesidad de preprocesado manual, gracias a que el modelo está entrenado específicamente para `lzh`.
+- Construcción de corpus anotados para entrenamiento de modelos posteriores: el etiquetado POS, lematización y dependencias generado por Stanza puede servir como anotación automática de referencia en proyectos de PLN histórico.
+- Análisis sintáctico de textos literarios para estudios cuantitativos: la salida de dependencias permite extraer estadísticas de estructuras oracionales, frecuencia de partículas funcionales y patrones de tópico-comentario.
+- Reconocimiento de entidades nombradas en textos históricos: identificación de nombres propios de personajes, lugares y dinastías en corpus clásicos para indexación y búsqueda.
+- Integración en herramientas de búsqueda y recuperación sobre archivos digitales de chino clásico: la lematización y el etiquetado POS mejoran la coincidencia de consultas frente a búsqueda literal.
+- Pipeline de preprocesado en proyectos de humanidades digitales: uso de la librería Stanza para normalizar y anotar colecciones de textos antes de aplicar análisis estadísticos o de aprendizaje automático.
+- Análisis de dependencias para traducción asistida o estudios comparativos entre chino clásico y chino moderno: la salida estructurada facilita la alineación sintáctica entre variedades.
 
 ## Benchmarks y rendimiento
 
@@ -51,33 +54,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamaño del repositorio es de 3,0 GB, lo que da una cota superior aproximada del espacio en disco necesario para los pesos; la VRAM dependerá de los componentes cargados y del tamaño de lote.
-- GPU recomendadas: no disponible. Stanza puede ejecutarse en CPU y en GPU; no se especifican modelos concretos.
-- Cabe en GPU de consumo: no se especifica, aunque el tamaño del paquete (3,0 GB) sugiere que puede cargarse en GPUs de consumo con suficiente memoria, sin datos confirmados.
-- Opciones de despliegue: librería Stanza (Python). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. El repositorio ocupa 3,3 GB en disco, pero no se desglosa el tamaño de cada componente ni su huella en memoria.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible; al tratarse de modelos de análisis lingüístico de tamaño moderado, es habitual que funcionen en CPU, pero no se confirma en la información disponible.
+- Opciones de despliegue: la librería Stanza (instalación vía pip) es el mecanismo de uso documentado. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de pipeline.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma | Tipo | Licencia | Contexto | Disponibilidad |
-|---|---|---|---|---|---|
-| stanfordnlp/stanza-lzh | Chino clásico (`lzh`) | Paquete de análisis lingüístico (token-classification) | Apache 2.0 | No disponible | Hugging Face / Stanza |
-| Otros paquetes Stanza por idioma | Distintos idiomas | Paquete de análisis lingüístico | Apache 2.0 | No disponible | Hugging Face / Stanza |
-| Modelos NLP para chino clásico alternativos | `lzh` | Variables | Variables | No disponible | No disponible en la información proporcionada |
+| Modelo | Idioma | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| stanfordnlp/stanza-lzh | Chino clásico (`lzh`) | Pipeline lingüístico completo (tokenización, POS, lematización, dependencias, NER) | Apache 2.0 | Hugging Face, librería Stanza |
+| Otros paquetes de Stanza por idioma | Distintos idiomas | Mismo pipeline | Apache 2.0 | Hugging Face, librería Stanza |
+| Modelos de PLN histórico para chino clásico | `lzh` | Anotación lingüística | No disponible | No disponible en la información proporcionada |
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas de alternativas comparables en la información proporcionada, por lo que la comparativa se limita a aspectos de licencia y disponibilidad.
+No se dispone de datos comparativos de rendimiento frente a alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la información disponible; al tratarse de un modelo entrenado sobre corpus anotados de chino clásico, puede reflejar los sesgos de dichos corpus.
-- Riesgo de alucinación: no aplica en el mismo sentido que en modelos generativos, pero las anotaciones automáticas pueden contener errores, especialmente en textos con ortografía o variantes poco representadas.
-- Limitaciones de contexto o idioma: el modelo está especializado exclusivamente en chino clásico (`lzh`); no se documenta su comportamiento en chino moderno ni en otros idiomas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución y aviso de licencia; no se documentan restricciones adicionales.
-- Caveats para producción: el repositorio se actualiza automáticamente y la versión debe fijarse explícitamente (`v1.16.0`) para garantizar reproducibilidad. El tamaño del paquete (3,0 GB) implica requisitos de almacenamiento y tiempos de descarga considerables. No se documentan métricas de calidad ni benchmarks que permitan evaluar su idoneidad en producción sin validación propia.
+- El modelo está restringido al chino clásico (`lzh`); no debe esperarse un rendimiento adecuado en chino moderno ni en otros idiomas.
+- Al ser un pipeline de etiquetado y no un modelo generativo, no puede emplearse para generación de texto, razonamiento ni tareas conversacionales.
+- No se documentan sesgos conocidos ni tasas de alucinación en la información disponible; en tareas de anotación lingüística el riesgo principal es el error de etiquetado, no la alucinación.
+- No se especifican limitaciones de longitud de contexto ni de tamaño de entrada.
+- La licencia Apache 2.0 permite uso comercial con atribución y sin restricciones copyleft, pero conviene revisar las condiciones de los recursos auxiliares incluidos en el repositorio.
+- La tarjeta se genera automáticamente, por lo que carece de documentación detallada sobre entrenamiento, evaluación y caveats específicos del modelo `lzh`.
+- El repositorio tiene un tamaño de 3,3 GB, lo que puede ser relevante en entornos con espacio limitado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/stanfordnlp/stanza-lzh
-- Web de Stanza: https://stanfordnlp.github.io/stanza
+- Sitio web de Stanza: https://stanfordnlp.github.io/stanza
 - Repositorio GitHub de Stanza: https://github.com/stanfordnlp/stanza
-- Repositorio de modelos para Hugging Face: https://github.com/stanfordnlp/huggingface-models
+- Repositorio de modelos de Hugging Face de Stanza: https://github.com/stanfordnlp/huggingface-models

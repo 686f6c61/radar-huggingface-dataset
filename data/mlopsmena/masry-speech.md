@@ -2,48 +2,51 @@
 
 ## Resumen
 
-Masry-Speech es un modelo de síntesis de voz (text-to-speech) en árabe egipcio desarrollado por MLOpsMENA, construido como un adaptador LoRA sobre el modelo base openbmb/VoxCPM2. Su objetivo es resolver la falta de voces naturales y fieles al dialecto egipcio en los sistemas TTS disponibles, un dialecto con más de 100 millones de hablantes y con diferencias fonéticas y léxicas notables respecto al árabe estándar moderno (MSA). El modelo se distribuye con licencia Apache 2.0 y acceso restringido (gated) en Hugging Face.
+Masry-Speech es un adaptador LoRA de síntesis de voz (text-to-speech) para árabe egipcio, desarrollado por MLOpsMENA sobre el modelo base openbmb/VoxCPM2. Su objetivo es cubrir una variante dialectal del árabe poco representada en los sistemas TTS comerciales y de código abierto, que suelen centrarse en árabe estándar moderno (MSA) o en dialectos del Golfo y del Levante.
 
-El modelo está orientado a clonación de voz y a la generación de habla en árabe egipcio con soporte de code-switching árabe-inglés, un fenómeno muy habitual en el habla cotidiana de Egipto. Al ser un adaptador LoRA sobre VoxCPM2, hereda la arquitectura del modelo base y añade una especialización dialectal con un coste de almacenamiento reducido: el repositorio completo ocupa 0,2 GB. Su relevancia actual radica en que la mayoría de los modelos TTS multilingües cubren árabe estándar pero no dialectos regionales, y este adaptador cubre esa brecha con una licencia permisiva.
+El modelo se distribuye como pesos LoRA (repo de 0,2 GB) que se aplican sobre VoxCPM2, lo que permite heredar la arquitectura y las capacidades del modelo base (clonación de voz, code-switching árabe-inglés) con un coste de almacenamiento y de adaptación muy reducido. Está publicado bajo licencia Apache 2.0, aunque el acceso en Hugging Face está restringido (gated) y requiere aceptar las condiciones del repositorio.
+
+Es relevante ahora porque la demanda de TTS dialectal para contenido en árabe egipcio (medios, doblaje, asistentes de voz regionales) crece más rápido que la oferta de modelos abiertos con cobertura dialectal real, y este adaptador ofrece una vía de bajo coste para ajustar un TTS existente a ese dialecto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre openbmb/VoxCPM2 (modelo base de TTS) |
-| Parametros totales | No disponible (el repositorio ocupa 0,2 GB; al ser LoRA, los pesos del adaptador son una fracción del modelo base) |
-| Parametros activos | No disponible |
+| Arquitectura | Adaptador LoRA sobre VoxCPM2 (modelo base de TTS de openbmb) |
+| Parametros totales | No disponible (solo se publican los pesos del adaptador LoRA, repo de 0,2 GB) |
+| Parametros activos | No disponible (no es MoE) |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
 | Idiomas soportados | Árabe (dialecto egipcio) e inglés (code-switching ar-en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No disponible (repositorio de 0,2 GB; el adaptador LoRA se distribuye en el formato propio del ecosistema VoxCPM2) |
+| Formato de pesos | No disponible (repo de 0,2 GB; se asume formato de adaptador LoRA, sin confirmar) |
 
 ## Arquitectura y entrenamiento
 
-Masry-Speech es un adaptador LoRA (Low-Rank Adaptation) entrenado sobre openbmb/VoxCPM2, un modelo de síntesis de voz de la familia VoxCPM. Al tratarse de un adaptador, no define una arquitectura propia: hereda la del modelo base y añade matrices de bajo rango que especializan el modelo en el dialecto egipcio y en la clonación de voz. El repositorio ocupa 0,2 GB, lo que confirma que solo se distribuyen los pesos del adaptador y no una copia completa del modelo base.
+El modelo es un adaptador LoRA (Low-Rank Adaptation) entrenado sobre openbmb/VoxCPM2, un sistema de síntesis de voz del ecosistema VoxCPM. La arquitectura subyacente corresponde al modelo base VoxCPM2, cuyos detalles internos (backbone, códec de audio, tamaño) no se especifican en la información proporcionada. El adaptador añade capacidad de generación de voz en árabe egipcio manteniendo congelados los pesos del modelo base.
 
-No se dispone de información detallada sobre el conjunto de datos de entrenamiento (número de horas de audio, composición, hablantes, método de anotación) ni sobre si se aplicaron técnicas de alineación o refuerzo. Tampoco se documentan innovaciones técnicas específicas más allá del propio mecanismo LoRA y de las capacidades heredadas de VoxCPM2. Los tags del modelo indican soporte explícito de clonación de voz y de code-switching árabe-inglés.
+Los tags del repositorio indican entrenamiento orientado a clonación de voz y a code-switching árabe-inglés, lo que sugiere un dataset con muestras de hablantes egipcios y enunciados mixtos ar-en. No se dispone de datos sobre el número de horas de audio, la composición del dataset, ni si se aplicaron técnicas de alineamiento o ajuste fino adicionales. Tampoco hay información sobre innovaciones técnicas específicas del adaptador.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en árabe egipcio con pronunciación adaptada al dialecto.
-- Clonación de voz a partir de muestras de referencia (voice cloning), según los tags del modelo.
-- Code-switching árabe-inglés: el modelo puede generar habla que alterna entre árabe egipcio e inglés dentro de una misma emisión.
-- Soporte de entrada en inglés además del árabe.
-- Integración en pipelines de Hugging Face mediante el pipeline `text-to-speech`.
-- Capacidades heredadas del modelo base VoxCPM2 (no detalladas en la información disponible).
-- No se documenta soporte de tool calling, agentes, visión, audio de entrada ni modo de razonamiento, ya que se trata de un modelo de generación de voz.
+- Síntesis de voz (text-to-speech) en árabe egipcio.
+- Clonación de voz: el tag `voice-cloning` indica capacidad de imitar voces de referencia.
+- Code-switching árabe-inglés: puede generar enunciados que mezclan ambos idiomas.
+- Generación de audio a partir de texto en el pipeline `text-to-speech`.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible (no aplica a un modelo TTS).
+- Capacidades multilingües: limitadas a árabe egipcio e inglés.
+- Capacidades especiales adicionales (visión, audio de entrada, modo de razonamiento): no disponible.
 
 ## Casos de uso
 
-- Atención al cliente en Egipto: el modelo puede generar respuestas de voz naturales en dialecto egipcio para IVR y asistentes telefónicos, lo que mejora la comprensión y la confianza del usuario frente a voces en árabe estándar.
-- Doblaje y localización de contenido: permite doblar vídeos, anuncios y material formativo al árabe egipcio manteniendo la voz original mediante clonación de voz.
-- Audiolibros y contenido educativo: síntesis de narraciones en dialecto egipcio para materiales dirigidos a audiencias locales, con pronunciación adecuada de términos cotidianos.
-- Asistentes de voz para aplicaciones móviles: integración en apps de banca, transporte o comercio electrónico para leer notificaciones y respuestas en el dialecto del usuario.
-- Generación de voces para videojuegos y medios: creación de diálogos de personajes egipcios, incluyendo frases con code-switching árabe-inglés habitual en contextos urbanos.
-- Accesibilidad y lectura de contenidos: conversión de texto a voz para personas con discapacidad visual en Egipto, con una voz más cercana al habla real que las voces MSA.
-- Prototipado de productos de voz: al ser un adaptador LoRA ligero (0,2 GB), es adecuado para experimentación rápida y despliegue en entornos con recursos limitados, siempre que se disponga del modelo base VoxCPM2.
+- Doblaje y locución en árabe egipcio: el adaptador permite generar narraciones con pronunciación dialectal egipcia sobre el modelo base, útil para vídeos, audiolibros y contenido de medios regionales donde el árabe estándar suena artificial.
+- Asistentes de voz para el mercado egipcio: integrar el modelo en un pipeline de ASR + LLM + TTS para que las respuestas del asistente se sinteticen en dialecto local, mejorando la percepción de naturalidad frente a un TTS de árabe estándar.
+- Atención al cliente automatizada en Egipto: generar respuestas de voz en dialecto egipcio para IVR y chatbots telefónicos, con la opción de clonar la voz de un locutor corporativo de referencia.
+- Contenido educativo y accesibilidad: convertir materiales escritos en árabe egipcio a audio para plataformas de aprendizaje o para usuarios con discapacidad visual, aprovechando la ventana de contexto del modelo base (no disponible en la información).
+- Producción de contenido con code-switching: creadores que mezclan árabe egipcio e inglés en un mismo enunciado (por ejemplo, términos técnicos en inglés dentro de una frase en árabe) pueden sintetizar el audio sin cambiar de modelo ni de voz.
+- Prototipado rápido de voces personalizadas: gracias a que es un adaptador LoRA de 0,2 GB, un equipo puede cargarlo sobre VoxCPM2 y experimentar con clonación de voz para demos o pruebas de concepto sin reentrenar el modelo completo.
+- Localización de videojuegos o aplicaciones: generar voces de personajes con acento egipcio para diálogos localizados, manteniendo coherencia de voz entre sesiones mediante clonación.
 
 ## Benchmarks y rendimiento
 
@@ -51,32 +54,32 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Al ser un adaptador LoRA sobre VoxCPM2, el requisito real vendrá determinado por el modelo base, cuyo tamaño no se especifica en la información proporcionada; el adaptador en sí ocupa 0,2 GB.
-- GPU recomendadas: no disponible. Dependerá del modelo base VoxCPM2.
-- Compatibilidad con GPU de consumo: no disponible; debe evaluarse según el modelo base.
-- Opciones de despliegue: pipeline `text-to-speech` de Hugging Face Transformers; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (herramientas orientadas principalmente a modelos de lenguaje, no a TTS).
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Depende del modelo base VoxCPM2, cuyos requisitos no se detallan; el adaptador LoRA en sí ocupa 0,2 GB en disco.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: el pipeline declarado es `text-to-speech` de Hugging Face; no se especifican integraciones con vLLM, llama.cpp, Ollama o TGI (herramientas orientadas a LLM, no a TTS).
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la información proporcionada. Como referencia estructural, el modelo se apoya en openbmb/VoxCPM2 como base, por lo que cualquier comparación de rendimiento debería hacerse contra ese modelo y contra otros sistemas TTS de árabe dialectal, para los que no hay datos disponibles en esta ficha.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Idiomas | Licencia | Acceso | Notas |
 |---|---|---|---|---|---|
-| Masry-Speech | No disponible (LoRA sobre VoxCPM2, repo 0,2 GB) | No disponible | No disponible | Apache 2.0 | Gated en Hugging Face |
-| openbmb/VoxCPM2 | No disponible | No disponible | No disponible | No disponible en esta ficha | Hugging Face |
-| Otros TTS de árabe dialectal | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Masry-Speech (MLOpsMENA) | LoRA TTS sobre VoxCPM2 | Árabe egipcio, inglés | Apache 2.0 | Gated en HF | Adaptador de 0,2 GB, clonación de voz y code-switching |
+| VoxCPM2 (openbmb) | TTS base | No disponible | No disponible | No disponible | Modelo base sobre el que se aplica el adaptador |
+| Alternativas TTS en árabe estándar | TTS | Árabe MSA | Variable | Variable | No se dispone de datos concretos en la información proporcionada |
+
+No se dispone de información suficiente para una comparativa cuantitativa con modelos comparables de la misma categoría (TTS dialectal árabe). Los datos de parámetros, contexto y rendimiento de las alternativas no están disponibles en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar el modelo, lo que puede bloquear pipelines automatizados.
-- Dependencia del modelo base: requiere descargar y cargar openbmb/VoxCPM2 además del adaptador; el adaptador por sí solo no es funcional.
-- Ámbito lingüístico limitado: está especializado en árabe egipcio e inglés; no se garantiza un rendimiento adecuado en otros dialectos árabes (golfo, levantino, magrebí) ni en árabe estándar formal.
-- Clonación de voz: la capacidad de clonación implica riesgos de uso indebido (suplantación de identidad, deepfakes de audio); es responsabilidad del usuario cumplir la normativa aplicable y obtener consentimiento.
-- Sesgos y calidad: no se documentan evaluaciones de sesgo, naturalidad (MOS) ni robustez frente a texto ruidoso o fuera de dominio.
-- Riesgo de alucinación en TTS: no aplica en el sentido de generación de texto, pero sí existe riesgo de pronunciación incorrecta o de artefactos acústicos en palabras poco frecuentes o en code-switching complejo.
-- Licencia Apache 2.0: permite uso comercial, pero debe verificarse que la licencia del modelo base VoxCPM2 sea compatible y que el uso de voces clonadas cuente con los permisos necesarios.
-- Documentación escasa: no hay información sobre datos de entrenamiento, métricas ni limitaciones técnicas detalladas, lo que dificulta la evaluación en producción.
+- Acceso restringido (gated): es necesario aceptar las condiciones del repositorio en Hugging Face antes de descargar los pesos.
+- Cobertura dialectal limitada: el adaptador está orientado a árabe egipcio; no hay evidencia de buen rendimiento en otros dialectos árabes (Golfo, Levante, Magreb) ni en árabe estándar formal.
+- Dependencia del modelo base: el adaptador requiere cargar VoxCPM2; cualquier limitación de VoxCPM2 (calidad, sesgos, requisitos de hardware) se hereda.
+- Sesgos conocidos: no disponible en la información proporcionada; en TTS, los sesgos suelen manifestarse en la representación de género, edad y acento de las voces generadas.
+- Riesgo de alucinación: no aplica en el sentido de LLM, pero un TTS puede producir artefactos de audio, prosodia incorrecta o pronunciación errónea en palabras fuera del dominio de entrenamiento.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base VoxCPM2 y las del acceso gated antes de desplegar en producción.
+- Caveat de producción: no hay benchmarks publicados ni métricas de calidad (MOS, WER de transcripción inversa) que respalden el rendimiento; se recomienda evaluar con un conjunto propio antes de usar en producción.
+- Datos de entrenamiento no documentados: se desconoce el volumen y la procedencia del audio de entrenamiento, lo que dificulta evaluar riesgos de derechos de voz o de datos personales.
 
 ## Enlaces
 

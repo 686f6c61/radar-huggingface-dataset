@@ -2,105 +2,103 @@
 
 ## Resumen
 
-BAGEL-7B-MoT-Turbo-ConvRot es una coleccion de checkpoints cuantizados en un unico archivo (single-file) del modelo multimodal BAGEL-7B-MoT-Turbo, publicada por el usuario SUSSYEATING. El modelo subyacente es una variante "Turbo" derivada de ByteDance-Seed/BAGEL-7B-MoT, un modelo any-to-any que combina generacion de imagen, edicion de imagen y comprension visual en una sola red. Esta version aplica cuantizacion ConvRot a las capas lineales del backbone Mixture-of-Transformers, manteniendo codificadores de vision, conectores, normalizaciones y embeddings en BF16.
+BAGEL-7B-MoT-Turbo-ConvRot es una coleccion de checkpoints cuantizados en un solo archivo (INT8, INT6 y INT4) del modelo multimodal BAGEL-7B-MoT-Turbo, publicados por el usuario SUSSYEATING para su uso en ComfyUI. El modelo base es un Mixture-of-Transformers (MoT) de 7.000 millones de parametros que combina generacion de imagen a partir de texto, edicion de imagen y comprension imagen-texto (pipeline any-to-any), y que ha sido destilado para generar en 8 pasos de Euler con CFG = 1.0.
 
-El objetivo de esta publicacion es hacer viable la inferencia del modelo en GPUs de consumo de 12 a 24 GB de VRAM, reduciendo el peso de 29,21 GB (BF16) hasta 10,47 GB en la variante INT4. Se ofrecen tres niveles: INT8, INT6 (w6a8_int8) e INT4 (asym_w4a8_int8), todos empaquetados como safetensors de un solo archivo para su uso con ComfyUI mediante el nodo personalizado ComfyUI-BAGEL.
+La variante ConvRot aplica cuantizacion de rotacion por convolucion a las capas lineales del backbone MoT, manteniendo los codificadores de vision, conectores, normalizaciones y embeddings en BF16. El resultado son ficheros de 10,47 GB (INT4), 13,73 GB (INT6) y 16,18 GB (INT8), frente a los 29,21 GB del BF16 original, lo que permite ejecutar el modelo completo en GPU de 12 a 24 GB de VRAM.
 
-La relevancia actual radica en que permite ejecutar un modelo multimodal de 7B con modo de razonamiento (etiquetas think), generacion en 8 pasos Euler y edicion de imagen con CFG=1.0 en hardware asequible, con perdida de fidelidad visual moderada en INT8/INT6 y mas acusada en INT4. La licencia Apache 2.0 facilita su adopcion comercial.
+Es relevante ahora porque reduce el umbral de hardware para un modelo any-to-any de 7B con modo de razonamiento, y porque el repositorio incluye el nodo personalizado ComfyUI-BAGEL y soporte de DynamicVRAM, de modo que el flujo de trabajo queda autocontenido. La licencia declarada es Apache 2.0 y el repositorio ocupa 40,4 GB en total.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Transformers (MoT) multimodal, any-to-any |
-| Parametros totales | 7B (segun denominacion del modelo base) |
+| Arquitectura | Mixture-of-Transformers (MoT) con codificadores de vision; backbone cuantizado con ConvRot |
+| Parametros totales | 7B (segun el nombre del modelo base) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT8 (int8_tensorwise), INT6 (w6a8_int8), INT4 (asym_w4a8_int8); ConvRot en lineales del backbone, BF16 en vision/connectors/norms/embeddings |
+| Tipos de cuantizacion | INT8 (`int8_tensorwise`), INT6 (`w6a8_int8`), INT4 (`asym_w4a8_int8`) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (diffusion-single-file) |
+| Formato de pesos | safetensors de archivo unico (`diffusion-single-file`) para ComfyUI |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es BAGEL-7B-MoT, una arquitectura Mixture-of-Transformers que unifica generacion y comprension multimodal en un unico backbone transformer. La variante Turbo reduce el numero de pasos de difusion necesarios a 8 pasos Euler (num_timesteps=9), con timestep_shift=3.0 y CFG=1.0, lo que acelera drasticamente la inferencia frente a la version Base de 50 pasos. Incluye un modo de razonamiento previo al denoising en el que el modelo genera un plan de aproximadamente 90 a 140 palabras (etiquetas think) antes de producir la imagen.
+El modelo base es un Mixture-of-Transformers de 7B que unifica generacion y comprension de imagen en un mismo backbone, con codificadores de vision, conectores, normalizaciones y embeddings que en esta version cuantizada permanecen en BF16. La cuantizacion ConvRot se aplica exclusivamente a las capas lineales del backbone MoT, con tres niveles de precision: INT8 tensorwise (reduccion del 44,6 % frente a los 29,21 GB del BF16), INT6 w6a8_int8 (reduccion del 53,0 %) e INT4 asym_w4a8_int8 (reduccion del 64,2 %).
 
-La innovacion de esta publicacion es la cuantizacion ConvRot aplicada a las capas lineales del backbone, manteniendo en BF16 los codificadores de vision, conectores, normalizaciones y embeddings. Esto preserva la calidad en las partes mas sensibles del modelo mientras reduce el peso del backbone. No se dispone de informacion sobre el numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO en el modelo base, ya que la model card no lo detalla.
+La variante Turbo del modelo base esta ajustada para muestreo rapido: 8 pasos de Euler (`num_timesteps=9`), `timestep_shift=3.0`, `cfg_text_scale=1.0`, `cfg_img_scale=1.0` y `cfg_interval=0.0`. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. Los pesos se cargan mediante el nodo `ComfyUI-BAGEL` con kernels CUDA de `comfy-kitchen`, requiriendo ComfyUI >= v0.45.0 y un VAE FLUX (`ae.safetensors`).
 
 ## Capacidades
 
-- Generacion de texto a imagen (text-to-image) con 8 pasos Euler y CFG=1.0.
-- Edicion de imagen (image-to-image) con cfg_img_scale=1.0.
-- Comprension de imagen (image understanding), con descripciones precisas.
-- Modo de razonamiento previo al denoising mediante etiquetas think, que genera un plan textual de 90 a 140 palabras.
-- Pipeline any-to-any: combinacion de texto e imagen como entrada y salida.
-- Integracion nativa con ComfyUI mediante el nodo ComfyUI-BAGEL y soporte DynamicVRAM.
-- Ejecucion en GPUs de 12 a 24 GB gracias a las tres variantes de cuantizacion.
+- Generacion de imagen a partir de texto (text-to-image) en resolucion 1024x1024 con 8 pasos de difusion.
+- Edicion de imagen (image-to-image) guiada por instrucciones en lenguaje natural.
+- Comprension imagen-texto (image-text-to-text) con descripciones precisas: en la evaluacion del autor, INT8 e INT6 reproducen literalmente la salida del BF16 y INT4 produce una descripcion precisa.
+- Modo de razonamiento con etiquetas think: el modelo redacta un plan de entre 90 y 140 palabras antes de iniciar el denoising.
+- Flujo any-to-any, combinando entrada y salida de texto e imagen en un mismo pipeline.
+- Integracion nativa con ComfyUI mediante nodo personalizado y DynamicVRAM.
+- No se documenta soporte de tool calling, function calling ni capacidades de audio.
 
 ## Casos de uso
 
-- Generacion de imagenes en estaciones de trabajo con GPU de consumo: la variante INT4 (10,47 GB) permite generar imagenes de 1024x1024 en GPUs de 12 GB de VRAM con un pico de 11,41 GB en text-to-image.
-- Edicion de imagenes fotograficas: con cfg_img_scale=1.0 y 8 pasos, la variante INT8 alcanza 38,48 dB de PSNR frente al BF16 en la comparacion de edicion, adecuada para retoques que requieran alta fidelidad.
-- Previsualizacion rapida en pipelines creativos: con num_timesteps entre 6 y 7 se obtienen vistas previas rapidas antes de un render final de mayor calidad.
-- Descripcion automatica de imagenes (image captioning): la comprension de imagen funciona con coincidencia palabra por palabra en INT8 e INT6 y descripcion precisa en INT4, util para indexado de archivos multimedia.
-- Prototipado de flujos any-to-any en ComfyUI: el nodo personalizado y el soporte DynamicVRAM permiten encadenar generacion, edicion y comprension en un mismo grafo sin salir de ComfyUI.
-- Investigacion sobre cuantizacion post-entrenamiento: los informes de metricas adjuntos (PSNR, SSIM, similitud coseno) permiten estudiar el impacto de INT8, INT6 e INT4 en un modelo multimodal con modo de razonamiento.
-- Generacion con planificacion textual: el modo think resulta util para escenas complejas donde se necesita que el modelo planifique la composicion (por ejemplo, "robot rojo regando girasoles") antes de denoising.
+- Generacion de ilustraciones en produccion con ComfyUI: el checkpoint INT6 o INT8 permite obtener imagenes 1024x1024 en 3,35-3,50 s con un pico de 14,69-17,12 GB de VRAM, adecuado para granjas de render en GPU de 16-24 GB.
+- Edicion de imagen por instrucciones en flujos creativos: la modalidad image edit funciona en 2,69-2,80 s con CFG = 1.0, lo que simplifica los grafos de ComfyUI al eliminar el guidance negativo.
+- Prototipado en GPU de consumo: el checkpoint INT4 (10,47 GB, pico de 11,41-12,42 GB) cabe en tarjetas de 12 GB y permite iterar sobre prompts sin acceso a hardware de datacenter.
+- Comprension y etiquetado de imagenes: la modalidad image-text-to-text responde en 1,63-1,86 s y sirve para generar descripciones o metadatos de un catalogo de imagenes.
+- Razonamiento visual previo al render: el modo con etiquetas think genera un plan textual de 90-140 palabras que mejora la coherencia de escenas complejas antes del denoising.
+- Despliegue en estaciones de trabajo con VRAM limitada: la carga del checkpoint INT4 tarda 6,51 s frente a 16,38 s del BF16, reduciendo el tiempo de arranque en entornos con reinicios frecuentes.
+- Evaluacion comparativa de cuantizaciones: los informes JSON incluidos (`metrics/bagel_turbo_int8.json`, `int6`, `int4`, `bf16`) permiten reproducir la comparacion PSNR/SSIM frente al BF16 en un hardware de referencia.
 
 ## Benchmarks y rendimiento
 
-Metricas de fidelidad de imagen frente a BF16 Turbo (1024x1024, num_timesteps=9, timestep_shift=3.0, CFG=1.0, RTX PRO 6000 Blackwell 96 GB):
+Evaluacion del autor en RTX PRO 6000 Blackwell de 96 GB, 1024x1024, `num_timesteps=9`, `timestep_shift=3.0`, `CFG=1.0`, tomando BF16 Turbo como referencia:
 
-| Variante | T2I Cabin (PSNR / SSIM / Cos) | T2I Watch (PSNR / SSIM / Cos) | Image Edit (PSNR / SSIM / Cos) | T2I + think (Cos / SSIM) |
+| Tier | T2I Cabin (PSNR / SSIM / Cos) | T2I Watch (PSNR / SSIM / Cos) | Image Edit (PSNR / SSIM / Cos) | T2I + think (Cos / SSIM) |
 |---|---|---|---|---|
 | BF16 Turbo | referencia | referencia | referencia | referencia |
 | INT8 ConvRot | 32,05 dB / 0,9653 / 0,9967 | 32,48 dB / 0,9858 / 0,9984 | 38,48 dB / 0,9930 / 0,9996 | 0,7653 / 0,6405 |
 | INT6 ConvRot | 32,22 dB / 0,9677 / 0,9974 | 30,98 dB / 0,9806 / 0,9974 | 35,62 dB / 0,9912 / 0,9990 | 0,7056 / 0,6016 |
 | INT4 ConvRot | 23,53 dB / 0,8389 / 0,9708 | 25,89 dB / 0,9486 / 0,9892 | 28,18 dB / 0,9728 / 0,9943 | 0,8012 / 0,6741 |
 
-Metricas de velocidad, VRAM y comprension:
-
-| Variante | Tiempo de carga | T2I Watch | Image Edit | VRAM pico (T2I / Edit) | Comprension de imagen |
+| Tier | Tiempo de carga | T2I Watch | Image Edit | VRAM pico (T2I / Edit) | Comprension (`understand_cabin`) |
 |---|---|---|---|---|---|
 | BF16 Turbo | 16,38 s | 3,98 s | 3,09 s | 30,25 / 31,26 GB | 1,53 s (referencia) |
-| INT8 ConvRot | 9,41 s | 3,35 s | 2,69 s | 17,12 / 18,13 GB | 1,74 s, coincidencia palabra por palabra |
-| INT6 ConvRot | 8,22 s | 3,50 s | 2,80 s | 14,69 / 15,70 GB | 1,63 s, coincidencia palabra por palabra |
-| INT4 ConvRot | 6,51 s | 3,47 s | 2,76 s | 11,41 / 12,42 GB | 1,86 s, descripcion precisa |
+| INT8 ConvRot | 9,41 s | 3,35 s | 2,69 s | 17,12 / 18,13 GB | 1,74 s (coincidencia literal) |
+| INT6 ConvRot | 8,22 s | 3,50 s | 2,80 s | 14,69 / 15,70 GB | 1,63 s (coincidencia literal) |
+| INT4 ConvRot | 6,51 s | 3,47 s | 2,76 s | 11,41 / 12,42 GB | 1,86 s (descripcion precisa) |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Las metricas anteriores miden fidelidad frente al BF16 y latencia, no calidad absoluta.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: INT8 entre 17,12 y 18,13 GB; INT6 entre 14,69 y 15,70 GB; INT4 entre 11,41 y 12,42 GB (segun tarea de text-to-image o edicion).
-- GPU recomendadas: RTX PRO 6000 Blackwell 96 GB para las mediciones publicadas; en consumo, GPUs con 12 a 24 GB de VRAM son el objetivo declarado por el autor.
-- Cabe en GPU de consumo: si, en INT4 con 12 GB o mas, e INT8/INT6 con 16 a 24 GB.
-- Opciones de despliegue: ComfyUI (>= v0.45.0) con el nodo ComfyUI-BAGEL y kernels CUDA comfy-kitchen; requiere el VAE oficial de FLUX (ae.safetensors).
-- Latencia y throughput: en RTX PRO 6000 Blackwell, text-to-image en 3,35 a 3,50 s e image edit en 2,69 a 2,80 s para las variantes cuantizadas; carga en 6,51 a 9,41 s.
+- VRAM estimada: 11,41-12,42 GB (INT4), 14,69-15,70 GB (INT6), 17,12-18,13 GB (INT8) de pico en generacion y edicion a 1024x1024; el BF16 necesita 30,25-31,26 GB.
+- GPU recomendadas: RTX PRO 6000 Blackwell de 96 GB es el hardware de referencia del autor; cualquier GPU con 16-24 GB (RTX 4090, RTX 4080, A5000) ejecuta INT8 e INT6; tarjetas de 12 GB (RTX 3060 12 GB, RTX 4070) quedan limitadas al checkpoint INT4.
+- Cabe en GPU de consumo con INT4 (12 GB) e INT6 (16 GB); INT8 requiere al menos 18-20 GB para evitar desbordamientos.
+- Despliegue: nodo personalizado `ComfyUI-BAGEL` con ComfyUI >= v0.45.0, kernels CUDA de `comfy-kitchen` y VAE FLUX (`ae.safetensors`). No se documentan rutas de despliegue alternativas (vLLM, llama.cpp, Ollama, TGI).
+- Latencia y throughput medidos en la GPU de referencia: 3,35-3,50 s por imagen T2I, 2,69-2,80 s por edicion y 1,63-1,86 s por consulta de comprension; tiempos de carga de 6,51-9,41 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| BAGEL-7B-MoT-Turbo-ConvRot (este) | 7B | no disponible | safetensors (INT8/INT6/INT4) | Apache 2.0 | Hugging Face, ComfyUI |
-| SUSSYEATING/BAGEL-7B-MoT-Turbo | 7B | no disponible | BF16 | Apache 2.0 | Hugging Face |
-| SUSSYEATING/BAGEL-7B-MoT-ConvRot | 7B | no disponible | cuantizado (Base, 50 pasos) | Apache 2.0 | Hugging Face |
-| ByteDance-Seed/BAGEL-7B-MoT | 7B | no disponible | safetensors | Apache 2.0 | Hugging Face |
-
-No se dispone de datos de benchmarks comparativos con otros modelos multimodales de la misma categoria en la informacion proporcionada.
+| BAGEL-7B-MoT-Turbo-ConvRot (INT4/INT6/INT8) | 7B | no disponible | 10,47-16,18 GB de peso; PSNR 23,53-38,48 dB frente al BF16 | Apache 2.0 | Hugging Face, ComfyUI |
+| BAGEL-7B-MoT-Turbo (BF16) | 7B | no disponible | 29,21 GB de peso; referencia de calidad y 30,25 GB de VRAM pico | Apache 2.0 | Hugging Face |
+| BAGEL-7B-MoT-ConvRot (Base, 50 pasos) | 7B | no disponible | no disponible | Apache 2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- La variante INT4 degrada notablemente la fidelidad visual: PSNR de 23,53 dB en T2I Cabin frente a 32,05 dB de INT8, con SSIM de 0,8389.
-- En modo think, la fidelidad baja en todas las variantes (similitud coseno entre 0,70 y 0,80), ya que pequenos cambios de redaccion del plan alteran la colocacion de objetos.
-- No hay informacion sobre sesgos conocidos, idiomas soportados ni riesgo de alucinacion en la model card.
-- La licencia Apache 2.0 permite uso comercial, pero se debe consultar el archivo NOTICE para la atribucion a ByteDance-Seed/BAGEL-7B-MoT.
-- Requiere ComfyUI >= v0.45.0 y una GPU CUDA con kernels comfy-kitchen; no funciona en CPU ni en entornos sin esas dependencias.
-- Es un artefacto de cuantizacion de un modelo de terceros; la calidad final depende del modelo base Turbo y de sus propias limitaciones, no detalladas aqui.
-- El repositorio tiene 40,4 GB y solo 152 descargas, con 0 likes: es una publicacion reciente y poco validada por la comunidad.
+- El checkpoint INT4 degrada la fidelidad de forma apreciable: PSNR de 23,53 dB frente a 32,05 dB del INT8 en la escena Alpine Cabin, con SSIM de 0,8389.
+- En modo con etiquetas think, pequenos cambios de redaccion del plan de razonamiento alteran la colocacion de objetos, aunque la escena mantenga su significado.
+- El modelo solo se ha evaluado con 8 pasos de Euler y CFG = 1.0; no hay datos sobre otros regimenes de muestreo.
+- No se informa de sesgos conocidos ni de la composicion del dataset de entrenamiento, por lo que no puede evaluarse el sesgo de los datos.
+- No se documentan los idiomas soportados; la interfaz es en ingles y no hay evidencia de soporte multilingue.
+- La licencia Apache 2.0 se declara en el repositorio, pero el autor remite a la atribucion del modelo base (ByteDance, segun el texto truncado de la model card); conviene verificar las condiciones de la licencia original antes de uso comercial.
+- El repositorio depende de ComfyUI >= v0.45.0 y de los kernels CUDA de `comfy-kitchen`; no hay soporte documentado para entornos sin CUDA.
+- El modelo tiene 181 descargas y 0 likes en el momento de la consulta: es una publicacion de terceros sin validacion independiente.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/SUSSYEATING/BAGEL-7B-MoT-Turbo-ConvRot
-- Modelo base Turbo (BF16): https://huggingface.co/SUSSYEATING/BAGEL-7B-MoT-Turbo
-- Variante cuantizada del Base (50 pasos): https://huggingface.co/SUSSYEATING/BAGEL-7B-MoT-ConvRot
-- Modelo original de ByteDance-Seed: https://huggingface.co/ByteDance-Seed/BAGEL-7B-MoT
+- Modelo base BF16: https://huggingface.co/SUSSYEATING/BAGEL-7B-MoT-Turbo
+- BAGEL Base cuantizado (50 pasos): https://huggingface.co/SUSSYEATING/BAGEL-7B-MoT-ConvRot
+- Nodo personalizado incluido en el repositorio: `./ComfyUI-BAGEL/`
+- Informes de metricas: `./metrics/bagel_turbo_bf16.json`, `./metrics/bagel_turbo_int8.json`, `./metrics/bagel_turbo_int6.json`, `./metrics/bagel_turbo_int4.json`
+- Comparativas visuales: `./comparisons/t2i_cabin_s42_4way.png`, `./comparisons/t2i_watch_s1337_4way.png`, `./comparisons/t2i_think_s42_4way.png`, `./comparisons/edit_cabin_winter_s102_4way.png`

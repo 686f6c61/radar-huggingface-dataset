@@ -2,99 +2,107 @@
 
 ## Resumen
 
-Muse-Glimmer-30B-Tenstorrent-Tensix es una cuantizacion del modelo multimodal meta-models/Muse-Glimmer-30B, publicada por Xylolabs y orientada especificamente a aceleradores Tenstorrent Tensix (Wormhole y Blackhole). El repositorio no contiene pesos en formato convencional para GPU, sino dos variantes empaquetadas en block floating point (BFP4 y BFP8) pensadas para ejecutarse sobre la pila de software tt-metal/ttnn de Tenstorrent.
+Muse-Glimmer-30B-Tenstorrent-Tensix es una cuantizacion de los pesos del modelo multimodal meta-models/Muse-Glimmer-30B, empaquetada y optimizada por Xylolabs para su ejecucion sobre aceleradores Tenstorrent Tensix (generaciones Wormhole y Blackhole). El modelo base es un image-text-to-text de 30.000 millones de parametros, y esta variante redistribuye sus pesos en formatos de bloque flotante (block floating point) con empaquetado en tiles, de modo que las operaciones de atencion y MLP se ejecutan en `bfloat4_b` o `bfloat8_b` mientras el resto de capas permanecen en `bf16`.
 
-El modelo base es un modelo de 30.000 millones de parametros con capacidad image-text-to-text (entrada de imagen y texto, salida de texto). La cuantizacion aplica bfloat4_b y bfloat8_b a las capas de atencion y MLP, manteniendo el resto en bf16, con el objetivo de reducir la huella de memoria y encajar el modelo en NPUs Tensix manteniendo una fidelidad numerica controlada frente al BF16 original.
+El interes de esta ficha radica en que no es un modelo nuevo, sino un artefacto de despliegue especializado: dos carpetas (`bfp4-packed/` y `bfp8-packed/`) con un formato por carpeta, pensadas para el runtime `tensix-runner` y el stack `tt-metal`/`ttnn`/`tt-forge`. La cuantizacion BFP4 reduce el tamano empaquetado a 23,4 GB frente a los 36,0 GB de BFP8 y los 50,1 GB del repositorio completo, con una divergencia media de KL respecto a BF16 de 0,03407 y 0,00089 respectivamente sobre 15.880 posiciones de texto en ingles y coreano.
 
-Su relevancia es acotada pero clara: es una de las pocas conversiones publicadas de un modelo multimodal de 30B para hardware Tenstorrent, un ecosistema alternativo a NVIDIA/AMD que necesita pesos pre-cuantizados y empaquetados en el layout de tiles que espera tt-metal. El repo ocupa 50,1 GB, tiene licencia Apache 2.0 y registra 100 descargas.
+Es relevante ahora porque permite ejecutar un modelo de 30B con capacidad de vision sobre hardware no-GPU (cuatro chips Blackhole `p300c` en una TT-QuietBox 2, con un TDP de 180 W por chip), con metricas publicadas de throughput y consumo energetico que interesan a quien evalua alternativas de inferencia fuera del ecosistema NVIDIA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base multimodal image-text-to-text; transformador con vision, detalles no publicados) |
-| Parametros totales | 30B (segun nombre del modelo) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (modelo base multimodal image-text-to-text; pesos cuantizados en block floating point para Tensix) |
+| Parametros totales | 30B (segun el identificador del modelo base) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BFP4 (bfloat4_b en atencion y MLP, resto bf16) y BFP8 (bfloat8_b en atencion y MLP, resto bf16) |
-| Idiomas soportados | no disponible (la evaluacion KL cubre ingles y coreano) |
-| Licencia | Apache 2.0 (con USAGE_POLICY.md del modelo base) |
-| Formato de pesos | safetensors empaquetados en tiles Tensix (bfp4-packed/, bfp8-packed/); conversion a rejilla BF16 safetensors para Transformers mediante tensix_bfp.packed unpack |
+| Tipos de cuantizacion | `bfloat4_b` (BFP4) y `bfloat8_b` (BFP8) en atencion y MLP; `bf16` en el resto de capas |
+| Idiomas soportados | no disponibles (los benchmarks de KL cubren ingles y coreano) |
+| Licencia | Apache 2.0, con politica de uso adicional (`USAGE_POLICY.md`) |
+| Formato de pesos | safetensors empaquetados en tiles, un formato por carpeta (`bfp4-packed/`, `bfp8-packed/`); desempaquetables a rejilla BF16 safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es meta-models/Muse-Glimmer-30B, un modelo multimodal de 30.000 millones de parametros con pipeline image-text-to-text. La model card no detalla la arquitectura interna (numero de capas, dimensiones, mecanismo de atencion ni modulo de vision), por lo que esos datos quedan como no disponibles.
+No se dispone de informacion sobre la arquitectura interna del modelo base (tipo de transformer, atencion, datos de entrenamiento, numero de tokens, uso de RLHF o DPO). Lo que si documenta esta ficha es la transformacion aplicada por Xylolabs: los tensores de atencion y MLP se convierten a formatos de bloque flotante nativos de Tensix (`bfloat4_b` para BFP4, `bfloat8_b` para BFP8) y se empaquetan en tiles con una disposicion de memoria especifica por formato, mientras que las capas restantes se conservan en `bf16`. El resultado son dos carpetas independientes, cada una con un unico formato, que el runtime `tensix-runner` carga directamente sobre chips Wormhole o Blackhole.
 
-Lo especifico de este repositorio es la cuantizacion. Xylolabs aplica block floating point (BFP) en dos niveles: BFP4 con formato bfloat4_b en atencion y MLP y el resto en bf16 (23,409 GB empaquetados, KL medio frente a BF16 de 0,03407), y BFP8 con bfloat8_b en atencion y MLP y el resto en bf16 (35,991 GB empaquetados, KL medio de 0,00089). La metrica KL se calcula sobre 15.880 posiciones de texto en ingles y coreano (test de WikiText-2 y Wikipedia en coreano), tanto en texto plano como aplicando la plantilla de chat del modelo. Los pesos se empaquetan en el layout de tiles que consume tt-metal v0.81.1 sobre Wormhole y Blackhole. El modelo se carga con transformers 5.x (5.22.1 o superior) mediante AutoModelForImageTextToText o MuseGlimmerForConditionalGeneration, no con AutoModelForCausalLM, y sin codigo remoto.
+La innovacion tecnica destacable es el uso de block floating point como alternativa a la cuantizacion entera: en lugar de escalas por grupo en enteros de 4 u 8 bits, se comparte un exponente por bloque, lo que encaja con la unidad de computo matricial de Tensix. El autor publica la divergencia de KL frente a BF16 como metrica de fidelidad (0,03407 para BFP4 y 0,00089 para BFP8), calculada sobre 15.880 posiciones de WikiText-2 y Wikipedia en coreano, tanto en texto plano como dentro de la plantilla de chat. Tambien se ofrece una herramienta (`python -m tensix_bfp.packed unpack`) para reconstruir una rejilla BF16 safetensors y cargar el modelo en Transformers (>= 5.22.1) mediante `AutoModelForImageTextToText`.
 
 ## Capacidades
 
-- Generacion de texto condicionada por imagen y texto (pipeline image-text-to-text).
-- Comprension multimodal: descripcion de imagenes, respuesta a preguntas visuales y dialogos con soporte de plantilla de chat.
-- Razonamiento y generacion de texto en ingles y coreano segun la evaluacion de fidelidad publicada (otros idiomas no verificados).
-- Ejecucion sobre NPUs Tenstorrent Tensix (Wormhole, Blackhole) mediante tt-metal/ttnn y tt-forge.
-- Inferencia distribuida con paralelismo de tensor y de datos (el demo de referencia usa configuracion dp1-tp4-b1-greedy).
-- Soporte de cuantizacion dual BFP4/BFP8 con desempaquetado a BF16 para transformers.
-- No se documenta soporte de tool calling, function calling, modo thinking ni audio.
+- Generacion de texto y procesamiento de entradas de imagen y texto (pipeline `image-text-to-text`).
+- Razonamiento multimodal derivado del modelo base; no se detallan capacidades especificas adicionales.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponibles; los benchmarks de fidelidad cubren ingles y coreano.
+- Modo de razonamiento explicito (etiquetas think): no disponible en la informacion proporcionada.
+- Ejecucion en aceleradores Tenstorrent Tensix (Wormhole, Blackhole) mediante `tensix-runner`, con decodificacion trazada (traced decode) y MTP desactivado en las mediciones publicadas.
+- Compatibilidad con Transformers tras desempaquetar a BF16 safetensors.
 
 ## Casos de uso
 
-- Inferencia multimodal en hardware Tenstorrent: desplegar un modelo de 30B con entrada de imagen y texto sobre nodos Wormhole o Blackhole, usando la variante BFP4 (23,4 GB) cuando la memoria del NPU sea limitada o BFP8 (36 GB) cuando se priorice fidelidad numerica.
-- Evaluacion de fidelidad de cuantizacion: comparar la divergencia KL de BFP4 y BFP8 frente al BF16 del modelo base en tareas de texto en ingles y coreano para decidir el formato de despliegue.
-- Procesamiento de documentos con imagen en entornos on-premise: clasificacion, extraccion y resumen de documentos escaneados o capturas, ejecutando el modelo localmente sobre aceleradores Tensix sin GPU NVIDIA.
-- Investigacion en compiladores y kernels: usar los pesos empaquetados como banco de pruebas para desarrollar y validar kernels ttnn/tt-metal de atencion y MLP en bfloat4_b y bfloat8_b.
-- Sistemas de accesibilidad y descripcion de imagenes en coreano o ingles: generar descripciones y respuestas conversacionales sobre imagenes con la plantilla de chat del modelo.
-- Integracion en pipelines de transformers 5.x: cargar el modelo con AutoModelForImageTextToText para prototipado en Python y, tras desempaquetar a rejilla BF16 con tensix_bfp.packed unpack, ejecutar pruebas de referencia fuera del NPU.
-- Despliegue con paralelismo de tensor en clusters Tensix: servir el modelo en configuracion tp4 (cuatro dispositivos) para reducir latencia por token en cargas de inferencia interactivas.
+- Inferencia multimodal en hardware no-GPU: despliegue de un modelo de 30B con entrada de imagen y texto sobre cuatro chips Blackhole `p300c` en una TT-QuietBox 2, usando `bfp4-packed/` para maximizar throughput y minimizar huella de memoria (23,4 GB empaquetados).
+- Evaluacion de fidelidad de cuantizacion: comparacion de BFP4 y BFP8 frente a BF16 usando la metrica de KL publicada (0,03407 frente a 0,00089) para decidir que formato usar en produccion segun la tolerancia a degradacion.
+- Servicio de chat con plantilla de conversacion: el modelo se evalua tanto en texto plano como dentro de la plantilla de chat, por lo que es adecuado para asistentes conversacionales una vez validada la fidelidad en el dominio objetivo.
+- Procesamiento de documentos con imagen: al ser un pipeline `image-text-to-text`, puede emplearse para extraer y resumir informacion de capturas, formularios o figuras en flujos internos donde no se dispone de GPUs NVIDIA.
+- Prototipado en Transformers: desempaquetando `bfp4-packed/` a una rejilla BF16 safetensors se puede cargar el modelo con `AutoModelForImageTextToText` (Transformers >= 5.22.1) para validar prompts y salidas antes de portar el flujo a Tensix.
+- Analisis de eficiencia energetica: las mediciones publicadas (274,2 W y 4,985 J/token en `bfp4-packed/` con cuatro chips) permiten usar este artefacto como referencia en estudios de coste por token en inferencia de 30B.
+- Integracion en pipelines de investigacion sobre cuantizacion BFP: el repositorio incluye `BENCHMARKS.md` con ficheros completos y rivales, util como base reproducible para comparar esquemas de cuantizacion en aceleradores Tensix.
 
 ## Benchmarks y rendimiento
 
-La unica metrica publicada es la divergencia KL media frente al modelo en BF16, calculada sobre 15.880 posiciones de texto en ingles y coreano (WikiText-2 test y Wikipedia en coreano), en texto plano y con plantilla de chat:
+Mediciones publicadas por el autor en cuatro chips Blackhole `p300c` (limite de 180 W TDP, `FABRIC_1D_RING`), batch 1, decodificacion trazada sin MTP, con `tensix-runner` (fuente de 2026-12-19) y `tensix-kernels` (fuente de 2026-12-17):
 
-| Variante | Formatos | Tamano empaquetado (GB) | KL media vs BF16 |
-|---|---|---|---|
-| Xylolabs BFP4 | bfloat4_b en atencion y MLP; resto bf16 | 23,409 | 0,03407 |
-| Xylolabs BFP8 | bfloat8_b en atencion y MLP; resto bf16 | 35,991 | 0,00089 |
+| Carpeta | Chips | pp512 (tok/s) | tg128 d0 (tok/s) | tg128 d4096 (tok/s) | tg sostenido (tok/s) | Potencia (W) | Energia (J/tok) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `bfp4-packed/` | 4 | 2.159,54 | 51,01 | 49,92 | 55,00 | 274,2 | 4,985 |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card remite a BENCHMARKS.md del repositorio para el detalle de archivos y comparativas, no incluido en la informacion proporcionada.
+Fidelidad frente a BF16 (KL media sobre 15.880 posiciones de ingles y coreano, texto plano y plantilla de chat):
+
+| Carpeta | Formatos | Tamano empaquetado (GB) | KL media a BF16 |
+|---|---|---:|---:|
+| `bfp4-packed/` | Atencion y MLP `bfloat4_b`; resto `bf16` | 23,409 | 0,03407 |
+| `bfp8-packed/` | Atencion y MLP `bfloat8_b`; resto `bf16` | 35,991 | 0,00089 |
+
+No se han publicado en la informacion disponible resultados de benchmarks de calidad tipo MMLU, HumanEval o GSM8K, ni mediciones de rendimiento para `bfp8-packed/`.
 
 ## Requisitos de hardware
 
-- VRAM/memoria del acelerador: 23,4 GB para la variante BFP4 empaquetada y 36,0 GB para BFP8; el repo completo ocupa 50,1 GB en disco.
-- Hardware objetivo: NPUs Tenstorrent Tensix, generaciones Wormhole y Blackhole. No esta pensado para GPU NVIDIA/AMD en su formato empaquetado.
-- GPU de consumo: no aplica en formato nativo; tras desempaquetar a BF16 safetensors, un modelo de 30B en bf16 requiere del orden de 60 GB de memoria, lo que excede cualquier GPU de consumo actual.
-- Pila de software: tt-metal v0.81.1 (segun su INSTALLING.md), ttnn, tt-forge y transformers 5.22.1 o superior para el camino de Transformers.
-- Despliegue: demo de referencia en tt-metal con pytest models/demos/muse_glimmer_30b/demo/text_demo.py y configuracion dp1-tp4-b1-greedy; variable MESH_DEVICE obligatoria para el entorno Tensix; TT_CACHE_PATH para la cache de compilacion.
-- vLLM, llama.cpp, Ollama y TGI: no disponibles para este formato.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM equivalente en Tensix: 23,409 GB empaquetados para `bfp4-packed/` y 35,991 GB para `bfp8-packed/`; el repositorio completo ocupa 50,1 GB.
+- Hardware objetivo: NPUs Tenstorrent Tensix, generaciones Wormhole y Blackhole. Las mediciones publicadas usan cuatro chips Blackhole `p300c` con limite de 180 W TDP cada uno.
+- GPU consumer: no aplica de forma nativa; el artefacto esta empaquetado para Tensix. Tras desempaquetar a BF16 safetensors, la carga en GPU requeriria aproximadamente el tamano completo en BF16 (no se indica cifra exacta) y no esta documentada en la informacion disponible.
+- Opciones de despliegue: `tensix-runner` (runtime principal) con `tensix-kernels`; descarga via `hf download`; desempaquetado a rejilla BF16 para Transformers >= 5.22.1 con `AutoModelForImageTextToText`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Rendimiento medido en `bfp4-packed/` con cuatro chips: 2.159,54 tok/s en prefill de 512 tokens, 51,01 tok/s en generacion a contexto 0, 49,92 tok/s a contexto 4096 y 55,00 tok/s en generacion sostenida, con 274,2 W de consumo y 4,985 J/token.
+- No hay datos de latencia ni throughput para configuraciones distintas de cuatro chips Blackhole.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Hardware objetivo | Formato | Licencia |
+| Modelo | Parametros | Contexto | Hardware objetivo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Muse-Glimmer-30B-Tenstorrent-Tensix (BFP4/BFP8) | 30B | no disponible | Tenstorrent Wormhole/Blackhole | safetensors empaquetados en tiles | Apache 2.0 |
-| meta-models/Muse-Glimmer-30B (base) | 30B | no disponible | GPU generica | BF16 safetensors | Apache 2.0 |
-| Otras conversiones para Tensix de modelos 30B | no disponible | no disponible | Tenstorrent | no disponible | no disponible |
+| Muse-Glimmer-30B-Tenstorrent-Tensix (`bfp4-packed/`) | 30B | no disponible | 4x Blackhole `p300c` | Apache 2.0 + politica de uso | Hugging Face, 37 descargas |
+| Muse-Glimmer-30B-Tenstorrent-Tensix (`bfp8-packed/`) | 30B | no disponible | Tensix (Wormhole/Blackhole) | Apache 2.0 + politica de uso | Hugging Face |
+| meta-models/Muse-Glimmer-30B (modelo base) | 30B | no disponible | GPU/CPU genericos | Apache 2.0 | Hugging Face |
 
-La comparativa se limita al modelo base, del que este repositorio es una cuantizacion: misma arquitectura y licencia, con reduccion de tamano de 50,1 GB de repo a 23,4 GB (BFP4) o 36,0 GB (BFP8) empaquetados y una divergencia KL medida de 0,03407 y 0,00089 respectivamente. No se dispone de datos de otros modelos comparables en la misma categoria de hardware en la informacion proporcionada.
+No se dispone de datos de rendimiento ni de especificaciones detalladas del modelo base en la informacion proporcionada, por lo que la comparativa se limita a parametros, licencia y formato de despliegue. No se han identificado en la informacion disponible otros modelos cuantizados para Tensix con los que comparar.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion BFP4 introduce una divergencia KL media de 0,03407 frente a BF16, notablemente superior a la de BFP8 (0,00089); para tareas sensibles a la precision conviene usar BFP8 o validar con el modelo base.
-- Los pesos estan empaquetados en el layout de tiles de Tensix: no se pueden cargar directamente en transformers sin desempaquetar a rejilla BF16 con tensix_bfp.packed unpack.
-- Requiere tt-metal v0.81.1 y transformers 5.22.1 o superior; versiones anteriores no son compatibles con el modelo ni con el pipeline image-text-to-text.
-- La evaluacion de fidelidad solo cubre ingles y coreano; el rendimiento en otros idiomas no esta verificado.
-- No hay datos publicados de contexto maximo, arquitectura interna ni benchmarks de tareas, lo que dificulta estimar calidad en produccion.
-- Riesgo de alucinacion y sesgos del modelo base: no se documentan analisis especificos en la informacion disponible.
-- Licencia Apache 2.0, pero sujeta al USAGE_POLICY.md del modelo base; revisar sus restricciones antes de uso comercial.
-- Proyecto comunitario independiente: no esta afiliado, respaldado ni patrocinado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas registradas de Tenstorrent Inc.
-- El numero de descargas (100) y de likes (0) indica una adopcion muy limitada, con poca validacion comunitaria del funcionamiento en produccion.
+- Sesgos conocidos: no disponibles; no se documenta analisis de sesgo del modelo base ni del proceso de cuantizacion.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible; el modelo base es de 30B y no se publican evaluaciones de veracidad.
+- Degradacion por cuantizacion: BFP4 presenta una KL media de 0,03407 frente a BF16, unas 38 veces mayor que BFP8 (0,00089); para tareas sensibles conviene validar con BFP8 o con el modelo base.
+- Cobertura de la evaluacion de fidelidad: las 15.880 posiciones evaluadas corresponden solo a ingles y coreano, en texto plano y plantilla de chat; no hay datos para otros idiomas ni para entradas de imagen.
+- Contexto e idiomas: la longitud de contexto y la lista de idiomas soportados no estan disponibles, lo que impide garantizar comportamiento en ventanas largas o en castellano.
+- Restricciones de licencia: Apache 2.0 con una politica de uso adicional (`USAGE_POLICY.md`) que debe revisarse antes de uso comercial; los cambios respecto al modelo base se documentan en `NOTICE`.
+- Dependencia de hardware y software especificos: el artefacto solo es directamente utilizable con `tensix-runner` sobre Tensix; requiere versiones concretas de Transformers (>= 5.22.1) tras desempaquetar.
+- Madurez del proyecto: 37 descargas y 0 likes en el momento de la consulta, con mediciones ligadas a revisiones concretas de `tensix-runner` y `tensix-kernels` (fechadas en diciembre de 2026), lo que implica que los resultados pueden variar con otras versiones.
+- Proyecto comunitario independiente: no esta afiliado, respaldado ni patrocinado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.
+- No se documentan capacidades de tool calling, agentes ni modo de razonamiento explicito, por lo que no deben asumirse en produccion sin verificacion previa.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Xylolabs/Muse-Glimmer-30B-Tenstorrent-Tensix
+- Hugging Face: https://huggingface.co/Xylolabs/Muse-Glimmer-30B-Tenstorrent-Tensix
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-30B
-- Repositorio de la herramienta de cuantizacion (tensix-bfp-gptq): https://github.com/XylolabsInc/tensix-bfp-gptq
-- Benchmarks detallados: BENCHMARKS.md dentro del repositorio de Hugging Face
-- Licencia y politica de uso: LICENSE y USAGE_POLICY.md dentro del repositorio de Hugging Face
-- Cambios respecto al modelo base: NOTICE dentro del repositorio de Hugging Face
+- Guia de ejecucion en el Model Zoo: https://modelzoo.xylolabs.com/m/muse-glimmer-30b-tenstorrent-tensix/
+- Runtime `tensix-runner`: https://github.com/XylolabsInc/tensix-runner
+- Kernels `tensix-kernels`: https://github.com/XylolabsInc/tensix-kernels
+- Repositorio de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Benchmarks completos (referenciado en la model card): `BENCHMARKS.md` dentro del repositorio de Hugging Face

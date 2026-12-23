@@ -2,51 +2,55 @@
 
 ## Resumen
 
-EX-Ai2-1.0B-Gemma3 es un modelo publicado en Hugging Face por el usuario EXAiStudio bajo licencia Gemma. La información disponible en su model card es practicamente inexistente: unicamente declara la licencia, sin arquitectura, sin datos de entrenamiento, sin especificaciones de contexto ni resultados de evaluacion. El identificador del repositorio sugiere un modelo derivado de la familia Gemma 3 con aproximadamente 1.000 millones de parametros, pero esta inferencia procede del nombre y no de documentacion verificable.
+EX-Ai2-1.0B-Gemma3 es un ajuste fino mediante LoRA del modelo google/gemma-3-1b-it, desarrollado por EXAiStudio. Se trata de un modelo de lenguaje causal (transformer decoder-only con GQA y RoPE) de aproximadamente 1.000 millones de parámetros, pensado para tareas de generación de texto y seguimiento de instrucciones, con un foco explícito en la reducción de alucinaciones y en el rendimiento en persa (farsi) manteniendo capacidades multilingües.
 
-El modelo se presenta como una publicacion de fecha 2026-10-31, sin descargas ni likes en el momento de la consulta, lo que apunta a un lanzamiento muy reciente o a un repositorio de escasa difusion. No hay pipeline declarado en Hugging Face, por lo que ni siquiera se confirma oficialmente la tarea principal (generacion de texto, embeddings u otra).
+El modelo se entrenó sobre un conjunto de datos propietario de 2.300 muestras de alta calidad ("golden") no publicado, con un entrenamiento de aproximadamente una hora sobre una NVIDIA Tesla T4 de 16 GB. Su relevancia radica en que ofrece una alternativa ligera y desplegable localmente (formato GGUF Q4_K_M) para asistentes conversacionales y tareas estructuradas en persa e inglés, aunque con garantías limitadas y sin benchmarks publicados.
 
-Dado el estado del repositorio, esta ficha debe leerse como una evaluacion de disponibilidad y no como una evaluacion tecnica del modelo. Cualquier uso en produccion requeriria inspeccion directa de los pesos, del tokenizer y de los archivos de configuracion del repositorio, ademas de una validacion independiente de capacidades y calidad.
+La ficha se basa únicamente en la información disponible en Hugging Face; los datos no documentados se indican explícitamente como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible (el nombre del repositorio sugiere ~1.0B) |
-| Parametros activos | no aplica (no se declara arquitectura MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | gemma |
-| Formato de pesos | no disponible |
+| Arquitectura | Transformer decoder-only (Gemma 3) con GQA y RoPE |
+| Parametros totales | ~1.0B (según model card) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 32.000 tokens (heredada del modelo base) |
+| Tipos de cuantizacion | GGUF Q4_K_M únicamente |
+| Idiomas soportados | Persa (fa), inglés (en), chino (zh), ruso (ru), francés (fr), español (es), árabe (ar) |
+| Licencia | Gemma Terms of Use (licencia "other") |
+| Formato de pesos | GGUF (Q4_K_M); el repositorio declara librería transformers, pero el formato distribuido es GGUF |
+| Modelo base | google/gemma-3-1b-it |
+| Metodo de ajuste | LoRA |
+| Tamano del repositorio | 0.8 GB |
+| Version | V1.0 |
+| Fecha de publicacion | 1 de noviembre de 2026 |
 
 ## Arquitectura y entrenamiento
 
-No se han publicado datos sobre la arquitectura en la informacion disponible. El nombre del repositorio incluye la referencia "Gemma3", lo que sugiere una derivacion, destilacion o fine-tuning sobre la familia Gemma 3 de Google, pero el autor no documenta la relacion exacta con el modelo base ni el procedimiento aplicado.
+El modelo hereda la arquitectura de Gemma 3 1B Instruct: un transformer decoder-only con atención de consultas agrupadas (GQA) y codificación posicional rotatoria (RoPE), con una ventana de contexto de 32.000 tokens. Sobre esta base se aplicó un ajuste fino con adaptadores LoRA, sin que se hayan divulgado el rango, el alpha, la tasa de aprendizaje ni el número de épocas.
 
-Tampoco hay informacion sobre volumen de tokens de entrenamiento, composicion del dataset, uso de RLHF, DPO u otras tecnicas de alineamiento, ni sobre innovaciones tecnicas como atencion lineal, decodificacion especulativa o modos de razonamiento extendido. Todos estos campos deben considerarse no disponibles hasta que el autor publique documentacion o hasta que un tercero inspeccione los archivos del repositorio.
+El entrenamiento utilizó un dataset propietario de 2.300 muestras de alta calidad desarrollado por EXAiStudio, no liberado. Los objetivos declarados del ajuste son mejorar el seguimiento de instrucciones, la continuación y finalización de instrucciones, la reducción de alucinaciones y el rendimiento en persa, preservando habilidades multilingües. El cómputo empleado fue una NVIDIA Tesla T4 de 16 GB durante aproximadamente una hora. No se documenta el uso de RLHF, DPO ni técnicas de decodificación especulativa.
 
 ## Capacidades
 
-- Generacion de texto: no confirmada documentalmente; el pipeline de Hugging Face no esta declarado.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Vision: no disponible; no se confirma si hereda las capacidades multimodales de Gemma 3.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; no se declara lista de idiomas.
-- Modo de razonamiento explicito (thinking mode): no disponible.
-- Capacidades de audio: no disponible.
+- Generación de texto y conversación multi-turno en persa, inglés y otros idiomas declarados.
+- Seguimiento de instrucciones estructuradas (preguntas y respuestas, resúmenes, reescritura).
+- Continuación y finalización de instrucciones.
+- Reducción de alucinaciones como objetivo de entrenamiento (no garantizada).
+- Capacidades multilingües limitadas a los idiomas declarados, con calidad variable.
+- No se documenta soporte de tool calling, function calling, uso de agentes, razonamiento multi-paso, visión, audio ni modo de razonamiento extendido (etiquetas think).
+- No se documenta capacidad de código ni de matemáticas avanzadas; la model card excluye explícitamente las matemáticas avanzadas sin verificación adicional.
 
 ## Casos de uso
 
-- Evaluacion exploratoria de modelos derivados de Gemma: el repositorio puede servir para inspeccionar como un tercero ha adaptado la familia Gemma 3 a un tamano de ~1B, comparando configuracion, tokenizer y pesos con el modelo base oficial.
-- Prototipado interno en entornos con licencia Gemma ya asumida: si el equipo ya cumple los terminos de la licencia Gemma para otros modelos, este checkpoint puede probarse como variante ligera en tareas de generacion de texto, previa validacion empirica.
-- Experimentacion academica sobre fine-tuning de modelos pequenos: util como punto de partida para estudiar tecnicas de adaptacion de modelos de ~1B parametros, siempre que se verifique la procedencia de los pesos.
-- Pruebas de infraestructura de despliegue: un modelo de ~1B encaja en pipelines de prueba de vLLM, llama.cpp u Ollama para validar configuraciones antes de pasar a modelos mayores, condicionado a que los formatos de pesos sean compatibles.
-- Comparacion de calidad frente al Gemma 3 oficial: escenario de evaluacion controlada para medir si la adaptacion de EXAiStudio preserva o degrada capacidades del base, mediante un conjunto de prompts comun.
-- Docencia sobre riesgos de cadena de suministro de modelos: caso practico de repositorio con documentacion minima, util para ensenar a auditar model cards, licencias y procedencia antes de adoptar un checkpoint.
+- Asistente conversacional en persa: el modelo puede gestionar diálogos multi-turno en farsi gracias a su ventana de 32.000 tokens y al ajuste específico en ese idioma, aunque la calidad debe validarse por caso de uso.
+- Generación y reescritura de contenido en persa: adecuado para redacción, resumen y reformulación de textos en farsi, con verificación humana de los resultados.
+- Tareas de seguimiento de instrucciones estructuradas: preguntas y respuestas, resúmenes y reescritura en entornos donde la instrucción es explícita y acotada.
+- Continuación y completado de instrucciones: útil en flujos donde se requiere completar plantillas o instrucciones parciales de forma coherente.
+- Despliegue local y offline: al distribuirse en GGUF Q4_K_M, puede ejecutarse con Ollama, llama.cpp o LM Studio en equipos sin GPU dedicada o con GPU de consumo.
+- Escenarios sensibles a alucinaciones con verificación independiente: el ajuste busca reducir alucinaciones, por lo que puede emplearse en tareas informativas siempre que las respuestas se contrasten con fuentes verificadas.
+- Prototipado multilingüe ligero: para experimentos con varios de los idiomas declarados (en, zh, ru, fr, es, ar) en entornos con recursos limitados, asumiendo calidad desigual entre idiomas.
 
 ## Benchmarks y rendimiento
 
@@ -54,34 +58,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision; para un modelo de ~1.0B parametros, una estimacion orientativa en FP16 seria de aproximadamente 2 GB de pesos mas overhead de activaciones y KV cache, y en cuantizacion de 4 bits alrededor de 0,6-0,8 GB, pero estas cifras son extrapolaciones genericas y no mediciones del modelo.
-- GPU recomendadas: no disponible. Para un tamano de ~1B, GPU consumer como RTX 3060, RTX 4060 o superiores serian suficientes en principio, sujeto a verificacion.
-- Compatibilidad con GPU consumer: probable por tamano, no confirmada por el autor.
-- Opciones de despliegue: no disponible; depende de si el repositorio publica safetensors, GGUF u otros formatos, dato no declarado.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 0.8 GB y el único formato distribuido es GGUF Q4_K_M, lo que sugiere un peso en disco inferior a 1 GB y una huella de memoria en inferencia del orden de 1-2 GB, aunque esta cifra no está confirmada por el autor.
+- GPU recomendadas: no documentadas por el autor. El entrenamiento se realizó en una NVIDIA Tesla T4 de 16 GB, lo que indica que el ajuste cabe en GPU de gama media.
+- GPU de consumo: por el tamaño del modelo y la cuantización Q4_K_M, es plausible su ejecución en GPU de consumo con 4-8 GB de VRAM, pero no hay confirmación oficial.
+- Opciones de despliegue: Ollama (`ollama run hf.co/EXAiStudio/EX-AI-1.0B-Gemma3:Q4_K_M`), llama.cpp (`llama serve -hf EXAiStudio/EX-AI-1.0B-Gemma3:Q4_K_M`) y LM Studio, según la model card. No se documenta soporte para vLLM ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Documentacion | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| EX-Ai2-1.0B-Gemma3 | no disponible (~1.0B por el nombre) | no disponible | gemma | minima (solo licencia) | repositorio Hugging Face, 0 descargas |
-| Gemma 3 oficial (variante pequena) | no disponible en esta consulta | no disponible en esta consulta | gemma | model card completa publicada por Google | ampliamente distribuido |
-| Otros derivados comunitarios de Gemma | variable | variable | gemma | variable segun autor | variable |
+| EX-Ai2-1.0B-Gemma3 | ~1.0B | 32.000 | Gemma Terms of Use | GGUF Q4_K_M | Ajuste LoRA sobre Gemma 3 1B, foco en persa y reducción de alucinaciones |
+| google/gemma-3-1b-it | ~1.0B | 32.000 | Gemma Terms of Use | safetensors, GGUF | Modelo base oficial; multilingüe general, sin foco específico en persa |
+| Otros modelos de ~1B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
 
-La comparacion cuantitativa con alternativas no es posible con los datos disponibles: no hay benchmarks, no hay especificaciones de contexto y no se confirma la relacion con el modelo base oficial.
+No se dispone de benchmarks que permitan comparar el rendimiento de EX-Ai2-1.0B-Gemma3 frente a su modelo base ni frente a alternativas de tamaño similar.
 
 ## Limitaciones y advertencias
 
-- Ausencia casi total de documentacion: la model card solo declara la licencia, lo que impide evaluar idoneidad, calidad o seguridad antes de desplegar.
-- Procedencia no verificada: no se documenta el modelo base, el dataset de adaptacion ni el metodo de entrenamiento; existe riesgo de pesos corruptos, mal etiquetados o derivados de fuentes no declaradas.
-- Riesgo de alucinacion: no evaluado; sin benchmarks ni evaluaciones de seguridad publicadas.
-- Sesgos conocidos: no disponible; al no documentarse datos de entrenamiento, no puede caracterizarse el perfil de sesgos.
-- Limitaciones de contexto e idioma: no disponibles; no se declara ventana de contexto ni lista de idiomas.
-- Restricciones de licencia: la licencia Gemma impone terminos de uso, obligaciones de atribucion y restricciones de uso aceptable que deben revisarse antes de cualquier uso comercial; el repositorio no aporta aclaraciones adicionales.
-- Caveat para produccion: con 0 descargas y sin pipeline declarado, el repositorio no ofrece senales de validacion por la comunidad; se recomienda auditoria manual de archivos y evaluacion propia antes de cualquier integracion.
-- Fecha de publicacion en el futuro respecto a la mayoria de referencias tecnicas habituales: conviene confirmar que los metadatos del repositorio son correctos.
+- La reducción de alucinaciones es un objetivo de entrenamiento, no una garantía; el modelo no está libre de alucinaciones y sus respuestas no son necesariamente correctas.
+- La calidad varía entre idiomas; no se garantiza la misma calidad en todos los idiomas declarados.
+- El dataset de entrenamiento (2.300 muestras) es propietario y no se ha liberado, lo que impide auditar su composición y posibles sesgos.
+- No se han divulgado los hiperparámetros de entrenamiento (rango LoRA, alpha, tasa de aprendizaje, épocas).
+- La model card excluye explícitamente el uso para matemáticas avanzadas sin verificación, asesoramiento sensible (médico, legal, financiero, psicológico), toma de decisiones automatizada de alto riesgo y sistemas críticos de seguridad.
+- La licencia Gemma Terms of Use impone restricciones de uso comercial que deben revisarse antes de desplegar el modelo en producción.
+- El único formato distribuido es GGUF Q4_K_M; no se ofrecen pesos en safetensors ni otras cuantizaciones.
+- No se documenta soporte de tool calling, agentes ni visión, lo que limita su uso en pipelines de automatización complejos.
+- El recuento de parámetros no está verificado por la plataforma y no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/EXAiStudio/EX-Ai2-1.0B-Gemma3
-- No se han encontrado otros enlaces relevantes (papers, blogs, repos o demos) en la informacion proporcionada.
+- Hugging Face: https://huggingface.co/EXAiStudio/EX-Ai2-1.0B-Gemma3
+- Modelo base: https://huggingface.co/google/gemma-3-1b-it
+- Licencia Gemma Terms of Use: https://ai.google.dev/gemma/terms

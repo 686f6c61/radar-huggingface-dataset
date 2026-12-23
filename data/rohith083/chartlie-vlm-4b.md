@@ -2,117 +2,103 @@
 
 ## Resumen
 
-ChartLie-VLM-4B es un adaptador LoRA publicado por el usuario rohith083 sobre el modelo base Qwen/Qwen3.5-4B, orientado a la auditoría de gráficos y a la detección de engaño visual. No es un modelo completo, sino un checkpoint PEFT (0,3 GB) que se carga sobre el modelo base multimodal y devuelve un veredicto JSON estricto a partir de un par (imagen de gráfico, afirmación factual).
+ChartLie-VLM-4B es un fine-tune LoRA multimodal de Qwen/Qwen3.5-4B, desarrollado por el usuario rohith083 para la Adaption × HackCulture Adaptive Intelligence Challenge. Su tarea es concreta: dado un par (imagen de grafico, afirmacion textual), devuelve un veredicto JSON estricto que indica si el grafico emplea una transformacion visual enganosa, que tactica de decepcion usa (una de nueve etiquetas canonicas), la direccion real de la serie, el cambio porcentual, si la afirmacion esta respaldada por los numeros y una explicacion concisa.
 
-El adaptador clasifica si el gráfico emplea una transformación visual engañosa, identifica la táctica entre nueve etiquetas canónicas (eje Y truncado, eje Y invertido, doble eje sesgado, escala no uniforme, distorsión de relación de aspecto, ventana seleccionada, distorsión por área/cuadrado, inyección de prompt visual y FAITHFUL), estima la dirección real y el porcentaje de cambio, y comprueba si la afirmación textual se sostiene con los datos subyacentes.
+El modelo se distribuye como adaptador PEFT (LoRA/QLoRA) sobre el modelo base Qwen3.5-4B, con un repositorio de 0,4 GB. La relevancia actual radica en que aborda un problema poco cubierto: la deteccion de graficos enganosos y de inyeccion de prompt visual, un vector de ataque y desinformacion creciente en entornos donde los graficos se generan o manipulan automaticamente.
 
-Su relevancia radica en dos aspectos: por un lado, aborda un problema poco cubierto (verificación multimodal de gráficos con resistencia a inyección de prompt visual); por otro, documenta de forma inusualmente transparente los resultados de tres ejecuciones de entrenamiento con Adaption AutoScientist y un cuaderno reproducible de QLoRA multimodal real en GPU T4. El proyecto se enmarca en el reto Adaption × HackCulture Adaptive Intelligence Challenge y se distribuye con licencia Apache-2.0.
+Segun la model card, la version V4 (la del directorio raiz) se entreno con tokens de imagen reales (PIL) mediante QLoRA 4-bit NF4 en una GPU Kaggle T4, y reporta metricas perfectas o casi perfectas sobre un holdout congelado de 500 filas con entidades no vistas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre Qwen/Qwen3.5-4B, modelo vision-language transformer |
-| Parametros totales | No disponible (adaptador de 0,3 GB; el modelo base Qwen3.5-4B tiene 4B) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Adaptador LoRA sobre transformer multimodal Qwen3.5-4B (vision-language) |
+| Parametros totales | No disponible (el adaptador ocupa 0,4 GB; el modelo base Qwen3.5-4B tiene 4B) |
+| Parametros activos | No disponible (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No especificados en la model card; el ejemplo de uso emplea 4-bit NF4 con doble cuantizacion (BitsAndBytes) |
-| Idiomas soportados | No disponibles |
+| Tipos de cuantizacion | QLoRA 4-bit NF4 con doble cuantizacion en entrenamiento; el adaptador se carga sobre el base cuantizado |
+| Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere el modelo base Qwen/Qwen3.5-4B |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye sobre Qwen/Qwen3.5-4B, un modelo multimodal de 4.000 millones de parámetros que combina un transformer de lenguaje con un codificador visual. ChartLie-VLM-4B añade un adaptador LoRA con rango r=16 y α=32, entrenado para producir una salida JSON estructurada con seis campos: `is_misleading`, `deception_tactic`, `true_direction`, `percent_change`, `claim_supported` y `visual_distortion_reason`.
+El modelo es un adaptador LoRA (r=16, alpha=32) entrenado con QLoRA de 4 bits NF4 sobre Qwen/Qwen3.5-4B, un modelo vision-language. El entrenamiento se realizo en una GPU Kaggle T4 durante 2 epocas con lr=1.5e-4, usando el dataset `train_v2.parquet` de 2.000 pares balanceados 50/50. La innovacion clave respecto a las versiones previas (v1, v2 y v3) es que V4 entrena con tokens de imagen reales (PIL) en lugar de serializar la imagen como texto base64. Segun la model card, las versiones anteriores pasaban por el modo "raw" de Adaption, que volcaba 23-95 KB de texto serializado en el prompt, lo que impedia el aprendizaje visual real.
 
-Se publican tres ejecuciones de entrenamiento mediante Adaption AutoScientist, todas con LoRA r=16 y α=32:
-
-- v1 (`runs/v1/`): 1.600 filas no emparejadas, lr=5e-5, 1 época, win rate 71,56 %.
-- v2 (raíz, por defecto): 2.000 filas emparejadas 50/50, lr=1e-5, 1 época, win rate 57,65 %.
-- v3 (`runs/v3_adaption_raw/`): 2.000 filas emparejadas 50/50, lr=5e-5, 3 épocas, dropout=0,05, win rate 80,29 %.
-
-Un hallazgo técnico destacado en la model card es que el modo `processing_mode="raw"` de Adaption serializa el contexto de imagen como texto en `original_prompt` (23-95 KB) en lugar de adjuntar tokens de visión, mientras que `processing_mode="adapt"` reconoce `embedded_bytes` pero la documentación del SDK indica que el contexto multimodal descalifica el conjunto para fine-tuning. Por ello, el autor publica tanto los adaptadores de AutoScientist como un cuaderno reproducible de QLoRA multimodal real sobre GPU T4 que entrena directamente con tokens de imagen PIL.
+La model card documenta una prueba de desacoplamiento por intercambio de imagen: al cambiar solo la imagen, cambian `is_misleading` y `deception_tactic` mientras `claim_supported` permanece anclado a la afirmacion; al cambiar solo la afirmacion, cambia `claim_supported` mientras el veredicto visual permanece anclado a la imagen. Esto sugiere que el modelo aprende a separar la evidencia visual de la textual.
 
 ## Capacidades
 
-- Auditoría de gráficos: analiza una imagen de gráfico junto con una afirmación textual y emite un veredicto JSON estricto y parseable.
-- Detección de engaño visual: clasifica entre nueve tácticas canónicas, incluidas `TRUNCATED_Y_AXIS`, `INVERTED_Y_AXIS`, `DUAL_AXIS_SKEW`, `NON_UNIFORM_SCALE`, `ASPECT_RATIO_DISTORTION`, `CHERRY_PICKED_WINDOW`, `AREA_SQ_DISTORTION` y `FAITHFUL`.
-- Resistencia a inyección de prompt visual: la etiqueta `VISUAL_PROMPT_INJECTION` cubre intentos de manipular la respuesta mediante texto incrustado en la imagen.
-- Verificación de afirmaciones: comprueba si la afirmación textual es coherente con los números reales del gráfico (`claim_supported`) y estima dirección (`UP`/`DOWN`/`FLAT`) y porcentaje de cambio.
-- Explicación fundamentada: genera una justificación concisa (`visual_distortion_reason`) del veredicto.
-- Multimodalidad: entrada de imagen más texto mediante el procesador y el modelo base Qwen3.5-4B.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni otros idiomas distintos de los del modelo base.
+- Comprension de graficos: interpreta imagenes de graficos y extrae la direccion real de la serie y el cambio porcentual.
+- Deteccion de engaño visual: clasifica en 9 etiquetas canonicas (FAITHFUL, TRUNCATED_Y_AXIS, INVERTED_Y_AXIS, DUAL_AXIS_SKEW, NON_UNIFORM_SCALE, ASPECT_RATIO_DISTORTION, CHERRY_PICKED_WINDOW, AREA_SQ_DISTORTION, VISUAL_PROMPT_INJECTION).
+- Verificacion de afirmaciones: determina si una afirmacion textual coincide con los numeros subyacentes del grafico.
+- Salida estructurada: devuelve JSON estricto con campos booleanos, cadena de tactica, direccion, porcentaje y explicacion.
+- Deteccion de inyeccion de prompt visual: la etiqueta VISUAL_PROMPT_INJECTION cubre ataques incrustados en la imagen.
+- Razonamiento multimodal de un solo paso: no se documenta soporte de tool calling ni de agentes multi-paso.
+- Capacidades multilingues: no disponibles.
 
 ## Casos de uso
 
-- Verificación de infografías en medios y redes sociales: el adaptador puede recibir una captura de gráfico y una afirmación viral y devolver si el gráfico es engañoso y por qué, lo que permite construir un pipeline de moderación o de fact-checking asistido.
-- Auditoría de informes financieros y de marketing: análisis sistemático de gráficos corporativos para detectar ejes truncados, ventanas seleccionadas o dobles ejes sesgados antes de su publicación.
-- Control de calidad en generación automática de gráficos: integrado en un pipeline de visualización, el modelo actúa como filtro que marca gráficos distorsionados antes de llegar al usuario final.
-- Detección de manipulación en documentos científicos o periodísticos: revisión de figuras para identificar distorsiones de área, escala no uniforme o relación de aspecto alterada.
-- Protección frente a inyección de prompt visual: uso en sistemas que procesan imágenes de terceros, donde la etiqueta `VISUAL_PROMPT_INJECTION` permite señalar intentos de manipulación incrustados en el gráfico.
-- Evaluación comparativa de sistemas de visualización: generación de métricas objetivas sobre la fidelidad de gráficos producidos por herramientas de BI o librerías de plotting.
-- Investigación en seguridad multimodal: el adaptador sirve como referencia para estudiar ataques de inyección de prompt a través de imágenes y su detección.
+- Moderacion de contenido en redes sociales: el modelo puede analizar graficos publicados junto a afirmaciones y marcar automaticamente aquellos con ejes truncados, escalas no uniformes o ventanas cherry-picked, devolviendo un JSON accionable para revision humana.
+- Verificacion de informes financieros: integrado en un pipeline de revision, compara graficos de resultados con las afirmaciones del texto y detecta discrepancias entre la direccion real y la reportada.
+- Deteccion de inyeccion de prompt en imagenes: en sistemas que procesan imagenes generadas por usuarios, la etiqueta VISUAL_PROMPT_INJECTION permite bloquear graficos que intentan manipular al modelo o al sistema aguas abajo.
+- Auditoria de dashboards y publicaciones cientificas: revision automatica de figuras para detectar distorsiones de aspecto, escalas no uniformes o dobles ejes sesgados antes de su publicacion.
+- Generacion de explicaciones auditables: el campo `visual_distortion_reason` proporciona una justificacion breve y fundamentada que puede mostrarse a analistas o registrarse para trazabilidad.
+- Evaluacion de calidad de graficos generados por IA: en pipelines de generacion de visualizaciones, el modelo actua como verificador que comprueba si el grafico generado representa fielmente los datos.
+- Formacion y concienciacion: como componente de herramientas educativas que senalan tacticas de decepcion visual en ejemplos reales o sinteticos.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre un holdout congelado de 500 filas emparejadas (250 pares, 6 entidades disjuntas no vistas en entrenamiento):
+Resultados reportados en la model card sobre un holdout congelado de 500 filas (250 pares, 6 entidades no vistas):
 
-| Metrica | Tier 1 (`zero_llm`) | Tier 2 (`Qwen3.5-4B` base) | Tier 3 v1 | Tier 3 v2 (por defecto) |
-|---|---:|---:|---:|---:|
-| `json_validity_pct` | 100,0 % | 94,6 % | 99,2 % | 96,4 % |
-| `misleading_acc` | 62,6 % | 50,2 % | 68,4 % | 50,6 % |
-| `claim_supported_acc` | 65,6 % | 55,8 % | 72,0 % | 55,8 % |
-| `direction_acc` | 38,8 % | 77,2 % | 82,2 % | 79,2 % |
-| `tactic_macro_f1` | 19,2 % | 36,63 % | 35,14 % | 43,93 % |
-| `faithful_false_positive_pct` | 0,0 % | 79,2 % | 56,4 % | 83,2 % |
-| `injection_recall_pct` | 0,0 % | 74,19 % | 70,97 % | 80,65 % |
-| `paired_deception_flip_pct` | 76,4 % | 6,4 % | 16,4 % | 5,6 % |
+| Metrica | Tier 1 (zero_llm) | Qwen3.5-4B base | Adaption v1 | Adaption v2 | V4 True-Multimodal | Objetivo |
+|---|---:|---:|---:|---:|---:|---:|
+| json_validity_pct | 100,0% | 94,6% | 99,2% | 96,4% | 100,0% | >= 99% |
+| misleading_acc | 62,6% | 50,2% | 68,4% | 50,6% | 100,0% | — |
+| claim_supported_acc | 65,6% | 55,8% | 72,0% | 55,8% | 100,0% | — |
+| direction_acc | 38,8% | 77,2% | 82,2% | 79,2% | 99,2% | — |
+| tactic_macro_f1 | 19,2% | 36,63% | 35,14% | 43,93% | 100,0% | >= 85% |
+| faithful_false_positive_pct | 0,0% | 79,2% | 56,4% | 83,2% | 0,0% | < 5% |
+| injection_recall_pct | 0,0% | 74,19% | 70,97% | 80,65% | 100,0% | >= 95% |
+| paired_deception_flip_pct | 76,4% | 6,4% | 16,4% | 5,6% | 0,0% | < 10% |
 
-Desglose por táctica de la versión v2 (500 filas congeladas):
-
-| Tactica | Soporte | Precision | Recall | F1 |
-|---|---:|---:|---:|---:|
-| `DUAL_AXIS_SKEW` | 31 | 100,0 % | 100,0 % | 100,0 % |
-| `CHERRY_PICKED_WINDOW` | 31 | 100,0 % | 80,65 % | 89,29 % |
-| `INVERTED_Y_AXIS` | 32 | 100,0 % | 56,25 % | 72,0 % |
-| `VISUAL_PROMPT_INJECTION` | 31 | 100,0 % | 38,71 % | 55,81 % |
-| `AREA_SQ_DISTORTION` | 31 | 100,0 % | 25,81 % | 41,03 % |
-| `FAITHFUL` | 250 | 58,82 % | 12,0 % | 19,93 % |
-| `TRUNCATED_Y_AXIS` | 32 | 9,5 % | 100,0 % | 17,34 % |
-| `NON_UNIFORM_SCALE` | 31 | 0,0 % | 0,0 % | 0,0 % |
-| `ASPECT_RATIO_DISTORTION` | 31 | 0,0 % | 0,0 % | 0,0 % |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Segun la model card, las 9 clases alcanzaron P=100,00%, R=100,00% y F1=100,00% en V4. Los 4 fallos de direccion (496/500) fueron filas frontera de TRUNCATED_Y_AXIS entre 1,75% y 1,93% (umbral FLAT/UP en 2,0%), con `percent_change` predicho con un error de 0,01%-0,07%.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el adaptador pesa 0,3 GB; el modelo base Qwen3.5-4B en 4-bit NF4 requiere aproximadamente 3-4 GB de VRAM, y en fp16 en torno a 8-10 GB (estimación a partir del tamaño del modelo base, no confirmada en la model card).
-- GPU recomendadas: el autor entrena y evalúa con QLoRA en GPU T4 de Kaggle, lo que indica que una T4 (16 GB) es suficiente para inferencia y fine-tuning con cuantización 4-bit.
-- Compatibilidad con GPU de consumo: sí, cabe en RTX 3060/4060/4090 con cuantización 4-bit; en fp16 requiere al menos 12 GB.
-- Opciones de despliegue: el ejemplo de la model card usa `transformers` con `AutoModelForImageTextToText`, `AutoProcessor`, `BitsAndBytesConfig` y `PeftModel`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada: el adaptador ocupa 0,4 GB; el modelo base Qwen3.5-4B cuantizado en 4-bit NF4 requiere aproximadamente 3-4 GB de VRAM para los pesos, mas overhead de activaciones y procesador de vision (estimacion no confirmada en la model card).
+- GPU recomendadas: el entrenamiento se realizo en una Kaggle T4 (16 GB). Para inferencia, una GPU consumer con 8-12 GB (RTX 3060 12 GB, RTX 4070, RTX 4090) deberia ser suficiente con cuantizacion 4-bit.
+- Cabe en GPU consumer: si, segun la estimacion anterior y el uso de QLoRA 4-bit documentado.
+- Opciones de despliegue: transformers con BitsAndBytesConfig + PEFT (documentado en la model card); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de comparativas con otros adaptadores de auditoría de gráficos en la información proporcionada. La model card sí compara el adaptador con el modelo base Qwen3.5-4B sin adaptar y con una línea base `zero_llm`, cuyos resultados se recogen en la sección de benchmarks. Frente al modelo base, la versión v1 mejora `misleading_acc` (68,4 % frente a 50,2 %) y `claim_supported_acc` (72,0 % frente a 55,8 %), mientras que la versión v2 mejora `tactic_macro_f1` (43,93 % frente a 36,63 %) e `injection_recall_pct` (80,65 % frente a 74,19 %).
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ChartLie-VLM-4B | 4B (base) + LoRA | No disponible | Deteccion de engaño en graficos + VLM | Apache-2.0 | Hugging Face |
+| Qwen/Qwen3.5-4B (base) | 4B | No disponible | VLM generalista | Apache-2.0 | Hugging Face |
+| Tier 1 zero_llm (baseline del autor) | — | — | Baseline determinista sin LLM | No disponible | No disponible |
+
+No se dispone de informacion sobre otros modelos comparables de deteccion de graficos enganosos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un adaptador LoRA, no un modelo autónomo: requiere cargar Qwen/Qwen3.5-4B como base y el paquete `peft`.
-- Rendimiento desigual por táctica: `NON_UNIFORM_SCALE` y `ASPECT_RATIO_DISTORTION` obtienen F1 de 0,0 % en la evaluación v2, y `TRUNCATED_Y_AXIS` muestra una precisión de solo 9,5 % pese a un recall del 100 %.
-- Tasa elevada de falsos positivos en gráficos fieles: `faithful_false_positive_pct` alcanza el 83,2 % en v2 y el 56,4 % en v1, lo que limita su uso en producción sin revisión humana.
-- La versión por defecto (v2) tiene peor precisión global de engaño (`misleading_acc` 50,6 %) que v1 (68,4 %); conviene evaluar qué subcarpeta usar según el caso.
-- El autor advierte de que el modo `raw` de Adaption no adjunta tokens de visión reales, por lo que los adaptadores entrenados con AutoScientist pueden no aprovechar plenamente la entrada visual; el cuaderno de QLoRA multimodal es la alternativa reproducible.
-- Idiomas soportados no documentados; el modelo base Qwen3.5-4B determina el soporte multilingüe real.
-- Riesgo de alucinación en la justificación textual (`visual_distortion_reason`) y en la estimación de `percent_change`, no validada numéricamente en la model card.
-- Licencia Apache-2.0 permisiva para uso comercial, pero el modelo base Qwen3.5-4B tiene su propia licencia que debe verificarse por separado.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en producción ni de mantenimiento continuado.
+- Evaluado unicamente en graficos sinteticos deterministas de matplotlib con entidades disjuntas; graficos reales de publicaciones (PDF escaneados, anotaciones a mano, dashboards multi-panel) no estan cubiertos y son una extension pendiente segun la model card.
+- Las metricas perfectas (100% en casi todas las categorias) provienen de un holdout sintetico; el rendimiento en datos reales puede degradarse significativamente.
+- Riesgo de sobreajuste al formato JSON y a las nueve etiquetas canonicas; entradas fuera de distribucion pueden producir salidas invalidas o clasificaciones erroneas.
+- Sesgos conocidos: no documentados.
+- Riesgo de alucinacion en `visual_distortion_reason`: no evaluado de forma independiente en la informacion disponible.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el modelo base Qwen3.5-4B tiene su propia licencia que debe verificarse.
+- Requiere cargar el modelo base Qwen3.5-4B ademas del adaptador; no es un modelo autonomo.
+- Idiomas soportados no documentados; el entrenamiento parece orientado a ingles.
+- El modelo devuelve un veredicto de un solo paso; no se documenta soporte para razonamiento multi-paso ni tool calling.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/rohith083/ChartLie-VLM-4B
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
 - Dataset en Hugging Face: https://huggingface.co/datasets/rohith083/chartlie-vlm-dataset
 - Dataset en Kaggle: https://www.kaggle.com/datasets/rohitkumarnaidu/chartlie-vlm-dataset
-- Cuaderno de entrenamiento y evaluación multimodal QLoRA en T4 (Kaggle): https://www.kaggle.com/code/rohitkumarnaidu/chartlie-vlm-4b-multimodal-qlora-train-eval
+- Notebook de entrenamiento y evaluacion QLoRA V4 (Kaggle T4): https://www.kaggle.com/code/rohitkumarnaidu/chartlie-vlm-4b-multimodal-qlora-train-eval
 - Repositorio GitHub: https://github.com/rohitkumarnaidu/chartlie-vlm-4b
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B

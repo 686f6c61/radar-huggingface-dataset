@@ -2,51 +2,50 @@
 
 ## Resumen
 
-kiel-3.2-Omni es un modelo fundacional omni-modal desarrollado por KielTech, presentado como un ajuste fino iterativo de kiel-3-Omni sobre la arquitectura Janus de DeepSeek-AI. Se distribuye como pesos completamente fusionados (sin adaptadores LoRA en inferencia) bajo la clase `MultiModalityCausalLM` con el procesador `VLChatProcessor`, lo que permite cargarlo directamente con `transformers` y las utilidades del repositorio Janus.
+kiel-3.2-Omni es un modelo multimodal "any-to-any" publicado por el usuario kiel2 (KielTech) en Hugging Face, presentado como un fine-tune iterativo del modelo base deepseek-ai/Janus-Pro-1B y de una versión previa denominada Kiel-3-Omni. La model card lo describe como un modelo "omni" de cuatro pilares (texto y razonamiento, visión, generación de imágenes y enrutado de audio/síntesis de voz) con bloques explícitos de cadena de pensamiento mediante etiquetas think.
 
-El modelo se organiza en torno a cuatro pilares: texto y razonamiento con bloques explícitos de cadena de pensamiento (etiquetas think), comprensión visual (VQA, OCR, análisis de gráficas), generación de imágenes y síntesis de voz con enrutado de audio. Su propuesta diferencial es combinar percepción visual, generación de imagen y salida de audio en un único checkpoint con razonamiento auditable paso a paso.
+El modelo se distribuye con pesos ya fusionados (sin adaptadores LoRA en inferencia) y se carga con la librería `transformers` junto con las utilidades del repositorio Janus de DeepSeek-AI, usando la clase `MultiModalityCausalLM` y el procesador `VLChatProcessor`. La licencia declarada es Apache 2.0 y el repositorio ocupa 5,6 GB.
 
-La relevancia actual del modelo es limitada: el repositorio tiene 10 descargas y 1 like en el momento de la consulta, no publica resultados de benchmarks ni especificaciones de parámetros o contexto, y la información disponible procede únicamente de la model card del autor.
+Su relevancia es limitada pero reseñable: se trata de un intento de empaquetar en un único checkpoint de tamaño contenido (base Janus-Pro-1B) capacidades de comprensión visual, generación de imagen y razonamiento explícito, con muy poca tracción pública (74 descargas y 1 like en el momento de la consulta) y documentación técnica escasa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Janus `MultiModalityCausalLM` con `VLChatProcessor` (transformer multimodal) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; la model card usa float16 en el ejemplo) |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | safetensors (libreria `transformers`; repo de 5,6 GB) |
+| Arquitectura | Janus `MultiModalityCausalLM` (transformer multimodal con procesador `VLChatProcessor`) |
+| Parametros totales | No disponible (el recuento de parametros del repo no esta verificado; no se infiere del tamano de pesos) |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (la model card solo muestra carga en `float16`) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (libreria `transformers`; pesos fusionados, sin LoRA) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura se basa en el framework Janus de DeepSeek-AI, un modelo causal multimodal (`MultiModalityCausalLM`) que unifica comprensión visual y generación de imágenes mediante representaciones de entrada separadas para cada modalidad. Sobre esa base, KielTech ha realizado un ajuste fino iterativo partiendo de kiel-3-Omni (`kiel2/kiel-3-Omni`), con los pesos ya fusionados en un checkpoint autónomo, de modo que no se requiere cargar adaptadores LoRA en el momento de la inferencia.
+La arquitectura declarada es la de Janus (`MultiModalityCausalLM`), el marco multimodal de DeepSeek-AI que combina un modelo de lenguaje causal con un módulo de comprensión visual y un módulo de generación de imágenes, orquestados mediante el `VLChatProcessor`. El modelo se presenta como "fully merged", es decir, con los pesos del fine-tune ya integrados en el checkpoint, sin necesidad de cargar adaptadores LoRA en inferencia. La model card menciona además un "audio speech routing" como cuarto pilar, pero no detalla qué componente lo implementa ni cómo se entrena.
 
-La model card menciona cuatro pilares funcionales (texto y razonamiento, visión, generación de imagen y audio), pero no detalla el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO u otras. Tampoco se documentan innovaciones técnicas concretas como decodificación especulativa o atención lineal. El único mecanismo destacado explícitamente es la emisión de bloques de razonamiento paso a paso mediante etiquetas think, pensados para hacer auditable la cadena de pensamiento en matemáticas y código.
+No se proporcionan datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de alineación como RLHF, DPO o SFT. Tampoco se describe ninguna innovación técnica propia más allá de la herencia de la arquitectura Janus y de la exposición explícita de razonamiento mediante etiquetas think. El modelo se declara como fine-tune iterativo de Kiel-3-Omni sobre Janus-Pro-1B, pero no se documenta el procedimiento de fine-tuning ni los datos utilizados.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con bloques explícitos de cadena de pensamiento (etiquetas think) para trazabilidad paso a paso.
-- Resolución de problemas matemáticos y síntesis de código, según los tags y la descripción del autor.
-- Comprensión visual: respuesta a preguntas sobre imágenes (VQA), OCR y análisis de gráficas y diagramas.
-- Generación de imágenes a partir de prompts de texto dentro de la misma pila multimodal.
-- Síntesis de voz y enrutado de salida de audio ("audio speech routing").
-- Procesamiento multimodal combinado: la API de ejemplo acepta conversaciones con marcadores de imagen y rutas de ficheros de imagen junto al texto.
-- No se documenta soporte de tool calling, function calling ni flujos de agentes multi-paso.
-- Capacidades multilingües: no disponibles (no se declaran idiomas soportados).
+- Generación de texto y razonamiento con bloques explícitos de cadena de pensamiento mediante etiquetas think, orientados a auditabilidad paso a paso.
+- Resolución de problemas matemáticos y síntesis de código, según la model card.
+- Comprensión visual: percepción de imágenes, VQA, OCR y análisis de gráficas y diagramas.
+- Generación de imágenes a partir de prompts, heredada del marco Janus.
+- Enrutado de audio y síntesis de voz ("audio speech routing"), mencionado sin detalles técnicos.
+- Procesamiento multimodal any-to-any según el pipeline declarado.
+- No se documenta soporte de tool calling, function calling ni uso como agente multi-paso.
+- No se documentan capacidades multilingües específicas.
 
 ## Casos de uso
 
-- Análisis de gráficas y documentos financieros: el modelo recibe una imagen de una gráfica y devuelve una explicación de la tendencia matemática subyacente, con el razonamiento separado en etiquetas think para revisión humana antes de publicar el resultado.
-- Digitalización y extracción de texto (OCR): procesamiento de capturas, formularios o páginas escaneadas para obtener texto estructurado, aprovechando la pila de visión del checkpoint sin necesidad de un pipeline OCR independiente.
-- Asistente de estudio de matemáticas: resolución guiada de problemas con la cadena de razonamiento expuesta, útil para que el estudiante audite cada paso en lugar de recibir solo la respuesta final.
-- Generación de recursos visuales para documentación técnica: creación de ilustraciones o esquemas a partir de descripciones textuales usando el pilar de generación de imagen del mismo modelo.
-- Prototipado de interfaces de voz: generación de respuestas habladas en flujos de asistente mediante el enrutado de audio, adecuado para demos y pruebas de concepto.
-- Revisión de código con contexto visual: análisis de capturas de errores, diagramas de arquitectura o pizarras junto a fragmentos de código para proponer correcciones, combinando percepción visual y generación de código en una sola llamada.
-- Evaluación comparativa de modelos multimodales: al ser un checkpoint pequeño en disco (5,6 GB) y con licencia MIT, sirve como banco de pruebas para experimentos de investigación sobre razonamiento multimodal.
+- Análisis de gráficas y documentos escaneados: el modelo puede recibir una imagen y devolver una descripción con el razonamiento intermedio visible en etiquetas think, útil para revisar cómo llega a una conclusión sobre una tendencia o un valor extraído por OCR.
+- Generación de activos visuales en prototipado: al heredar el módulo de generación de imágenes de Janus, permite crear ilustraciones o mockups a partir de prompts de texto dentro del mismo pipeline que el resto de tareas.
+- Asistente de razonamiento matemático con traza auditable: los bloques de pensamiento explícitos facilitan depurar respuestas en contextos educativos o de validación interna, aunque no hay benchmarks que respalden la calidad.
+- Experimentación académica con arquitecturas Janus: el checkpoint fusionado y la licencia Apache 2.0 lo hacen cómodo para probar fine-tunes multimodales sin gestionar adaptadores.
+- Prototipos de interfaz voz-texto-imagen: el "audio speech routing" declarado permitiría, en teoría, encadenar entrada de voz, razonamiento y salida visual, aunque la documentación no explica cómo invocar el componente de audio.
+- Evaluación comparativa de fine-tunes de Janus-Pro-1B: útil como referencia en estudios sobre cómo el fine-tuning afecta a las capacidades de comprensión y generación de imagen del modelo base.
 
 ## Benchmarks y rendimiento
 
@@ -54,33 +53,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma exacta; el repositorio ocupa 5,6 GB en safetensors y la model card carga el modelo en `float16` sobre CUDA, lo que sugiere un requisito mínimo en el entorno de 6-8 GB de VRAM en fp16, más el coste adicional de los componentes de visión y audio.
-- GPU recomendadas: no especificadas por el autor. Por el tamaño del checkpoint, cabría en GPUs de consumo como RTX 3060 12 GB, RTX 4070 o RTX 4090 en fp16; para servir en producción se recomendarían A100 o H100, aunque no hay datos publicados que lo confirmen.
-- Cabe en GPU de consumo: probablemente sí en modelos con 8 GB o más en fp16, siempre que se añada el overhead del procesador visual; no confirmado por el autor.
-- Opciones de despliegue: la model card solo documenta carga con `transformers` (`MultiModalityCausalLM.from_pretrained`) y las utilidades del repositorio Janus (`VLChatProcessor`). No se mencionan vLLM, llama.cpp, Ollama ni TGI, y el formato safetensors no es directamente compatible con llama.cpp sin conversión a GGUF.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma fiable. El repositorio ocupa 5,6 GB en safetensors y la model card muestra carga en `float16`; con pesos en fp16 el consumo sería del orden de los GB del checkpoint más overhead de activaciones, pero no se confirma el número de parámetros.
+- GPU recomendadas: no disponible. La model card solo indica `.to("cuda")` sin especificar GPU.
+- Compatibilidad con GPU de consumo: no confirmada; el tamaño del repo (5,6 GB) sugiere que podría caber en GPUs de 12-16 GB en fp16, pero es una estimación no verificada.
+- Opciones de despliegue: `transformers` con el repositorio Janus (`pip install -e ./Janus`). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI; al ser un modelo multimodal Janus, el soporte de esos motores no está garantizado.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidades | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| kiel-3.2-Omni | no disponible | no disponible | texto, vision, imagen, audio | MIT | Hugging Face (`kiel2/kiel-3.2-Omni`) |
-| Janus (DeepSeek-AI) | no disponible en la informacion | no disponible | texto, vision, generacion de imagen | MIT (segun el repositorio Janus) | GitHub y Hugging Face |
-| kiel-3-Omni (`kiel2/kiel-3-Omni`) | no disponible | no disponible | texto, vision, imagen, audio | MIT | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| kiel-3.2-Omni | No disponible (base Janus-Pro-1B) | No disponible | Apache 2.0 | Fine-tune comunitario, 74 descargas, sin benchmarks |
+| deepseek-ai/Janus-Pro-1B | ~1B (modelo base declarado) | No disponible en esta ficha | MIT (segun el repo original de Janus) | Modelo base oficial de DeepSeek-AI, con paper y evaluación publicada |
+| Kiel-3-Omni | No disponible | No disponible | No disponible | Version previa del mismo autor, segun la model card |
 
-kiel-3.2-Omni se posiciona como una evolución iterativa de kiel-3-Omni sobre la misma base Janus, con pesos fusionados y sin adaptadores. No hay datos de rendimiento que permitan comparar calidad frente a sus predecesores o frente a otros modelos omni-modales.
+La comparación más directa es con Janus-Pro-1B, del que kiel-3.2-Omni deriva: el modelo original cuenta con documentación, paper y benchmarks públicos, mientras que este fine-tune no aporta métricas propias. Frente a otros modelos any-to-any de tamaño similar no se dispone de datos comparativos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados por el autor; al no declararse la composición del dataset de entrenamiento, no es posible evaluar sesgos de idioma, género o dominio.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad; en tareas de OCR y análisis de gráficas conviene validar las salidas contra la imagen original.
-- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no están disponibles, lo que impide planificar despliegues multilingües o con ventanas largas.
-- Restricciones de licencia: licencia MIT, permisiva para uso comercial, pero sin garantías ni cláusulas de responsabilidad por parte del autor.
-- Caveats para producción: el modelo tiene un uso muy bajo (10 descargas, 1 like), no publica benchmarks y depende de `trust_remote_code=True` y del repositorio Janus externo, lo que introduce riesgo de cadena de suministro en código de confianza. La generación de imagen y audio en un mismo checkpoint añade complejidad de despliegue y consumo de VRAM no cuantificado.
-- El ejemplo de la model card usa `torch.float16`; no se documenta comportamiento en bfloat16 ni cuantizaciones de menor precisión.
+- Ausencia total de benchmarks: no hay evidencia publicada de que el fine-tune mejore al modelo base en ninguna tarea.
+- Documentación incompleta: no se especifican contexto, idiomas, datos de entrenamiento ni detalles del componente de audio.
+- Tracción mínima (74 descargas, 1 like) y autor sin historial verificable en la información disponible; el identificador de la model card (`kieltech-models/kiel-3.2-Omni`) no coincide con el ID del repositorio (`kiel2/kiel-3.2-Omni`), lo que puede causar errores al copiar el código de ejemplo.
+- Riesgo de alucinación propio de los modelos de ~1B parámetros y de los fine-tunes sin evaluación; los bloques de razonamiento explícitos no garantizan corrección.
+- La carga requiere `trust_remote_code=True` y clonar el repositorio Janus, lo que implica ejecutar código de terceros.
+- El "audio speech routing" se anuncia sin explicar su implementación ni su disponibilidad real en el checkpoint.
+- Licencia Apache 2.0 permite uso comercial, pero la procedencia de los datos de fine-tuning no está documentada, lo que dificulta evaluar riesgos legales en producción.
+- No se recomienda su uso en producción sin una evaluación propia previa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/kiel2/kiel-3.2-Omni
 - Repositorio Janus (DeepSeek-AI): https://github.com/deepseek-ai/Janus
-- Modelo base declarado: https://huggingface.co/kiel2/kiel-3-Omni
+- Modelo base: https://huggingface.co/deepseek-ai/Janus-Pro-1B

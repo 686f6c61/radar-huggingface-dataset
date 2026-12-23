@@ -2,87 +2,81 @@
 
 ## Resumen
 
-EX-AI-3.88B-Gemma3 es un ajuste fino mediante LoRA del modelo google/gemma-3-4b-it, desarrollado por EXAiStudio con datos anotados por NT Ai. El objetivo declarado es mejorar la fluidez en persa (farsi), reforzar el seguimiento de instrucciones, introducir conciencia cultural iraní de nivel intermedio y reducir la tasa de alucinaciones. Se distribuye únicamente en formato GGUF con cuantización Q4_K_M, lo que lo orienta a despliegue local con llama.cpp u Ollama.
+EX-AI-3.88B-Gemma3 es un ajuste fino mediante LoRA del modelo google/gemma-3-4b-it, desarrollado por EXAiStudio con datos curados por NT Ai (aproximadamente 2.700 muestras). El objetivo principal es mejorar la fluidez en persa (farsi), el seguimiento de instrucciones, la conciencia cultural iraní de nivel intermedio y la reducción de alucinaciones, manteniendo las capacidades multilingües heredadas de Gemma 3.
 
-El modelo conserva la arquitectura del base: un transformer decoder-only con atención multi-cabeza agrupada (GQA) y RoPE, con 3.880.263.168 parámetros reales (Google lo comercializa como "4B", pero el conteo efectivo es de 3,88B, de ahí el nombre). Hereda la ventana de contexto de 128.000 tokens del modelo original y la cobertura multilingüe de más de 140 idiomas del pretraining de Gemma 3.
+El modelo se distribuye únicamente en formato GGUF con cuantización Q4_K_M, lo que facilita su despliegue en llama.cpp y Ollama sobre hardware de consumo, incluidas GPU de gama media y sistemas Apple Silicon. El nombre "3.88B" refleja el recuento efectivo de parámetros del modelo base, que Google comercializa como "4B".
 
-Su relevancia práctica está en que ofrece un ajuste específico para persa sobre un modelo pequeño y desplegable en hardware de consumo, algo poco frecuente en el ecosistema open source. No obstante, el volumen de datos de ajuste es reducido (unas 2.700 muestras) y no se han publicado benchmarks, por lo que la mejora debe validarse empíricamente en cada caso de uso.
+Su relevancia radica en ofrecer una alternativa ligera y especializada para aplicaciones en persa y contextos multilingües, con una ventana de contexto de 128.000 tokens heredada del modelo base y una licencia Gemma que permite uso comercial bajo condiciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Gemma 3) con GQA y RoPE |
-| Parametros totales | 3.880.263.168 (3,88B) |
+| Arquitectura | Transformer decoder-only (Gemma 3, GQA, RoPE) |
+| Parametros totales | 3,88B |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 128.000 tokens |
-| Tipos de cuantizacion | GGUF Q4_K_M (única publicada) |
-| Idiomas soportados | Más de 140 heredados de Gemma 3; foco de ajuste en persa (fa), inglés (en) y chino (zh) |
+| Tipos de cuantizacion | GGUF Q4_K_M (unica disponible) |
+| Idiomas soportados | Multilingue; foco principal en persa (fa), ingles (en) y chino (zh); etiquetas de hasta 60+ idiomas heredados de Gemma 3 |
 | Licencia | Gemma Terms of Use |
-| Formato de pesos | GGUF (Q4_K_M) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-La base es el transformer decoder-only de Gemma 3 4B, con atención multi-cabeza agrupada (GQA) y embeddings posicionales rotatorios (RoPE). Sobre esta arquitectura se aplicó un ajuste fino con LoRA, sin cambios estructurales en el modelo, empleando un dataset propietario curado de aproximadamente 2.700 muestras elaborado por NT Ai por encargo de EXAiStudio. La model card no especifica el rango del adaptador LoRA, la tasa de aprendizaje, el número de épocas ni la composición exacta del dataset más allá de los objetivos declarados.
+El modelo parte de google/gemma-3-4b-it, un transformer decoder-only con atención de consultas agrupadas (GQA) y embeddings rotatorios (RoPE). El ajuste se realizó mediante LoRA sobre un conjunto de datos propietario y curado de aproximadamente 2.700 muestras, desarrollado por NT Ai por encargo de EXAiStudio.
 
-Los objetivos de entrenamiento declarados son cuatro: fluidez en persa, seguimiento de instrucciones en tareas estructuradas, conciencia cultural iraní (costumbres, expresiones y referencias) y reducción de alucinaciones. No se documenta el uso de RLHF ni DPO, ni se detalla si se aplicó alguna técnica de decodificación especulativa o atención lineal adicional. El autor advierte que la reducción de alucinaciones es un objetivo de entrenamiento y un efecto observado, no una garantía de ausencia total de errores.
+El entrenamiento se centró en cinco objetivos: reforzar la calidad y fluidez del persa, mejorar el seguimiento de instrucciones en tareas estructuradas, introducir conciencia cultural iraní de nivel intermedio (costumbres, expresiones y referencias culturales), reducir alucinaciones y preservar las capacidades multilingües del modelo base. No se especifican en la información disponible detalles sobre el número de tokens de entrenamiento, la composición exacta del dataset, ni si se emplearon técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional en persa, inglés y otros idiomas heredados del base.
-- Seguimiento de instrucciones estructuradas (listas, tablas, formatos definidos).
-- Generación y reescritura de contenido en persa con registro cultural adecuado.
-- Conocimiento cultural iraní de nivel intermedio: costumbres, expresiones y referencias locales.
-- Capacidades multilingües amplias heredadas de Gemma 3 (más de 140 idiomas en el pretraining).
-- Traducción y comprensión entre idiomas del ecosistema Gemma 3.
-- Reducción de alucinaciones como objetivo de ajuste (no garantizada).
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión ni audio en la información disponible.
+- Generación de texto conversacional en persa, inglés y otros idiomas heredados de Gemma 3.
+- Seguimiento de instrucciones estructuradas.
+- Conciencia cultural iraní de nivel intermedio (costumbres, expresiones, referencias).
+- Capacidades multilingües amplias, con más de 60 idiomas etiquetados en la model card.
+- Reducción de alucinaciones como objetivo de entrenamiento (no garantizada en todos los casos).
+- Generación de contenido y reescritura en persa.
+- No se documenta soporte explícito de tool calling, function calling, agentes o modos de razonamiento extendido en la información disponible.
 
 ## Casos de uso
 
-- Asistente conversacional en persa: el modelo puede mantener diálogos multi-turno con contexto de hasta 128.000 tokens, adecuado para atención al cliente en farsi donde se requiere recordar el historial completo de la conversación.
-- Generación de contenido culturalmente adaptado: redacción de textos, guiones o material divulgativo para audiencias iraníes, aprovechando el ajuste específico en costumbres y expresiones locales.
-- Reescritura y corrección de textos en persa: mejora de fluidez y registro en documentos traducidos automáticamente, usando el modelo como paso de post-edición.
-- Traducción asistida persa-inglés y persa-chino: el modelo hereda la cobertura multilingüe de Gemma 3 y añade el ajuste en persa, útil en pipelines de localización.
-- Despliegue en hardware de consumo: con GGUF Q4_K_M cabe en GPUs de gama media y Apple Silicon, lo que permite prototipado local sin infraestructura cloud.
-- Chatbot de dominio limitado con instrucciones estructuradas: tareas de extracción o formateo de información en persa donde el seguimiento de instrucciones es crítico.
-- Educación y divulgación en farsi: generación de explicaciones y materiales didácticos con contexto cultural, siempre con revisión humana por el riesgo de alucinación.
+- Asistentes conversacionales en persa: el modelo puede gestionar diálogos multi-turno con contexto de hasta 128.000 tokens, adecuado para atención al cliente o soporte en farsi con historial largo.
+- Generación de contenido culturalmente consciente en persa: redacción de artículos, publicaciones o material divulgativo que requiera referencias a costumbres y expresiones iraníes.
+- Reescritura y corrección de textos en persa: mejora de fluidez y estilo en documentos existentes gracias al ajuste específico en farsi.
+- Traducción y comunicación multilingüe: al heredar el multilingüismo de Gemma 3, puede usarse en flujos de traducción entre persa, inglés y otros idiomas, aunque con calidad variable según el par de idiomas.
+- Despliegue en entornos con recursos limitados: la cuantización Q4_K_M permite ejecutar el modelo en GPU de gama media o Apple Silicon, útil para prototipos y aplicaciones locales.
+- Chatbots de instrucciones estructuradas: el ajuste en instruction-following lo hace adecuado para tareas de formato de salida controlado, como resúmenes o extracción de información en persa.
+- Educación y divulgación en persa: generación de explicaciones y material didáctico con conciencia cultural iraní.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con Q4_K_M (única cuantización publicada), el modelo ocupa aproximadamente 2,5 GB en disco, por lo que la VRAM necesaria ronda los 3-4 GB incluyendo overhead de contexto.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090; en el ámbito profesional, A100 o H100 quedan sobredimensionadas para este tamaño.
-- Cabe en GPU de consumo: sí, en cualquier GPU con 6 GB o más de VRAM; también en Apple Silicon con memoria unificada suficiente.
-- Opciones de despliegue: llama.cpp y Ollama son las vías naturales dado el formato GGUF; vLLM y TGI no soportan GGUF de forma nativa sin conversión.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explícita; con cuantización Q4_K_M y 3,88B parámetros, el tamaño del repo es de 2,5 GB, lo que sugiere un requisito de VRAM en torno a 3-4 GB, aunque no se confirma en la información proporcionada.
+- GPU recomendadas: no disponible; la model card indica compatibilidad con GPU de gama media y sistemas Apple Silicon.
+- Cabe en GPU de consumo: sí, según la model card, en GPU de gama media y Apple Silicon compatibles.
+- Opciones de despliegue: llama.cpp y Ollama (etiquetados explícitamente); también compatible con endpoints (tag endpoints_compatible).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| EX-AI-3.88B-Gemma3 | 3,88B | 128.000 | GGUF Q4_K_M | Gemma Terms of Use | Ajuste LoRA en persa y cultura iraní |
-| google/gemma-3-4b-it | 3,88B | 128.000 | safetensors, GGUF | Gemma Terms of Use | Base sin ajuste; cobertura multilingüe general |
-| Qwen2.5-3B-Instruct | 3,09B | 32.768 | safetensors, GGUF | Apache 2.0 | Alternativa permisiva con buen multilingüe, sin foco en persa |
-| Llama-3.2-3B-Instruct | 3,21B | 128.000 | safetensors, GGUF | Llama 3.2 Community License | Contexto largo y licencia restrictiva para grandes despliegues |
+| EX-AI-3.88B-Gemma3 | 3,88B | 128.000 | Gemma Terms of Use | GGUF Q4_K_M | Ajuste LoRA en persa y cultura iraní |
+| google/gemma-3-4b-it | ~3,88B | 128.000 | Gemma Terms of Use | safetensors, GGUF | Modelo base sin ajuste específico en persa |
+| No disponible | - | - | - | - | No se dispone de datos de otros modelos comparables en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- Dataset de ajuste reducido (unas 2.700 muestras): el efecto del LoRA puede ser limitado y sobreajustado a dominios concretos.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de mejora frente al base en persa ni en otras tareas.
-- Riesgo de alucinación persistente: el autor lo reconoce explícitamente; la reducción es un objetivo, no una garantía.
-- Cobertura multilingüe desigual: la calidad varía por idioma, dialecto y sistema de escritura; el foco real es el persa.
-- Única cuantización publicada (Q4_K_M): no hay versiones de mayor precisión (Q8, FP16) para evaluar el techo de calidad.
-- Licencia Gemma Terms of Use: impone restricciones de uso comercial y obligaciones de atribución; revisar antes de producción.
-- Formato GGUF exclusivo: requiere llama.cpp u Ollama; no es directamente compatible con vLLM o TGI sin conversión.
-- Sin soporte documentado de tool calling, visión ni audio: no apto para pipelines de agentes complejos sin validación previa.
-- Fecha de creación posterior a la fecha actual del sistema: verificar la vigencia y procedencia del repositorio antes de usarlo en producción.
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; al derivar de Gemma 3, puede heredar sesgos del modelo base.
+- Riesgo de alucinación: la reducción de alucinaciones es un objetivo de entrenamiento, pero la model card advierte explícitamente de que el modelo no está libre de alucinaciones ni garantiza respuestas correctas.
+- Limitaciones de contexto o idioma: la cobertura lingüística no equivale a calidad uniforme; el rendimiento puede variar según idioma, dialecto, sistema de escritura y tarea. El foco principal es el persa; no se garantiza igual rendimiento en todos los idiomas etiquetados.
+- Restricciones de licencia: licencia Gemma Terms of Use, que impone condiciones para uso comercial y redistribución; es necesario revisar los términos antes de desplegar en producción.
+- Caveats para producción: solo se ofrece cuantización Q4_K_M, lo que limita la precisión frente a versiones sin cuantizar; el dataset de ajuste es pequeño (~2.700 muestras) y propietario, lo que dificulta la reproducibilidad; el modelo se creó en octubre de 2026 y se actualizó en diciembre de 2026, sin historial de versiones detallado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/EXAiStudio/EX-AI-3.88B-Gemma3
+- Hugging Face: https://huggingface.co/EXAiStudio/EX-AI-3.88B-Gemma3
 - Modelo base: https://huggingface.co/google/gemma-3-4b-it
-- Términos de licencia Gemma: https://ai.google.dev/gemma/terms
+- Licencia Gemma: https://ai.google.dev/gemma/terms

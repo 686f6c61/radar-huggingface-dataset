@@ -2,88 +2,92 @@
 
 ## Resumen
 
-`beileng/rewrite4-flash-early-lora` es un adaptador LoRA (PEFT) publicado por el usuario beileng sobre el modelo base `Qwen/Qwen4-35B-A3B`, un transformer MoE de ~35B parametros totales y ~3B activos. El adaptador esta especializado en reescritura de novelas en chino (`chinese-novel`) y se corresponde con una version temprana "v18" (`checkpoint-2742`) del proyecto `rewrite4-flash`, entrenada sobre el dataset abierto `beileng/rewrite-v18`.
+rewrite4-flash-early-lora es un adaptador LoRA de tipo PEFT publicado por el usuario beileng sobre el modelo base Qwen/Qwen4-35B-A3B, un transformer MoE de 35.000 millones de parametros totales. El adaptador esta disenado para la tarea de reescritura de texto en chino con el objetivo de eliminar el llamado "sabor a IA" (去 AI 味), es decir, hacer que el texto generado suene mas natural y menos reconocible como salida de un modelo. Se trata de la cuarta generacion de la familia rewrite y corresponde a un checkpoint temprano de SFT (v18, checkpoint-2742) entrenado sobre el dataset abierto beileng/rewrite-v18.
 
-El repo pesa 0,5 GB e incluye dos ficheros de pesos: el adaptador PEFT estandar (`adapter_model.safetensors`, 119 MB) y un LoRA 3D personalizado sobre los `down_proj` de los 256 expertos enrutados (`experts_down_lora.safetensors`, 401 MB), lo que exige un script de fusion especifico (`W_down_merged = W_down + 2.0 * bmm(down_lora_B, down_lora_A)`). No es un modelo autonomo: requiere cargar el base Qwen4-35B-A3B y aplicar ambos adaptadores.
-
-Su relevancia es limitada y experimental: 0 descargas, 0 likes, licencia no declarada y un unico idioma (chino). Es util unicamente como referencia tecnica de como adaptar LoRA a los expertos de un MoE de Qwen4 y como punto de partida para reproducir el pipeline de reescritura de novelas chinas.
+El repositorio pesa aproximadamente 0,5 GB e incluye dos componentes: un LoRA PEFT estandar sobre el backbone (unos 119 MB) y un LoRA 3D personalizado sobre los expertos enrutados del MLP (unos 401 MB). El autor indica explicitamente que para despliegue directo se recomienda usar los checkpoints intermedios posteriores con RL (BRPO) y sus versiones cuantizadas, mientras que este adaptador esta pensado para continuar el ajuste o reproducir el entrenamiento por RL. La licencia declarada es Apache-2.0, aunque el autor remite a las condiciones oficiales de Qwen para el uso del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer MoE Qwen/Qwen4-35B-A3B |
-| Parametros totales | No disponible (adaptador: 119 MB + 401 MB; base: ~35B segun nombre) |
-| Parametros activos | ~3B (base Qwen4-35B-A3B, segun nombre) |
+| Arquitectura | Transformer MoE (modelo base Qwen/Qwen4-35B-A3B); adaptador LoRA PEFT + LoRA 3D sobre expertos enrutados |
+| Parametros totales | No disponible (modelo base: 35B-A3B segun el identificador; parametros del adaptador no detallados) |
+| Parametros activos | No disponible (el identificador del base sugiere ~3B activos, sin confirmacion en la informacion) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible en el adaptador; existen versiones comunitarias NVFP4 y Q4_K_M |
-| Idiomas soportados | Chino (`zh`) |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (PEFT LoRA + LoRA 3D de expertos) |
+| Tipos de cuantizacion | No disponible para este adaptador; el autor referencia versiones cuantizadas NVFP4, GGUF Q4_K_M y GGUF Q3_K_M de checkpoints posteriores |
+| Idiomas soportados | Chino (zh) |
+| Licencia | Apache-2.0 (sujeta a las condiciones oficiales de Qwen para el base) |
+| Formato de pesos | safetensors (PEFT); adapter_model.safetensors + experts_down_lora.safetensors |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen4-35B-A3B, un modelo MoE de 40 capas con 256 expertos enrutados por capa (segun los indices `layers.{0..39}.mlp.experts`). El LoRA principal usa rangos diferenciados: `r=16, alpha=32` en `q_proj`, `k_proj`, `v_proj`, `in_proj_qkv` e `in_proj_z`; `r=32, alpha=64` en `o_proj` y en `shared_expert.{gate,up,down}_proj`; y `r=48, alpha=96` en `linear_attn.out_proj`, lo que sugiere atencion hibrida con capas de atencion lineal. Ademas, se entrena un LoRA 3D `r=8, alpha=16` con `scaling=2.0` sobre los `down_proj` de los 256 expertos enrutados de las 40 capas, algo poco habitual y que requiere fusion manual fuera de PEFT estandar.
+El adaptador se aplica sobre Qwen/Qwen4-35B-A3B, un modelo base de arquitectura MoE con atencion lineal (se mencionan modulos `in_proj_qkv`, `in_proj_z` y `linear_attn.out_proj`), 40 capas y 256 expertos enrutados por capa en el MLP. El adaptador consta de dos partes que deben fusionarse conjuntamente: un LoRA PEFT estandar con rangos escalonados (`q_proj`, `k_proj`, `v_proj`, `in_proj_qkv`, `in_proj_z` con r=16, alpha=32; `o_proj` y `shared_expert.{gate,up,down}_proj` con r=32, alpha=64; `linear_attn.out_proj` con r=48, alpha=96; todas con alpha/r=2.0) y un LoRA 3D personalizado sobre los `down_proj` de los 256 expertos enrutados en las 40 capas, con r=8, alpha=16 y factor de escala 2.0. La fusion del LoRA 3D se realiza con `W_down_merged = W_down + 2.0 * torch.bmm(down_lora_B, down_lora_A)`.
 
-El entrenamiento se realizo sobre el dataset `beileng/rewrite-v18`, orientado a reescritura de novelas en chino. No se documentan numero de tokens, composicion del dataset, uso de RLHF/DPO ni hiperparametros de entrenamiento. El checkpoint publicado corresponde a `checkpoint-2742` de la version `v18` temprana.
+El entrenamiento es exclusivamente SFT (no se menciona RLHF ni DPO en este checkpoint) sobre el dataset beileng/rewrite-v18, orientado a reescritura de novelas chinas para reducir marcas estilisticas de generacion automatica. El autor indica que este es un checkpoint temprano (v18, checkpoint-2742) y que las etapas posteriores de RL en linea (BRPO) se archivan en repositorios separados. No se proporcionan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni hiperparametros de entrenamiento.
 
 ## Capacidades
 
-- Generacion de texto en chino orientada a reescritura de ficcion y novelas.
-- Reescritura estilistica y "pulido" de prosa (segun el nombre `rewrite4-flash` y el tag `chinese-novel`).
-- Hereda las capacidades del base Qwen4-35B-A3B: razonamiento, codigo y matematicas, aunque el LoRA puede degradarlas al estar especializado en un dominio estrecho.
-- Soporte de tool calling / function calling: no disponible de forma explicita; depende del base.
-- Capacidades de agente y razonamiento multi-paso: no documentadas para este adaptador.
-- Multilingue: no; el adaptador esta declarado solo en `zh`.
-- Capacidades especiales (vision, audio, thinking mode): no disponibles.
+- Generacion y reescritura de texto en chino, con enfasis en prosa de novela y eliminacion de rasgos estilisticos tipicos de texto generado por IA.
+- Ajuste fino sobre un modelo base MoE con atencion lineal, lo que permite heredar las capacidades de generacion del base Qwen4-35B-A3B.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada para este adaptador.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al chino (zh) segun la metadata del repositorio.
+- Capacidades especiales (vision, audio, modo thinking): no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Reescritura de capitulos de novelas chinas: aplicar el adaptador sobre Qwen4-35B-A3B para pulir prosa, corregir estilo y mantener coherencia narrativa en textos largos, aprovechando el contexto del base.
-- Edicion literaria asistida: generar variantes de un mismo parrafo con distinto registro o ritmo para que un editor elija, usando el LoRA como capa de estilo.
-- Limpieza de traducciones automaticas al chino: reescribir salidas de MT para que suenen naturales en genero narrativo.
-- Generacion de continuaciones de ficcion: dado un fragmento previo, producir continuaciones estilisticamente alineadas con el corpus `rewrite-v18`.
-- Investigacion sobre LoRA en MoE: el diseno con LoRA 3D sobre `down_proj` de expertos sirve como caso de estudio reproducible para tecnicas de adaptacion eficiente en modelos MoE.
-- Base para fine-tuning posterior: usar este adaptador como inicializacion para experimentos de reescritura en otros generos o dominios en chino.
-- Referencia para despliegue cuantizado: combinado con las versiones NVFP4 o Q4_K_M publicadas por el mismo autor para servir el modelo en GPUs de consumo.
+- Reescritura de novelas chinas: el adaptador esta entrenado especificamente para reescribir pasajes de ficcion en chino y eliminar formulaciones estereotipadas de IA; se usaria como paso de post-procesado sobre borradores generados por el modelo base.
+- Punto de partida para ajuste fino adicional: el autor lo recomienda explicitamente para continuar el SFT o reproducir las etapas de RL (BRPO) sobre el checkpoint temprano, ya que conserva los pesos completos del adaptador sin fusionar.
+- Reproduccion de experimentos de RL: al ser un checkpoint intermedio documentado (v18, checkpoint-2742), sirve como referencia para replicar la receta de entrenamiento descrita en el informe tecnico.
+- Investigacion sobre estilo de escritura: util para estudiar como un LoRA de bajo rango sobre expertos enrutados modifica el estilo de generacion de un MoE sin reentrenar el modelo completo.
+- Generacion de texto en chino con estilos controlados: combinado con prompts de estilo, puede usarse para producir variantes de un mismo texto con distintos registros narrativos.
+- Evaluacion de tecnicas de LoRA 3D sobre expertos: el repositorio documenta una implementacion concreta de LoRA sobre los `down_proj` de 256 expertos por capa, util como caso de estudio para quien disene adaptadores sobre arquitecturas MoE.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor remite al informe tecnico (TECHNICAL_REPORT.md) para la receta de entrenamiento y las evaluaciones, pero los numeros no aparecen en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: depende del base Qwen4-35B-A3B. En FP16/BF16, ~70 GB; en cuantizacion 8 bits, ~35-40 GB; en 4 bits (~Q4_K_M), ~18-22 GB.
-- GPU recomendadas: A100 80GB o H100 80GB para BF16; A100 40GB, L40S o RTX 6000 Ada para 8 bits; RTX 4090 24GB o RTX 5090 para Q4_K_M con contexto moderado.
-- Cabe en GPU de consumo: si, en RTX 4090/5090 con cuantizacion 4 bits y ventana de contexto reducida.
-- Opciones de despliegue: vLLM o TGI para el base en BF16/FP8; llama.cpp u Ollama para las versiones GGUF Q4_K_M; el adaptador PEFT se fusiona con el base antes de servir (el LoRA 3D de expertos requiere script propio de fusion).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. El adaptador pesa unos 0,5 GB, pero debe fusionarse con el modelo base Qwen/Qwen4-35B-A3B, cuyos requisitos de memoria no se detallan.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no disponible en la informacion proporcionada; el autor referencia versiones cuantizadas GGUF Q4_K_M y Q3_K_M de checkpoints posteriores, lo que sugiere que el modelo base es desplegable en cuantizacion baja, pero no se confirman cifras.
+- Opciones de despliegue: PEFT para fusion del adaptador; el autor menciona formatos NVFP4 y GGUF para checkpoints posteriores, sin detallar motores concretos (vLLM, llama.cpp, Ollama, TGI).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `beileng/rewrite4-flash-early-lora` | LoRA sobre ~35B MoE (~3B activos) | No disponible | Reescritura de novelas en chino | No disponible | HF (0 descargas) |
-| `Qwen/Qwen4-35B-A3B` (base) | ~35B MoE (~3B activos) | No disponible | Modelo generalista | No disponible | HF |
-| `beileng/rewrite4-flash-early-q4km` | Cuantizacion Q4_K_M del mismo modelo | No disponible | Reescritura en chino | No disponible | HF |
-| `beileng/rewrite4-flash-early-nvfp4` | Cuantizacion NVFP4 del mismo modelo | No disponible | Reescritura en chino | No disponible | HF |
+| rewrite4-flash-early-lora (este) | Adaptador LoRA sobre 35B-A3B | No disponible | No disponible | Apache-2.0 (sujeta a Qwen) | Hugging Face, 73 descargas |
+| rewrite4-flash-in-brpo-nvfp4 | Base 35B-A3B cuantizado NVFP4 | No disponible | No disponible | Apache-2.0 (sujeta a Qwen) | Hugging Face (checkpoint posterior con RL) |
+| rewrite4-flash-in-brpo-q4km | Base 35B-A3B cuantizado GGUF Q4_K_M | No disponible | No disponible | Apache-2.0 (sujeta a Qwen) | Hugging Face (checkpoint posterior con RL) |
+| rewrite4-flash-early-nvfp4 | Base 35B-A3B cuantizado NVFP4 (checkpoint temprano) | No disponible | No disponible | Apache-2.0 (sujeta a Qwen) | Hugging Face |
 
-No se dispone de modelos comparables de terceros con datos verificables en la informacion proporcionada.
+No se dispone de datos de rendimiento para establecer una comparativa cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se puede asumir uso comercial permitido; hay que contactar con el autor o consultar la licencia del base Qwen4-35B-A3B.
-- Especializacion estrecha en chino y en reescritura de novelas: el rendimiento fuera de ese dominio puede degradarse respecto al base.
-- Repo sin descargas ni likes y version "early": calidad y estabilidad no validadas por la comunidad.
-- Requiere fusion manual del LoRA 3D de expertos (`experts_down_lora.safetensors`) con un script propio; PEFT estandar no lo carga de forma automatica.
-- Riesgo de alucinacion y de sesgos heredados del base y del dataset `rewrite-v18`, no documentados.
-- Longitud de contexto no especificada para el adaptador; conviene validar el comportamiento en textos largos.
-- No hay benchmarks publicados que respalden mejoras medibles frente al base.
+- El adaptador esta especializado en chino; su comportamiento en otros idiomas no esta documentado.
+- Es un checkpoint temprano de SFT; el propio autor recomienda usar los checkpoints intermedios con RL para despliegue directo, por lo que el rendimiento de este adaptador puede ser inferior al de versiones posteriores.
+- La fusion requiere aplicar tanto el LoRA PEFT estandar como el LoRA 3D personalizado sobre los expertos; omitir el segundo componente produce un modelo incorrecto.
+- La licencia Apache-2.0 del adaptador esta sujeta a las condiciones oficiales de Qwen para el modelo base; conviene revisar ambas antes de uso comercial.
+- El autor declara que el modelo es solo para investigacion y pide no usarlo para generacion ilegal o inapropiada.
+- Riesgo de alucinacion y sesgos: no disponible en la informacion proporcionada.
+- Longitud de contexto y limites de idioma: no disponibles en la informacion proporcionada.
+- El repositorio tiene muy baja adopcion (73 descargas, 1 like), lo que reduce la evidencia externa sobre su calidad en produccion.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/beileng/rewrite4-flash-early-lora
+- Repositorio Hugging Face: https://huggingface.co/beileng/rewrite4-flash-early-lora
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Dataset de entrenamiento: https://huggingface.co/datasets/beileng/rewrite-v18
-- Version cuantizada NVFP4: https://huggingface.co/beileng/rewrite4-flash-early-nvfp4
-- Version cuantizada Q4_K_M: https://huggingface.co/beileng/rewrite4-flash-early-q4km
+- Informe tecnico: https://huggingface.co/beileng/rewrite4-flash-early-lora/blob/main/TECHNICAL_REPORT.md
+- Coleccion de checkpoints intermedios con RL (recomendada por el autor): https://huggingface.co/collections/beileng/rewrite4-flashbrpo-6b266c8c240dc30859539fbe
+- Checkpoint posterior NVFP4: https://huggingface.co/beileng/rewrite4-flash-in-brpo-nvfp4
+- Checkpoint posterior GGUF Q4_K_M: https://huggingface.co/beileng/rewrite4-flash-in-brpo-q4km
+- Checkpoint posterior GGUF Q3_K_M: https://huggingface.co/beileng/rewrite4-flash-in-brpo-q3km
+- Checkpoint temprano NVFP4: https://huggingface.co/beileng/rewrite4-flash-early-nvfp4
+- Checkpoint temprano GGUF Q4_K_M: https://huggingface.co/beileng/rewrite4-flash-early-q4km
+- Coleccion de checkpoints tempranos: https://huggingface.co/collections/beileng/rewrite4-flash-6b1d6649badee1f4161b53bb
+- Archivo de LoRA incrementales de RL (ronda 1): https://huggingface.co/beileng/rewrite4-flash-brpo-round1-ckpt

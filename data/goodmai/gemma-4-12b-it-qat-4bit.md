@@ -2,58 +2,51 @@
 
 ## Resumen
 
-Gemma 4 12B IT QAT 4-bit es una conversión a 4 bits del modelo multimodal Gemma 4 de 12.000 millones de parámetros en su variante instruction-tuned, publicada por el usuario goodmai a partir del repositorio original `mlx-community/gemma-4-12B-it-qat-4bit`. El modelo procesa entradas de imagen y texto y genera texto, lo que lo sitúa en la categoría image-text-to-text. La conversión emplea cuantización consciente del entrenamiento (QAT, quantization-aware training) a 4 bits, lo que permite reducir el peso del modelo hasta unos 11 GB de repositorio manteniendo una calidad cercana a la del modelo en precisión completa.
+`goodmai/gemma-4-12B-it-qat-4bit` es una redistribucion en formato MLX del modelo multimodal `mlx-community/gemma-4-12B-it-qat-4bit`, una variante de Gemma 4 de 12.000 millones de parametros ajustada para instrucciones (it) y cuantizada a 4 bits mediante Quantization-Aware Training (QAT). El pipeline declarado es `image-text-to-text`, por lo que acepta imagenes y texto como entrada y genera texto como salida. El repositorio pertenece al autor `goodmai` y esta pensado para ejecutarse en Apple Silicon a traves del runtime Basalt o de `mlx-vlm`.
 
-El interés de esta ficha radica en que se trata de un artefacto listo para ejecutarse en Apple Silicon mediante MLX, la librería de Apple para cómputo en GPU unificada. No es un modelo entrenado desde cero por el autor, sino una redistribución optimizada para inferencia local en macOS. El pipeline declarado es image-text-to-text, con etiquetas que confirman soporte conversacional y cuantización de 4 bits.
+La relevancia de esta ficha es acotada: se trata de un espejo de conveniencia para macOS/Apple Silicon, no de un modelo original. El autor no publica model card tecnica propia (solo instrucciones de ejecucion), no declara licencia en los metadatos y el unico idioma listado es ingles. El tamaño del repositorio es de 11,0 GB, coherente con pesos de 12B en 4 bits mas componentes auxiliares, aunque el recuento de parametros aparece sin verificar.
 
-La información pública disponible es limitada: la model card es esencialmente un conjunto de instrucciones de uso con MLX y un enlace a la herramienta Basalt, sin datos sobre arquitectura interna, datos de entrenamiento, benchmarks ni licencia explícita. Los parámetros totales confirmados por los safetensors son 11.959.730.224, es decir, aproximadamente 12.000 millones.
+Para evaluar el modelo en si conviene remitirse al repositorio upstream `mlx-community/gemma-4-12B-it-qat-4bit` y a la documentacion oficial de Gemma 4, ya que esta ficha solo puede documentar con rigor lo que el autor expone.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text); detalles internos no disponibles |
-| Parametros totales | 11.959.730.224 (aprox. 12B) |
+| Arquitectura | `gemma4_unified` (familia Gemma 4, transformer multimodal); detalles internos no disponibles en la model card |
+| Parametros totales | 12B segun el nombre del modelo; recuento sin verificar y no disponible en metadatos |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit (QAT, quantization-aware training) |
+| Tipos de cuantizacion | 4-bit QAT (Quantization-Aware Training) |
 | Idiomas soportados | en (ingles) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (formato MLX) |
-| Libreria de inferencia | mlx, mlx-vlm |
-| Tamano del repositorio | 11,0 GB |
-| Pipeline | image-text-to-text |
-| Fecha de creacion | 2026-11-15 |
-| Fecha de actualizacion | 2026-11-17 |
-| Descargas | 173 |
-| Likes | 0 |
+| Licencia | no disponible en metadatos; la model card remite a la licencia de los pesos del repositorio |
+| Formato de pesos | safetensors (formato MLX), libreria `mlx` |
+| Pipeline | image-text-to-text (multimodal imagen + texto) |
+| Tamaño del repositorio | 11,0 GB |
+| Runtime objetivo | MLX / Apple Silicon (macOS), via `mlx-vlm` o Basalt |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo en la documentacion proporcionada. Por el nombre y las etiquetas se deduce que se trata de un transformer multimodal de la familia Gemma 4, en su variante instruction-tuned (sufijo "it"), capaz de recibir imagenes y texto y producir texto. La cuantizacion es de 4 bits y se realizo con QAT (quantization-aware training), una tecnica que simula la cuantizacion durante el entrenamiento para reducir la perdida de calidad respecto a una cuantizacion post-entrenamiento convencional.
+La model card no describe la arquitectura interna. Los metadatos indican el tipo `gemma4_unified` y el pipeline `image-text-to-text`, lo que confirma que es un modelo multimodal de la familia Gemma 4 que procesa imagenes y texto. El sufijo `it` indica ajuste para instrucciones y `qat-4bit` indica cuantizacion a 4 bits mediante entrenamiento consciente de cuantizacion, tecnica que reduce la perdida de calidad frente a la cuantizacion post-entrenamiento.
 
-No hay informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre si se aplicaron tecnicas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal. El autor del repositorio no es el entrenador del modelo base: se limita a redistribuir la conversion MLX de `mlx-community/gemma-4-12B-it-qat-4bit` y a anadir un boton de lanzamiento para su herramienta Basalt.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas especificas (decodificacion especulativa, atencion lineal, etc.). Tampoco se documenta el proceso de cuantizacion aplicado por `mlx-community` ni por `goodmai`. Cualquier afirmacion sobre estos puntos requeriria consultar el repositorio upstream y la documentacion oficial de Gemma 4.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, con soporte de turnos multiples.
-- Comprension de imagenes y respuesta en texto (image-text-to-text): descripcion de imagenes, respuesta a preguntas visuales y tareas de vision-lenguaje.
-- Modo instruction-tuned: sigue instrucciones y responde en formato conversacional.
-- Ejecucion local en Apple Silicon mediante MLX y mlx-vlm, sin dependencia de Python en el flujo Basalt.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte explicito de agentes ni de razonamiento multi-paso.
-- Capacidades multilingues limitadas al ingles segun la etiqueta de idioma.
-- No se documentan modos especiales como thinking mode, audio o vision avanzada mas alla del pipeline declarado.
+- Generacion de texto conversacional en ingles (pipeline `conversational`).
+- Comprension de imagenes y generacion de texto a partir de imagen + texto (`image-text-to-text`).
+- Ajuste para instrucciones (`it`), orientado a uso conversacional.
+- Ejecucion local en Apple Silicon mediante MLX, sin dependencia de Python si se usa Basalt.
+- Exposicion de API compatible con OpenAI (`/v1/*`), Anthropic (`/v1/messages`) y MCP cuando se sirve con Basalt (`basalt serve --mcp`).
+- Soporte de tool calling, agentes, razonamiento multi-paso, modo thinking, audio o vision avanzada: no disponible en la informacion proporcionada (no se documenta explicitamente).
 
 ## Casos de uso
 
-- Descripcion automatica de imagenes en local: el modelo puede recibir una imagen y generar una descripcion textual en ingles, util para catalogar fotos o generar alt-text en un Mac sin enviar datos a la nube.
-- Asistente conversacional en macOS: mediante Basalt o mlx-vlm se puede desplegar un chat local que mantiene conversaciones multi-turno, adecuado para prototipos y uso personal en Apple Silicon.
-- Respuesta a preguntas sobre documentos visuales: al aceptar imagen y texto, sirve para extraer informacion de capturas, diagramas o formularios en flujos de trabajo locales.
-- Prototipado de aplicaciones multimodales: desarrolladores que quieran validar una interfaz image-text-to-text antes de invertir en infraestructura GPU pueden usar esta conversion de 4 bits en un portatil Apple.
-- Evaluacion de cuantizacion QAT: investigadores pueden comparar la calidad de esta version de 4 bits frente al modelo en precision completa para estudiar el impacto de la cuantizacion en tareas de vision-lenguaje.
-- Inferencia offline y privada: al ejecutarse con MLX en local, es adecuado para escenarios donde no se permite enviar imagenes a servicios externos, como datos medicos o material confidencial.
-- Integracion en pipelines de escritorio: la CLI de Basalt (`basalt serve --model ... --rest`) permite exponer el modelo como servicio REST local para otras aplicaciones del sistema.
+- Asistente conversacional local en macOS: el modelo puede servirse con `basalt serve --model goodmai/gemma-4-12B-it-qat-4bit --rest` y consumirse desde una aplicacion de escritorio mediante la API compatible con OpenAI, sin enviar datos a la nube.
+- Descripcion y analisis de imagenes en flujo local: con `mlx-vlm` se puede pasar una imagen y un prompt ("Describe this image.") para generar descripciones, utiles en catalogacion de fotos o accesibilidad.
+- Prototipado de agentes con MCP: Basalt expone el modelo por MCP (`basalt serve --mcp`), lo que permite conectarlo a herramientas locales en un entorno de desarrollo en Apple Silicon.
+- Integracion en pipelines de desarrollo con API Anthropic-compatible: al exponer `/v1/messages`, se puede apuntar un cliente existente a la instancia local para pruebas de prompts y evaluacion de respuestas sin coste de API.
+- Evaluacion comparativa de cuantizacion QAT 4-bit: util para medir en hardware Apple la perdida de calidad frente a pesos de mayor precision del mismo Gemma 4 12B.
+- Demo y experimentacion educativa: el repositorio incluye botones de lanzamiento "1-Click" y una app macOS/CLI (Basalt), lo que facilita probar un modelo multimodal de 12B en un portatil Apple Silicon sin configurar entornos Python.
 
 ## Benchmarks y rendimiento
 
@@ -61,39 +54,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: al tratarse de una cuantizacion de 4 bits de un modelo de ~12B, el peso ronda los 6-7 GB en memoria; el repositorio ocupa 11,0 GB por incluir posiblemente pesos adicionales o metadatos. La memoria unificada necesaria para inferencia se estima en torno a 8-12 GB, aunque no se confirma en la documentacion.
-- GPU recomendadas: el modelo esta disenado para Apple Silicon (M1, M2, M3, M4 y posteriores) mediante MLX. No se documenta soporte para GPU NVIDIA (A100, H100, RTX 4090) en esta conversion concreta.
-- Cabe en GPU de consumo: si, en equipos Apple Silicon con memoria unificada suficiente (se estima 16 GB o mas para margen comodo).
-- Opciones de despliegue: mlx-vlm (`python -m mlx_vlm.generate`), Basalt v0.11.0 (macOS 27+, Swift 6.4, sin Python) con `basalt serve --model ... --rest`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para este artefacto.
+- VRAM/unified memory estimada: no disponible de forma oficial. El tamaño del repositorio es de 11,0 GB, por lo que se necesita al menos esa cantidad de memoria unificada mas overhead de ejecucion; el recuento de parametros aparece sin verificar, por lo que no se debe inferir VRAM a partir de el.
+- GPU recomendadas: el modelo esta orientado a Apple Silicon (MLX). No se documentan requisitos para GPU NVIDIA (A100, H100, RTX 4090, etc.).
+- Compatibilidad con GPU de consumo: disenado para Apple Silicon; no se indica compatibilidad con GPUs de consumo NVIDIA en esta ficha.
+- Opciones de despliegue: `mlx-vlm` (Python) y Basalt v0.11.0 / v0.23.0 (macOS 27+, Swift 6.4, sin Python). No se mencionan vLLM, llama.cpp, Ollama ni TGI para este repositorio concreto.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Plataforma |
+| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| goodmai/gemma-4-12B-it-qat-4bit | ~12B | no disponible | 4-bit QAT | no disponible | Apple Silicon (MLX) |
-| mlx-community/gemma-4-12B-it-qat-4bit (upstream) | ~12B | no disponible | 4-bit QAT | no disponible | Apple Silicon (MLX) |
-| Gemma 4 12B IT (precision completa) | ~12B | no disponible | ninguna | no disponible | Multiples |
+| `goodmai/gemma-4-12B-it-qat-4bit` | 12B (sin verificar) | no disponible | imagen + texto | no disponible | Hugging Face, formato MLX |
+| `mlx-community/gemma-4-12B-it-qat-4bit` (upstream) | 12B | no disponible | imagen + texto | no disponible | Hugging Face, formato MLX |
+| Gemma 4 12B it (pesos originales) | 12B | no disponible | imagen + texto | no disponible en esta ficha | Repositorio oficial de Gemma 4 |
 
-La comparativa se limita al modelo upstream del que deriva y a la variante sin cuantizar de la misma familia, ya que no se dispone de datos de rendimiento ni de especificaciones de contexto que permitan contrastar con alternativas de otros fabricantes.
+La comparativa se limita a variantes del mismo modelo base, ya que la informacion proporcionada no incluye datos de rendimiento ni de otros modelos de la misma categoria. No disponible para alternativas fuera de la familia Gemma 4.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados; al derivar de un modelo entrenado con datos web, es previsible que herede sesgos de esos datos, pero no hay informacion oficial.
-- Riesgo de alucinacion: no cuantificado; como todo modelo generativo, puede producir descripciones de imagenes o respuestas inexactas.
-- Limitaciones de idioma: la etiqueta declara unicamente ingles; el rendimiento en castellano no esta garantizado ni documentado.
-- Limitaciones de contexto: no se publica la longitud de contexto, lo que impide planificar casos de uso con entradas largas.
-- Restricciones de licencia: la licencia no esta disponible en la informacion proporcionada, por lo que no se puede confirmar el uso comercial. Es imprescindible verificar la licencia del modelo base Gemma 4 antes de cualquier despliegue en produccion.
-- La model card no documenta el proceso de cuantizacion ni ofrece garantias de calidad frente al modelo original.
-- El repositorio tiene muy poca traccion (173 descargas, 0 likes) y fue creado y actualizado en noviembre de 2026, por lo que carece de validacion comunitaria.
-- La model card esta parcialmente en ruso y contiene botones promocionales de la herramienta Basalt, lo que reduce su valor como documentacion tecnica.
-- Dependencia de la plataforma Apple Silicon y de MLX: no es portable a entornos GPU convencionales sin reconversion.
+- Licencia no declarada en los metadatos del repositorio; antes de uso comercial hay que verificar la licencia de los pesos originales de Gemma 4 y la del repositorio upstream.
+- Solo se declara soporte de ingles (`en`); el rendimiento en castellano u otros idiomas no esta documentado.
+- No hay model card tecnica propia: faltan contexto, arquitectura detallada, datos de entrenamiento y benchmarks.
+- El recuento de parametros figura como no verificado; no debe usarse para calcular VRAM ni requisitos de despliegue.
+- Es una redistribucion de terceros (`goodmai`) sobre `mlx-community`; la trazabilidad de la cuantizacion QAT no esta documentada en este repositorio.
+- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible; aplican los riesgos habituales de modelos de lenguaje multimodales.
+- Restriccion de plataforma: el formato MLX y el runtime Basalt estan orientados a Apple Silicon; no es directamente desplegable en infraestructura NVIDIA sin conversion.
+- El numero de descargas (112) y likes (0) es bajo, lo que sugiere poca validacion comunitaria de este espejo concreto.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/goodmai/gemma-4-12B-it-qat-4bit
-- Modelo upstream: https://huggingface.co/mlx-community/gemma-4-12B-it-qat-4bit
-- Basalt (repositorio): https://github.com/goodmai/basalt
-- Basalt v0.11.0 (release): https://github.com/goodmai/basalt/releases/tag/v0.11.0
-- Basalt (sitio web): https://bas-alt.vercel.app
-- Demo de lanzamiento: https://goodmai-run-with-basalt.static.hf.space/?model=goodmai%2Fgemma-4-12B-it-qat-4bit&role=chat
+- Repositorio Hugging Face: https://huggingface.co/goodmai/gemma-4-12B-it-qat-4bit
+- Repositorio upstream: https://huggingface.co/mlx-community/gemma-4-12B-it-qat-4bit
+- Lanzador Basalt (1-Click): https://goodmai-run-with-basalt.static.hf.space/?model=goodmai%2Fgemma-4-12B-it-qat-4bit&role=chat
+- Web de Basalt: https://bas-alt.vercel.app
+- Indice de agentes (llms.txt): https://bas-alt.vercel.app/llms.txt
+- Releases de Basalt v0.11.0: https://github.com/goodmai/basalt/releases/tag/v0.11.0
+- Releases de Basalt v0.23.0: https://github.com/goodmai/basalt/releases/tag/v0.23.0
+- Indice en ModelScope: https://www.modelscope.ai/models/goodmai/Basalt

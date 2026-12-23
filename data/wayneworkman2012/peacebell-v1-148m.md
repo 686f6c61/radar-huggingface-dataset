@@ -2,49 +2,55 @@
 
 ## Resumen
 
-Peacebell-v1-148M es un modelo de lenguaje causal decoder-only de 148,5 millones de parametros, desarrollado por el usuario wayneworkman2012 y publicado en Hugging Face. Se trata de un modelo entrenado desde cero (from-scratch) y especializado en un dominio muy concreto: historia de la Segunda Guerra Mundial, con enfasis en datos sinteticos generados para el proyecto y en conocimiento cerrado (closed-book) sobre el conflicto.
+Peacebell-v1-148M es un modelo de lenguaje decoder-only de 148,5 millones de parametros entrenado desde cero por el usuario de Hugging Face `wayneworkman2012`. Su proposito es especializarse en historia de la Segunda Guerra Mundial, con enfasis en razonamiento temporal, historia militar y respuesta a preguntas en modo "closed-book" (sin acceso a fuentes externas durante la inferencia). El modelo se distribuye bajo una licencia propia denominada `wcpult-1.0` y con acceso restringido (gated) en el Hub.
 
-El modelo emplea una arquitectura transformer decoder-only con RoPE y tokenizador SentencePiece, y esta orientado a generacion de texto conversacional en formato ChatML, con soporte declarado para preguntas y respuestas, chat y asistencia conversacional en ingles. Su relevancia actual es limitada pero ilustrativa: representa el caso de un small language model de nicho, entrenado por un autor individual, que prioriza especializacion tematica sobre capacidades generales.
+Tecnicamente es un transformer causal con atencion RoPE, tokenizador SentencePiece y formato de conversacion ChatML, lo que lo situa en la categoria de small language models orientados a dominio. Aunque su tamano es reducido, el interes radica en que ha sido entrenado desde cero con corpus sinteticos especificos del dominio (`ww2-synthetic-corpus` y `ww2-temporal-reasoning`) y ajustado posteriormente con datos de `Anthropic/hh-rlhf`, una combinacion poco habitual en modelos de este tamano.
 
-El acceso al repositorio esta restringido (gated) y la licencia es `anti-thropic-1.0`, una licencia personalizada de tipo "other" cuyos terminos deben revisarse antes de cualquier uso. El modelo solo soporta ingles y su contexto, cuantizaciones y datos de entrenamiento detallados no estan disponibles en la informacion proporcionada.
+Su relevancia actual es limitada pero ilustrativa: sirve como caso de estudio de entrenamiento from-scratch de un SLM de dominio vertical, y como alternativa ligera para tareas de QA historico en entornos con restricciones de VRAM o de conectividad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only causal (GPT), con RoPE y tokenizador SentencePiece |
+| Arquitectura | Transformer decoder-only causal con RoPE |
 | Parametros totales | 148.553.302 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; no se listan GGUF ni otras variantes) |
 | Idiomas soportados | Ingles (en) |
-| Licencia | anti-thropic-1.0 (categoria "other", acceso restringido/gated) |
-| Formato de pesos | safetensors (libreria transformers, con custom_code) |
+| Licencia | wcpult-1.0 (licencia propia, acceso restringido) |
+| Formato de pesos | safetensors |
+| Tokenizador | SentencePiece |
+| Formato de prompt | ChatML |
+| Tamano del repositorio | 0,6 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only causal de 148,5 millones de parametros, entrenado desde cero, con embeddings posicionales rotatorios (RoPE) y tokenizacion SentencePiece. La model card indica el uso de `custom_code`, lo que implica que la inferencia requiere `trust_remote_code=True` o la carga de codigo personalizado del repositorio. El formato conversacional declarado es ChatML.
+El modelo es un transformer causal decoder-only con embeddings rotatorios (RoPE) y tokenizador SentencePiece. No se ha publicado informacion detallada sobre el numero de capas, dimensiones ocultas, cabezas de atencion ni sobre la longitud de contexto efectiva; los metadatos del Hub solo confirman la arquitectura de alto nivel y el numero total de parametros (148.553.302).
 
-Los datasets referenciados en los metadatos son `wayneworkman2012/ww2-synthetic-corpus` y `wayneworkman2012/ww2-temporal-reasoning`, ambos de caracter sintetico y centrados en la Segunda Guerra Mundial, junto con `Anthropic/hh-rlhf`, lo que sugiere una fase de ajuste por preferencias humanas (RLHF/DPO) sobre el corpus de dominio. No se dispone del numero de tokens de entrenamiento, la composicion exacta del dataset ni detalles del procedimiento de alineamiento. Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
+El entrenamiento se realizo desde cero (from-scratch) sobre dos datasets propios: `wayneworkman2012/ww2-synthetic-corpus` y `wayneworkman2012/ww2-temporal-reasoning`, ambos orientados a contenido historico de la Segunda Guerra Mundial y a razonamiento temporal. Posteriormente se aplico un ajuste con `Anthropic/hh-rlhf`, lo que sugiere una fase de alineacion conversacional mediante datos de preferencias humanas (RLHF o DPO, sin especificar cual). No se dispone de informacion sobre el numero total de tokens de entrenamiento, la composicion exacta del corpus ni hiperparametros. El modelo se presenta como "closed-book", es decir, disenado para responder sin recuperacion externa.
 
 ## Capacidades
 
 - Generacion de texto en ingles con formato conversacional ChatML.
-- Respuesta a preguntas (question answering) de conocimiento cerrado sobre la Segunda Guerra Mundial.
-- Razonamiento temporal sobre eventos historicos del conflicto (segun el dataset `ww2-temporal-reasoning` referenciado).
-- Soporte de chat multi-turno y rol de asistente conversacional.
-- Especializacion de dominio en historia militar y WWII.
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido (etiquetas think).
+- Respuesta a preguntas (QA) sobre historia de la Segunda Guerra Mundial en modo closed-book.
+- Razonamiento temporal sobre eventos historicos (fechas, secuencias, cronologias), segun el dataset de entrenamiento declarado.
+- Conversacion multi-turno basica en formato chat.
+- Capacidad de asistente conversacional de dominio especifico.
+- No se declara soporte de tool calling ni function calling.
+- No se declara soporte de agentes ni de razonamiento multi-paso fuera del dominio historico.
+- No se declara soporte multimodal (vision, audio) ni modo "thinking".
 - Capacidades multilingues: solo ingles.
 
 ## Casos de uso
 
-- Asistente educativo de historia: el modelo puede responder preguntas de estudiantes sobre batallas, cronologia y figuras de la Segunda Guerra Mundial en formato conversacional, aprovechando su entrenamiento especifico en el dominio.
-- Chatbot tematico para museos o exposiciones: integrado como backend de un asistente en una exhibicion sobre la WWII, con respuestas acotadas al dominio para reducir divagaciones fuera de tema.
-- Generacion de material divulgativo: redaccion de resumenes y fichas breves sobre eventos historicos a partir de prompts en ChatML, con revision humana posterior dado el riesgo de alucinacion.
-- Prototipado de pipelines de QA historico: banco de pruebas de bajo coste para evaluar tecnicas de retrieval o prompting antes de escalar a modelos mayores.
-- Investigacion sobre small language models de dominio: caso de estudio reproducible de entrenamiento from-scratch con datos sinteticos y ajuste con hh-rlhf, util para analizar el efecto de la especializacion en modelos de ~150M.
-- Demostraciones locales de inferencia: al ser un modelo pequeno, puede ejecutarse en entornos con recursos limitados para pruebas de concepto de generacion de texto en ingles.
+- Asistente educativo de historia: el modelo puede responder preguntas factuales sobre la Segunda Guerra Mundial en un entorno sin conexion, util en aulas o museos con infraestructura limitada.
+- Chatbot tematico para museos o exposiciones: integrado en una interfaz conversacional, puede atender consultas de visitantes sobre eventos, fechas y figuras historicas dentro de su dominio.
+- Generacion de material divulgativo: redaccion de resumenes y cronologias basicas sobre la Segunda Guerra Mundial a partir de prompts en ChatML, con revision humana posterior.
+- Prototipado de SLM de dominio: sirve como base para experimentos de fine-tuning en otros dominios historicos o tecnicos, dado su bajo coste de inferencia.
+- Evaluacion de tecnicas de alineacion: al combinar entrenamiento from-scratch con datos de `Anthropic/hh-rlhf`, es util como banco de pruebas para estudiar el efecto de RLHF/DPO en modelos pequenos.
+- Despliegue en dispositivos con recursos limitados: con 148M de parametros y pesos en safetensors de 0,6 GB, puede ejecutarse en CPU o en GPUs de gama baja para tareas de QA acotadas.
+- Investigacion sobre razonamiento temporal: el dataset `ww2-temporal-reasoning` permite estudiar como un modelo pequeno maneja relaciones temporales en texto historico.
 
 ## Benchmarks y rendimiento
 
@@ -52,38 +58,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 0,3 GB para los pesos (148,5M parametros), mas overhead de activaciones y KV cache; en la practica cabe holgadamente en cualquier GPU consumer.
-- En cuantizacion de 8 bits o 4 bits el consumo de pesos baja a ~0,15 GB y ~0,08 GB respectivamente (estimacion teorica; no se documentan cuantizaciones oficiales).
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) o incluso CPU; tambien A100/H100 sin aprovechamiento relevante por el tamano.
-- Opciones de despliegue: transformers con `trust_remote_code=True` (requerido por `custom_code`); compatibilidad con llama.cpp, Ollama, vLLM o TGI no disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en fp16/bf16: aproximadamente 0,3 GB para pesos, mas overhead de activaciones y KV cache (tipicamente 0,5-1 GB en total segun longitud de contexto).
+- VRAM estimada en cuantizacion de 8 bits: aproximadamente 0,15-0,2 GB de pesos; en 4 bits, en torno a 0,08-0,1 GB (no se distribuyen pesos cuantizados oficialmente, habria que generarlos).
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el modelo cabe holgadamente en RTX 3060, RTX 4060, RTX 4090, A100 o H100. Tambien es viable en CPU.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con al menos 2 GB de VRAM, y tambien en CPU con llama.cpp o similar tras conversion.
+- Opciones de despliegue: transformers (libreria declarada en el Hub); vLLM, TGI, llama.cpp u Ollama son tecnicamente posibles tras conversion, aunque no se documentan en la model card.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Dominio | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Peacebell-v1-148M | 148,5M | no disponible | WWII / historia militar | anti-thropic-1.0 (gated) | Hugging Face, acceso restringido |
-| GPT-2 (124M) | 124M | 1024 | General (ingles) | MIT | Abierto |
-| SmolLM-135M | 135M | 8192 | General (multilingue parcial) | Apache 2.0 | Abierto |
-| Qwen2.5-0.5B | 494M | 32768 | General (multilingue) | Apache 2.0 | Abierto |
+| Peacebell-v1-148M | 148,5M | No disponible | Historia WWII (closed-book) | wcpult-1.0 (gated) | Hugging Face, acceso restringido |
+| GPT-2 (124M) | 124M | 1024 tokens | Generalista en ingles | MIT | Abierta |
+| DistilGPT-2 | 82M | 1024 tokens | Generalista en ingles | MIT | Abierta |
+| SmolLM-135M | 135M | 2048 tokens (segun version) | Generalista multilingue parcial | Apache 2.0 | Abierta |
 
-Peacebell-v1-148M se situa en la misma franja de tamano que GPT-2 y SmolLM-135M, pero con una especializacion tematica estrecha y una licencia restrictiva con acceso gated, frente a licencias permisivas y contextos documentados de los modelos generalistas. No hay datos de rendimiento comparativo disponibles.
+La comparativa es aproximada: no se dispone de benchmarks publicados para Peacebell-v1-148M, por lo que no es posible establecer una comparacion de rendimiento cuantitativa. Frente a GPT-2 o SmolLM, Peacebell sacrifica generalidad y multilingueismo a cambio de especializacion en un dominio historico concreto y de un formato de chat ChatML.
 
 ## Limitaciones y advertencias
 
-- Riesgo alto de alucinacion en datos historicos concretos (fechas, cifras, nombres) al ser un modelo pequeno entrenado sobre corpus sintetico; requiere verificacion factual en cualquier uso real.
-- Solo soporta ingles; no hay capacidades multilingues.
-- Longitud de contexto no documentada; no debe asumirse ventana larga.
-- Licencia `anti-thropic-1.0` de tipo "other": es imprescindible revisar los terminos antes de cualquier uso comercial o redistribucion.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face y el uso de `custom_code` implica ejecutar codigo del repositorio con `trust_remote_code=True`, con el riesgo de seguridad asociado.
-- Entrenado con datos sinteticos y `hh-rlhf`: posibles sesgos heredados del corpus y del ajuste de preferencias; no se documentan evaluaciones de sesgo.
-- Capacidades limitadas fuera del dominio WWII; no se recomienda como modelo de proposito general.
-- Sin benchmarks publicados que respalden su calidad.
+- Sesgos conocidos: al entrenarse sobre corpus sinteticos de un dominio historico concreto, puede heredar sesgos de esos datasets; no se documenta analisis de sesgos.
+- Riesgo de alucinacion: elevado en un modelo de 148M en modo closed-book, especialmente en fechas, cifras y nombres; no se recomienda su uso sin verificacion factual.
+- Limitaciones de contexto o idioma: solo ingles; la longitud de contexto no esta documentada, lo que dificulta planificar conversaciones largas.
+- Restricciones de licencia: la licencia `wcpult-1.0` es propia y el acceso esta restringido (gated); es imprescindible revisar los terminos antes de cualquier uso comercial.
+- Caveats para produccion: no hay benchmarks publicados, no se documentan pesos cuantizados, el modelo es muy pequeno para tareas generales y su utilidad queda acotada al dominio historico declarado.
+- El modelo fue creado y actualizado en fechas futuras respecto a la informacion habitual del Hub (2026), lo que conviene verificar directamente en la pagina del repositorio.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/wayneworkman2012/peacebell-v1-148M
-- Dataset corpus sintetico WWII: https://huggingface.co/datasets/wayneworkman2012/ww2-synthetic-corpus
-- Dataset razonamiento temporal WWII: https://huggingface.co/datasets/wayneworkman2012/ww2-temporal-reasoning
-- Dataset hh-rlhf: https://huggingface.co/datasets/Anthropic/hh-rlhf
-- Paper, blog o repositorio adicionales: no disponible
+- Dataset ww2-synthetic-corpus: https://huggingface.co/datasets/wayneworkman2012/ww2-synthetic-corpus
+- Dataset ww2-temporal-reasoning: https://huggingface.co/datasets/wayneworkman2012/ww2-temporal-reasoning
+- Dataset Anthropic/hh-rlhf: https://huggingface.co/datasets/Anthropic/hh-rlhf

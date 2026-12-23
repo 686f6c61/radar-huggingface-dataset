@@ -2,94 +2,90 @@
 
 ## Resumen
 
-Drama 3 int4 HIGGS es una cuantizacion de 4 bits del modelo de sintesis de voz Fish Audio Drama 3, publicada por el usuario PineCookie como parte del ecosistema de su motor de inferencia Polyvox Studio. El modelo base es un sistema text-to-speech de 6.891.548.288 parametros (aproximadamente 6,9 mil millones) desarrollado por Fish Audio, y esta version reduce el peso en disco de 39,6 GB a 22,4 GB manteniendo, segun el autor, una calidad practicamente identica a la de los pesos oficiales.
+PineCookie/drama-3-int4-higgs es una reconstruccion cuantizada en precision mixta del modelo Fish Audio Drama 3, un sistema de sintesis de voz (text-to-speech) desarrollado por Fish Audio. El autor, PineCookie, publica esta variante especificamente para su aplicacion Polyvox Studio, con el objetivo de reducir el espacio en disco y el consumo de memoria del checkpoint oficial sin perder calidad de sintesis.
 
-La innovacion principal no es la cuantizacion en si, sino el metodo empleado: los expertos enrutados (256 por capa) se almacenan rotados mediante una matriz de Hadamard y cuantizados sobre una rejilla no uniforme de 16 niveles derivada de un cuantizador Lloyd-Max para distribuciones gaussianas, siguiendo el metodo HIGGS de Malinovskii et al. Esto evita el deterioro tipico de la cuantizacion entera a 4 bits y permite ejecutar el modelo en una GPU de 12 GB VRAM con 32 GB de RAM.
+La build combina cuantizacion de 4 bits con el metodo HIGGS en los expertos enrutados (routed experts), atencion completa en INT8 simetrico y atencion lineal configurable en INT4 o INT8. El checkpoint completo ocupa alrededor de 24,2 GB en la variante INT4 (por defecto) y 24,6 GB en la variante INT8, frente a los 47,4 GB del repositorio completo con ambos shards de atencion lineal.
 
-El resultado es relevante para quienes necesitan desplegar TTS de alta calidad en hardware consumer: el autor reporta una perplejidad (cross-entropy sobre tokens semanticos reales) igual o ligeramente mejor que los pesos oficiales, con una penalizacion de velocidad de decodificacion de aproximadamente el 3%. La contrapartida es que el formato de pesos es propietario y requiere un cargador especifico (Polyvox Studio 0.6.0 o superior) o reimplementar el esquema descrito.
+Su relevancia radica en que permite ejecutar un modelo TTS de gran tamano en hardware con memoria de GPU limitada, siempre que se use un runtime compatible con el formato `drama3-mixed` version 2 y consciente de HIGGS. No es un modelo de proposito general: es una pieza de infraestructura de despliegue para un pipeline TTS concreto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), atencion completa y atencion lineal combinadas (detalles completos no disponibles) |
-| Parametros totales | 6.891.548.288 (~6,9 B) |
+| Arquitectura | Transformer con expertos enrutados (MoE) y atencion lineal, segun la model card del build |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits en expertos enrutados (HIGGS, grupos de 128); 4 bits simetricos en lineales de atencion (grupos de 32); resto en precision original (bf16/FP8 segun componente) |
-| Idiomas soportados | no disponible (la evaluacion de calidad se hizo con dos hablantes de chino) |
-| Licencia | Fish Audio Community License (research, uso no comercial y empresas con ingresos anuales inferiores a 500.000 USD) |
-| Formato de pesos | safetensors con esquema de cuantizacion propio (qweight int32, scales fp16, hadamard_signs, g_idx) |
+| Tipos de cuantizacion | Routed experts: HIGGS 4-bit en grupos de 128; atencion completa Q/K/V/O: INT8 simetrico en grupos de 128; atencion lineal: INT4 G32 (por defecto) o INT8 G128; expertos compartidos, gates, embeddings, language head, backbone y decoder de audio en precision original o BF16 |
+| Idiomas soportados | no disponible |
+| Licencia | fish-audio-community-license (etiquetada como `other`) |
+| Formato de pesos | safetensors (16 shards en v2) mas `codec.pth` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Drama 3 de Fish Audio es un sistema text-to-speech con arquitectura de mezcla de expertos: cada capa contiene 256 expertos enrutados, acompanados de expertos compartidos, routers, embeddings, una cabeza de salida, un decodificador de codebook (tower) y un codec de audio. La atencion combina capas de atencion completa (proyecciones q, k, v, o) con capas de atencion lineal (in_proj_qkv, in_proj_z, out_proj). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+El modelo base es Fish Audio Drama 3, un sistema de sintesis de voz con pipeline `text-to-speech`. La model card de esta build indica que la arquitectura incluye expertos enrutados, expertos compartidos, gates, atencion completa con proyecciones Q/K/V/O, atencion lineal con proyecciones `in_proj_qkv`, `in_proj_z` y `out_proj`, un decoder de audio y un codec separado en `codec.pth`. No se proporcionan datos sobre el numero de parametros, la composicion del dataset de entrenamiento, el numero de tokens vistos ni si se aplicaron tecnicas de RLHF o DPO.
 
-La cuantizacion de esta version, realizada sin datos de calibracion, transforma cada matriz de pesos W [N, K] de los expertos multiplicandola a lo largo de K por `blockdiag(diag(s) H)`, donde H es la matriz de Hadamard ortonormal de 128x128 y s un vector fijo de ±1 por cada K (almacenado como `quant.hadamard_signs.<K>`). Los pesos rotados resultantes son casi gaussianos, lo que permite redondear cada grupo de 128 valores a los 16 niveles de una rejilla Lloyd-Max optima para una gaussiana estandar, con una unica escala fp16 elegida por busqueda del minimo error. Los lineales de atencion usan cuantizacion simetrica de 4 bits en grupos de 32 con `g_idx` ordenado. El script `convert_drama3_higgs.py` (Apache-2.0) reproduce la conversion byte a byte y tarda unos 3 minutos en GPU.
+La innovacion tecnica principal de esta build es la cuantizacion HIGGS descrita por Malinovskii et al. en *Pushing the Limits of Large Language Model Quantization*. Cada bloque de 128 pesos de entrada se multiplica por un vector de signos fijo y una matriz de Hadamard ortonormal; el grupo rotado se mapea a una rejilla de 16 niveles con una escala FP16 ajustada, y la misma rotacion se aplica a la activacion de entrada antes de la multiplicacion. Los vectores de signos se almacenan como `quant.hadamard_signs.<K>` en el primer shard de expertos, y la configuracion de rejilla y rotacion reside en `config.json` bajo `quantization_config.experts`.
+
+En la version 2, las 40 proyecciones de atencion completa Q/K/V/O se cuantizan a INT8 simetrico directamente desde el checkpoint BF16 original, mientras que las 90 proyecciones de atencion lineal se ofrecen en dos variantes: INT4 G32 (por defecto) o INT8 G128. El resto de modulos (expertos compartidos, gates, embeddings, language head, backbone y decoder de audio) permanecen en precision original o BF16. El codec se mantiene en `codec.pth`.
 
 ## Capacidades
 
-- Sintesis de voz a partir de texto (text-to-speech) con clonacion de voz mediante clips de referencia incluidos en el prompt.
-- Modelado de habla expresiva y natural, orientado a produccion de audio de alta fidelidad.
-- Soporte multilingue: no confirmado en la informacion disponible; la evaluacion publicada se limita a hablantes de chino.
-- Integracion con el motor Polyvox Studio para inferencia en hardware consumer.
-- No se documentan capacidades de tool calling, agentes, vision ni audio de entrada.
+- Sintesis de voz a partir de texto (pipeline `text-to-speech`), con decoder de audio y codec propios.
+- Generacion de audio mediante expertos enrutados y atencion lineal, pensada para ejecucion en runtime Polyvox Studio.
+- Seleccion de precision de atencion lineal en tiempo de instalacion (INT4 o INT8), con recarga del modelo al cambiar.
+- Compatibilidad con el formato `drama3-mixed` version 2; requiere un runtime consciente de HIGGS.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision, audio de entrada ni modo de pensamiento.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Clonacion de voz para produccion de audiolibros y narracion: el modelo acepta clips de referencia del hablante en el prompt, lo que permite generar voces consistentes a lo largo de textos largos; el formato de 4 bits reduce el coste de almacenamiento y permite ejecutarlo en una estacion de trabajo con GPU de 12 GB.
-- Doblaje y localizacion de contenido: sintesis de voz con timbre controlado por referencia, util para generar pistas de voz en distintos idiomas o registros a partir de un hablante original, siempre con consentimiento explicito segun la licencia.
-- Asistentes de voz integrados en aplicaciones de escritorio: el modelo cabe en 22,4 GB de disco y se ejecuta en 12 GB de VRAM, lo que permite empaquetarlo en herramientas locales sin depender de servicios en la nube (la licencia prohibe servicios alojados sin acuerdo con Fish Audio).
-- Prototipado de interfaces conversacionales: investigadores pueden evaluar la calidad de TTS de un modelo de ~6,9 B en entornos de laboratorio con una unica GPU consumer, comparando variantes de cuantizacion sin recalibrar.
-- Generacion de voces para videojuegos y contenido interactivo: la inferencia local con latencia moderada (penalizacion de ~3% frente a 4 bits enteros) permite generar dialogos bajo demanda en fases de prototipo.
-- Investigacion en cuantizacion de modelos MoE: el repositorio incluye el script de conversion y la descripcion completa del formato HIGGS, lo que lo convierte en material de referencia para estudiar tecnicas de cuantizacion no uniforme en modelos de habla.
+- Sintesis de voz en Polyvox Studio: el modelo esta construido especificamente para esta aplicacion, que selecciona la precision de atencion lineal (INT4 o INT8) desde la interfaz de modelos y muestra la precision instalada durante la sintesis. Es el caso de uso principal y el unico documentado por el autor.
+- Despliegue en equipos con VRAM limitada: la build reduce el checkpoint de 47,4 GB a unos 24,2 GB en INT4, lo que permite cargar el modelo en GPUs donde el checkpoint oficial no cabria. La atencion lineal en INT4 G32 es la opcion por defecto para maximizar el ahorro.
+- Escenarios donde prima la calidad sobre el ahorro de memoria: la variante INT8 G128 ocupa solo unos 419 MiB mas que la INT4 y cuantiza las 90 proyecciones de atencion lineal directamente desde BF16, por lo que es adecuada cuando el equipo dispone de margen de memoria y se quiere minimizar la perdida de fidelidad en esa parte del modelo.
+- Instalaciones existentes que quieren anadir la variante INT8: basta con descargar `linear_attention_int8.safetensors` (1.032 MB) sobre una instalacion v2 ya existente, sin volver a bajar los 15 shards compartidos.
+- Reproduccion y verificacion local de la cuantizacion: el script `convert_drama3_higgs.py` permite convertir el checkpoint oficial de Drama 3 en los 16 shards v2, con soporte de CUDA y de CPU (`--device cpu`), lo que facilita auditorias de integridad y reconstrucciones reproducibles.
+- Integracion en pipelines TTS propios que ya usen Drama 3: el modelo mantiene el codec, el tokenizer y el decoder de audio del modelo base, por lo que un pipeline existente solo necesita un runtime que entienda el formato `drama3-mixed` v2 y la sustitucion en memoria del modulo de atencion lineal.
 
 ## Benchmarks y rendimiento
 
-El autor publica una evaluacion teacher-forced sobre 40 clips reales de dos hablantes de chino (4368 frames), con tres clips de referencia por hablante en el prompt. La metrica es la cross-entropy del token semantico real por frame frente a los pesos oficiales (expertos FP8, atencion bf16); todas las filas usan atencion de 4 bits en grupos de 32.
-
-| Variante de expertos | Diferencia vs oficial (nats) |
-|---|---|
-| 4 bits enteros, grupos de 128, redondeo al mas cercano tras busqueda de clip | +0.022 ± 0.009 (+0.49%) |
-| 4 bits enteros, grupos de 32 | +0.010 |
-| HIGGS, grupos de 128 (esta build) | −0.002 ± 0.008 |
-
-El error relativo de pesos de los expertos es 0.088 frente a 0.103 de los enteros de 4 bits. La similitud de hablante (CAM++) resulto igual o superior a la de los expertos enteros, y el reconocimiento de voz no encontro errores de palabra en 96 tomas. La decodificacion es aproximadamente un 3% mas lenta debido a la busqueda en la rejilla del kernel.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 12 GB para inferencia completa con Polyvox Studio (configuracion reportada por el autor).
-- RAM del sistema: 32 GB en la configuracion de referencia.
-- Almacenamiento: 22,4 GB de pesos (frente a 39,6 GB de los oficiales).
-- GPU recomendadas: no se especifican modelos concretos; la configuracion validada es una GPU de 12 GB (equivalente a RTX 3060 de 12 GB, RTX 4070 o similar).
-- Cabe en GPU consumer: si, en tarjetas con 12 GB de VRAM o mas.
-- Opciones de despliegue: Polyvox Studio 0.6.0 o superior, o implementacion propia del formato HIGGS descrito en la model card y en `convert_drama3_higgs.py`. No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; solo se indica que la decodificacion es ~3% mas lenta que con expertos enteros de 4 bits.
+- VRAM estimada para inferencia: no disponible de forma explicita. La model card indica que la variante INT8 deja menos memoria de dispositivo disponible para expertos en cache que la INT4, y que la conversion local requiere al menos 24 GB de espacio en disco para el directorio de salida v2.
+- GPU recomendadas: no disponibles. El script de conversion usa CUDA cuando esta disponible y admite `--device cpu`.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: Polyvox Studio con soporte de formato `drama3-mixed` version 2 y runtime consciente de HIGGS. La model card advierte explicitamente de que un cargador INT4 generico interpretaria mal los indices de la rejilla de expertos. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Tipo | Tamano en disco | Precision | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Drama 3 int4 HIGGS (este) | ~6,9 B | no disponible | 4 bits HIGGS + 4 bits atencion | Fish Audio Community | Hugging Face, requiere Polyvox Studio |
-| Fish Audio Drama 3 (oficial) | ~6,9 B | no disponible | FP8 expertos + bf16 atencion | Fish Audio Community | Hugging Face, 39,6 GB |
-| Builds comunitarias `drama-3-int4` (enteros) | ~6,9 B | no disponible | 4 bits enteros | Fish Audio Community | Hugging Face |
-
-No se dispone de datos de benchmarks comparativos con otros modelos TTS de la misma categoria en la informacion proporcionada.
+| PineCookie/drama-3-int4-higgs (INT4) | TTS cuantizado | 24,19 GB | HIGGS 4-bit + INT8 + INT4 G32 | fish-audio-community-license | Hugging Face, revision `main` |
+| PineCookie/drama-3-int4-higgs (INT8) | TTS cuantizado | 24,63 GB | HIGGS 4-bit + INT8 + INT8 G128 | fish-audio-community-license | Hugging Face, revision `main` |
+| fishaudio/drama-3 | TTS original | no disponible | BF16 (checkpoint oficial) | no disponible en la informacion proporcionada | Hugging Face |
+| PineCookie/drama-3-int4-higgs v1 | TTS cuantizado | no disponible | INT4 en atencion lineal | fish-audio-community-license | Hugging Face, revision `dedb85dba9318b2353cec15eda1142f8586a4e80` |
 
 ## Limitaciones y advertencias
 
-- El formato de pesos es propio: los cargadores que interpreten los expertos como enteros de 4 bits convencionales produciran salidas incorrectas. Es obligatorio usar Polyvox Studio 0.6.0+ o reimplementar la rotacion de Hadamard y la rejilla Lloyd-Max.
-- La evaluacion de calidad se limita a dos hablantes de chino; no hay datos sobre otros idiomas ni sobre diversidad de voces.
-- No se han publicado datos sobre sesgos, alucinaciones o robustez ante entradas adversas.
-- La licencia Fish Audio Community permite uso gratuito solo para investigacion, uso no comercial y empresas con ingresos anuales inferiores a 500.000 USD; prohibe servicios alojados sin licencia separada de Fish Audio y el uso de las salidas para entrenar otros modelos de habla.
-- Se requiere consentimiento explicito para clonar la voz de una persona real.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no cuenta con validacion independiente de la comunidad.
-- La penalizacion de velocidad de ~3% puede ser relevante en despliegues de baja latencia.
+- Requiere un runtime especifico: un cargador INT4 generico interpretaria incorrectamente los indices de la rejilla de expertos HIGGS.
+- Compatibilidad de version: hay que usar una build de Polyvox Studio que soporte el formato `drama3-mixed` version 2; las versiones anteriores solo pueden descargar la v1.
+- Las revisiones v1 y v2 deben mantenerse en directorios separados.
+- La licencia `fish-audio-community-license` es una licencia comunitaria con condiciones propias; no se detallan en la informacion disponible las restricciones para uso comercial, por lo que hay que revisar el archivo `LICENSE` antes de desplegar en produccion.
+- El modelo esta orientado exclusivamente a text-to-speech; no se documentan capacidades de razonamiento, codigo, vision ni agentes.
+- No se dispone de informacion sobre sesgos, riesgo de alucinacion, cobertura de idiomas ni latencias en produccion.
+- El recuento de parametros no esta verificado y no debe usarse para inferir el tamano de los pesos ni la VRAM necesaria.
+- El modelo tiene un uso muy limitado en la comunidad (61 descargas, 0 likes en el momento de la consulta), lo que reduce la probabilidad de encontrar soporte o incidencias resueltas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/PineCookie/drama-3-int4-higgs
-- Modelo base oficial: https://huggingface.co/fishaudio/drama-3
-- Motor Polyvox Studio: https://github.com/PineCookie/Polyvox-Studio
-- Paper de referencia HIGGS (Malinovskii et al., "Pushing the Limits of Large Language Model Quantization"): no disponible en la informacion proporcionada
-- Script de conversion: `convert_drama3_higgs.py` incluido en el repositorio del modelo
+- Hugging Face: https://huggingface.co/PineCookie/drama-3-int4-higgs
+- Modelo base: https://huggingface.co/fishaudio/drama-3
+- Checkpoint oficial (revision concreta): https://huggingface.co/fishaudio/drama-3/tree/78e5ab79e49aa9a25abe8799eff2c4d73a1c3216
+- Polyvox Studio: https://github.com/PineCookie/Polyvox-Studio
+- Revision v1: https://huggingface.co/PineCookie/drama-3-int4-higgs/tree/v1
+- Revision v2: https://huggingface.co/PineCookie/drama-3-int4-higgs/tree/v2
+- Script de conversion: https://huggingface.co/PineCookie/drama-3-int4-higgs/blob/main/convert_drama3_higgs.py
+- Paper de HIGGS (Malinovskii et al., *Pushing the Limits of Large Language Model Quantization*): no se proporciona enlace en la informacion disponible

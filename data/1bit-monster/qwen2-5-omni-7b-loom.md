@@ -2,67 +2,68 @@
 
 ## Resumen
 
-`1bit-MONSTER/qwen2.5-omni-7b-loom` es un paquete de despliegue en formato Loom (`.loom` + `model.json`) que empaqueta el checkpoint GGUF `Qwen2.5-Omni-7B-Q4_K_M.gguf` del repositorio `ggml-org/Qwen2.5-Omni-7B-GGUF`. No se trata de un modelo nuevo ni de un fine-tune: es un artefacto de inferencia generado con el flujo `loom-skills` sobre un AMD Ryzen AI Max+ 395 "Strix Halo" (Radeon 8060S), pensado para servirse con `loom-serve` sobre GPU AMD vía ROCm.
+`1bit-MONSTER/qwen2.5-omni-7b-loom` es un paquete de despliegue en formato Loom (`.loom` y un `model.json`) para el checkpoint GGUF `Qwen2.5-Omni-7B-Q4_K_M.gguf` del repositorio `ggml-org/Qwen2.5-Omni-7B-GGUF`, es decir, el modelo multimodal Qwen2.5-Omni-7B de 7.000 millones de parametros en su cuantizacion Q4_K_M. El autor no es el desarrollador del modelo base: empaqueta un GGUF ajeno para ejecutarlo con `loom-serve` sobre GPU AMD (Ryzen AI Max+ 395 "Strix Halo", Radeon 8060S) mediante el stack `hrx-loom` de ROCm.
 
-El modelo subyacente es Qwen2.5-Omni-7B, un modelo multimodal de ~7.000 millones de parámetros de la familia Qwen, distribuido bajo licencia Apache 2.0. La contribución del paquete es operativa: ofrece una ruta de ejecución optimizada para hardware Strix Halo con métricas comparadas frente a llama.cpp ROCm, incluyendo mejoras de hasta +115 % en prefill y +61 % en decodificación con contexto de 32k tokens.
+El interes practico del paquete es su tabla de rendimiento frente a llama.cpp ROCm sobre el mismo GGUF y la misma maquina: mejoras de entre el 3 % y el 61 % en decodificacion segun contexto y de entre el 73 % y el 115 % en prefill, con un 50-92 % del limite roofline. No obstante, la propia model card advierte de que la cuantizacion empaquetada (Q4_K_M) no alcanza su umbral de calidad interno: 92,28 % de coincidencia top-1 frente al F16, por debajo del 95 % exigido; el Q8_0 del mismo repositorio si lo supera (98,33 %) y hay una reconstruccion en cola.
 
-Su relevancia es doble. Por un lado, documenta de forma muy transparente la degradación de calidad de la cuantización Q4_K_M (92,28 % de coincidencia top-1 frente a F16, por debajo del umbral del 95 % que el propio autor exige) y recomienda Q8_0 (98,33 %). Por otro, sirve como referencia de rendimiento de Loom sobre APUs AMD de memoria unificada, un nicho con poca documentación pública.
+La relevancia actual es acotada pero clara: sirve como referencia de inferencia local de un modelo omni (texto, audio, vision) en hardware AMD integrado con memoria unificada, y documenta de forma reproducible la perdida de calidad de Q4_K_M frente a F16 con KLD medido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (Qwen2.5-Omni); detalles internos no disponibles en la informacion proporcionada |
-| Parametros totales | 7B (segun nombre del modelo base) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Hasta 32k tokens (medido en benchmarks de prefill y decode a 32k) |
-| Tipos de cuantizacion | Q4_K_M (paquete actual), Q8_0, Q3_K_M, F16 (ladder medido) |
-| Idiomas soportados | No disponible en la informacion proporcionada |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (empaquetado en formato Loom `.loom` + `model.json`) |
+| Arquitectura | No disponible en la informacion proporcionada (modelo base Qwen2.5-Omni-7B; el paquete es un contenedor Loom sobre GGUF) |
+| Parametros totales | 7B (segun el nombre del modelo base; cifra exacta no disponible) |
+| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
+| Longitud de contexto | No disponible como cifra oficial; las mediciones del paquete cubren hasta 32k tokens de contexto |
+| Tipos de cuantizacion | Q4_K_M (empaquetada, 4,68 GB); el repositorio base ofrece F16 (15,24 GB), Q8_0 (8,10 GB), Q4_K_M y Q3_K_M (3,80 GB) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF, empaquetado en formato Loom (`.loom` + `model.json`) |
 
 ## Arquitectura y entrenamiento
 
-El paquete no aporta informacion sobre la arquitectura interna ni sobre el proceso de entrenamiento del modelo base. Lo que si documenta es el pipeline de cuantizacion y empaquetado: se parte del GGUF F16 de `ggml-org/Qwen2.5-Omni-7B-GGUF` (revision `89b78543`, sha256 `e4c141c3…`, PPL 10,1032 ± 0,43017 sobre wikitext-2-raw) y se empaqueta el fichero Q4_K_M ya existente (sha256 `09883dff…`), sin recuantizar localmente.
+La informacion proporcionada no describe la arquitectura interna del modelo base Qwen2.5-Omni-7B (tipo de transformer, mecanismo de atencion, torre de audio o vision, datos de entrenamiento, tokens vistos, RLHF o DPO). Lo unico documentado es que el paquete Loom enlaza el GGUF `Qwen2.5-Omni-7B-Q4_K_M.gguf` sin modificarlo ("unmodified GGUF checkpoint") del repositorio `ggml-org/Qwen2.5-Omni-7B-GGUF`, en la revision `89b78543`.
 
-La medicion de calidad se realiza con `llama-perplexity --kl-divergence` de un fork de llama.cpp en el commit `345dbad3c`, en CPU (`-ngl 0 -t 4`), sobre 16 ventanas de 512 tokens de wikitext-2-raw. El ladder completo muestra: F16 (15,24 GB, referencia, 100 % top-1), Q8_0 (8,10 GB, KLD 0,0008, 98,33 ± 0,20 % top-1), Q4_K_M (4,68 GB, KLD 0,0227, 92,28 ± 0,42 % top-1) y Q3_K_M generado localmente sin imatrix (3,80 GB, KLD 0,0767, 84,95 ± 0,56 % top-1).
-
-No se menciona decodificacion especulativa activa: el GGUF no incluye cabeza MTP y no hay drafter disponible para este modelo exacto, por lo que las filas de speculative decoding aparecen como no aplicables.
+La innovacion tecnica documentada pertenece al runtime, no al modelo: el paquete incluye un preset de `loom-serve` con espera activa de finalizacion en GPU (`completion_spin_ns=4294967295`) y pool de memoria fijo (`--pool_backing=fixed`), y se compara contra llama.cpp ROCm en la misma sesion y con los mismos prompts. La evaluacion de calidad se hizo con `llama-perplexity --kl-divergence` de un fork de llama.cpp (`345dbad3c`), solo CPU (`-ngl 0 -t 4`), sobre 16 ventanas de 512 tokens de wikitext-2-raw, tomando como referencia los logits del F16 (PPL 10,1032 ± 0,43017).
 
 ## Capacidades
 
-- Generacion de texto multimodal heredada de Qwen2.5-Omni-7B (el paquete expone el endpoint `/v1/chat/completions` compatible con OpenAI).
-- Servicio HTTP local mediante `loom-serve` en `127.0.0.1:8080`.
-- Procesamiento de prompts largos: se han medido prefill y decode con contextos de hasta 32k tokens.
-- Multi-stream: soporte de 4 peticiones paralelas con decodificacion agregada (178,9 tok/s en Loom frente a 142,4 tok/s en llama.cpp).
-- Modo de espera activa de GPU (`completion_spin_ns=4294967295`) para reducir latencia de sincronizacion.
-- Pool de memoria fijo (`--pool_backing=fixed`) para evitar crecimiento elastico en produccion.
-- Capacidades especificas de Qwen2.5-Omni (vision, audio, tool calling, thinking mode): no documentadas en la informacion proporcionada para este paquete.
+- Generacion de texto conversacional via API compatible con OpenAI (`/v1/chat/completions`).
+- El modelo base es Qwen2.5-Omni-7B, de la familia omni de Qwen; las capacidades concretas de audio, vision o modo thinking no estan detalladas en la informacion proporcionada.
+- Servicio HTTP local con `loom-serve` sobre `amdgpu://`.
+- Procesamiento de prompts largos: el paquete mide prefill hasta 32k tokens y decodificacion tras contexto de 32k.
+- Concurrencia: soporte de 4 peticiones en paralelo (medicion de 4 streams, 178,9 tok/s agregados).
+- Tool calling, function calling, agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
+- Decodificacion especulativa: no disponible (sin cabecera MTP en el GGUF y sin drafter para este modelo).
 
 ## Casos de uso
 
-- Servicio local de chat multimodal en estaciones de trabajo con APU AMD Strix Halo: el paquete se instala con `pipx install "hrx-loom[hf]==0.3.0"`, se materializa con `loom-fetch` y se sirve con `loom-serve` sobre `amdgpu://`, ofreciendo un endpoint compatible con OpenAI sin depender de CUDA.
-- Procesamiento de documentos largos en local: con 32k tokens de contexto y un prefill de 1.127,7 tok/s a 32k (frente a 555,1 tok/s en llama.cpp), es adecuado para resumir o extraer informacion de contratos, informes o expedientes que no deben salir de la maquina.
-- Atencion al cliente multi-turno con 4 streams concurrentes: los 178,9 tok/s agregados permiten atender varias conversaciones simultaneas en un solo equipo con memoria unificada.
-- Prototipado de agentes y pipelines RAG en entornos sin GPU NVIDIA: el endpoint HTTP estandar permite conectar frameworks de orquestacion (LangChain, LlamaIndex) sin adaptadores propietarios.
-- Evaluacion comparativa de motores de inferencia: el paquete incluye metodologia reproducible (ventanas de wikitext-2, sha256 de ficheros, argumentos de servidor) util para equipos que comparan Loom frente a llama.cpp ROCm en su propio hardware.
-- Despliegue en entornos de investigacion con requisitos de licencia permisiva: Apache 2.0 sobre el modelo base permite uso comercial y modificacion, con la cautela de la degradacion de calidad de Q4_K_M.
-- Referencia para reconstruccion en Q8_0: el paquete documenta que el rebuild sobre `Qwen2.5-Omni-7B-Q8_0.gguf` (8,10 GB, 98,33 % top-1) esta en cola (#3723), lo que sirve como guia para quien necesite mayor fidelidad.
+- Inferencia local en equipos AMD Strix Halo: el paquete esta generado y medido en un Ryzen AI Max+ 395 con Radeon 8060S, de modo que un desarrollador con ese hardware puede levantar el servicio con `loom-fetch` y `loom-serve` sin compilar llama.cpp.
+- Servidor de chat compatible con OpenAI: expone `/v1/chat/completions`, por lo que se puede conectar directamente a clientes y frameworks que hablan el protocolo de OpenAI cambiando solo la URL base.
+- Procesamiento de documentos largos con prefill acelerado: con 1,6k-2,0k tok/s de prefill en documentos de 1k a 16k tokens (hasta 115 % mas rapido que llama.cpp ROCm), es adecuado para resumir o extraer informacion de documentos extensos.
+- Conversaciones con contexto de 32k: la decodificacion a 32k de contexto alcanza 33,6 tok/s frente a 20,9 tok/s de llama.cpp (+61 %), lo que lo hace viable para chat de contexto largo en GPU integrada.
+- Servicio multiusuario ligero: con 4 streams concurrentes y 178,9 tok/s agregados (+26 % sobre llama.cpp), sirve para pequenos equipos o demos internas con varias sesiones simultaneas.
+- Evaluacion y comparacion de runtimes: la tabla de la model card, con metodologia y hashes, sirve como referencia reproducible para comparar Loom frente a llama.cpp ROCm sobre el mismo GGUF.
+- Prototipado de aplicaciones multimodales: al estar basado en Qwen2.5-Omni-7B, puede servir de banco de pruebas para pipelines que necesiten un modelo omni, siempre que se asuma la perdida de calidad de Q4_K_M o se cambie a Q8_0.
 
 ## Benchmarks y rendimiento
 
-Calidad de cuantizacion (16 ventanas x 512 tokens de wikitext-2-raw, CPU, `-ngl 0 -t 4`, referencia F16):
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la informacion disponible. Si se documentan metricas de calidad de cuantizacion y de rendimiento del runtime:
 
-| Fichero | Tamano | KLD medio vs F16 | Same top-1 |
+Calidad de cuantizacion frente al F16 (16 ventanas x 512 tokens de wikitext-2, CPU):
+
+| Fichero | Tamano | KLD medio vs F16 | Top-1 coincidente |
 |---|---|---|---|
 | `Qwen2.5-Omni-7B-f16.gguf` (referencia) | 15,24 GB | 0,0000 | 100,00 % |
 | `Qwen2.5-Omni-7B-Q8_0.gguf` | 8,10 GB | 0,0008 | 98,33 ± 0,20 % |
-| `Qwen2.5-Omni-7B-Q4_K_M.gguf` (paquete actual) | 4,68 GB | 0,0227 | 92,28 ± 0,42 % |
+| `Qwen2.5-Omni-7B-Q4_K_M.gguf` (empaquetado) | 4,68 GB | 0,0227 | 92,28 ± 0,42 % |
 | `Qwen2.5-Omni-7B-local-Q3_K_M.gguf` | 3,80 GB | 0,0767 | 84,95 ± 0,56 % |
 
-Rendimiento Loom vs llama.cpp ROCm (AMD Ryzen AI Max+ 395, Radeon 8060S, mismo GGUF, misma sesion):
+Rendimiento Loom frente a llama.cpp ROCm (Ryzen AI Max+ 395, Radeon 8060S):
 
-| Metrica | llama.cpp | Loom | Margen | Roofline | % roofline |
+| Metrica | llama.cpp | Loom | Margen | Roofline | Loom % roofline |
 |---|---|---|---|---|---|
 | Decode tok/s, prompt corto | 46,3 | 47,8 | +3 % | 52,2 | 92 % |
 | Decode tok/s, contexto 2k | 36,4 | no disponible | no disponible | 50,8 | no disponible |
@@ -73,47 +74,43 @@ Rendimiento Loom vs llama.cpp ROCm (AMD Ryzen AI Max+ 395, Radeon 8060S, mismo G
 | Prefill tok/s, documento 16k | 752,4 | 1614,2 | +115 % | 2693,4 | 60 % |
 | Prefill tok/s, documento 32k | 555,1 | 1127,7 | +103 % | 2249,3 | 50 % |
 | 4 streams, decode agregado tok/s | 142,4 | 178,9 | +26 % | 206,2 | 87 % |
-| Speculative decoding, tokens aceptados | no aplicable | no aplicable | no aplicable | no aplicable | no aplicable |
-
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: 4,68 GB para el fichero Q4_K_M; 8,10 GB para Q8_0; 15,24 GB para F16. En Strix Halo la memoria es unificada, por lo que el modelo reside en la RAM del sistema compartida con la GPU.
-- GPU medidas: AMD Radeon 8060S integrada en Ryzen AI Max+ 395 (APU Strix Halo). No hay datos para A100, H100 ni RTX 4090 en la informacion proporcionada.
-- Cabe en consumer GPU: si, en GPUs con al menos 5 GB de VRAM para Q4_K_M o 9 GB para Q8_0, aunque el paquete esta especificamente orientado a `amdgpu://` via ROCm.
-- Despliegue: `loom-serve` (motor Loom sobre ROCm). No se documenta compatibilidad directa con vLLM, TGI, Ollama o llama.cpp para este paquete concreto, aunque el GGUF base si es consumible por llama.cpp.
-- Throughput medido: 47,8 tok/s de decode en prompt corto, 33,6 tok/s a 32k de contexto, 1.928,1 tok/s de prefill a 1k y 178,9 tok/s agregados con 4 streams.
-- Latencia: no se proporcionan cifras de latencia por token ni time-to-first-token en la informacion disponible.
-- Nota de configuracion: las mediciones usan `completion_spin_ns=4294967295` (espera activa, consume CPU mientras la GPU trabaja) y `--pool_backing=fixed`.
+- VRAM/memoria para inferencia: aproximadamente 4,68 GB para el fichero Q4_K_M empaquetado; 8,10 GB para Q8_0; 15,24 GB para F16 (tamanos de fichero, el consumo real en ejecucion es algo mayor).
+- GPU medidas: AMD Ryzen AI Max+ 395 con Radeon 8060S (memoria unificada), sistema Puppy 26.04. El runtime usa `--device=amdgpu://` sobre ROCm.
+- No hay datos de ejecucion en GPUs NVIDIA (A100, H100, RTX 4090) en la informacion proporcionada; el paquete esta orientado a AMD.
+- Opciones de despliegue: `hrx-loom[hf]==0.3.0` con `loom-fetch` y `loom-serve`; el GGUF subyacente es compatible con llama.cpp (se usa como referencia de comparacion).
+- Latencia y throughput: 47,8 tok/s de decodificacion en prompt corto, 33,6 tok/s a 32k de contexto, 1928 tok/s de prefill en 1k y 178,9 tok/s agregados con 4 streams.
+- El preset recomienda `--pool_backing=fixed` para reservar el pool de memoria de antemano.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `1bit-MONSTER/qwen2.5-omni-7b-loom` (Q4_K_M) | 7B | 32k | 92,28 % top-1 vs F16; 47,8 tok/s decode | Apache 2.0 | Paquete Loom en HF (110 descargas) |
-| `ggml-org/Qwen2.5-Omni-7B-GGUF` (Q8_0) | 7B | 32k | 98,33 % top-1 vs F16 | Apache 2.0 | GGUF en HF |
-| `ggml-org/Qwen2.5-Omni-7B-GGUF` (F16) | 7B | 32k | Referencia (100 %) | Apache 2.0 | GGUF en HF (15,24 GB) |
-| `Qwen/Qwen2.5-Omni-7B` (original) | 7B | no disponible | no disponible | Apache 2.0 | Pesos originales en HF |
+| `1bit-MONSTER/qwen2.5-omni-7b-loom` (Q4_K_M) | 7B | hasta 32k medidos | 92,28 % top-1 vs F16; 47,8 tok/s decode (Strix Halo) | Apache-2.0 | 139 descargas, 0 likes |
+| `ggml-org/Qwen2.5-Omni-7B-GGUF` (Q8_0) | 7B | no disponible | 98,33 % top-1 vs F16 | Apache-2.0 | disponible en Hugging Face |
+| `ggml-org/Qwen2.5-Omni-7B-GGUF` (F16) | 7B | no disponible | referencia, PPL 10,1032 | Apache-2.0 | disponible en Hugging Face |
+| llama.cpp ROCm sobre el mismo GGUF | 7B | hasta 32k medidos | 46,3 tok/s decode corto; 20,9 tok/s a 32k | MIT (llama.cpp) | disponible |
 
-La comparativa relevante es interna al propio ecosistema Qwen2.5-Omni: el paquete Loom no mejora el modelo, sino que ofrece una ruta de ejecucion sobre ROCm con metricas frente a llama.cpp. Frente al Q8_0 del mismo repositorio, el paquete actual pierde ~6 puntos porcentuales de coincidencia top-1 a cambio de reducir el peso de 8,10 GB a 4,68 GB.
+No se dispone de datos de otros modelos comparables (por ejemplo, otros modelos omni de 7B) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Calidad por debajo del umbral del autor: el Q4_K_M empaquetado mide 92,28 % de coincidencia top-1 frente a F16, por debajo del 95 % que el propio autor establece como barra de calidad. El autor recomienda usar Q8_0 (98,33 %) o F16 hasta que se publique el rebuild (#3723).
-- Paquete especifico de hardware: las instrucciones y metricas estan orientadas a AMD Strix Halo con `amdgpu://` y ROCm; no hay evidencia de funcionamiento en otras plataformas.
-- Dependencia de version: requiere `hrx-loom[hf]==0.3.0` y un fork concreto de llama.cpp (`345dbad3c`) para reproducir las mediciones.
-- Metodologia de benchmark limitada: medianas de 1 sesion, argumentos de servidor de llama.cpp no registrados, carga de la maquina variable (load average 2,19-3,62); los margenes dentro de ±3 % se consideran empate.
-- Idiomas soportados no documentados en la informacion disponible; no se puede garantizar cobertura multilingue mas alla de lo que ofrezca el modelo base.
-- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad o tasas de alucinacion para este paquete.
-- Sin datos de sesgos: no hay informacion sobre sesgos conocidos en la informacion proporcionada.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias sobre la calidad del Q4_K_M empaquetado.
-- El modelo base es multimodal (Omni), pero el paquete solo documenta el endpoint de chat de texto; no se detalla el soporte de audio o vision en `loom-serve`.
+- Calidad por debajo del umbral del propio autor: la cuantizacion empaquetada Q4_K_M obtiene 92,28 % de coincidencia top-1 frente al F16 (KLD 0,0227), por debajo del 95 % que el autor exige; la model card marca el paquete como "gate-waived" y anuncia una reconstruccion sobre Q8_0 (issue #3723).
+- Para uso con requisitos de calidad, el autor recomienda el Q8_0 o el GGUF a precision completa.
+- Perdida adicional si se baja a Q3_K_M: 84,95 % de coincidencia top-1 y KLD 0,0767.
+- Las mediciones de rendimiento son la mediana de una sola sesion (4 streams: mediana de 1) y los argumentos del servidor llama.cpp ROCm no estan registrados; el margen de ruido admitido es de ±3 %.
+- La comparativa de rendimiento es especifica de una maquina concreta (Ryzen AI Max+ 395, Radeon 8060S) y no es extrapolable a otras GPUs.
+- No hay datos sobre sesgos, riesgo de alucinacion, idiomas soportados ni evaluaciones de seguridad en la informacion disponible.
+- El paquete depende de `hrx-loom==0.3.0` y de ROCm; no es un formato portable a otros runtimes sin convertir o usar el GGUF original.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base y el GGUF son de terceros; conviene verificar las condiciones del repositorio `ggml-org/Qwen2.5-Omni-7B-GGUF`.
+- El repositorio tiene 139 descargas y 0 likes, sin senales de adopcion ni mantenimiento a largo plazo; la ultima actualizacion registrada es del 19 de diciembre de 2026.
 
 ## Enlaces
 
-- Paquete en Hugging Face: https://huggingface.co/1bit-MONSTER/qwen2.5-omni-7b-loom
-- Modelo base GGUF: https://huggingface.co/ggml-org/Qwen2.5-Omni-7B-GGUF
-- Repositorio Loom (ROCm): https://github.com/ROCm/hrx-system
-- Flujo loom-skills: https://github.com/loom-fun/loom-skills
+- Modelo en Hugging Face: https://huggingface.co/1bit-MONSTER/qwen2.5-omni-7b-loom
+- Repositorio GGUF base: https://huggingface.co/ggml-org/Qwen2.5-Omni-7B-GGUF
+- Runtime Loom (ROCm): https://github.com/ROCm/hrx-system
+- Workflow loom-skills: https://github.com/loom-fun/loom-skills
 - Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/

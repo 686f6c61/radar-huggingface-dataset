@@ -1,96 +1,104 @@
 # local-inference-lab/DeepSeek-V4.1-Flash-1214-TrellisMX-2.65bpw-FLARE
 
 ## Resumen
-DeepSeek-V4.1-Flash-1214-TrellisMX-2.65bpw-FLARE es un paquete de cuantizacion de terceros publicado por local-inference-lab sobre el modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214. Se trata de una compresion de tipo MoE (mezcla de expertos) con enrutamiento Top-6 sobre 384 expertos, reducida a una tasa efectiva de 2.654 bits por peso (2.600 bpw de carga util mas CSF en linea sin perdida) mediante el esquema Hybrid TrellisMX de cuatro tasas {k2, p25, k3, k4}, sin poda de expertos.
 
-El modelo conserva capacidad multimodal (pipeline image-text-to-text) y se distribuye con un nucleo unificado firmado para GB202 que soporta configuraciones tensor-parallel TP=1 y TP=2, con offload por niveles y una cache KV gestionada de hasta 7,08 millones de tokens en 2x96 GB. El repositorio ocupa 603,2 GB y la licencia declarada es MIT.
+DeepSeek-V4.1-Flash-1214-TrellisMX-2.65bpw-FLARE es un paquete de inferencia multimodal cuantizado del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214, publicado por local-inference-lab. Se trata de una compresión "sub-3-bit" mediante una técnica propietaria denominada Hybrid TrellisMX con cuatro tasas de cuantización ({k2, p25, k3, k4}), que alcanza un payload de 2,600 bpw y un efectivo de 2,654 bpw con CSF inline sin pérdidas, sin poda de expertos.
 
-Su relevancia radica en que permite ejecutar un modelo de gran escala con contexto de hasta 1 millon de tokens en hardware de consumo profesional (2x96 GB o 2xH200), con una fidelidad declarada superior a cuantizaciones de 2,50 y 3,00 bpw de otros autores en evaluaciones OOD y agenticas.
+El paquete incluye un núcleo unificado de 386,16 GiB ("gb202-tp1+tp2-202612181442") con despliegues preconfigurados para distintos entornos: dos GPU de 96 GB en tensor-parallel 2, una GPU de 96 GB en TP1 y un clúster de dos DGX Spark (GB10/SM121). El autor reporta que el modelo mantiene un rendimiento prácticamente indistinguible del modelo nativo sin cuantizar en SWE-bench Verified-100 y supera a alternativas cuantizadas de mayor tamaño en métricas de fidelidad OOD.
+
+Su relevancia actual radica en que permite ejecutar un modelo multimodal de gran tamaño (repo de 811,1 GB) en hardware de consumo profesional o de estación de trabajo, con soporte declarado de contexto de hasta 1M tokens, caché KV de varios millones de tokens y capacidad de visión (pipeline image-text-to-text).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con enrutamiento discreto Top-6 sobre 384 expertos (segun la model card); multimodal image-text-to-text |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (MoE Top-6 sobre 384 expertos) |
-| Longitud de contexto | hasta 1M tokens (prueba needle PASS en 262K, 524K y 1M) |
-| Tipos de cuantizacion | Hybrid TrellisMX de 4 tasas {k2, p25, k3, k4}; 2.600 bpw de carga util, 2.654 bpw efectivo con CSF sin perdida; formatos referenciados: e2m1, e4m3, p25, MXFP8, NVFP4, FP8 |
-| Idiomas soportados | no disponible |
+| Arquitectura | No disponible (modelo base DeepSeek-V4.1-Flash-1214; el paquete es una cuantización TrellisMX con formato FLARE) |
+| Parametros totales | No disponible (repo de 811,1 GB; núcleo unificado de 386,16 GiB en 2,654 bpw) |
+| Parametros activos | No disponible |
+| Longitud de contexto | Hasta 1M tokens (según el autor, con needle test superado a 1M en 2×96 GB) |
+| Tipos de cuantizacion | TrellisMX 4-rate {k2, p25, k3, k4}, 2,600 bpw payload / 2,654 bpw efectivo; etiquetas adicionales: e2m1, e4m3, mxfp8, nvfp4, fp8, QAD |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | paquete de runtime FLARE/Hyperflare (nucleo GB202 unificado); no se indica safetensors ni GGUF |
+| Formato de pesos | No disponible explícitamente; runtime FLARE/Hyperflare (Docker ghcr.io/local-inference-lab/flare:0.7.5-lil-dcp) |
 
 ## Arquitectura y entrenamiento
-El modelo base es un transformer MoE de DeepSeek con 384 expertos y enrutamiento discreto Top-6, lo que implica que pequenas diferencias de redondeo en las GEMM pueden cambiar que expertos se activan en los primeros tokens. Sobre esa base, local-inference-lab aplica una cuantizacion hibrida de cuatro tasas (k2, p25, k3, k4) que combina distintos formatos de baja precision segun la sensibilidad de cada capa, con CSF en linea sin perdida y sin eliminar ningun experto.
 
-El proceso de destilacion se denomina v7 2-Wave Hybrid QAD y emplea 268,44 millones de tokens. El paquete resultante se firma como nucleo unificado gb202-tp1+tp2-202612181442, con 386,16 GiB, LCM=2 y cero divergencias declaradas. Incluye soporte de vision y un runtime de inferencia FLARE con gestion de cache KV por niveles (L1/L2 con Sleep/Wake) y colocacion de expertos mediante knapsack para maximizar la residencia en VRAM.
+El paquete es una cuantización del modelo base DeepSeek-V4.1-Flash-1214, orientada a inferencia multimodal (image-text-to-text). La compresión emplea Hybrid TrellisMX con cuatro tasas de cuantización y destilación mediante un proceso que el autor denomina "v7 2-Wave Hybrid QAD" con 268,44M tokens, todo integrado en un núcleo unificado firmado (gb202-tp1+tp2-202612181442, 386,16 GiB, LCM=2, 0 divergencias). No se detalla la arquitectura interna del modelo base (transformer, MoE, etc.) ni la composición del dataset de entrenamiento original en la información disponible.
+
+Entre las innovaciones técnicas declaradas destacan: cuantización TrellisMX de cuatro tasas con CSF inline sin pérdidas, colocación de expertos en VRAM mediante knapsack placement (92,4% de expertos en VRAM en 2×96 GB), caché KV en GPU de hasta 7,08M tokens, offload por niveles (tiered-offload), soporte de tensor-parallel TP1/TP2 y un modo de "Engram" respaldado en disco para el clúster GB10. También se menciona una decodificación con "reasoning_content" preservado entre turnos de tool calling y soporte de "sleep/wake" L1/L2.
 
 ## Capacidades
-- Generacion de texto y razonamiento en contexto largo, con ventana de hasta 1M tokens verificada mediante pruebas needle.
-- Procesamiento multimodal de imagen y texto (pipeline image-text-to-text).
-- Razonamiento agentico multi-paso y uso de herramientas, evaluado con metricas de KLD agentico en 2K y 8K.
-- Generacion de codigo y tareas de ingenieria de software, con evaluacion en curso sobre SWE-bench Verified-100.
-- Ejecucion en configuraciones tensor-parallel TP=1 y TP=2 con offload por niveles.
-- Cache KV gestionada de hasta 7,08M tokens en 2x96 GB y 11,67M tokens en una sola GPU de 96 GB.
-- No se documentan capacidades de audio ni modo de razonamiento explicito con etiquetas think.
+
+- Generación de texto y razonamiento multimodal (image-text-to-text).
+- Capacidad de visión: el pipeline declarado es image-text-to-text.
+- Tool calling / function calling nativo (usado en la evaluación SWE-bench Verified-100 con DeepSeek-V4.1 tool-calling).
+- Razonamiento agéntico multi-paso: el autor reporta evaluación con reasoning_effort="max" y preservación de reasoning_content entre turnos.
+- Contexto largo: needle tests superados a 262K, 524K y 1M tokens.
+- Capacidad de código: evaluación SWE-bench Verified-100 con 71/100 en Turn-50 y 74/100 en Turn-250, frente a 72 y 76 del modelo nativo.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Modo de razonamiento extendido (reasoning_effort configurable).
 
 ## Casos de uso
-- Analisis de documentos extensos: con contexto de hasta 1M tokens y cache KV de 7,08M tokens en 2x96 GB, el modelo puede procesar contratos, informes o bases de codigo completas en una sola pasada sin troceado.
-- Asistentes de programacion agentica: el soporte de razonamiento multi-paso y la evaluacion en SWE-bench Verified-100 lo hacen adecuado para agentes que editan repositorios y ejecutan pruebas en bucles de varias iteraciones.
-- Procesamiento de imagenes con texto asociado: el pipeline image-text-to-text permite extraer informacion de capturas, diagramas o documentos escaneados y responder preguntas sobre ellos.
-- Despliegue en infraestructura de 2x96 GB: la configuracion gb202-tp2-pool mantiene el 92,4% de los expertos en VRAM con 23-24K tok/s de prefill y hasta 965,7 tok/s de decodificacion con C=16, apta para servicios de inferencia con requisitos de latencia moderados.
-- Recuperacion aumentada de contexto largo: la ventana de 1M tokens permite incluir grandes corpus recuperados sin truncar, util en busqueda empresarial y analisis legal.
-- Evaluacion comparativa de cuantizaciones: el paquete incluye benchmarks de fidelidad frente a otras cuantizaciones, por lo que sirve como referencia para decidir entre 2,65 bpw y 2,35 bpw segun el equilibrio entre fidelidad y velocidad.
-- Inferencia en una sola GPU de 96 GB: la configuracion gb202-tp1-pool con offload a RAM (180G) permite ejecutar el modelo con el 38,9% de expertos residentes, util para entornos de desarrollo y pruebas.
+
+- Agentes de programación autónomos: el modelo soporta tool calling nativo y razonamiento multi-paso con contexto de hasta 1M tokens, lo que permite mantener el estado de tareas SWE-bench largas (hasta 250 turnos) con reasoning_content preservado entre llamadas.
+- Asistencia de código en producción: con 71-74/100 en SWE-bench Verified-100 y capacidad de contexto largo, puede integrarse en pipelines de revisión y generación de parches sobre repositorios extensos.
+- Análisis de documentos e imágenes: al ser un modelo image-text-to-text, permite extraer información de capturas, diagramas o documentos escaneados combinados con texto largo.
+- Atención al cliente con contexto extenso: la caché KV de 7,08M tokens en 2×96 GB y el needle test a 1M permiten conversaciones multi-turno con historial muy largo.
+- Despliegue en estación de trabajo o clúster pequeño: los perfiles gb202-tp2-pool (2×96 GB), gb202-tp1-pool (1×96 GB) y gb10-tp2-cluster (2× DGX Spark) permiten ejecutar el modelo en hardware no datacenter con throughput declarado de 167,9 a 965,7 tok/s según concurrencia.
+- Investigación sobre cuantización extrema: el paquete sirve como referencia reproducible de cuantización sub-3-bit con métricas de fidelidad OOD y KLD publicadas frente a alternativas EXL3.
+- Evaluación de modelos multimodales en entornos con VRAM limitada: el modo tiered-offload y el pool de expertos permiten ejecutar el modelo en una sola GPU de 96 GB con 38,9% de expertos en VRAM.
 
 ## Benchmarks y rendimiento
-Los datos disponibles son de fidelidad de cuantizacion (KLD y Top-1 OOD) y de rendimiento del runtime, no de benchmarks estandar como MMLU o HumanEval.
 
-| Metrica | Resultado | Comparativa declarada |
+| Benchmark | Resultado | Referencia / comparación |
 |---|---|---|
-| OOD Top-1 (15 documentos no vistos) | 93,54% | Supera a diffbot EXL3 3.00 (93,44%) y a Mia-AiLab EXL3 2.50 |
-| KLD OOD Raw-Text | 0,03203 | -28,0% frente a Mia-AiLab EXL3 2.50 (0,04447) |
-| KLD agentico 2K (PyTorch) | 0,0888 | -39,4% frente a Mia-AiLab EXL3 2.50 |
-| KLD agentico 8K (PyTorch) | 0,0779 | no disponible |
-| KLD agentico 2K / 8K (Live FLARE) | 0,0850 / 0,0909 | no disponible |
-| KLD Python | 0,00997 | Mejor que diffbot EXL3 3.00 |
-| KLD Docs | 0,04029 | Mejor que diffbot EXL3 3.00 |
-| SWE-bench Verified-100 | En curso (referencia nativa 1214: 55/100 en Turn-50) | Evaluacion oficial pendiente |
-| Prefill frio (128K/262K/524K/1M) | 23,0K / 24,0K / 23,6K / 22,6K tok/s | Configuracion gb202-tp2-pool |
-| Decodificacion 32K (C=1/4/8/16) | 167,9 / 521,4 / 708,8 / 965,7 tok/s | Configuracion gb202-tp2-pool |
-| Needle 1M | Frio 44,4 s, caliente 0,39 s | PASS |
+| SWE-bench Verified-100 (Turn-50) | 71/100 | 72/100 modelo nativo (p=1,0000) |
+| SWE-bench Verified-100 (Turn-250) | 74/100 | 76/100 modelo nativo (p=0,7266) |
+| OOD Top-1 (15-doc unseen) | 93,54% | 93,44% diffbot EXL3 3.00 |
+| OOD KLD Raw-Text | 0,03203 | 0,04447 Mia-AiLab EXL3 2.50 (−28,0%) |
+| Agentic 2K KLD | 0,0888 (PyTorch) / 0,0850 (Live FLARE) | −39,4% frente a Mia EXL3 2.50 |
+| Agentic 8K KLD | 0,0779 (PyTorch) / 0,0909 (Live FLARE) | No disponible |
+| Python KLD | 0,00997 | No disponible |
+| Docs KLD | 0,04029 | No disponible |
+| SparkModelBench TP=2 (GB10) | 76,6 | No disponible |
+| Prompt NLL (GB10 TP=2) | 0,87084 global (1,29197 short / 0,55561 32K) | No disponible |
+| Needles 2-hop (GB10, 16K–128K) | 24/24 | No disponible |
+| Throughput decodificación (2×96 GB, C=16) | 965,7 tok/s | No disponible |
+| Throughput decodificación (GB10, C=8) | 158,0 tok/s (TTFT 0,72 s) | No disponible |
+| Prefill en frío (2×96 GB, 1M) | 22,6K tok/s | Needle 1M en 44,4 s frío / 0,39 s caliente |
 
 ## Requisitos de hardware
-- VRAM estimada: el nucleo ocupa 386,16 GiB; en 2x96 GB con pool de 76G se mantiene el 92,4% de los expertos en VRAM (152 de 164,5 GiB).
-- GPU recomendadas: 2x96 GB (GB202) como configuracion recomendada; 2xH200 con pool de 84G para residencia del 100%; una sola GPU de 96 GB con offload a 180G de RAM para TP=1.
-- Cabe en GPU de consumo profesional: si, en 2x96 GB; no hay datos para RTX 4090 u otras GPU de 24 GB.
-- Opciones de despliegue: runtime Docker ghcr.io/local-inference-lab/flare:0.7.5-lil-dcp; configuraciones gb202-tp2-pool y gb202-tp1-pool; builds personalizados TP=3/4 desde la rama source. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: prefill de 9,6K tok/s (TP=1, 128K) a 24,0K tok/s (TP=2); decodificacion de 62,5 tok/s (TP=1, C=1) a 965,7 tok/s (TP=2, C=16); needle de 1M en 44,4 s en frio y 0,39 s en caliente.
+
+- VRAM estimada: el núcleo unificado ocupa 386,16 GiB; el despliegue recomendado es 2×96 GB con --pool-vram 76G --pool-ram 24G (92,4% de expertos en VRAM) o 2×H200 con --pool-vram 84G para residencia 100%.
+- GPU recomendadas: 2×96 GB (GB202 o H200), 1×96 GB en TP1, o 2× NVIDIA DGX Spark (GB10/SM121) con 96,8 GiB por rank.
+- Consumer GPU: no se indica compatibilidad con GPU de consumo (RTX 4090, etc.) en la información disponible.
+- Opciones de despliegue: runtime Docker ghcr.io/local-inference-lab/flare:0.7.5-lil-dcp; perfiles gb202-tp2-pool, gb202-tp1-pool y gb10-tp2-cluster; soporte de tensor-parallel TP1/TP2 (TP3/TP4 vía rama source).
+- Latencia y throughput: prefill en frío de 23,0K–24,0K tok/s (128K–262K) en 2×96 GB; decodificación de 167,9 a 965,7 tok/s (C=1 a C=16); en GB10, 73,7 tok/s en código, 44,5 en prosa y 100,3 en estructurado, con 158,0 tok/s a C=8 y TTFT de 0,72 s.
+- Caché KV: 7,08M tokens en 2×96 GB (4,98M permanentes + 2,10M scratch); 11,67M en TP1; 2,32M en GB10.
 
 ## Comparativa con modelos similares
 
-| Modelo | BPW | Tamano del nucleo | Contexto / KV | Licencia | Disponibilidad |
+| Modelo | Cuantización | Tamaño / VRAM | OOD Top-1 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-TrellisMX 2.65bpw (este) | 2,654 efectivo | 386,16 GiB | Hasta 1M; 7,08M KV en 2x96 GB | MIT | Hugging Face |
-| DeepSeek-V4.1-Flash-1214-TrellisMX 2.35bpw FLARE (mismo autor) | 2,35 | no disponible | 22,28M KV en 2x96 GB | MIT | Hugging Face |
-| Mia-AiLab EXL3 2.50 | 2,50 | no disponible | no disponible | no disponible | no disponible |
-| diffbot EXL3 3.00 | 3,00 | ~22 GiB mayor que este | no disponible | no disponible | no disponible |
-| DeepSeek-V4.1-Flash-1214 nativo (MXFP4) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| DeepSeek-V4.1-Flash-1214-TrellisMX 2.65bpw (este) | TrellisMX 2,654 bpw | 386,16 GiB núcleo; 2×96 GB recomendado | 93,54% | MIT | Hugging Face (local-inference-lab) |
+| Mia-AiLab EXL3 2.50 | EXL3 2,50 bpw | No disponible | No disponible (KLD 0,04447 OOD Raw-Text) | No disponible | No disponible |
+| diffbot EXL3 3.00 | EXL3 3,00 bpw | +22 GiB más pesado que este paquete | 93,44% | No disponible | No disponible |
+| DeepSeek-V4.1-Flash-1214 nativo | MXFP4 | No disponible | No disponible | No disponible | Hugging Face (deepseek-ai) |
+| DeepSeek-V4.1-Flash-1214-TrellisMX 2.35bpw v4 | TrellisMX 2,35 bpw | 100% residente en 2×96 GB, 22,28M KV | No disponible | MIT (según autor) | Hugging Face (local-inference-lab) |
 
 ## Limitaciones y advertencias
-- La model card advierte que las comparativas de KLD entre motores distintos no son directamente comparables: diferencias de 1 ULP en las GEMM pueden cambiar aproximadamente 1/6 de los expertos enrutados y generar KLD de 0,06-0,08 entre dos motores nativos sin modificar.
-- Los resultados de SWE-bench Verified-100 estan en curso y no se han publicado; la cifra de 55/100 corresponde al modelo nativo, no a esta cuantizacion.
-- El paquete requiere un runtime especifico (FLARE 0.7.5-lil-dcp) y no se documenta compatibilidad con formatos estandar como GGUF o safetensors.
-- La residencia completa en VRAM exige 2xH200 o builds TP=3/4 personalizados; en 2x96 GB parte de los expertos reside en RAM.
-- No se especifican los idiomas soportados ni los sesgos conocidos del modelo base.
-- La licencia MIT se declara en el repositorio, pero no se detallan restricciones adicionales del modelo base.
-- El riesgo de alucinacion no se cuantifica en la informacion disponible.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion comunitaria publicada.
+
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible.
+- Riesgo de alucinación: no se proporcionan métricas de alucinación; el modelo es una cuantización sub-3-bit, por lo que la fidelidad puede degradarse en tareas fuera de las evaluadas (OOD, agentic, código).
+- Limitaciones de contexto o idioma: los idiomas soportados no están disponibles; el contexto máximo declarado es 1M tokens, pero la caché KV efectiva depende del hardware (7,08M tokens en 2×96 GB, 2,32M en GB10).
+- Restricciones de licencia: licencia MIT declarada, pero el modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214 puede tener condiciones propias que deben verificarse antes de uso comercial.
+- Caveats para producción: el paquete requiere un runtime específico (FLARE 0.7.5-lil-dcp) y no se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI; el despliegue en 2×96 GB usa offload de expertos a RAM (24 GB) y no es 100% residente en VRAM salvo en 2×H200 o TP3/TP4 personalizado; el modelo base y el paquete tienen fechas de creación en diciembre de 2026, por lo que la información puede no estar contrastada de forma independiente.
+- El repositorio ocupa 811,1 GB, lo que implica requisitos de almacenamiento considerables.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1214-TrellisMX-2.65bpw-FLARE
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Version 2.35 bpw: https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1214-TrellisMX-2.35bpw-FLARE
-- Rama source: https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1214-TrellisMX-2.65bpw-FLARE/tree/source
-- Graficas de cuantizacion: https://local-inference-lab.ai/ds41-1214-quant-landscape.html
-- Imagen Docker: ghcr.io/local-inference-lab/flare:0.7.5-lil-dcp
+- Rama source (TP3/TP4): https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1214-TrellisMX-2.65bpw-FLARE/tree/source
+- Variante 2.35 bpw v4: https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1214-TrellisMX-2.35bpw-FLARE
+- Runtime Docker: ghcr.io/local-inference-lab/flare:0.7.5-lil-dcp

@@ -2,49 +2,51 @@
 
 ## Resumen
 
-MedMLX/medsam2-ct-lesion-mlx es un paquete de pesos del modelo MedSAM2 de WangLab (Jun Ma, Bo Wang y coautores) convertidos al formato MLX para su ejecución en Apple Silicon mediante Metal. Se trata de un modelo de segmentación de imágenes médicas en 3D especializado en lesiones en tomografías computarizadas (CT): recibe un volumen CT y una caja delimitadora (box prompt) sobre un corte, y propaga la máscara de la lesión a lo largo de los cortes adyacentes.
+MedSAM2 es un modelo de segmentación de imágenes médicas desarrollado por Jun Ma, Bo Wang y colaboradores (WangLab), publicado en arXiv:2504.03600. Resuelve el problema de la segmentación interactiva de lesiones en imágenes médicas 3D (volúmenes CT, MRI y vídeo), permitiendo inicializar una máscara con un prompt de caja (bounding box) en un corte y propagarla automáticamente a lo largo de los cortes adyacentes.
 
-El modelo original MedSAM2 se presenta en el artículo arXiv:2504.03600 como un modelo de segmentación "anything" para imágenes médicas 3D y vídeo. Este repositorio concreto contiene el checkpoint de lesiones CT y forma parte de un ecosistema más amplio de MedMLX que incluye cinco checkpoints (CT, lesión hepática en MRI, corazón en ecografía y dos generales).
+El repositorio MedMLX/medsam2-ct-lesion-mlx es un reempaquetado del checkpoint de lesiones CT de MedSAM2 en formato MLX safetensors para Apple Silicon, sin reentrenamiento. Está pensado para ejecutarse en dispositivos Apple con Metal y Python 3.13 mediante la CLI de MedMLX o el paquete independiente `medsam2-mlx`. El tamaño del repositorio es de 0,2 GB, lo que refleja el peso del checkpoint convertido.
 
-Es relevante porque permite ejecutar inferencia de segmentación médica 3D en hardware de consumo Apple Silicon sin necesidad de GPU dedicada, mediante la librería MLX y el CLI medmlx, lo que facilita prototipado e investigación en equipos portátiles.
+Es relevante ahora porque permite ejecutar inferencia de segmentación médica 3D localmente en hardware Apple Silicon, sin depender de GPUs dedicadas ni de servicios en la nube, con un flujo de trabajo reproducible y con pesos fijados a una revisión concreta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MedSAM2 (segmentación promptable 3D; detalles arquitectónicos no disponibles en la información proporcionada) |
+| Arquitectura | no disponible (modelo base MedSAM2, segmentación de imágenes médicas) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (modelo de segmentación de imagen, no de texto) |
-| Tipos de cuantizacion | no disponible |
+| Longitud de contexto | no disponible (no aplica; modelo de segmentación) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors MLX) |
 | Idiomas soportados | en |
-| Licencia | cc-by-sa-4.0 |
+| Licencia | cc-by-sa-4.0 (con restricción adicional de uso solo para investigación y educación según la model card original) |
 | Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-MedSAM2 es el modelo original desarrollado por WangLab (Jun Ma, Bo Wang y coautores), descrito en el artículo "MedSAM2: Segment Anything in 3D Medical Images and Videos" (arXiv:2504.03600). El repositorio MedMLX/medsam2-ct-lesion-mlx no entrena el modelo: únicamente convierte los pesos liberados por WangLab (wanglab/MedSAM2) al formato MLX safetensors sin reentrenamiento.
+No se dispone de detalles de arquitectura en la información proporcionada más allá de que se trata de MedSAM2, un modelo de segmentación de imágenes médicas 3D y vídeo. El modelo base es `wanglab/MedSAM2`, y este repositorio es una conversión del checkpoint de lesiones CT a MLX safetensors sin reentrenamiento. No se especifican el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO (no aplicables a un modelo de segmentación).
 
-La información disponible no detalla la arquitectura interna (número de parámetros, composición del dataset de entrenamiento, uso de RLHF/DPO ni innovaciones técnicas concretas como decodificación especulativa o atención lineal). El modelo se presenta como un sistema de segmentación promptable que acepta una caja delimitadora sobre un corte CT y propaga la máscara a lo largo del eje de cortes (por ejemplo, 5 mm en cada dirección según el ejemplo de la model card).
+La innovación técnica destacable del flujo es la propagación de máscaras entre cortes: se inicializa una máscara con un prompt de caja en un corte concreto (`frame_index`) y el modelo la propaga en ambas direcciones (`propagation="both"`) dentro de un rango de cortes (`slice_range`), lo que permite segmentar lesiones en volúmenes 3D completos a partir de una única anotación.
 
 ## Capacidades
 
-- Segmentación de lesiones en volúmenes CT 3D mediante box prompt a nivel de corte.
-- Propagación de máscaras entre cortes adyacentes del volumen (`propagation="both"` con `slice_range` configurable).
-- Inferencia sobre Apple Silicon con Metal y Python 3.13 mediante la librería MLX.
-- Integración con el CLI de MedMLX y su servidor MCP.
-- Soporte de entrada en formato NIfTI (`.nii.gz`).
-- Capacidad de selección de corte (`frame_index`) y caja en píxeles (`box_xyxy_pixels`).
-- No dispone de capacidades de generación de texto, tool calling, agentes ni multilingüismo (idioma declarado: inglés).
+- Segmentación de imágenes médicas CT con prompt de caja (bounding box) a nivel de corte.
+- Propagación de máscaras entre cortes adyacentes en ambas direcciones a lo largo del eje de volumen.
+- Procesamiento de volúmenes en formato NIfTI (`.nii.gz`).
+- Inferencia local en Apple Silicon mediante MLX y Metal.
+- Integración con la CLI de MedMLX y con un servidor MCP.
+- Uso como librería Python (`medsam2_mlx.run`) con parámetros de rango de cortes y propagación.
+- Soporte de idioma inglés en la documentación y metadatos.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión general, audio ni modo de pensamiento (no aplicables a este tipo de modelo).
 
 ## Casos de uso
 
-- Segmentación asistida de lesiones en CT de investigación: un investigador carga un volumen `.nii.gz`, selecciona un corte y una caja alrededor de la lesión, y obtiene máscaras propagadas en el rango de cortes especificado, útil para anotación semiautomática en estudios.
-- Anotación acelerada de datasets médicos: usar el box prompt para inicializar máscaras que luego se revisan manualmente, reduciendo el tiempo de etiquetado en proyectos de investigación con decenas o cientos de volúmenes.
-- Prototipado en portátiles Apple Silicon: ejecutar segmentación 3D en un Mac con GPU integrada sin depender de un servidor con GPU NVIDIA, gracias al backend MLX y Metal.
-- Integración en pipelines de investigación vía MCP: exponer el modelo como herramienta en un servidor MCP para que un asistente o script orqueste la segmentación de volúmenes dentro de un flujo de análisis reproducible.
-- Validación de algoritmos de segmentación: generar máscaras de referencia con MedSAM2 para comparar frente a métodos propios en estudios de benchmarking académico.
-- Educación y demostraciones: ilustrar conceptos de segmentación promptable en 3D y propagación entre cortes en cursos de imagen médica computacional.
+- Segmentación de lesiones en volúmenes CT de investigación: el usuario selecciona una lesión con una caja en un corte y el modelo propaga la máscara a lo largo del volumen, reduciendo el tiempo de anotación manual en estudios de imagen.
+- Anotación asistida para creación de datasets: investigadores pueden generar máscaras iniciales que luego se revisan y corrigen, acelerando la construcción de conjuntos de datos etiquetados.
+- Análisis cuantitativo de volumen lesional: a partir de las máscaras propagadas se puede estimar el volumen de una lesión a lo largo de los cortes, útil en estudios longitudinales.
+- Prototipado de pipelines de imagen médica en local: desarrolladores pueden integrar `medsam2_mlx.run` en scripts Python para procesar lotes de volúmenes sin enviar datos a la nube, lo que ayuda con requisitos de privacidad.
+- Evaluación de modelos de segmentación en Apple Silicon: el repositorio permite comparar el rendimiento de MedSAM2 en MLX frente a otras implementaciones en el mismo hardware.
+- Integración en herramientas de escritorio con MCP: mediante el servidor MCP de MedMLX se pueden exponer capacidades de segmentación a asistentes o interfaces locales que invoquen la herramienta.
+- Educación y formación: el flujo de prompt de caja y propagación es didáctico para enseñar conceptos de segmentación interactiva en imagen médica.
 
 ## Benchmarks y rendimiento
 
@@ -52,45 +54,45 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: Apple Silicon con Metal (la model card especifica "Apple Silicon · Metal · Python 3.13").
-- VRAM/unified memory estimada: no disponible; el tamaño del repositorio es de 0,2 GB, lo que sugiere un checkpoint compacto, pero no se especifica el pico de memoria en inferencia.
-- GPU recomendadas: no se indican modelos concretos; el requisito es un chip Apple Silicon con soporte Metal.
-- Compatibilidad con GPU de consumo NVIDIA: no disponible (el paquete está orientado a MLX/Apple Silicon).
-- Opciones de despliegue: librería `mlx`, paquete `medsam2-mlx>=0.6.0`, CLI `medmlx` con extra `[segment,mcp]`, y descarga de pesos vía `huggingface-hub` (`hf download`).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; el repositorio ocupa 0,2 GB, lo que sugiere un checkpoint pequeño, pero no se especifica el pico de memoria durante la propagación de volúmenes.
+- GPU recomendadas: hardware Apple Silicon con soporte Metal (el modelo está empaquetado específicamente para MLX en Apple Silicon).
+- Cabe en consumer GPU: sí, en equipos Apple Silicon; no se documenta compatibilidad con GPUs NVIDIA/AMD en este repositorio.
+- Opciones de despliegue: CLI de MedMLX (`medmlx run medsam2`), paquete Python `medsam2-mlx>=0.6.0`, servidor MCP de MedMLX. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Formato / runtime | Licencia | Disponibilidad |
+| Modelo | Tipo | Contexto / volumen | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| MedMLX/medsam2-ct-lesion-mlx | Segmentación CT 3D promptable | MLX safetensors (Apple Silicon) | cc-by-sa-4.0 | Hugging Face |
-| wanglab/MedSAM2 | Segmentación médica 3D/vídeo (modelo base) | Pesos originales (PyTorch) | cc-by-sa-4.0 con restricción a investigación y educación según la model card original | Hugging Face |
-| MedMLX/medsam2-mlx | Paquete con cinco checkpoints MedSAM2 (CT, MRI hígado, ecografía corazón, generales) | MLX safetensors | cc-by-sa-4.0 | Hugging Face |
+| MedMLX/medsam2-ct-lesion-mlx | Segmentación CT (MLX, Apple Silicon) | Propagación entre cortes en volúmenes 3D | cc-by-sa-4.0 (con restricción de investigación/educación) | Hugging Face, 0,2 GB |
+| wanglab/MedSAM2 | Segmentación médica 3D y vídeo (original) | Volúmenes 3D y vídeo | cc-by-sa-4.0 (con restricción de investigación/educación) | Hugging Face, pesos originales |
+| MedMLX/medsam2-mlx | Paquete con los cinco checkpoints MedSAM2 (CT, MRI hígado, ecocardio, general 2411/latest) | Múltiples modalidades | cc-by-sa-4.0 | Hugging Face |
 
-No se dispone de datos de benchmarks ni de parámetros para comparar numéricamente con alternativas como SAM 2 original o MedSAM.
+No se dispone de datos de benchmarks ni de parámetros para comparar numéricamente con alternativas como SAM 2 o nnU-Net; la comparativa se limita a disponibilidad, licencia y tipo de tarea.
 
 ## Limitaciones y advertencias
 
-- No validado para uso clínico: la model card indica explícitamente "For research and education. Not validated for clinical use."
-- Ambigüedad de licencia: la licencia CC-BY-SA-4.0 permite uso comercial, pero la model card original de MedSAM2 declara que los pesos solo pueden usarse para investigación y educación; el repositorio conserva ambas declaraciones sin resolver la contradicción.
-- Obligaciones de atribución y share-alike: al compartir derivados hay que citar a los autores de MedSAM2, enlazar la fuente y la licencia, identificar cambios y preservar los términos share-alike.
-- Dependencia de hardware: orientado a Apple Silicon con Metal; no está pensado para GPUs NVIDIA ni para despliegue en servidores Linux con CUDA.
-- Idioma declarado únicamente inglés en los metadatos (aunque se trata de un modelo de imagen).
-- Riesgo de alucinación en el sentido de máscaras incorrectas: al ser un modelo de segmentación promptable, la calidad depende de la caja inicial y del rango de cortes; no se documentan métricas de precisión en esta ficha.
-- Repositorio con 105 descargas y 0 likes en el momento de la consulta; ecosistema joven y con validación limitada por la comunidad.
-- No se especifican requisitos de memoria ni latencias, lo que dificulta planificar despliegues en producción.
+- No validado para uso clínico; la model card indica explícitamente que es para investigación y educación.
+- Ambigüedad de licencia: CC-BY-SA-4.0 permite uso comercial, pero la model card original de MedSAM2 restringe los pesos a investigación y educación; el repositorio preserva ambas declaraciones sin resolver la contradicción.
+- Solo soporta inglés en metadatos y documentación.
+- Requiere hardware Apple Silicon con Metal; no es portable a GPUs NVIDIA/AMD en este formato.
+- El flujo depende de un prompt de caja manual por slice inicial; errores en la caja o en el rango de cortes pueden propagar máscaras incorrectas.
+- Riesgo de alucinación no aplica en el sentido de generación de texto, pero sí existe riesgo de segmentaciones incorrectas en lesiones de bajo contraste o bordes ambiguos.
+- El repositorio fija los pesos a una revisión concreta; cambios aguas arriba en MedSAM2 no se reflejan automáticamente.
+- No se documentan métricas de rendimiento ni validación externa en este repositorio.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/MedMLX/medsam2-ct-lesion-mlx
+- Hugging Face: https://huggingface.co/MedMLX/medsam2-ct-lesion-mlx
 - Página del modelo en MedMLX: https://medmlx.org/models/medsam2-mlx/
+- Guía de inicio de MedMLX: https://medmlx.org/get-started/
 - GitHub de MedMLX/medsam2-mlx: https://github.com/MedMLX/medsam2-mlx
-- GitHub de MedMLX (CLI y MCP): https://github.com/MedMLX/medmlx
+- GitHub de MedMLX: https://github.com/MedMLX/medmlx
 - Archivos del repositorio: https://huggingface.co/MedMLX/medsam2-ct-lesion-mlx/tree/main
-- Artículo MedMLX: https://doi.org/10.64898/2026.10.28.26366762
-- Repositorio original MedSAM2: https://github.com/bowang-lab/MedSAM2
-- Artículo original MedSAM2: https://arxiv.org/abs/2504.03600
+- Paper de MedMLX: https://doi.org/10.64898/2026.10.28.26366762
+- Repositorio original de MedSAM2: https://github.com/bowang-lab/MedSAM2
+- Paper original (arXiv:2504.03600): https://arxiv.org/abs/2504.03600
 - Pesos originales: https://huggingface.co/wanglab/MedSAM2/tree/e4a6f35edd7e091619cbc0750f462f1574e23955
 - Model card original: https://huggingface.co/wanglab/MedSAM2/blob/e4a6f35edd7e091619cbc0750f462f1574e23955/README.md
-- Paquete con los cinco checkpoints: https://huggingface.co/MedMLX/medsam2-mlx
+- Repositorio con los cinco checkpoints: https://huggingface.co/MedMLX/medsam2-mlx
 - Licencia CC-BY-SA-4.0: https://creativecommons.org/licenses/by-sa/4.0/

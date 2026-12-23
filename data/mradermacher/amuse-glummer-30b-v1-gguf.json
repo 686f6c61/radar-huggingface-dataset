@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Amuse-Glummer-30B-v1-GGUF",
+  "slug": "mradermacher-amuse-glummer-30b-v1-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Amuse-Glummer-30B-v1-GGUF",
+  "created_at": "2026-12-22T21:35:41.000Z",
+  "updated_at": "2026-12-22T21:47:53.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 27854794240,
+  "parameters_human": "27.85B",
+  "storage_bytes": 32724731072,
+  "storage_human": "32.7 GB",
+  "context_length": 1048576,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

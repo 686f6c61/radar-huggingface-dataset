@@ -2,102 +2,102 @@
 
 ## Resumen
 
-SiliNanbeige-4.3-3B-v2 es una variante experimental de 4 bits del modelo Nanbeige4.3-3B, desarrollada por ahrazzle (Moissanite Labs / Foundation-0). Se trata de un transformer "en bucle" (looped transformer) que reutiliza los mismos 22 bloques decodificadores en dos pasadas secuenciales (`num_loops = 2`), con 2.652.404.736 parametros en total y un checkpoint de 3.7304 GB (3.4742 GiB) en safetensors.
+SiliNanbeige-4.3-3B-v2 es una variante cuantizada a 4 bits del modelo Nanbeige4.3-3B de Nanbeige, publicada por el usuario ahrazzle (Moissanite Labs / Foundation-0) bajo licencia Apache 2.0. Se construye sobre el checkpoint `ahrazzle/Nanbeige4.3-3B-DualLoop-PCWSC-DRQ-4bit-mlabs` (v1) sin recuantizar sus pesos empaquetados, añadiendo dos mecanismos de estabilización orientados a transformers con bucles reutilizados ("looped transformer"), en los que los mismos 22 bloques de decodificador se ejecutan dos pasadas secuenciales (`num_loops = 2`).
 
-Sobre el checkpoint 4-bit v1 (`ahrazzle/Nanbeige4.3-3B-DualLoop-PCWSC-DRQ-4bit`) se anaden dos mecanismos de estabilizacion sin recuantizar los pesos empaquetados: un proyector de entrada REM (rango 64, epsilon 0.30) en los 88 sitios de entrada de las lineales del decodificador, y un guardia en tiempo de ejecucion sin parametros (`SchmittMultiBandLoopGuard`) que vigila la frontera entre el bucle 1 y el bucle 2.
+El problema que aborda es la amplificación de perturbaciones fuera de la distribución de calibración a lo largo de la recurrencia Loop-1 / Loop-2. Para ello incorpora un proyector de entrada REM (factorizado, ortogonal al Hessiano, `eps=0.30`, `k=64`) en los 88 puntos de entrada de capas lineales del decodificador y un guardián en tiempo de ejecución sin parámetros (`SchmittMultiBandLoopGuard`) que vigila la frontera entre ambos bucles.
 
-Su relevancia es acotada: esta pensado para investigacion sobre como los modelos en bucle amplifican perturbaciones fuera de la manifold de calibracion y para inferencia con poca VRAM (3.4742 GiB), no como un modelo nuevo ni como referencia general de razonamiento. Los resultados son mixtos: mejora la perplejidad en WikiText-2 (31.1992 frente a 31.8153 de v1) pero empeora en C4 (49.1356 frente a 48.1813), y la suite de 16 prompts exactos baja de 9/16 a 8/16.
+Es relevante por su tamaño reducido (2.652.404.736 parámetros, 3.7304 GB en disco), su bajo requisito de VRAM (3.4742 GiB) y su enfoque experimental en cuantización post-entrenamiento de modelos recurrentes. No es un modelo nuevo ni un benchmark generalista de razonamiento: es una línea de investigación sobre estabilidad de cuantización en transformers con bucles, con resultados mixtos (mejora en WikiText-2, empeora en C4 y en la suite de 16 prompts).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer en bucle (looped transformer), 22 bloques decodificadores reutilizados en 2 pasadas (`num_loops = 2`), con proyector de entrada REM y guardia Schmitt en runtime |
+| Arquitectura | Transformer con bucles reutilizados (looped transformer), 22 bloques físicos ejecutados en `num_loops = 2` pasadas; capas lineales cuantizadas `SymInt4Linear` |
 | Parametros totales | 2.652.404.736 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit empaquetado en lineales del decodificador (`SymInt4Linear`); embeddings, cabeza de salida y normas en 16-bit |
-| Idiomas soportados | ingles (`en`) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 4-bit empaquetado en lineales del decodificador; embeddings, cabeza y normas en 16-bit; etiquetas del repo: 4-bit, 8-bit, post-training-quantization |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache 2.0 (heredada de Nanbeige/Nanbeige4.3-3B) |
-| Formato de pesos | safetensors (requiere `trust_remote_code=True`) |
+| Formato de pesos | safetensors, con código personalizado (`trust_remote_code=True`), kernel Triton opcional |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Nanbeige/Nanbeige4.3-3B, un transformer en bucle que ejecuta los mismos 22 bloques fisicos dos veces de forma secuencial. Sobre el checkpoint v1 de 4 bits (`PC-WSC + DRQ`, cuantizado contra el Hessiano conjunto de bucle 1 y bucle 2) se anaden dos defensas ortogonales sin tocar los 154 tensores `qweight` y `scales` empaquetados, que permanecen identicos bit a bit a v1.
+El modelo es un transformer con bucles: 22 bloques físicos de decodificador se aplican dos veces en secuencia (`num_loops = 2`). La cuantización a 4 bits de la versión v1 se realizó contra el Hessiano conjunto de Loop-1 y Loop-2 (`PC-WSC + DRQ`) en lugar de solo Loop-1, con 154 tensores `SymInt4Linear` (`qweight` y `scales`) empaquetados. En esta v2 esos tensores permanecen bit-idénticos a v1; no hay recuantización.
 
-La primera es REM (`REM(eps=0.30, k=64)`): en los 88 sitios donde una capa lee su entrada, una matriz fija resta el 30% de la entrada a lo largo de 64 direcciones elegidas a partir de donde el segundo bucle se desvia de los datos de calibracion. La segunda es el `SchmittMultiBandLoopGuard`, un control en runtime sin parametros que compara los estados del primer y segundo bucle buscando cuatro senales de aviso (crecimiento excesivo, cambio insuficiente, angulos repetidos y perdida de alineacion) y amortigua el segundo bucle hacia el primero solo tras varios bloques de senal mala. Se probaron controles nulos con bases de proyeccion aleatorias en el mismo complemento ortogonal: empeoraron las medidas de deriva, lo que respalda que las direcciones elegidas aportan. No se dispone de datos sobre volumen de tokens de entrenamiento, composicion del dataset ni uso de RLHF/DPO.
+Sobre esa base se añaden dos mecanismos. Primero, REM (Rem-projection): en los 88 puntos donde una capa lee su entrada, una matriz fija de rango 64 resta el 30 % de la entrada a lo largo de 64 direcciones seleccionadas a partir de dónde diverge el segundo bucle respecto a los datos calibrados. Segundo, SchmittMultiBandLoopGuard: un guardián sin parámetros que compara los estados de Loop-1 y Loop-2 y detecta cuatro señales de aviso (crecimiento excesivo, cambio insuficiente, ángulos repetidos, pérdida de alineamiento), actuando solo tras varios bloques con señal mala y amortiguando el segundo bucle hacia el primero. Se probaron controles con bases de proyección aleatorias en el mismo complemento ortogonal, que empeoraron las métricas de deriva. No se dispone de datos sobre el número de tokens de entrenamiento ni sobre el uso de RLHF/DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles.
-- Razonamiento en dos pasadas mediante la recurrencia del transformer en bucle.
-- Inferencia de bajo consumo de VRAM: el checkpoint ocupa 3.4742 GiB.
-- Decodificacion acelerada con kernel Triton (10.59 tok/s en L4) frente a PyTorch plano (1.17 tok/s).
-- Guardia en runtime frente a perturbaciones inyectadas graves en la frontera entre bucles.
-- No se documentan capacidades de vision, audio, tool calling, function calling, agentes ni modo de razonamiento explicito.
+- Generación de texto conversacional en inglés (`pipeline_tag: text-generation`).
+- Inferencia de bajo consumo de VRAM (3.4742 GiB) mediante pesos 4-bit empaquetados.
+- Decodificación acelerada con kernel Triton: 10.59 tok/s en GPU L4; 1.17 tok/s en PyTorch plano.
+- Carga mediante `transformers` con `trust_remote_code=True` (código personalizado en el repo).
+- Soporte experimental de estabilidad bajo perturbaciones inyectadas: el guardián se activa con perturbaciones groseras, pero no con perturbaciones leves dentro de la variedad de calibración.
+- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de razonamiento con etiquetas think.
 
 ## Casos de uso
 
-- Investigacion sobre modelos en bucle: permite estudiar como la recurrencia de dos pasadas amplifica perturbaciones fuera de la manifold de calibracion, comparando contra controles nulos con bases de proyeccion aleatorias.
-- Inferencia en GPU de baja VRAM: con 3.4742 GiB de checkpoint cabe en tarjetas de consumo y en GPUs de servidor modestas como la L4, donde alcanza 10.59 tok/s con el kernel Triton.
-- Experimentos de robustez adversarial: el guardia Schmitt reduce DreamAmp un 9.53% y AdvGain un 17.17% frente a v1, util para evaluar defensas en tiempo de ejecucion.
-- Evaluacion de cuantizacion post-entrenamiento: al mantener los pesos 4-bit identicos a v1, sirve para aislar el efecto de los proyectores y el guardia en perplejidad y divergencia KL.
-- Prototipado de chat en ingles: el pipeline es text-generation y el modelo esta etiquetado como conversacional, aunque con solo 8/16 aciertos exactos en la suite de prompts su uso en produccion no esta justificado.
-- Estudio de latencia y kernels: la diferencia entre 10.59 tok/s con Triton y 1.17 tok/s en PyTorch plano lo convierte en un banco de pruebas para optimizacion de kernels en arquitecturas recurrentes.
+- Investigación sobre cuantización de transformers con bucles: el modelo permite comparar v1 y v2 manteniendo los pesos 4-bit bit-idénticos, aislando el efecto de REM y del guardián Schmitt sobre medidas de deriva (DreamAmp, AdvGain).
+- Inferencia en entornos con VRAM muy limitada: con 3.4742 GiB de checkpoint cabe en GPUs de gama media y en GPUs de consumo con cuantización 4-bit, para generación de texto en inglés.
+- Evaluación de robustez ante perturbaciones adversariales: el guardián detecta perturbaciones inyectadas groseras, útil en estudios de seguridad de modelos recurrentes.
+- Prototipado de pipelines de generación de texto con `transformers` y código personalizado, siempre que se acepte `trust_remote_code`.
+- Reproducción de experimentos de calibración Hessiana conjunta (PC-WSC + DRQ) para modelos con recurrencia de capas.
+- Banco de pruebas de kernels Triton para decodificación 4-bit en GPUs modestas (por ejemplo, L4).
 
 ## Benchmarks y rendimiento
 
-| Metrica | SiliNanbeige-4.3-3B-v2 | v1 (4-bit) | 16-bit (base) |
+| Metrica | v2 | v1 | 16-bit |
 |---|---|---|---|
 | Perplejidad WikiText-2 | 31.1992 | 31.8153 | 31.7334 |
 | Perplejidad C4 | 49.1356 | 48.1813 | no disponible |
-| Divergencia KL (WikiText-2) | 0.190704 | 0.193105 | no disponible |
+| KL divergence (WikiText-2) | 0.190704 | 0.193105 | no disponible |
 | Suite de 16 prompts (exactos) | 8/16 | 9/16 | 9/16 |
-| DreamAmp (vs v1) | -9.53% | referencia | no disponible |
-| AdvPost (vs v1) | -5.34% | referencia | no disponible |
-| AdvGain (vs v1) | -17.17% | referencia | no disponible |
-| Falsos positivos del guardia en texto limpio | 0/76 | no aplica | no aplica |
-| Deriva KLD en texto limpio | 0.00000000 | no aplica | no aplica |
-| Supresion de chattering-flip | 93.75% | no aplica | no aplica |
-| Decodificacion en L4 | 10.59 tok/s (Triton), 1.17 tok/s (PyTorch) | no disponible | no disponible |
+| DreamAmp (vs v1) | -9.53 % | referencia | no disponible |
+| AdvGain (vs v1) | -17.17 % | referencia | no disponible |
+| AdvPost (logit-facing, vs v1) | -5.34 % | referencia | no disponible |
+| Velocidad de decodificación (L4) | 10.59 tok/s (Triton) / 1.17 tok/s (PyTorch) | no disponible | no disponible |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 3.4742 GiB para los pesos en 4 bits; el consumo total depende del contexto y de las activaciones, no disponible.
-- GPU recomendadas: L4 (medida de referencia con 10.59 tok/s usando Triton); por tamano, cabe en GPUs de consumo con al menos 6-8 GB de VRAM.
-- Cabe en GPU de consumo: si, condicionado a disponer de al menos 6-8 GB de VRAM libres.
-- Opciones de despliegue: transformers con `trust_remote_code=True` y kernel Triton; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 10.59 tok/s en L4 con Triton; 1.17 tok/s en PyTorch plano.
+- VRAM estimada: 3.4742 GiB para el checkpoint 4-bit (tamaño en disco 3.7304 GB); el repo ocupa 3.8 GB.
+- GPU recomendadas: L4 (medida de referencia con 10.59 tok/s usando Triton); por tamaño, cabe en GPUs de consumo con al menos 4-6 GiB de VRAM libre.
+- Cabe en GPU de consumo: sí, con cuantización 4-bit empaquetada y al menos ~4 GiB disponibles.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True`; kernel Triton incluido para decodificación acelerada. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 10.59 tok/s en L4 con Triton; 1.17 tok/s en PyTorch plano (sin Triton).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Calidad | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SiliNanbeige-4.3-3B-v2 | 2.652.404.736 | no disponible | PPL WikiText-2 31.1992; 8/16 exactos | Apache 2.0 | Hugging Face, 69 descargas |
-| ahrazzle/Nanbeige4.3-3B-DualLoop-PCWSC-DRQ-4bit (v1) | no disponible | no disponible | PPL WikiText-2 31.8153; 9/16 exactos | Apache 2.0 (heredada) | Hugging Face |
-| Nanbeige/Nanbeige4.3-3B (base 16-bit) | no disponible | no disponible | PPL WikiText-2 31.7334; 9/16 exactos | Apache 2.0 | Hugging Face |
+| SiliNanbeige-4.3-3B-v2 | 2.652.404.736 | no disponible | WikiText-2 PPL 31.1992; C4 PPL 49.1356; 8/16 prompts | Apache 2.0 | Hugging Face (131 descargas) |
+| ahrazzle/Nanbeige4.3-3B-DualLoop-PCWSC-DRQ-4bit-mlabs (v1) | no disponible | no disponible | WikiText-2 PPL 31.8153; C4 PPL 48.1813; 9/16 prompts | Apache 2.0 | Hugging Face |
+| Nanbeige/Nanbeige4.3-3B (base) | no disponible | no disponible | WikiText-2 PPL 31.7334 (16-bit) | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
+No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La mejora no es uniforme: WikiText-2 y la divergencia KL mejoran, pero C4 empeora (48.1813 a 49.1356) y la suite de 16 prompts exactos baja de 9/16 a 8/16.
-- El guardia Schmitt detecta perturbaciones inyectadas graves, pero no perturbaciones leves dentro de la manifold.
-- Solo soporta ingles; no hay datos de contexto maximo ni de comportamiento multilingue.
-- Riesgo de alucinacion no cuantificado; el modelo no esta pensado como referencia general de razonamiento.
-- Uso comercial permitido por la licencia Apache 2.0 heredada, pero el modelo es un experimento de investigacion con 69 descargas y 0 likes, sin validacion de produccion.
-- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo personalizado del repositorio.
-- La decodificacion en PyTorch plano es muy lenta (1.17 tok/s); el uso practico depende del kernel Triton.
+- Las ganancias no son uniformes: mejora WikiText-2 pero empeora C4 (48.1813 a 49.1356) y baja la suite de 16 prompts de 9/16 a 8/16.
+- El guardián Schmitt se activa con perturbaciones inyectadas groseras, pero no con perturbaciones leves dentro de la variedad de calibración.
+- Solo soporta inglés (`en`); no hay datos de multilingüismo.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar código personalizado del repositorio.
+- Es un artefacto de investigación sobre estabilidad de cuantización, no un modelo generalista de razonamiento; no se recomienda como modelo de producción para tareas amplias.
+- Licencia Apache 2.0 heredada; se debe verificar el archivo LICENSE del modelo base Nanbeige/Nanbeige4.3-3B para condiciones de uso comercial.
+- Riesgo de alucinación no evaluado en la información disponible.
+- Longitud de contexto no documentada.
+- Solo 131 descargas y 0 likes en el momento de la consulta; ecosistema de soporte limitado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ahrazzle/SiliNanbeige-4.3-3B-v2
-- Checkpoint padre v1: https://huggingface.co/ahrazzle/Nanbeige4.3-3B-DualLoop-PCWSC-DRQ-4bit
+- Hugging Face: https://huggingface.co/ahrazzle/SiliNanbeige-4.3-3B-v2
 - Modelo base: https://huggingface.co/Nanbeige/Nanbeige4.3-3B
-- Coleccion: https://huggingface.co/collections/ahrazzle/best-in-class-standard-stack-6b060e6988afd65942cd7768
-- Repositorio SiliQuant: https://github.com/Moissanite-Labs/siliquant
-- Repositorio bi0: https://github.com/Foundation-0/bi0
-- Repositorio Aletheia: https://github.com/Foundation-0/aletheia
-- Licencia: https://huggingface.co/ahrazzle/SiliNanbeige-4.3-3B-v2/blob/main/LICENSE
+- v1 parent: https://huggingface.co/ahrazzle/Nanbeige4.3-3B-DualLoop-PCWSC-DRQ-4bit-mlabs
+- Variante REMProjection-SchmittGuard: https://huggingface.co/ahrazzle/Nanbeige4.3-3B-DualLoop-PCWSC-DRQ-REMProjection-SchmittGuard-4bit-mlabs
+- Colección: https://huggingface.co/collections/ahrazzle/best-in-class-standard-stack-6b060e6988afd65942cd7769
+- Moissanite Quant: https://github.com/Moissanite-Labs/quant
+- bi0: https://github.com/Foundation-0/bi0
+- Aletheia: https://github.com/Foundation-0/aletheia
+- Licencia: https://huggingface.co/ahrazzle/Nanbeige4.3-3B-DualLoop-PCWSC-DRQ-REMProjection-SchmittGuard-4bit-mlabs/blob/main/LICENSE

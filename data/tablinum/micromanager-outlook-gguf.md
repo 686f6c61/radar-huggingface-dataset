@@ -2,110 +2,106 @@
 
 ## Resumen
 
-MicroManager-Outlook-GGUF es la variante de runtime GGUF de MicroManager-Outlook, un clasificador tabular experimental desarrollado por Tablinum dentro del proyecto MicroManager (version 0.2.0rc2). No es un modelo de lenguaje generativo: es un clasificador de politicas que decide, a partir de evidencia de aprobacion extraida de correos de Outlook, si una orden debe proponerse para retencion ("Hold"), inspeccionarse o quedar como "Clear". El modelo se distribuye como un unico fichero de pesos `classifier.gguf` acompanado de un `Router.json`, con 824 parametros declarados en los metadatos del Hub.
+MicroManager-Outlook-GGUF es un artefacto experimental publicado por el usuario tablinum dentro del proyecto MicroManager (versión 0.2.0rc3). No es un modelo de lenguaje generativo: es un clasificador tabular de pesos diminutos (824 parámetros según los metadatos del Hub) empaquetado en un fichero `classifier.gguf` de formato propietario, pensado para ser consumido por un servidor MCP (Model Context Protocol) que evalúa reglas de aprobación en flujos de correo de Outlook. El repositorio incluye además un `Router.json` obligatorio y remite a la model card padre, MicroManager-Outlook, donde se documentan los resultados completos.
 
-Su relevancia es acotada pero concreta: aborda un problema de gobernanza documental en automatizacion de oficina, donde una aprobacion citada en un correo reenviado no debe prevalecer sobre una retirada posterior realizada por un revisor autorizado. El modelo se integra mediante un servidor MCP (Model Context Protocol) que valida el hash de los pesos antes de usarlos y selecciona el formato mas rapido disponible para el hardware local.
+El problema que aborda es concreto: determinar si una aprobación citada en un correo reenviado sigue siendo válida cuando existe una retirada posterior por parte de un revisor autorizado. El modelo clasifica evidencias de aprobación en cuatro escenarios (aprobación verificada vigente, solo cotización, aprobación seguida de retirada y aprobación no verificada) y decide entre proponer una acción ("Hold") o pausar para inspección. Es relevante ahora porque ilustra una tendencia incipiente: modelos de decisión minúsculos, empaquetados como artefactos de inferencia local y expuestos a agentes mediante MCP, en lugar de LLM generalistas.
 
-La arquitectura es propietaria: los pesos son tensores personalizados "micromanager" escritos para el lector GGUF suministrado por el proyecto, sin plantilla de chat y sin compatibilidad con llama.cpp. La licencia es MIT y el unico idioma declarado es ingles.
+La ficha describe un modelo de nicho, con muy poca tracción (69 descargas, 0 likes) y marcado explícitamente como experimental y de vista previa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Clasificador tabular propietario (tensores "micromanager" personalizados, no transformer generativo) |
-| Parametros totales | 824 (metadatos del Hub) |
+| Arquitectura | No disponible (clasificador tabular; tensor personalizado "micromanager" para el lector GGUF suministrado) |
+| Parametros totales | 824 (según metadatos del Hub) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (no es un modelo de contexto; procesa registros de evidencia) |
-| Tipos de cuantizacion | No disponible (formato GGUF propietario, sin cuantizaciones estandar publicadas) |
-| Idiomas soportados | Ingles (en) |
+| Longitud de contexto | No disponible (no es un modelo de contexto; consume evidencias etiquetadas por el llamante) |
+| Tipos de cuantizacion | No disponible (el fichero GGUF es de formato propietario, no compatible con llama.cpp) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (clasificador personalizado) y ONNX/LiteRT segun los tags del repositorio |
+| Formato de pesos | GGUF personalizado (`classifier.gguf`) + `Router.json`; el repositorio padre distribuye también ONNX y LiteRT |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un clasificador de politicas de muy baja complejidad (824 parametros) orientado a la tarea de `tabular-classification`. No se dispone de informacion sobre la arquitectura interna concreta, el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. Los tags del repositorio mencionan ONNX y LiteRT, lo que sugiere que el proyecto mantiene variantes de runtime para distintos backends, siendo GGUF una de ellas.
+La información disponible no describe una arquitectura de red neuronal convencional. El repositorio indica que `classifier.gguf` es un "tensor micromanager personalizado escrito para el lector GGUF suministrado", sin plantilla de chat ni compatibilidad con llama.cpp. El pipeline declarado en el Hub es `tabular-classification`, y el MCP valida el hash del fichero antes de usarlo. El proyecto padre menciona variantes en ONNX y LiteRT, lo que sugiere un clasificador compacto exportado a varios formatos de inferencia local.
 
-La innovacion tecnica destacable no esta en la arquitectura sino en el diseno del flujo de decision: el modelo recibe etiquetas de evidencia de aprobacion proporcionadas por el llamador y distingue cuatro escenarios (aprobacion verificada vigente, solo cotizacion, aprobacion seguida de retirada, aprobacion no verificada). Solo la evidencia de aprobacion verificada produce una propuesta de accion; el resto se marca para inspeccion. El runtime MCP valida el hash de `classifier.gguf` antes de cargarlo y elige el formato mas rapido cualificado para el hardware disponible.
+No se publican datos sobre volumen de entrenamiento, composición del dataset, técnicas de ajuste (RLHF, DPO) ni innovaciones de decodificación. El único dato empírico es un conjunto de test diseñado de 96 pedidos sintéticos, con 24 casos por escenario, en el que el modelo propone "Hold" solo para los 24 registros con aprobación verificada y deja 72 en inspección. El autor advierte explícitamente que las proporciones de ese conjunto no estiman la frecuencia real de estos casos en un negocio.
 
 ## Capacidades
 
-- Clasificacion de politicas sobre evidencia de aprobacion en ordenes generadas a partir de correos de Outlook.
-- Decisiones de tres tipos: proponer "Hold", inspeccionar o dejar como "Clear".
-- Procesamiento por lotes: el mismo conjunto de 96 ordenes se puede enviar como una unica llamada batch.
-- Integracion mediante servidor MCP con la herramienta `review_policy` y el parametro `pack` fijado a "Outlook".
-- Herramienta auxiliar `inspect_office` para contar partes de correo, adjuntos y avisos del parser sobre ficheros EML locales.
-- Ejecucion completamente local y offline (con `HF_HUB_OFFLINE=1` tras la instalacion).
-- No soporta generacion de texto, razonamiento libre, codigo, matematicas ni vision.
+- Clasificación de evidencias de aprobación en correos de Outlook en cuatro categorías: aprobación verificada vigente, solo cotización, aprobación seguida de retirada y aprobación no verificada.
+- Decisión binaria asociada: proponer "Hold" o pausar para inspección ("Inspect").
+- Integración mediante MCP: la herramienta `review_policy` acepta un `example.json` y el parámetro `pack` con valor `Outlook`.
+- Procesamiento por lotes: 96 pedidos en una sola llamada con decisiones idénticas a las llamadas individuales.
+- Herramienta auxiliar `inspect_office` para contar partes de correo, adjuntos y avisos de parser en ficheros EML locales.
+- No dispone de generación de texto, razonamiento libre, código, matemáticas, visión, tool calling genérico ni modo de pensamiento. No es un modelo conversacional.
 
 ## Casos de uso
 
-- Revision de aprobaciones de compra en flujos de oficina: el modelo recibe la evidencia de aprobacion asociada a una orden y decide si procede proponer una retencion, evitando que una cotizacion citada en un correo reenviado prevalezca sobre una retirada posterior de un revisor autorizado.
-- Automatizacion de bandejas de entrada de Outlook: integrado como servidor MCP, permite que un cliente MCP consulte el estado de una orden sin salir del entorno local, con validacion de hash de pesos antes de cada uso.
-- Auditoria previa a la facturacion: las ordenes que cumplen los umbrales de factura y retraso pero cuya aprobacion no esta verificada se marcan para inspeccion en lugar de proponerse, reduciendo el riesgo de aprobar pagos sobre evidencia obsoleta.
-- Procesamiento por lotes en pipelines de back office: el modelo reduce el tiempo de 96 llamadas individuales (186,99 ms de mediana) a una sola llamada batch (5,24 ms de mediana) con decisiones identicas, lo que lo hace adecuado para revisiones periodicas de conjuntos de ordenes.
-- Analisis de ficheros EML locales: mediante `inspect_office` se pueden contar partes de correo, adjuntos y avisos del parser antes de decidir si un mensaje es apto para extraccion de evidencia.
-- Despliegue en entornos con requisitos de privacidad: al ejecutarse en local con pesos verificados por hash y sin llamadas de red al modelo, encaja en escenarios donde los correos no pueden salir de la organizacion.
-- Prototipado de politicas de gobernanza documental: el conjunto de prueba disenado (96 ordenes sinteticas, 24 por escenario) sirve como referencia reproducible para validar reglas antes de llevarlas a produccion.
+- Validación de aprobaciones en flujos de compras: el clasificador distingue una aprobación vigente y verificada de una simple cotización o de una aprobación ya retirada, evitando que una cita antigua en un correo reenviado se interprete como permiso actual.
+- Automatización de revisiones de política en Outlook: integrado como servidor MCP, permite que un agente de oficina consulte `review_policy` con el paquete `Outlook` antes de ejecutar cualquier acción sobre un pedido.
+- Procesamiento por lotes de colas de pedidos: con 96 casos resueltos en 5,24 ms frente a 186,99 ms en llamadas individuales (mediana en Windows ARM64, Python 3.12.16, ruta JSON CPU), es adecuado para revisiones masivas de bandejas.
+- Auditoría previa de ficheros EML: `inspect_office` permite inventariar partes, adjuntos y avisos de parser de un correo local antes de decidir si se procesa.
+- Filtro de seguridad en pipelines de automatización de oficina: al pausar 72 de 96 casos para inspección, actúa como capa de contención que deriva a revisión humana las evidencias ambiguas.
+- Despliegue en entornos sin red: el ZIP de inicio y la variable `HF_HUB_OFFLINE=1` permiten ejecutar el modelo en local, útil en entornos con requisitos de confidencialidad sobre el correo corporativo.
+- Evaluación comparativa de formatos de inferencia: al existir variantes ONNX, LiteRT y GGUF, el MCP selecciona el formato más rápido para el hardware disponible, lo que sirve para medir costes de inferencia local en clasificación tabular.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor proporciona unicamente mediciones sobre un conjunto de prueba disenado de 96 ordenes sinteticas:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. Los únicos datos empíricos son los del conjunto de test diseñado y la medición de latencia:
 
-| Escenario | Ordenes | Accion esperada |
+| Escenario | Pedidos | Acción esperada |
 |---|---:|---|
-| Aprobacion verificada vigente | 24 | Proponer Hold |
-| Solo cotizacion | 24 | Inspeccionar |
-| Aprobacion seguida de retirada | 24 | Inspeccionar |
-| Aprobacion no verificada | 24 | Inspeccionar |
+| Aprobación verificada vigente | 24 | Proponer Hold |
+| Solo cotización | 24 | Inspeccionar |
+| Aprobación seguida de retirada | 24 | Inspeccionar |
+| Aprobación no verificada | 24 | Inspeccionar |
 
-De las 96 ordenes, 72 quedaron pausadas para comprobacion de fuente y solo las 24 con aprobacion verificada produjeron una propuesta. El autor advierte explicitamente de que las proporciones describen un conjunto de prueba disenado y no estiman la frecuencia real de estos casos en un negocio.
-
-Mediciones de latencia (medianas en llamadas stdio locales en caliente, Windows ARM64, Python 3.12.16, ruta CPU con JSON):
-
-| Modo | Mediana |
-|---|---:|
-| 96 llamadas individuales | 186,99 ms |
-| Una llamada batch | 5,24 ms |
+| Medición | Valor |
+|---|---|
+| 96 llamadas individuales (mediana) | 186,99 ms |
+| Una llamada en lote (mediana) | 5,24 ms |
 | Ratio | 35,7x |
+| Entorno | Windows ARM64, Python 3.12.16, ruta JSON CPU, stdio local en caliente |
 
-El tiempo incluye el manejo de peticion y respuesta, con comprobaciones de politica repetidas. Quedan fuera del cronometro el arranque, las descargas de modelo, el parseo de ficheros, las llamadas de red al modelo y la automatizacion de Office.
+El autor aclara que el cronómetro excluye arranque, descargas de modelo, parseo de ficheros, llamadas de red y automatización de Office, y que el ratio compara dos formas de invocar el mismo servidor.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; con 824 parametros el modelo es compatible con ejecucion en CPU.
-- GPU recomendadas: no disponible; el autor reporta mediciones en la ruta CPU con JSON, sin requisitos de GPU.
-- Compatibilidad con GPU de consumo: no disponible como requisito; el modelo esta pensado para inferencia local ligera.
-- Opciones de despliegue: servidor MCP del proyecto MicroManager (instalacion via `uvx` con el wheel experimental de GitHub); runtime GGUF propio con `Router.json`; variantes ONNX y LiteRT segun los tags del repositorio. No es compatible con llama.cpp ni con servidores de inferencia LLM convencionales como vLLM, TGI u Ollama.
-- Latencia y throughput: 5,24 ms de mediana para un lote de 96 ordenes y 186,99 ms para 96 llamadas individuales en Windows ARM64 con Python 3.12.16 y ruta CPU JSON.
+- VRAM estimada: no disponible; con 824 parámetros el modelo cabe holgadamente en CPU y no requiere GPU.
+- GPU recomendadas: no aplica; el rendimiento medido corresponde a la ruta JSON CPU.
+- Cabe en cualquier GPU de consumo y en equipos sin GPU dedicada.
+- Opciones de despliegue: servidor MCP de MicroManager (instalación vía wheel experimental de GitHub, `uvx --link-mode copy --from ... micromanager --policy-example Outlook`); el fichero GGUF no es compatible con llama.cpp, Ollama, vLLM ni TGI.
+- Latencia y throughput: 5,24 ms para un lote de 96 pedidos y 186,99 ms para 96 llamadas individuales en el entorno medido; no se publican cifras de throughput sostenido.
 
 ## Comparativa con modelos similares
 
-No disponible. El modelo es un clasificador tabular propietario de 824 parametros con un runtime MCP especifico del proyecto MicroManager; no se han identificado alternativas comparables en la informacion proporcionada.
+No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (clasificadores tabulares empaquetados como artefactos MCP para automatización de Office). El propio autor remite a la model card padre, MicroManager-Outlook, como referencia del mismo proyecto en otros formatos (ONNX, LiteRT), no como alternativa independiente.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental en version previa (0.2.0rc2); el autor lo etiqueta como "experimental preview".
-- No es un modelo de lenguaje: no tiene plantilla de chat, no genera texto y no es compatible con llama.cpp.
-- Los pesos son tensores personalizados que requieren el lector GGUF suministrado por el proyecto; el MCP valida su hash antes de usarlos.
-- El pack no puede leer un buzon completo, autenticar remitentes ni decidir si el cuerpo de un mensaje constituye permiso; las etiquetas de evidencia las proporciona el llamador.
-- Las proporciones del conjunto de prueba (24/24/24/24) son disenadas y no estiman la frecuencia real de los casos en produccion.
-- Solo soporta ingles.
-- Las mediciones de latencia corresponden a Windows ARM64 con Python 3.12.16 y ruta CPU JSON; el rendimiento varia con el hardware y la sobrecarga del cliente.
-- La release estable solo de PowerPoint no incluye la revision de politicas; esta funcionalidad requiere la version experimental.
-- Licencia MIT: permite uso comercial, pero el estado experimental y la dependencia de un runtime propietario desaconsejan su uso en produccion sin validacion propia.
+- Modelo experimental y de vista previa (0.2.0rc3); el autor no garantiza estabilidad de API ni de formato.
+- `classifier.gguf` es un tensor propietario: no funciona con llama.cpp ni con herramientas GGUF estándar, solo con el lector suministrado.
+- El paquete no puede leer un buzón, autenticar remitentes ni decidir si el cuerpo de un mensaje constituye permiso; esas tareas quedan fuera de su alcance.
+- Las evidencias las etiqueta el llamante, de modo que la calidad de la decisión depende por completo de esas etiquetas.
+- El conjunto de test es sintético y diseñado (96 casos, 24 por escenario); sus proporciones no estiman la prevalencia real en producción.
+- Solo soporta inglés.
+- La versión estable solo de PowerPoint no incluye revisión de política; es necesario el wheel experimental.
+- Riesgo de alucinación no aplicable en el sentido habitual (no genera texto), pero sí riesgo de clasificación errónea si las etiquetas de evidencia son incorrectas.
+- Licencia MIT: permite uso comercial, pero al ser un artefacto experimental conviene validar el comportamiento antes de integrarlo en procesos con consecuencias económicas.
 
 ## Enlaces
 
-- Repositorio Hugging Face (esta variante GGUF): https://huggingface.co/tablinum/MicroManager-Outlook-GGUF
-- Repositorio Hugging Face del modelo padre: https://huggingface.co/tablinum/MicroManager-Outlook
-- Pesos `classifier.gguf`: https://huggingface.co/tablinum/MicroManager-Outlook-GGUF/resolve/main/classifier.gguf?download=true
-- `Router.json`: https://huggingface.co/tablinum/MicroManager-Outlook-GGUF/resolve/main/Router.json?download=true
-- ZIP de inicio: https://huggingface.co/tablinum/MicroManager-Outlook/resolve/main/MicroManager-Outlook.zip?download=true
-- Mediciones en bruto: https://huggingface.co/tablinum/MicroManager-Outlook/blob/main/Results.json
-- Repositorio GitHub del proyecto: https://github.com/chadstthomas-svg/MicroManager
-- Release v0.2.0rc2: https://github.com/chadstthomas-svg/MicroManager/releases/tag/v0.2.0rc2
-- Cookbook de Office: https://github.com/chadstthomas-svg/MicroManager/blob/main/docs/cookbook.md
-- Script de reproduccion del test: https://github.com/chadstthomas-svg/MicroManager/blob/v0.2.0rc2/benchmarks/policy_cards.py
-- Graficas de resultados: https://chadstthomas-svg.github.io/MicroManager/office.html#charts
-- Configuracion de Codex: https://github.com/chadstthomas-svg/MicroManager/blob/main/configs/preview.toml
-- Configuracion de cliente JSON y ZCode: https://github.com/chadstthomas-svg/MicroManager/blob/main/configs/preview.json
+- Repositorio Hugging Face: https://huggingface.co/tablinum/MicroManager-Outlook-GGUF
+- Model card padre: https://huggingface.co/tablinum/MicroManager-Outlook
+- Pesos GGUF: https://huggingface.co/tablinum/MicroManager-Outlook-GGUF/resolve/main/classifier.gguf
+- Router: https://huggingface.co/tablinum/MicroManager-Outlook-GGUF/resolve/main/Router.json
+- ZIP de inicio: https://huggingface.co/tablinum/MicroManager-Outlook/resolve/main/MicroManager-Outlook.zip
+- Ejemplo de petición: https://huggingface.co/tablinum/MicroManager-Outlook/resolve/main/example.json
+- Resultados crudos: https://huggingface.co/tablinum/MicroManager-Outlook/blob/main/Results.json
+- Release del MCP v0.2.0rc3: https://github.com/chadstthomas-svg/MicroManager/releases/tag/v0.2.0rc3
+- Cookbook: https://github.com/chadstthomas-svg/MicroManager/blob/main/docs/cookbook.md
+- Gráficas: https://chadstthomas-svg.github.io/MicroManager/office.html#charts
+- Script de reproducción del test: https://github.com/chadstthomas-svg/MicroManager/blob/v0.2.0rc3/benchmarks/policy_cards.py
+- Configuración de Codex: https://github.com/chadstthomas-svg/MicroManager/blob/main/configs/preview.toml
+- Configuración de cliente JSON: https://github.com/chadstthomas-svg/MicroManager/blob/main/configs/preview.json

@@ -2,52 +2,59 @@
 
 ## Resumen
 
-OpenInline/Qwen2.5-Coder-1.5B-Go-FIM-MLX-8bit es un checkpoint cuantizado a 8 bits en formato MLX del modelo Qwen2.5-Coder-1.5B, afinado específicamente para completado de código Go mediante la técnica fill-in-the-middle (FIM). Lo publica OpenInline, un proyecto centrado en autocompletado de código local para editores, y está pensado para ejecutarse en Apple silicon a través de la librería `mlx` y el servidor oMLX. El adaptador LoRA del ajuste ya está fusionado en los pesos, por lo que el checkpoint es autocontenido y no requiere cargar adaptadores adicionales.
+OpenInline Go FIM 1.5B MLX-8bit es un checkpoint cuantizado a 8 bits en formato MLX del modelo OpenInline/Qwen2.5-Coder-1.5B-Go-FIM-BF16, desarrollado por OpenInline sobre la base de Qwen2.5-Coder-1.5B. Está especializado en generación de código Go mediante la técnica fill-in-the-middle (FIM), es decir, completar el hueco entre un prefijo y un sufijo de código usando los tokens FIM de Qwen. El adaptador LoRA ya está fusionado en los pesos, por lo que el modelo se usa directamente sin cargar adaptadores adicionales.
 
-El modelo resuelve un problema muy concreto: ofrecer sugerencias de autocompletado en Go dentro del editor (la extensión OpenInline para VS Code) sin depender de servicios en la nube ni de suscripciones. Para ello se entrena sobre dos conjuntos de datos propios y públicos (`OpenInline/OpenInline-FIM` y `sumpterc/go-fix-sft`) y se distribuye en varias cuantizaciones (BF16, MLX-8bit, MLX-4bit y GGUF).
-
-Su relevancia actual radica en que demuestra un flujo completo de ajuste fino y cuantización para un caso de uso de desarrollo local en macOS, con métricas de evaluación propias (OpenInline Quality Score) y una integración directa con VS Code. El tamaño de pesos del checkpoint es de 1,64 GB en un único archivo `model.safetensors`.
+La relevancia del modelo radica en su orientación a autocompletado inline en editores como VS Code a través de la extensión OpenInline, con inferencia local en Apple silicon mediante oMLX o mlx-lm. Con 1,64 GB de pesos en 8 bits, está pensado para ejecutarse en equipos Mac con memoria unificada, sin depender de servicios en la nube. La versión documentada es la v0.4.0, que mejora ligeramente a la v0.3.0 en las métricas internas de evaluación del autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Qwen2 (familia Qwen2.5-Coder), ajustado para fill-in-the-middle |
-| Parametros totales | 1,5B (según el nombre del modelo; recuento sin verificar) |
+| Arquitectura | Transformer decoder-only (familia Qwen2), fine-tuning con LoRA fusionado para FIM en Go |
+| Parametros totales | 1.5B (según el nombre del modelo; recuento sin verificar) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8-bit (MLX); el proyecto ofrece también BF16, MLX-4bit y GGUF |
-| Idiomas soportados | no disponible (orientado a código Go y prompts FIM) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (MLX, 1 archivo `model.safetensors` de 1,64 GB) |
+| Tipos de cuantizacion | 8 bits (MLX); existe también versión MLX-4bit, BF16 y GGUF del mismo modelo |
+| Idiomas soportados | no disponible (orientado a código Go; el modelo base Qwen2.5-Coder es multilingüe en código, pero la model card no lo detalla) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (MLX), un único archivo `model.safetensors` de 1,64 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-Coder-1.5B, un transformer decoder-only de la familia Qwen2, y se ha especializado mediante ajuste fino supervisado (SFT) para la tarea de fill-in-the-middle en Go. El prompt sigue la convención de tokens FIM de Qwen (`<|fim_prefix|>`, `<|fim_suffix|>`, `<|fim_middle|>`), de modo que el modelo recibe el código anterior y posterior al cursor y genera únicamente el fragmento intermedio. El adaptador LoRA resultante se ha fusionado y posteriormente cuantizado a 8 bits en formato MLX para ejecución en Apple silicon.
+El modelo parte de Qwen2.5-Coder-1.5B, un transformer decoder-only de la familia Qwen2, y se ha especializado mediante fine-tuning con LoRA (ya fusionado en estos pesos) para la tarea de fill-in-the-middle en Go. La entrada se construye con los tokens FIM de Qwen (`<|fim_prefix|>`, `<|fim_suffix|>`, `<|fim_middle|>`), colocando el código anterior al cursor como prefijo y el posterior como sufijo; el modelo genera el fragmento intermedio. No se emplean plantillas de chat y debe preservarse el espacio en blanco.
 
-Los datos de entrenamiento provienen de `OpenInline/OpenInline-FIM` y `sumpterc/go-fix-sft`, ambos listados en la model card. No se detalla el número de tokens, la composición exacta del dataset ni si hubo etapas de RLHF o DPO; esa información no está disponible. La innovación principal es de producto y despliegue: un pipeline completo de ajuste, fusión de LoRA y cuantización MLX con evaluación propia (OQS) y métricas de latencia (OQS-250), orientado a autocompletado con latencia objetivo de 250 ms.
+Los datasets citados en la model card son OpenInline/OpenInline-FIM y sumpterc/go-fix-sft. No se dispone de información sobre el número de tokens de entrenamiento, la composición detallada del dataset ni si se aplicaron técnicas de RLHF o DPO. La cuantización a 8 bits se realiza en formato MLX para ejecución en Apple silicon. El autor publica una comparativa interna (OpenInline Quality Score, OQS) sobre 2.096 casos de Go evaluados, con decodificación greedy y límite de 128 tokens en las pruebas de comprobación.
 
 ## Capacidades
 
-- Autocompletado de código Go mediante fill-in-the-middle con tokens FIM de Qwen.
-- Generación de texto y código en modo conversacional (pipeline `text-generation`, tags `conversational`).
-- Inserción de identificadores, expresiones y fragmentos de código a partir del contexto anterior y posterior al cursor.
-- Integración con la extensión OpenInline para VS Code a través de un servidor local oMLX con endpoint `/v1` y plantilla `qwen`.
-- Ejecución local en Apple silicon sin dependencia de servicios en la nube.
+- Autocompletado de código Go en modo fill-in-the-middle entre un prefijo y un sufijo dados.
+- Generación de identificadores, expresiones, condiciones y fragmentos de funciones a partir del contexto circundante.
+- Uso directo en editores mediante la extensión OpenInline para VS Code, con servidor local (oMLX) y endpoint `/v1`.
+- Inferencia local en Apple silicon con `mlx-lm` y `huggingface-hub`.
+- No está diseñado para conversación con plantillas de chat: la model card indica explícitamente omitir plantillas de chat y usar los tokens FIM.
 - No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Autocompletado en el editor para proyectos Go: el modelo recibe el prefijo y el sufijo alrededor del cursor y genera el fragmento intermedio; encaja en el flujo de la extensión OpenInline para VS Code con un servidor oMLX local.
-- Desarrollo con privacidad de código: al ejecutarse íntegramente en Apple silicon mediante MLX, el código fuente no sale de la máquina, lo que resulta adecuado para repositorios con restricciones de confidencialidad.
-- Relleno de funciones incompletas: dado un esqueleto de función con `return a +` y el cierre `}`, el modelo completa la expresión; útil para prototipado rápido y refactorizaciones guiadas.
-- Corrección asistida de código Go: el dataset `sumpterc/go-fix-sft` sugiere entrenamiento en tareas de corrección; el modelo puede proponer arreglos sobre fragmentos delimitados por el cursor.
-- Evaluación de pipelines de cuantización: al existir variantes BF16, MLX-8bit, MLX-4bit y GGUF, sirve como banco de pruebas para medir el impacto de la cuantización en calidad de autocompletado (métricas OQS y OQS-250).
-- Integración en herramientas de CI o revisión local: el checkpoint puede invocarse desde scripts con `mlx-lm` para generar sugerencias sobre archivos Go en entornos macOS, siempre con revisión humana de las salidas.
+- Autocompletado inline en VS Code: el modelo completa el hueco entre el código antes y después del cursor usando los tokens FIM, integrándose con la extensión OpenInline y un servidor local oMLX en Apple silicon, de modo que las peticiones no salen de la máquina.
+- Asistentes de edición para proyectos Go en equipos Mac: con 1,64 GB de pesos en 8 bits, puede cargarse en memoria unificada de portátiles Apple para ofrecer sugerencias con latencia inferior a 250 ms en el conjunto evaluado por el autor (todas las sugerencias puntuadas cumplieron ese plazo en su configuración de prueba).
+- Generación de fragmentos de funciones Go a partir de firma y cuerpo parcial: útil para esbozar cuerpos de funciones, condiciones o expresiones aritméticas cuando se dispone de contexto a ambos lados del cursor.
+- Prototipado y pruebas de pipelines FIM: sirve como referencia para validar la integración de tokens FIM de Qwen en herramientas propias de autocompletado, ya que la model card incluye un ejemplo reproducible con `mlx-lm`.
+- Evaluación comparativa de cuantizaciones: al existir versiones BF16, MLX-8bit, MLX-4bit y GGUF del mismo modelo, permite medir el impacto de la cuantización en la calidad de las sugerencias en un caso concreto (Go FIM).
+- Entornos sin conectividad o con requisitos de privacidad: al ejecutarse localmente con MLX, es adecuado para desarrollo en máquinas aisladas donde no se permite enviar código a servicios en la nube.
 
 ## Benchmarks y rendimiento
 
-La model card publica resultados de evaluación propia (OpenInline Quality Score v0.1, OQS, de 0 a 100, y OQS-250, que exige completar en menos de 250 ms) sobre 2.096 casos Go puntuados para la comparativa de desarrollo del modelo de 1,5B en MLX 8-bit:
+El autor publica métricas internas (no benchmarks estándar como MMLU o HumanEval) sobre 600 prompts por versión con decodificación greedy y límite de 128 tokens:
+
+| Check | v0.3.0 | v0.4.0 | Cambio |
+|---|---:|---:|---:|
+| Inserciones exactas | 220 / 507 | 229 / 507 | +9 |
+| Identificadores | 71 / 96 | 74 / 96 | +3 |
+| Hechos soportados | 23 / 144 | 26 / 144 | +3 |
+| Errores de parseo (menor es mejor) | 3 / 244 | 3 / 244 | 0 |
+
+Comparativa de desarrollo (1.5B MLX 8-bit, 2.096 casos Go puntuados):
 
 | Modelo | OQS | OQS-250 |
 |---|---:|---:|
@@ -55,59 +62,52 @@ La model card publica resultados de evaluación propia (OpenInline Quality Score
 | Go v0.3.0 | 45,3 | 45,3 |
 | Go v0.4.0 | 47,5 | 47,5 |
 
-La versión v0.4.0 mejora 2,16 puntos sobre v0.3.0 en ambas medidas. Además, con 600 prompts por build, decodificación greedy y límite de 128 tokens, se reportan estos resultados:
-
-| Comprobación | v0.3.0 | v0.4.0 | Cambio |
-|---|---:|---:|---:|
-| Inserciones exactas | 220 / 507 | 229 / 507 | +9 |
-| Identificadores | 71 / 96 | 74 / 96 | +3 |
-| Hechos soportados | 23 / 144 | 26 / 144 | +3 |
-| Errores de parseo (menor es mejor) | 3 / 244 | 3 / 244 | 0 |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+OQS mide decisiones correctas del editor en una mezcla ponderada de tareas (0 a 100, mayor es mejor); OQS-250 solo cuenta la decisión si el editor la completa en 250 ms. La v0.4.0 gana 2,16 puntos sobre la v0.3.0 en ambas medidas. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/unified memory estimada para inferencia: aproximadamente 1,64 GB solo de pesos en 8-bit MLX, más overhead de contexto y runtime; el repo ocupa 6,6 GB en total por incluir otros artefactos.
-- GPU recomendadas: Apple silicon (M1/M2/M3/M4 y variantes Pro/Max/Ultra) con soporte MLX; el modelo está pensado para macOS con memoria unificada.
-- Cabe en equipos consumer Apple silicon con 8 GB o más de memoria unificada; no está orientado a GPU NVIDIA con CUDA en este formato (para ello existen las variantes GGUF).
-- Opciones de despliegue: `mlx-lm` (librería `mlx`), servidor oMLX con endpoint `/v1`, y variantes GGUF para llama.cpp/Ollama; la extensión OpenInline para VS Code actúa como cliente.
-- Latencia y throughput: la model card reporta que todos los aciertos puntuados de las dos versiones cumplieron el límite de 250 ms en la comparativa OQS-250; no se ofrecen cifras de tokens por segundo.
+- VRAM/memoria: los pesos ocupan 1,64 GB en 8 bits; el consumo total en inferencia será mayor por el contexto y el runtime de MLX, pero no se proporciona una cifra oficial.
+- Plataforma: MLX está diseñado para Apple silicon (Mac con chip M); no es un formato para GPU NVIDIA.
+- GPU recomendadas: no aplica en el sentido habitual; se ejecuta sobre memoria unificada de Apple silicon. No hay datos sobre GPUs NVIDIA.
+- Cabe en equipos consumer Apple silicon con memoria unificada suficiente para 1,64 GB de pesos más el contexto; no se especifican modelos concretos.
+- Despliegue: `mlx-lm` con `load` y `stream_generate`, o servidor oMLX con endpoint `/v1` para la extensión OpenInline en VS Code. Existen versiones GGUF y MLX-4bit para otros entornos.
+- Latencia y throughput: en la evaluación del autor, todas las sugerencias puntuadas de las versiones v0.3.0 y v0.4.0 cumplieron el plazo de 250 ms en su configuración de prueba (Apple silicon con MLX). No se publican cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OpenInline Go FIM 1.5B MLX-8bit (este) | 1,5B | no disponible | OQS 47,5 / OQS-250 47,5 | Apache 2.0 | MLX-8bit, MLX-4bit, BF16, GGUF, LoRA |
-| Qwen2.5-Coder-1.5B Base | 1,5B | no disponible | OQS 42,9 / OQS-250 42,7 | Apache 2.0 | Múltiples formatos en Hugging Face |
-| OpenInline Go FIM 1.5B v0.3.0 | 1,5B | no disponible | OQS 45,3 / OQS-250 45,3 | Apache 2.0 | Versión anterior del mismo proyecto |
-| OpenInline Go FIM 7B (v0.3.0) | 7B | no disponible | no disponible | Apache 2.0 | Colección OpenInline Go FIM 7B |
+| OpenInline Go FIM 1.5B MLX-8bit (v0.4.0) | 1.5B | no disponible | OQS 47,5; OQS-250 47,5 | Apache 2.0 | Hugging Face, formato MLX |
+| OpenInline Go FIM 1.5B BF16 | 1.5B | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| OpenInline Go FIM 1.5B MLX-4bit | 1.5B | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| OpenInline Go FIM 1.5B GGUF | 1.5B | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| Qwen2.5-Coder Base (referencia en la comparativa del autor) | 1.5B | no disponible | OQS 42,9; OQS-250 42,7 | Apache 2.0 (modelo base) | Hugging Face |
 
-La comparativa se limita a la propia familia y al modelo base, ya que no hay datos de benchmarks estándar frente a otros modelos de código.
+El autor menciona además una línea de 7B (OpenInline Go FIM 7B) que permanece en v0.3.0, sin datos de rendimiento en la información disponible para esta ficha.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinación en código: la model card advierte de que el modelo de 1,5B en MLX 8-bit ofreció texto en los 432 casos en que faltaba información requerida, y puede repetir expresiones o insertar código en sentencias ya correctas.
-- Un comentario posterior al cursor puede cambiar la respuesta correcta; conviene verificar constantes numéricas contra el código y los comentarios del sufijo.
-- En un prompt de OpenID Connect, tanto esta versión como la anterior añadieron `SkipClientIDCheck: true` sin que se pidiera; hay que revisar ajustes de seguridad y direcciones de servicio.
-- Un parseo sintácticamente correcto no garantiza corrección funcional; las sugerencias deben revisarse antes de aceptarlas.
-- Especialización estrecha: el modelo está entrenado para FIM en Go y no se documentan capacidades generales multilingües ni de otros lenguajes.
-- El checkpoint está en formato MLX y orientado a Apple silicon; para otros entornos hay que usar las variantes GGUF o BF16.
-- Licencia Apache 2.0: permite uso comercial, pero se recomienda conservar avisos de licencia y atribución.
-- El recuento de parámetros de 1,5B proviene del nombre del modelo y no está verificado; no debe inferirse tamaño de pesos ni VRAM a partir de él más allá del dato declarado de 1,64 GB.
+- Riesgo de sugerencias incorrectas: el modelo de 1.5B en MLX 8-bit ofreció texto en los 432 casos en que faltaba información requerida; puede repetir una expresión o insertar código en una sentencia ya correcta. Hay que verificar nombres y condiciones contra el código circundante.
+- Un comentario posterior al cursor puede cambiar la respuesta correcta; conviene comprobar constantes numéricas contra el código y los comentarios que siguen al cursor.
+- En una prueba con un prompt de OpenID Connect, tanto esta versión como la anterior añadieron `SkipClientIDCheck: true` sin que se pidiera; deben revisarse los ajustes de seguridad y las direcciones de servicio.
+- Un parseo correcto no garantiza corrección semántica: el autor lo advierte explícitamente sobre sus métricas de errores de parseo.
+- Uso restringido a FIM: no debe usarse con plantillas de chat; hay que preservar espacios en blanco y decodificar los IDs generados en conjunto para conservar el espacio inicial.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base y los datasets tienen sus propias condiciones que conviene revisar.
+- Idiomas y contexto: la model card no documenta idiomas soportados ni longitud de contexto; el entrenamiento está orientado a Go, por lo que el rendimiento en otros lenguajes no está garantizado.
+- Dependencia de Apple silicon para el formato MLX; para otros entornos existen las variantes GGUF y BF16.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Go-FIM-MLX-8bit
-- Modelo base BF16: https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Go-FIM-BF16/tree/v0.4.0
-- Variante LoRA: https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Go-FIM-LoRA/tree/v0.4.0
-- Variante MLX-4bit: https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Go-FIM-MLX-4bit/tree/v0.4.0
-- Variante GGUF: https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Go-FIM-GGUF/tree/v0.4.0
-- Colección 7B: https://huggingface.co/collections/OpenInline/openinline-go-fim-7b-6b1dde33d5c4f52b0228a924
+- Modelo base BF16: https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Go-FIM-BF16
+- LoRA: https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Go-FIM-LoRA
+- MLX-4bit: https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Go-FIM-MLX-4bit
+- GGUF: https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Go-FIM-GGUF
 - Checksums: https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Go-FIM-MLX-8bit/blob/main/SHA256SUMS
 - Documentación: https://docs.openinline.dev/
-- Documentación de oMLX: https://docs.openinline.dev/providers/omlx/
+- Guía de oMLX: https://docs.openinline.dev/providers/omlx/
 - Guía de inicio: https://docs.openinline.dev/getting-started/
-- Repositorio GitHub: https://github.com/OpenInline/OpenInline
-- Metodología OQS: https://github.com/OpenInline/training/blob/773b9c1f09379879b29e418204706fb2be6daf05/docs/evaluation/oqs.md
+- GitHub: https://github.com/OpenInline/OpenInline
 - Extensión VS Code: https://marketplace.visualstudio.com/items?itemName=nick-rose-gh.openinline
+- Colección 7B: https://huggingface.co/collections/OpenInline/openinline-go-fim-7b-6b1dde33d5c4f52b0228a924
+- Documentación OQS: https://github.com/OpenInline/training/blob/773b9c1f09379879b29e418204706fb2be6daf05/docs/evaluation/oqs.md

@@ -5,13 +5,14 @@
   "author": "Cxrlee",
   "url": "https://huggingface.co/Cxrlee/qwen4-ik-runtime",
   "created_at": "2026-12-22T17:42:44.000Z",
-  "updated_at": "2026-12-22T17:43:41.000Z",
+  "updated_at": "2026-12-22T21:10:40.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
   "library": null,
   "languages": [],
   "tags": [
+    "gguf",
     "region:us"
   ],
   "likes": 0,
@@ -19,11 +20,13 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 18280840,
-  "storage_human": "18 MB",
+  "storage_bytes": 12735943520,
+  "storage_human": "12.7 GB",
   "context_length": null,
   "base_model": null,
-  "formats": [],
+  "formats": [
+    "gguf"
+  ],
   "is_conversational": false,
   "gated": false,
   "disabled": false,

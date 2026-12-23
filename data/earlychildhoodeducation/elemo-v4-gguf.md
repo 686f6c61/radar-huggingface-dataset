@@ -2,94 +2,106 @@
 
 ## Resumen
 
-EleMo-V4 (GGUF) es la cuantización oficial en formato GGUF del modelo EleMo-V4-MLX, cuarta generación del "Elementary Pedagogical Model" desarrollado por el proyecto Earlychildhoodeducation (vinculado a ki-insel.de). Se trata de un modelo de generación de texto especializado en la redacción de relatos pedagógicos de aprendizaje ("Lerngeschichten") dirigidos a niños de educación infantil, siguiendo el enfoque de Margaret Carr. El modelo no es de propósito general: está afinado para transformar observaciones docentes en cartas personalizadas al niño, respetando estrictamente los hechos observados.
+EleMo-V4 (Elementary Pedagogical Model) es la cuarta generacion del modelo de la Community Edition de EleMo, desarrollado por el proyecto Earlychildhoodeducation / KI-Insel (KITA DIGITAL) para asistencia pedagogica en educacion infantil temprana. El modelo esta especializado en la generacion de "learning stories" (relatos de aprendizaje) al estilo de Margaret Carr: convierte notas de observacion de educadores en cartas personalizadas dirigidas al nino, con reglas estrictas de fidelidad a la observacion.
 
-Técnicamente, EleMo-V4 sustituye el backbone Qwen 3 de la versión anterior por la arquitectura **Qwen 4 MoE** (`Qwen4-2026-12-08`, arquitectura `qwen4exp`, pre-tokenizador `qwen4`), con 55.518.065.792 parámetros totales según los datos de safetensors. El repositorio GGUF ocupa 173,5 GB e incluye cuatro cuantizaciones (Q8_0, Q6_K, Q4_K_M, Q3_K_M). Soporta alemán, inglés, francés y español.
+Tecnicamente, EleMo-V4 mantiene la base de entrenamiento curada de EleMo-V3 pero sustituye el backbone Qwen 3 por la arquitectura **Qwen 4 MoE** (`Qwen4-2026-12-08`), con 55.518.065.792 parametros totales en pesos. Esta publicacion proporciona las cuantizaciones GGUF oficiales (`Q8_0`, `Q6_K`, `Q4_K_M`, `Q3_K_M`) para inferencia local con llama.cpp, orientadas a despliegues con privacidad y soberania de datos ("sovereign-ai", "privacy-focused") en entornos educativos.
 
-Su relevancia actual reside en dos factores: por un lado, es un ejemplo de modelo especializado de dominio (pedagogía infantil) construido sobre un backbone MoE reciente; por otro, su licencia comunitaria personalizada (EleMo Community License 1.0) y su orientación a "soberanía de datos" y despliegue local lo sitúan en la corriente de IA privada para instituciones educativas europeas.
+Su relevancia actual radica en que combina un modelo MoE de gran tamano con cuantizaciones ejecutables en hardware local, bajo una licencia comunitaria especifica (EleMo Community License 1.0) y con soporte para cuatro idiomas (aleman, ingles, frances y espanol), lo que lo hace apto para instituciones educativas europeas con requisitos de proteccion de datos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (arquitectura `qwen4exp`, backbone Qwen 4 MoE `Qwen4-2026-12-08`) |
+| Arquitectura | Transformer MoE (backbone Qwen 4 MoE, `qwen4exp`, pre-tokenizer `qwen4`) |
 | Parametros totales | 55.518.065.792 (~55,5 mil millones) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0 (8 bits, ~55 GB), Q6_K (6 bits, ~47 GB), Q4_K_M (4 bits, ~33 GB), Q3_K_M (3 bits, ~26 GB) |
-| Idiomas soportados | de, en, fr, es |
-| Licencia | EleMo Community License 1.0 (licencia personalizada, no open source) |
-| Formato de pesos | GGUF (base de 16 bits en MLX en el repositorio EleMo-V4-MLX) |
+| Tipos de cuantizacion | GGUF: Q8_0, Q6_K, Q4_K_M, Q3_K_M |
+| Idiomas soportados | aleman (de), ingles (en), frances (fr), espanol (es) |
+| Licencia | elemo-community-license-1.0 (licencia personalizada, no open source) |
+| Formato de pesos | GGUF (base 16-bit en MLX: EleMo-V4-MLX) |
+| Tamano del repositorio | 173,5 GB |
+| Tamano por cuantizacion | Q8_0: 59,1 GB · Q6_K: 50,6 GB · Q4_K_M: 35,4 GB · Q3_K_M: 28,4 GB |
+| Pipeline | text-generation |
+| Libreria | gguf (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-EleMo-V4 se construye sobre la arquitectura Qwen 4 MoE (identificador interno `qwen4exp`), un transformer con mezcla de expertos. El dato de parámetros totales (55,5 mil millones) procede de los safetensors del modelo base; no se especifica en la información disponible el número de parámetros activos por token ni el número de expertos. La model card indica que el modelo parte de la misma base de entrenamiento curada de educación infantil que EleMo-V3, pero con el backbone actualizado de Qwen 3 a Qwen 4 MoE.
+EleMo-V4 emplea un backbone de tipo Mixture of Experts (MoE) denominado `Qwen4-2026-12-08`, con arquitectura `qwen4exp` y pre-tokenizer `qwen4`. El modelo parte de la misma base de entrenamiento curada para educacion infantil temprana que EleMo-V3, pero actualiza el modelo subyacente de Qwen 3 a Qwen 4 MoE. El numero total de parametros en pesos es de 55.518.065.792, aunque el numero de parametros activos por token no se detalla en la informacion disponible.
 
-No se detalla en la información proporcionada el volumen de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO. Sí se menciona explícitamente la mitigación de sesgos ("bias-mitigation") como etiqueta del modelo y una orientación a la "fidelidad a la observación" como principio de diseño, reforzado mediante un system prompt muy prescriptivo que instruye al modelo a no inventar sentimientos, intenciones ni capacidades no observadas. El modo de razonamiento con etiquetas think está desactivado por defecto (`effort == 'off'`).
+El entrenamiento se orienta a una tarea muy concreta: transformar notas de observacion pedagogica en relatos de aprendizaje personalizados, con instrucciones explicitas de fidelidad a la observacion ("Beobachtungstreue"), mitigacion de sesgos y respeto a las citas literales del nino. La model card recomienda desactivar el modo de razonamiento (etiquetas think) mediante `reasoning_effort="off"` o `enable_thinking=False` para el flujo de learning stories. No se proporcionan datos sobre numero de tokens de entrenamiento, composicion del dataset ni si se aplico RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional en alemán, inglés, francés y español.
-- Redacción de relatos pedagógicos de aprendizaje en forma de carta personalizada al niño, con estructura de 3-4 párrafos y cierre con invitación a una actividad conjunta.
-- Fidelidad a datos de observación: el modelo está instruido para ceñirse al bloque `<beobachtungsdaten>` y no añadir hechos no observados.
-- Corrección lingüística de notas docentes (ortografía y gramática) sin alterar el significado.
-- Preservación de citas literales del niño, incluso en otros idiomas, sin corregir su gramática infantil.
-- Mitigación de sesgos en la formulación (evita comparaciones, juicios de desarrollo no fundamentados y elogios genéricos).
-- Soporte de plantilla de chat estándar (`system`, `user`, `assistant`).
-- Modo de razonamiento con etiquetas think disponible pero desactivado por defecto.
-- No se documentan capacidades de tool calling, function calling, agentes multi-paso, visión ni audio en la información disponible.
+- Generacion de texto conversacional con plantilla de chat estandar (`system`, `user`, `assistant`).
+- Redaccion pedagogica especializada: creacion de learning stories como cartas directas al nino, siguiendo el enfoque de Margaret Carr.
+- Fidelidad a la observacion: el modelo esta entrenado para no inventar hechos, emociones ni intenciones no observadas.
+- Correccion linguistica de notas: corrige errores ortograficos y gramaticales sin alterar el significado.
+- Preservacion de citas literales del nino, incluso en otros idiomas, sin corregir su gramatica infantil.
+- Capacidades multilingues en aleman, ingles, frances y espanol.
+- Modo de razonamiento configurable (etiquetas think), recomendado desactivar para el flujo pedagogico.
+- Soporte de plantilla de chat conversacional compatible con endpoints.
+- No se documentan capacidades de vision, audio, tool calling ni uso como agente multi-paso.
 
 ## Casos de uso
 
-- **Redacción de Lerngeschichten en guarderías y jardines de infancia**: la educadora introduce sus notas de observación en el bloque correspondiente y el modelo genera una carta cálida y personalizada al niño, respetando los hechos observados. Es el caso de uso central del modelo y para el que fue afinado.
-- **Documentación pedagógica en instituciones germanoparlantes**: dado que el modelo está optimizado para alemán y su system prompt de referencia está en ese idioma, encaja en flujos de trabajo de KITA (Kindertagesstätte) que necesitan documentación periódica del desarrollo infantil.
-- **Despliegue local con soberanía de datos**: las cuantizaciones Q4_K_M (~33 GB) y Q3_K_M (~26 GB) permiten ejecutar el modelo en estaciones de trabajo con 32-48 GB de RAM o memoria unificada, manteniendo los datos de menores en infraestructura propia, sin enviarlos a servicios en la nube.
-- **Formación de personal educativo**: el proyecto ofrece un curso introductorio gratuito y una academia (KITA DIGITAL Akademie); el modelo puede usarse como herramienta práctica en esos itinerarios formativos para que el personal aprenda a redactar observaciones de calidad.
-- **Traducción y adaptación de relatos pedagógicos entre los cuatro idiomas soportados**: un relato redactado en alemán puede reformularse en francés, inglés o español manteniendo la estructura de carta y el tono, útil en centros bilingües o en regiones fronterizas.
-- **Investigación sobre sesgos y fidelidad en modelos de dominio educativo**: el énfasis explícito en mitigación de sesgos y fidelidad a la observación convierte al modelo en un objeto de estudio para evaluar hasta qué punto un LLM respeta restricciones de "no invención" en contextos sensibles.
-- **Prototipado de asistentes pedagógicos especializados**: desarrolladores que quieran construir herramientas de documentación infantil pueden partir de este modelo como componente de generación, integrándolo vía llama.cpp u Ollama en una aplicación propia.
+- **Generacion de learning stories en guarderias y escuelas infantiles**: el educador introduce notas de observacion en el bloque `<beobachtungsdaten>` y el modelo produce una carta personalizada al nino respetando la fidelidad a lo observado, lo que reduce el tiempo de redaccion documental sin inventar desarrollo no observado.
+- **Documentacion pedagogica con privacidad de datos**: al ejecutarse en local via GGUF y llama.cpp, las observaciones de menores no salen del centro educativo, cumpliendo requisitos de proteccion de datos y soberania ("sovereign-ai", "privacy-focused").
+- **Formacion de educadores**: uso del modelo como asistente de escritura en cursos de introduccion (KI-Insel / KITA DIGITAL Akademie) para practicar la redaccion de relatos de aprendizaje con retroalimentacion inmediata.
+- **Mitigacion de sesgos en evaluacion infantil**: el system prompt y el entrenamiento enfatizan evitar juicios de desarrollo no fundamentados, comparaciones y pausas de "logro" no observadas, util para auditar y estandarizar la documentacion.
+- **Traduccion y adaptacion multilingue de informes**: el soporte de de/en/fr/es permite generar relatos en la lengua del centro o de las familias a partir de notas en otro idioma, preservando las citas literales del nino.
+- **Investigacion sobre transicion educativa**: los tags "transition-research" e "inclusion" indican uso en proyectos de investigacion sobre transiciones entre etapas y practicas inclusivas, donde se necesita un modelo local y auditable.
+- **Integracion en flujos de documentacion del centro**: mediante plantilla de chat y API compatible con endpoints, puede conectarse a herramientas internas de gestion pedagogica para estandarizar el formato de los informes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+La model card solo reporta una evaluacion propia para la cuantizacion Q6_K: **7,70/10**. El resto de cuantizaciones (Q8_0, Q4_K_M, Q3_K_M) figuran como "not separately evaluated". No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+
+| Cuantizacion | Tamano | Estado de evaluacion |
+|---|---|---|
+| Q8_0 | 59,1 GB | No evaluada por separado |
+| Q6_K | 50,6 GB | Evaluada: 7,70/10 |
+| Q4_K_M | 35,4 GB | No evaluada por separado |
+| Q3_K_M | 28,4 GB | No evaluada por separado |
 
 ## Requisitos de hardware
 
-- **VRAM/RAM estimada según cuantización**: Q8_0 ~55 GB (recomendado 64-128 GB de memoria unificada o VRAM); Q6_K ~47 GB; Q4_K_M ~33 GB (recomendado 48 GB o más de RAM); Q3_K_M ~26 GB (sistemas con 32-36 GB de RAM).
-- **GPU recomendadas**: no se especifican modelos concretos en la información disponible. Por tamaño, las cuantizaciones Q8_0 y Q6_K requieren GPUs de 48-80 GB (A100 80 GB, H100) o Macs con memoria unificada de 64-128 GB. Q4_K_M y Q3_K_M pueden ejecutarse en configuraciones con 32-48 GB, incluyendo Apple Silicon de gama alta.
-- **¿Cabe en GPU consumer?**: Q3_K_M (~26 GB) y Q4_K_M (~33 GB) son viables en GPUs consumer de 24-32 GB solo parcialmente; el modelo completo no cabe en una RTX 4090 de 24 GB sin offloading a RAM del sistema.
-- **Opciones de despliegue**: llama.cpp (obligatorio en una versión reciente que soporte `qwen4exp` y el pre-tokenizador `qwen4`), builds actualizados de Unsloth, LM Studio (versión reciente). Las versiones antiguas de llama.cpp o de LM Studio pueden fallar con `unknown pre-tokenizer type: 'qwen4'`.
-- **Latencia y throughput**: no disponible.
+- **VRAM/RAM estimada para inferencia**: el tamano en disco no equivale al requisito de RAM; hay que anadir memoria para runtime, caches, contexto y sistema operativo. Como referencia, Q3_K_M ocupa 28,4 GB y Q8_0 59,1 GB en disco.
+- **GPU recomendadas**: no disponible (no se publican mediciones comparativas de velocidad ni memoria).
+- **Consumer GPU**: no hay datos verificados; por el tamano de los ficheros (28,4-59,1 GB), las cuantizaciones mas bajas podrian requerir GPUs de gama alta o configuraciones con RAM del sistema abundante.
+- **Opciones de despliegue**: llama.cpp con build actualizado que soporte `qwen4exp` (Unsloth o upstream reciente); LM Studio y binarios antiguos de llama.cpp pueden fallar con `unknown pre-tokenizer type: 'qwen4'`.
+- **Latencia y throughput**: no disponible (no se han publicado mediciones).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| EleMo-V4 (GGUF) | ~55,5 mil millones (MoE) | no disponible | EleMo Community License 1.0 | Pedagogía infantil, 4 idiomas |
-| EleMo-V3 | no disponible | no disponible | licencia previa del proyecto | Pedagogía infantil sobre backbone Qwen 3 |
-| Qwen 4 MoE (base) | no disponible | no disponible | licencia de Qwen (no especificada aquí) | Propósito general, multilingüe |
-| Modelos pedagógicos especializados de código abierto | no disponible | no disponible | — | No se identifican alternativas comparables en la información disponible |
+No se dispone de datos de benchmarks ni de especificaciones completas de modelos comparables en la informacion proporcionada. Como referencia estructural, se compara con su propio modelo base y generacion anterior:
 
-No se dispone de datos de rendimiento comparativo entre EleMo-V4 y estos modelos en la información proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| EleMo-V4-GGUF (este) | 55,5 B (MoE) | no disponible | EleMo Community License 1.0 | GGUF (Q8_0, Q6_K, Q4_K_M, Q3_K_M) |
+| EleMo-V4-MLX | no disponible (base 16-bit) | no disponible | EleMo Community License 1.0 | MLX |
+| EleMo-V3 | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de comparativa con modelos de proposito general (p. ej. Qwen 4 base) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Licencia no open source**: la EleMo Community License 1.0 es una licencia personalizada; el propio autor aclara que no se trata de código abierto. El uso comercial, la redistribución y los términos exactos deben verificarse en el archivo LICENSE.md antes de cualquier despliegue en producción.
-- **Modelo de dominio estrecho**: está afinado para relatos pedagógicos; su rendimiento en tareas generales de generación, código o matemáticas no está documentado y probablemente sea inferior al del backbone sin afinar.
-- **Riesgo de alucinación en contexto sensible**: aunque el system prompt insiste en la fidelidad a la observación, un LLM puede seguir añadiendo detalles no observados; la supervisión humana de la educadora es imprescindible antes de entregar cualquier carta a una familia.
-- **Dependencia de versión de runtime**: requiere builds recientes de llama.cpp o Unsloth que soporten `qwen4exp`; versiones antiguas fallan al cargar el modelo.
-- **Contexto no documentado**: se desconoce la longitud de contexto, lo que impide planificar con precisión el tamaño máximo de las notas de observación de entrada.
-- **Idiomas limitados**: solo alemán, inglés, francés y español; no hay soporte documentado para otras lenguas, relevante en centros con diversidad lingüística.
-- **Sesgos**: el modelo declara mitigación de sesgos, pero no se publican evaluaciones cuantitativas de sesgo; en un dominio que afecta a menores, conviene auditar las salidas.
-- **Datos de benchmarks ausentes**: no hay métricas publicadas que permitan comparar su calidad frente a alternativas, lo que dificulta una evaluación objetiva previa a la adopción.
-- **Repositorio de 173,5 GB**: la descarga completa es pesada; conviene seleccionar solo la cuantización necesaria.
+- **Licencia no open source**: la EleMo Community License 1.0 es una licencia personalizada; el uso permitido se restringe a los ficheros designados expresamente y no equivale a codigo abierto. Revisar `LICENSE.md` antes de uso comercial o institucional.
+- **Riesgo de alucinacion pedagogica**: aunque el modelo esta entrenado para la fidelidad a la observacion, puede generar detalles no observados si el prompt no refuerza las reglas; se recomienda usar el system prompt oficial.
+- **Compatibilidad de runtime**: requiere una build actualizada de llama.cpp que soporte `qwen4exp` y el pre-tokenizer `qwen4`; versiones antiguas o LM Studio pueden fallar.
+- **Contexto e idiomas**: no se documenta la longitud de contexto; el soporte se limita a de, en, fr y es.
+- **Evaluacion limitada**: solo la cuantizacion Q6_K tiene evaluacion publicada (7,70/10); el resto no esta evaluada por separado.
+- **Requisitos de memoria elevados**: los ficheros GGUF van de 28,4 a 59,1 GB, lo que exige hardware con memoria abundante; no hay mediciones de latencia ni throughput.
+- **Modo de razonamiento**: la recomendacion de desactivar las etiquetas think no es un valor por defecto verificado en runtime; debe configurarse explicitamente.
+- **Sesgos**: el modelo declara mitigacion de sesgos como objetivo, pero no se publican evaluaciones de sesgo independientes.
 
 ## Enlaces
 
-- Repositorio Hugging Face (GGUF): https://huggingface.co/Earlychildhoodeducation/EleMo-V4-GGUF
-- Modelo base de 16 bits (MLX): https://huggingface.co/Earlychildhoodeducation/EleMo-V4-MLX
+- Hugging Face (este repositorio): https://huggingface.co/Earlychildhoodeducation/EleMo-V4-GGUF
+- Modelo base 16-bit MLX: https://huggingface.co/Earlychildhoodeducation/EleMo-V4-MLX
 - Licencia: https://huggingface.co/Earlychildhoodeducation/EleMo-V4-GGUF/blob/main/LICENSE.md
-- Hub de licencias: https://huggingface.co/spaces/Earlychildhoodeducation/License
+- Licensing Hub: https://huggingface.co/spaces/Earlychildhoodeducation/License
 - Proyecto EleMo: https://ki-insel.de/elemo/
-- Curso introductorio gratuito: https://ki-insel.de/kurse/elemo-community/
+- Curso de introduccion gratuito: https://ki-insel.de/kurse/elemo-community/
 - KITA DIGITAL Akademie: https://ki-insel.de/ki-fortbildungen-kita/
+- DOI: https://doi.org/10.57967/hf/12679

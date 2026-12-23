@@ -2,55 +2,52 @@
 
 ## Resumen
 
-`smkrv/gigaam-multilingual-v2-e2e-rnnt-coreml` es la exportación a Core ML (`mlprogram`) del cabezal RNN-T end-to-end y las capas de condicionamiento por idioma del modelo de reconocimiento automático del habla `ai-sage/GigaAM-Multilingual-v2`, desarrollado originalmente por SaluteDevices (equipo GigaChat). El paquete contiene un encoder Zapformer de 25 capas con 772 millones de parámetros exportados, un decodificador LSTM de un paso y una red conjunta, todo listo para ejecutarse en Apple Silicon (macOS e iOS) sin dependencias de PyTorch ni de `transformers`.
+`smkrv/gigaam-multilingual-v2-e2e-rnnt-coreml` es la exportación a Core ML (`mlprogram`) del cabezal RNN-T end-to-end y las capas de condicionamiento de idioma del modelo de reconocimiento de voz `ai-sage/GigaAM-Multilingual-v2`, desarrollado originalmente por SaluteDevices / GigaChat Team y convertido por Sergey Makarov (smkrv). El modelo realiza transcripción de voz a texto sobre ventanas de 30 segundos con 772 millones de parámetros exportados, una arquitectura Zapformer de 25 capas y un cabezal transducer RNN-T con 4.026 piezas SentencePiece.
 
-El modelo cubre 21 idiomas (ruso, inglés, kazajo, kirguís, uzbeko, bielorruso, francés, español, bashkir, georgiano, armenio, rumano, turcomano, azerbaiyano, tayiko, alemán, italiano, neerlandés, polaco, portugués y tártaro) más un modo `auto` de detección de idioma, con puntuación y mayúsculas nativas. Su relevancia radica en que permite transcripción multilingüe de alta calidad completamente en dispositivo, con una ventana de 30 segundos y un factor de tiempo real de aproximadamente 0,006–0,013 según la unidad de cómputo, lo que lo hace adecuado para aplicaciones de privacidad estricta como notas de reuniones o dictado sin conexión.
-
-La exportación mantiene el encoder en FP16 y el cabezal transducer en FP32 para evitar inversiones de token en precisión reducida, y se acompaña de una variante int8 precompilada (`.mlmodelc`, 804 MiB) publicada en otro repositorio del mismo autor y usada en producción en la aplicación Letopis.
+Su relevancia radica en que permite ejecutar un ASR multilingüe de alta calidad de forma completamente local en Apple Silicon (macOS e iOS), sin dependencias de PyTorch ni de servicios en la nube. Cubre 21 idiomas más un modo `auto`, con puntuación y capitalización nativas, y ofrece contratos de E/S explícitos (encoder, decoder step y joint step) que facilitan la integración en aplicaciones nativas. La conversión mantiene una paridad prácticamente exacta con la implementación PyTorch en fp32 (CER medio de 0,0007 sobre 8 clips de prueba).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Zapformer transducer (encoder de 25 capas + prediction network LSTM + joint network), exportado como grafo Core ML `mlprogram` |
-| Parametros totales | 772 millones (exportados) |
+| Arquitectura | Zapformer (transformer) de 25 capas con cabezal transducer RNN-T (prediction network LSTM + joint network) |
+| Parametros totales | 772 M (parámetros exportados) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | Ventana de audio de 30 s (2999 tramas mel; 750 tramas de encoder a 0,04 s por trama) |
-| Tipos de cuantizacion | FP16 (encoder), FP32 (decoder y joint); variante int8 block-quantized disponible en repositorio separado |
-| Idiomas soportados | 21 idiomas: ru, en, kk, ky, uz, be, fr, es, ba, ka, hy, ro, tk, az, tg, de, it, nl, pl, pt, tt, más modo `auto` |
-| Licencia | MIT (heredada de ai-sage/GigaAM-Multilingual-v2) |
-| Formato de pesos | Core ML `.mlpackage` (mlprogram); variante `.mlmodelc` precompilada en int8 |
+| Longitud de contexto | Ventana de audio de 30 s (espectrograma log-mel de 64 bandas, 2999 frames; 750 frames de encoder a 0,04 s por frame) |
+| Tipos de cuantizacion | FP16 (encoder, `FLOAT16`), FP32 (decoder y joint, `FLOAT32`); existe variante int8 block-quantized en `smkrv/gigaam-multilingual-v2-e2e-rnnt-int8-coreml` |
+| Idiomas soportados | 21: ru, en, kk, ky, uz, be, fr, es, ba, ka, hy, ro, tk, az, tg, de, it, nl, pl, pt, tt, más modo `auto` |
+| Licencia | MIT |
+| Formato de pesos | Core ML `.mlpackage` (`mlprogram`), más `tokens.json`, `e2e_tokenizer.model`, `mel_buffers.npz`, `config.json`, `model_info.json`, `convert_info.json` y `example_infer.py` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transducer RNN-T end-to-end con encoder Zapformer de 25 capas. La entrada es un espectrograma log-mel de 64 bandas HTK (0–8000 Hz) calculado a 16 kHz con `n_fft = 320`, `win_length = 320`, `hop_length = 160` y ventana Hann sin centrado. El encoder produce representaciones de dimensión 1024 con un factor de subsampling de 4 (750 tramas para 30 s de audio, es decir, 0,04 s por trama) y aplica condicionamiento de idioma mediante `LanguageFiLM` y `LanguageLateFusion` sobre un vector de 32 posiciones one-hot o mezcla normalizada (slot 0 = `auto`, slots 1–21 = idiomas). El prediction network es un LSTM de un paso con estado `h`/`c` explícito de dimensión 320, y la joint network devuelve logits sobre un vocabulario de 4027 símbolos SentencePiece con `blank_id = 4026` y `max_symbols_per_step = 3`.
+La arquitectura subyacente es un Zapformer de 25 capas que actúa como encoder sobre espectrogramas log-mel de 64 bandas (16 kHz mono, `n_fft = 320`, `hop_length = 160`, ventana Hann, 64 bins mel HTK entre 0 y 8000 Hz). Sobre el encoder se aplican dos mecanismos de condicionamiento de idioma: `LanguageFiLM` y `LanguageLateFusion`, que reciben un vector de 32 dimensiones (one-hot o mezcla normalizada) con 22 slots activos (`0 = auto`, `1 = ru`, `2 = en`, ..., `21 = tt`). El cabezal es un transducer RNN-T compuesto por una prediction network LSTM (estado oculto de 320 dimensiones) y una joint network que devuelve logits de 4027 clases (`blank_id = 4026`, `max_symbols_per_step = 3`).
 
-La exportación mantiene el encoder en `FLOAT16` (1,55 GB) y el decoder (8,4 MB) y la joint (6,9 MB) en `FLOAT32` para evitar inversiones de token en precisión reducida en el cabezal transducer. El autor no documenta en esta ficha el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO; esos datos corresponden a la model card del modelo base `ai-sage/GigaAM-Multilingual-v2` y no se reproducen aquí.
+La exportación divide el modelo en tres subgrafos Core ML: `GigaAMMultilingualEncoder` (1,55 GB, FP16), `GigaAMMultilingualDecoderStep` (8,4 MB, FP32) y `GigaAMMultilingualJointStep` (6,9 MB, FP32). El decoder y el joint se mantienen en FP32 (15,3 MB combinados) para evitar inversiones de token en fp16 en el cabezal transducer. El vocabulario es SentencePiece con 4026 piezas (`▁` como frontera de palabra, `<unk>` en el índice 0). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO en la información proporcionada.
 
 ## Capacidades
 
-- Reconocimiento automático del habla multilingüe en 21 idiomas con modo `auto` de detección de idioma y mezcla normalizada de varios idiomas en un mismo audio (por ejemplo, `ru-en`).
-- Puntuación y capitalización nativas, sin post-procesado externo.
-- Transcripción de audio de hasta 30 segundos por ventana con 750 tramas de encoder a 0,04 s por trama.
-- Inferencia completamente en dispositivo en Apple Silicon (macOS e iOS) mediante Core ML, sin PyTorch ni `transformers`.
-- Ejecución en CPU, GPU o Neural Engine (`CPU_AND_GPU`, `CPU_ONLY`, `CPU_AND_NE`), con paridad verificada frente a PyTorch FP32.
-- Tokenizador SentencePiece de 4026 piezas con frontera de palabra `▁` y `<unk>` en el índice 0.
-- Script de inferencia autónomo (`example_infer.py`) que solo requiere `coremltools`, `numpy` y `ffmpeg`.
-- No dispone de tool calling, capacidades de agente, visión, audio de salida ni modo de razonamiento extendido: es exclusivamente un modelo ASR.
+- Reconocimiento automático de voz (ASR) multilingüe en 21 idiomas: ruso, inglés, kazajo, kirguís, uzbeko, bielorruso, francés, español, bashkir, georgiano, armenio, rumano, turcomano, azerbaiyano, tayiko, alemán, italiano, neerlandés, polaco, portugués y tártaro.
+- Modo de detección automática de idioma (`auto`) y mezcla normalizada de varios idiomas en el vector de condicionamiento (por ejemplo `ru-en`).
+- Puntuación y capitalización nativas en la salida del modelo.
+- Procesamiento de ventanas de audio de 30 segundos con 750 frames de encoder a 0,04 s por frame.
+- Inferencia local en Apple Silicon mediante Core ML, con selección de unidad de cómputo (`CPU_AND_GPU`, `CPU_ONLY`, `CPU_AND_NE`).
+- Script de inferencia autónomo (`example_infer.py`) basado en `coremltools`, `numpy` y `ffmpeg`, sin necesidad de `transformers`.
+- No se documentan capacidades de tool calling, agentes, visión, audio bidireccional ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- **Transcripción de reuniones en macOS**: el encoder procesa ventanas de 30 s en 341,7 ms con `CPU_AND_GPU` (RTF 0,0114) y 398,2 ms con `CPU_ONLY` (RTF 0,0133), lo que permite transcribir una reunión de una hora en menos de un minuto en un Apple M4 sin salir del dispositivo.
-- **Dictado y notas de voz en iOS**: la variante `CPU_ONLY` consume solo 45,3 MiB de delta de `phys_footprint` y evita la revocación en segundo plano de la GPU y la deriva de acumulación FP16 del Neural Engine, lo que la hace adecuada para apps de dictado en primer plano.
-- **Aplicaciones con requisitos de privacidad**: al ejecutarse íntegramente en Core ML sin cargar PyTorch, el audio no necesita salir del dispositivo, lo que encaja en escenarios sanitarios, legales o corporativos con datos sensibles.
-- **Transcripción multilingüe de contenido mixto**: el vector de idioma de 32 posiciones permite fijar un idioma concreto (`ru`, `en`, `es`, etc.) o una mezcla normalizada (`ru-en`) para audios bilingües, útil en entrevistas o formación con ponentes en distintos idiomas.
-- **Subtitulado y post-procesado de vídeo**: la salida ya incluye puntuación y mayúsculas, de modo que puede alimentar directamente un pipeline de subtítulos sin pasar por un modelo de restauración de puntuación.
-- **Integración en la app Letopis**: el autor documenta el uso en producción de la variante int8 precompilada (804 MiB) en macOS e iOS, lo que sirve como referencia de despliegue real en App Store.
-- **Evaluación y prototipado rápido**: `example_infer.py` permite transcribir un WAV o M4A desde línea de comandos con `--language auto`, `ru` o `ru-en` sin montar un entorno de `transformers`, útil para comparar clips contra una referencia PyTorch.
+- Transcripción de reuniones en macOS: el encoder procesa ventanas de 30 s con un tiempo mediano de 341,7 ms en `CPU_AND_GPU` (RTF 0,0114), lo que permite transcribir grabaciones largas en tiempo real o más rápido que tiempo real en un Apple M4.
+- Subtitulado y transcripción en iOS: la ruta `CPU_ONLY` ejecuta una ventana de 30 s en ~398 ms (75x tiempo real) con solo +45,3 MiB de huella de memoria, adecuada para apps móviles con restricciones de memoria y sin revocación de GPU en segundo plano.
+- Atención al cliente multilingüe en el dispositivo: el condicionamiento por idioma permite fijar el idioma esperado (por ejemplo `ru` o `es`) o dejar `auto` para llamadas con cambio de idioma, evitando enviar audio a la nube.
+- Dictado y notas de voz en aplicaciones de productividad: la puntuación y capitalización nativas reducen el postprocesado necesario antes de insertar el texto en un editor.
+- Transcripción de contenido audiovisual para búsqueda y accesibilidad: la salida en 21 idiomas con vocabulario SentencePiece de 4026 piezas puede indexarse directamente en pipelines de búsqueda textual.
+- Procesamiento de audio en entornos sin conectividad o con requisitos de privacidad: al ejecutarse íntegramente en Core ML, el audio no sale del dispositivo, lo que encaja en escenarios sanitarios, legales o corporativos con restricciones de confidencialidad.
+- Integración en pipelines de datos en Mac: el script `example_infer.py` acepta ficheros WAV y M4A y puede invocarse desde scripts de automatización para transcribir lotes de grabaciones.
 
 ## Benchmarks y rendimiento
 
-Verificación en Apple M4 sobre 8 clips de prueba en ruso e inglés, con paridad medida frente a PyTorch FP32 decodificado sobre la misma ventana de 30 s con relleno de ceros:
+Datos de verificación publicados por el autor (Apple M4, 8 clips de prueba en ruso e inglés, paridad frente a PyTorch fp32 sobre la misma ventana de 30 s con relleno de ceros):
 
 | Unidad de cómputo | Clips exactos en tokens | CER medio vs PyTorch | CER máximo vs PyTorch | Encoder 30 s (mediana) | Delta `phys_footprint` |
 |---|---|---|---|---|---|
@@ -58,42 +55,40 @@ Verificación en Apple M4 sobre 8 clips de prueba en ruso e inglés, con paridad
 | `CPU_ONLY` | 7 / 8 | 0,0008 | 0,0065 | 398,2 ms (RTF 0,0133) | +45,3 MiB |
 | `CPU_AND_NE` | 1 / 8 | 0,0508 | 0,1032 | 178,4 ms (RTF 0,0059) | +76,1 MiB |
 
-El autor recomienda `CPU_AND_GPU` en macOS y `CPU_ONLY` en iOS. No se han publicado resultados de benchmarks estándar (WER sobre Common Voice, FLEURS u otros) en la información disponible.
+No se han publicado resultados de benchmarks estándar (WER/CER sobre datasets públicos como Common Voice o FLEURS) en la información disponible.
 
 ## Requisitos de hardware
 
-- **VRAM / memoria**: el encoder FP16 ocupa 1,55 GB en disco; el delta de memoria residente medido en inferencia es de +311,0 MiB con `CPU_AND_GPU`, +45,3 MiB con `CPU_ONLY` y +76,1 MiB con `CPU_AND_NE`. La variante int8 precompilada ocupa 804 MiB en disco.
-- **GPU recomendadas**: exclusivamente Apple Silicon (verificado en Apple M4); no hay soporte documentado para CUDA, ROCm ni otras plataformas.
-- **Consumer GPU**: no aplica en el sentido habitual; el modelo está pensado para el chip integrado de Mac y dispositivos iOS, no para GPUs NVIDIA o AMD.
-- **Opciones de despliegue**: Core ML (`coremltools`) en macOS e iOS; `example_infer.py` como script de referencia; la variante `.mlmodelc` int8 para despliegue precompilado. No hay soporte de vLLM, llama.cpp, Ollama ni TGI porque no es un modelo de lenguaje.
-- **Latencia y throughput**: 341,7 ms por ventana de 30 s con `CPU_AND_GPU` (RTF 0,0114, aproximadamente 88x tiempo real), 398,2 ms con `CPU_ONLY` (RTF 0,0133, aproximadamente 75x tiempo real) y 178,4 ms con `CPU_AND_NE` (RTF 0,0059, aproximadamente 168x tiempo real, aunque con mayor deriva numérica).
+- VRAM/memoria: el encoder FP16 ocupa 1,55 GB en disco; el delta de memoria residente medido es de +311,0 MiB con `CPU_AND_GPU`, +45,3 MiB con `CPU_ONLY` y +76,1 MiB con `CPU_AND_NE`. El repositorio completo ocupa 1,6 GB.
+- GPU recomendadas: Apple Silicon (verificado en Apple M4). No se documenta soporte para GPU NVIDIA, AMD ni CPU x86.
+- Cabe en hardware de consumo: sí, en Mac con Apple Silicon y en dispositivos iOS; la variante int8 block-quantized ocupa 804 MiB en disco.
+- Opciones de despliegue: Core ML (`mlprogram`) mediante `coremltools`; el autor recomienda `CPU_AND_GPU` en macOS y `CPU_ONLY` en iOS. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de texto generativo.
+- Latencia y throughput: encoder de 30 s en 341,7 ms (`CPU_AND_GPU`, RTF 0,0114), 398,2 ms (`CPU_ONLY`, RTF 0,0133) y 178,4 ms (`CPU_AND_NE`, RTF 0,0059) en Apple M4.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / ventana | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato / plataforma |
 |---|---|---|---|---|---|
-| `smkrv/gigaam-multilingual-v2-e2e-rnnt-coreml` | 772 M (exportados) | 30 s | 21 + `auto` | MIT | Core ML (macOS/iOS) |
-| `ai-sage/GigaAM-Multilingual-v2` | 772 M (modelo base) | 30 s | 21 + `auto` | MIT | PyTorch / Hugging Face |
-| `smkrv/gigaam-multilingual-v2-e2e-rnnt-int8-coreml` | 772 M (int8) | 30 s | 21 + `auto` | MIT | Core ML `.mlmodelc` (804 MiB) |
-| Whisper large-v3 | 1.550 M | 30 s | ~99 | MIT | PyTorch, CTranslate2, Core ML no oficial |
+| `smkrv/gigaam-multilingual-v2-e2e-rnnt-coreml` | 772 M | Ventana de audio de 30 s | 21 + `auto` | MIT | Core ML (Apple Silicon) |
+| `ai-sage/GigaAM-Multilingual-v2` (modelo base) | no disponible | no disponible | 21 + `auto` | MIT | Pesos originales (PyTorch) |
+| `smkrv/gigaam-multilingual-v2-e2e-rnnt-int8-coreml` | 772 M | Ventana de audio de 30 s | 21 + `auto` | MIT | Core ML int8 block-quantized (804 MiB) |
 
-La comparativa se limita a las variantes del mismo modelo base y a Whisper large-v3 como referencia de la misma categoría (ASR multilingüe con ventana de 30 s); no hay datos de benchmarks en la información disponible para comparar WER entre ellos.
+No se dispone de datos de rendimiento comparativo frente a otros modelos ASR (por ejemplo Whisper) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La ventana de audio está fijada en 30 s (2999 tramas mel); audios más largos requieren segmentación y ensamblado externos.
-- El uso de `CPU_AND_NE` degrada la paridad: solo 1 de 8 clips coincide exactamente en tokens y el CER medio sube a 0,0508, por lo que no se recomienda para producción.
-- El decoder y la joint network se mantienen en FP32 a propósito para evitar inversiones de token; convertirlos a FP16 puede introducir errores en la decodificación.
-- El modelo es exclusivamente ASR: no admite tool calling, agentes, visión ni generación de texto libre.
-- No se documentan sesgos por idioma ni tasas de alucinación en la información disponible; el CER medido es frente a PyTorch, no frente a transcripciones humanas.
-- La licencia MIT se hereda del modelo base; conviene verificar las condiciones del modelo original `ai-sage/GigaAM-Multilingual-v2` antes de uso comercial.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado en diciembre de 2026; el soporte y mantenimiento no están garantizados.
-- La precisión del modelo depende de que el front-end mel reproduzca exactamente los parámetros documentados (`n_fft = 320`, `hop_length = 160`, 64 bandas HTK, log natural tras clamp a `[1e-9, 1e9]`); desviaciones en el preprocesado degradan la transcripción.
+- La ventana de procesamiento es de 30 segundos; audios más largos requieren segmentación y ensamblado externos.
+- El modo `CPU_AND_NE` presenta una deriva de acumulación en fp16 en la Neural Engine: solo 1 de 8 clips fue exacto en tokens y el CER medio subió a 0,0508. El autor recomienda no usarlo.
+- El decoder y el joint se mantienen en FP32 para evitar inversiones de token en fp16; reducir su precisión puede degradar la exactitud.
+- No hay datos publicados de sesgos, tasas de alucinación ni evaluación sobre datasets públicos en la información disponible.
+- El modelo está orientado exclusivamente a Apple Silicon; no hay rutas de despliegue documentadas para otras plataformas.
+- La licencia MIT se hereda del modelo base `ai-sage/GigaAM-Multilingual-v2`; conviene verificar las condiciones del modelo original antes de uso comercial.
+- El repositorio tiene 94 descargas y 0 likes en el momento de la consulta, lo que indica un nivel de adopción bajo y poca validación comunitaria.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/smkrv/gigaam-multilingual-v2-e2e-rnnt-coreml
 - Modelo base: https://huggingface.co/ai-sage/GigaAM-Multilingual-v2
-- Variante int8 precompilada: https://huggingface.co/smkrv/gigaam-multilingual-v2-e2e-rnnt-int8-coreml
-- Aplicación Letopis: https://letopisapp.com/
+- Variante int8: https://huggingface.co/smkrv/gigaam-multilingual-v2-e2e-rnnt-int8-coreml
+- Aplicación Letopis: https://letopisapp.com/gigaam/
 - Perfil del autor: https://huggingface.co/smkrv

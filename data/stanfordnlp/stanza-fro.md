@@ -2,50 +2,51 @@
 
 ## Resumen
 
-Stanza-fro es el paquete de modelos lingüísticos de Stanza para francés antiguo (código ISO 639-3 `fro`), desarrollado por el Stanford NLP Group. Stanza es una colección de herramientas de análisis lingüístico que cubre desde la tokenización hasta el análisis sintáctico y el reconocimiento de entidades, ofreciendo modelos de procesamiento del lenguaje natural de última generación para más de 70 idiomas, incluidos idiomas históricos como el francés antiguo.
+Stanza-fro es el paquete de modelos lingüísticos de la suite Stanza (Stanford NLP) para el francés antiguo (`fro`), un idioma histórico sin recursos modernos abundantes. No es un modelo generativo, sino un conjunto de modelos de etiquetado de tokens y análisis sintáctico (tokenización, lematización, POS tagging, dependencias y NER) entrenados específicamente para este idioma dentro del ecosistema Stanza, que ofrece una interfaz unificada para el análisis lingüístico de más de 70 idiomas.
 
-Este repositorio concreto contiene los pesos del pipeline de Stanza para `fro`, etiquetados como `token-classification` en Hugging Face. El paquete incluye los componentes de tokenización, lematización, etiquetado morfosintáctico (POS), análisis de dependencias y reconocimiento de entidades para textos en francés antiguo. La versión del modelo es la 1.16.0, y el repositorio ocupa aproximadamente 4,1 GB.
+El modelo se publica bajo licencia Apache 2.0 y se distribuye a través de la librería `stanza` de Python. Su relevancia radica en que permite aplicar pipelines de procesamiento del lenguaje natural de última generación a corpus de francés antiguo, un caso de uso habitual en humanidades digitales, filología y estudios medievales, donde las herramientas estándar de NLP no cubren el idioma.
 
-El modelo resulta relevante para investigadores en humanidades digitales, filología románica y lingüística histórica que necesitan procesar corpus de francés medieval de forma automatizada. La licencia Apache 2.0 permite su uso comercial y su integración en pipelines de investigación sin restricciones significativas.
+La versión del paquete es la 1.16.0 y el repositorio ocupa 4,6 GB, lo que refleja la inclusión de múltiples componentes (tokenizador, tagger, lematizador, parser y NER) más sus recursos auxiliares (vectores de palabras, diccionarios, etc.).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de Stanza (tokenización, POS, lematización, dependencias y NER basados en redes neuronales; arquitectura interna no detallada en la model card) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Arquitectura | No disponible (pipeline Stanza basado en redes neuronales; componentes de tokenización, POS tagging, lematización, parsing de dependencias y NER) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
 | Idiomas soportados | Francés antiguo (`fro`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Pesos de Stanza (formato propio de la librería `stanza`; no se especifica safetensors ni GGUF) |
+| Formato de pesos | Pesos propietarios de Stanza (checkpoints `.pt` gestionados por la librería `stanza`) |
 
 ## Arquitectura y entrenamiento
 
-Stanza es un toolkit de análisis lingüístico que encadena varios modelos neuronales especializados: tokenización, etiquetado POS y rasgos morfológicos, lematización, análisis de dependencias y reconocimiento de entidades nombradas. La arquitectura interna de cada componente no se detalla en la model card; Stanza emplea habitualmente redes BiLSTM y, en versiones recientes, modelos basados en transformers para algunas tareas. El paquete `stanza-fro` agrupa todos estos componentes para el francés antiguo.
+Stanza es un toolkit de análisis lingüístico desarrollado por el Stanford NLP Group. Cada paquete de idioma agrupa varios modelos neuronales especializados: un tokenizador, un etiquetador morfosintáctico (UPOS, rasgos morfológicos), un lematizador, un analizador de dependencias y, cuando aplica, un reconocimiento de entidades nombradas. Los modelos se basan en arquitecturas de tipo BiLSTM y/o transformer según el componente, entrenados sobre corpus anotados del idioma correspondiente.
 
-No se proporciona información sobre el volumen de tokens de entrenamiento, la composición del corpus, ni si se aplicaron técnicas de RLHF o DPO. Tampoco se documentan innovaciones técnicas específicas para este idioma en la información disponible. El modelo se distribuye como parte de la versión 1.16.0 de Stanza y se genera automáticamente mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`.
+En el caso de `fro` (francés antiguo), los datos de entrenamiento proceden de corpus históricos anotados (como los utilizados en proyectos de filología computacional medieval). La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo ajuste fino con RLHF/DPO (no aplica, al no ser un modelo generativo). Tampoco se documentan innovaciones técnicas específicas para esta variante.
 
 ## Capacidades
 
 - Tokenización de texto en francés antiguo.
-- Etiquetado morfosintáctico (POS) y rasgos morfológicos.
-- Lematización de formas del francés medieval.
-- Análisis de dependencias sintácticas.
-- Reconocimiento de entidades nombradas (NER).
-- Procesamiento de texto en crudo dentro del pipeline de Stanza.
-- Integración con la librería Python `stanza` para el procesamiento por lotes.
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling ni modo de razonamiento explícito.
+- Etiquetado morfosintáctico (POS tagging) con inventario UPOS y rasgos morfológicos.
+- Lematización.
+- Análisis sintáctico de dependencias.
+- Reconocimiento de entidades nombradas (NER), según los componentes incluidos en el paquete.
+- Procesamiento por lotes mediante la API de Stanza en Python.
+- No soporta generación de texto, tool calling, agentes ni razonamiento multi-paso.
+- No dispone de modo de razonamiento (thinking) ni capacidades multimodales (visión, audio).
 
 ## Casos de uso
 
-- Filología digital: procesar corpus de textos franceses medievales (chansons de geste, romances, crónicas) para obtener anotaciones POS, lemas y dependencias que faciliten búsquedas lingüísticas y estudios de evolución del léxico.
-- Creación de corpus anotados: generar árboles de dependencias y etiquetas morfológicas para entrenar o evaluar otros modelos aplicados al francés antiguo.
-- Análisis de entidades históricas: extraer nombres de personas, lugares y organizaciones en textos medievales para construir índices onomásticos o bases de datos prosopográficas.
-- Humanidades digitales y docencia: anotar automáticamente textos de dominio público para su uso en cursos de filología románica o lingüística histórica.
-- Investigación en lingüística diacrónica: comparar estructuras sintácticas y distribuciones léxicas entre el francés antiguo y el francés moderno usando anotaciones homogéneas.
-- Pipelines de preservación documental: procesar digitalizaciones de manuscritos transcritos y enriquecerlos con metadatos lingüísticos para archivos y bibliotecas digitales.
+- Análisis filológico de corpus medievales: aplicar el pipeline Stanza a ediciones digitales de textos en francés antiguo para obtener tokenización, lemas y análisis sintáctico de forma automatizada, acelerando la anotación manual.
+- Humanidades digitales y estudios literarios: procesar grandes colecciones de textos medievales (chansons de geste, romances) para extraer estadísticas morfosintácticas y de dependencias.
+- Construcción de corpus anotados: generar anotaciones preliminares (POS, dependencias) que luego se revisan manualmente, reduciendo el coste de creación de treebanks.
+- Búsqueda y recuperación de información en textos históricos: usar la lematización y el etiquetado para normalizar variantes ortográficas y permitir búsquedas más robustas.
+- Análisis de entidades en textos medievales: identificar nombres propios (personajes, lugares) mediante el componente NER para construir índices onomásticos.
+- Docencia e investigación en lingüística histórica: disponer de un pipeline reproducible y de código abierto para experimentos comparativos entre variedades del francés antiguo.
+- Integración en herramientas de edición digital: incorporar el análisis lingüístico automático en plataformas de edición crítica (por ejemplo, TEI) mediante la API de Stanza.
 
 ## Benchmarks y rendimiento
 
@@ -53,35 +54,36 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la model card; el tamaño del repositorio (4,1 GB) incluye todos los componentes del pipeline, pero la huella en memoria de cada componente individual no se especifica.
-- GPU recomendadas: no disponible. Stanza puede ejecutarse en CPU y en GPU; para corpus grandes se recomienda una GPU con al menos 8 GB de VRAM, aunque este dato no lo confirma el autor.
-- Compatibilidad con GPU de consumo: probable en CPU o GPU de gama media, dado que los componentes de Stanza suelen ser ligeros, pero no se dispone de cifras oficiales.
-- Opciones de despliegue: librería Python `stanza` (instalación vía pip), con soporte para CPU y GPU. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo.
-- Latencia y throughput: no disponibles.
+- Inferencia en CPU: viable para volúmenes moderados de texto; los modelos neuronales de Stanza son ligeros por componente, aunque el repositorio completo ocupa 4,6 GB en disco.
+- GPU recomendada: no es imprescindible; cualquier GPU consumer (por ejemplo, RTX 3060 o superior) acelera el procesamiento por lotes.
+- Cabe en GPU consumer: sí, con amplio margen de VRAM (los componentes individuales son pequeños).
+- Opciones de despliegue: librería `stanza` de Python (API oficial); no se documenta soporte nativo para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo generativo.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma | Tipo de tarea | Licencia | Contexto | Disponibilidad |
-|---|---|---|---|---|---|
-| stanfordnlp/stanza-fro | Francés antiguo (`fro`) | Pipeline lingüístico completo (tokenización, POS, lemas, dependencias, NER) | Apache 2.0 | no disponible | Hugging Face, librería Stanza |
-| stanfordnlp/stanza-frm | Francés medio (`frm`) | Pipeline lingüístico completo | Apache 2.0 | no disponible | Hugging Face, librería Stanza |
-| stanfordnlp/stanza-fr | Francés moderno (`fr`) | Pipeline lingüístico completo | Apache 2.0 | no disponible | Hugging Face, librería Stanza |
+| Modelo | Idioma | Tipo | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| stanza-fro | Francés antiguo (`fro`) | Pipeline NLP (tokenización, POS, dependencias, NER) | Apache 2.0 | Hugging Face / Stanza |
+| Otros paquetes Stanza (por ejemplo, `stanza-frm` para francés medio) | Francés medio | Pipeline NLP | Apache 2.0 | Hugging Face / Stanza |
+| Modelos UDPipe para francés antiguo (si existen) | Francés antiguo | Pipeline NLP | Según proyecto | Repositorios UDPipe |
+| spaCy (modelos estándar) | Francés moderno | Pipeline NLP | MIT | spaCy |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+No se dispone de datos comparativos de rendimiento entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado exclusivamente para francés antiguo (`fro`); su uso con francés moderno u otras lenguas producirá resultados degradados.
-- No se documentan sesgos específicos, pero al tratarse de un corpus histórico es probable que herede sesgos de los textos medievales empleados en el entrenamiento.
-- Riesgo de alucinación: al ser un modelo de etiquetado y análisis, no genera texto libre, pero puede producir anotaciones incorrectas en formas léxicas poco frecuentes o en textos con ortografía muy variable.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar las condiciones de los corpus subyacentes si se redistribuyen los pesos.
-- No se especifican limitaciones de longitud de contexto; el rendimiento puede degradarse en documentos muy largos o con estructura no estándar.
-- El repositorio se actualiza automáticamente; conviene fijar la versión (v1.16.0) en producción para garantizar la reproducibilidad.
-- No es un modelo generativo: no admite tool calling, agentes ni razonamiento multi-paso.
+- Modelo especializado exclusivamente en francés antiguo (`fro`); no debe usarse para francés moderno ni otros idiomas.
+- Al ser un pipeline de análisis lingüístico, no genera texto ni responde a instrucciones; no es apto para tareas generativas.
+- Riesgo de errores de anotación en textos con ortografía muy variable o poco representada en los datos de entrenamiento.
+- La model card no documenta sesgos específicos ni métricas de evaluación; se recomienda validar el rendimiento en el corpus concreto de uso.
+- Licencia Apache 2.0: permite uso comercial y modificación con atribución; no obstante, conviene revisar las licencias de los corpus de entrenamiento subyacentes si se redistribuyen derivados.
+- El tamaño del repositorio (4,6 GB) puede ser un inconveniente en entornos con almacenamiento limitado.
+- No se documentan limitaciones de longitud de contexto; el procesamiento es por frases o documentos según la configuración de Stanza.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/stanfordnlp/stanza-fro
-- Sitio web de Stanza: https://stanfordnlp.github.io/stanza
+- Web de Stanza: https://stanfordnlp.github.io/stanza
 - Repositorio GitHub de Stanza: https://github.com/stanfordnlp/stanza
 - Repositorio de modelos de Hugging Face de Stanza: https://github.com/stanfordnlp/huggingface-models

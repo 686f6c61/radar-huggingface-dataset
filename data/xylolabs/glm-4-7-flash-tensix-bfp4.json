@@ -54,5 +54,16 @@
   "renamed_to": "Xylolabs/GLM-4.7-Flash-Tenstorrent-Tensix",
   "renamed_at": "2026-11-28T06:40:13.655Z",
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "B550M K (Rev. 1.0) Motherboard Support - GIGABYTE Global",
+      "url": "https://www.gigabyte.com/Motherboard/B550M-K-rev-10/support",
+      "snippet": "Because BIOS flashing is potentially risky, if you do not encounter problems using the current version of BIOS, it is recommended …"
+    },
+    {
+      "title": "B550M K WIFI6E B550M K WIFI6E (B550M - download.gigabyte.com",
+      "url": "https://download.gigabyte.com/FileList/Manual/mb_manual_b550m-k-wf6_1201_e.pdf?v=56f6946eabbd1409358a6349107f815d",
+      "snippet": "For instructions on using the Q-Flash and @BIOS utilities, please navigate to the \"Unique Features\" page of GIGABYTE's website …"
+    }
+  ]
 }

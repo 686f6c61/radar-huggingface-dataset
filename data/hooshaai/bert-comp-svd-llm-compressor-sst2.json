@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 95,
+  "downloads_30d": 94,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -58,5 +58,11 @@
       "value": 68.81
     }
   ],
-  "sources": []
+  "sources": [
+    {
+      "title": "Best Reddit Post Scheduler - Update 2026 - Postiz",
+      "url": "https://postiz.com/blog/reddit-scheduling-tools-compared",
+      "snippet": "Jan 6, 2026 · Compare the best Reddit post schedulers for creators, brands, and agencies. See features, pricing, and which tool fits …Read more"
+    }
+  ]
 }

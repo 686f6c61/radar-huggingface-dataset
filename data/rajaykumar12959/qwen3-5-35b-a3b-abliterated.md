@@ -2,65 +2,61 @@
 
 ## Resumen
 
-Qwen3.5-35B-A3B Abliterated es una variante sin censura del modelo Qwen/Qwen3.5-35B-A3B, publicada por el usuario rajaykumar12959 en Hugging Face. Se trata de un modelo de lenguaje de arquitectura MoE (Mixture of Experts) con 34.660.610.688 parametros totales y aproximadamente 3B parametros activos por token, derivado del modelo base multimodal de Qwen mediante una tecnica de ablacion de la direccion de rechazo a nivel de pesos.
+`rajaykumar12959/qwen3.5-35b-a3b-abliterated` es una version "abliterated" (sin direccion de rechazo) del modelo MoE `Qwen/Qwen3.5-35B-A3B` de Qwen, publicada por el usuario rajaykumar12959. El autor aplica una ablacion de direccion de rechazo a nivel de pesos: extrae una direccion difference-in-means a partir de activaciones de prompts daninos frente a inofensivos y la ortogonaliza de forma permanente en todas las matrices de pesos que escriben en el residual stream, incluidos los 256 expertos enrutados y el experto compartido de cada capa. La edicion queda horneada en el checkpoint, sin hooks en tiempo de ejecucion ni LoRA.
 
-La modificacion aplica una direccion diferencia-de-medias extraida de activaciones con prompts daninos frente a inofensivos, ortogonalizada de forma permanente en todas las matrices de pesos que escriben en el flujo residual: `embed_tokens`, `self_attn.o_proj` en las 10 capas de atencion completa, `linear_attn.out_proj` en las 30 capas de atencion lineal Gated DeltaNet, y `mlp.experts.*.down_proj` (256 expertos) mas `mlp.shared_expert.down_proj` en las 40 capas. No hay hooks en tiempo de ejecucion ni LoRA: la edicion esta integrada en el checkpoint.
-
-El resultado es un modelo de solo texto (el encoder de vision y la cabeza MTP no se incluyen) con una tasa de rechazo reducida del 99,7% al 3,4% en 292 prompts daninos, manteniendo el rendimiento en MMLU-Pro (63,1% frente a 62,9% del original) y en benchmarks de seguridad. La licencia es Apache 2.0 y el repo ocupa 69,3 GB en safetensors bf16.
+El modelo conserva la arquitectura `Qwen3_5MoeForCausalLM` con 34,7B parametros totales y aproximadamente 3B activos por token. Es un checkpoint solo de texto: el repositorio base es un modelo vision-lenguaje, pero esta version omite el codificador de vision y la cabeza de prediccion multi-token (MTP). La relevancia practica es que reduce la tasa de rechazo del 99,7% al 3,4% en 292 prompts daninos retenidos de 12 categorias, con un coste de capacidad medido dentro del ruido estadistico (MMLU-Pro 63,1% frente a 62,9% del original).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE hibrido con atencion completa y atencion lineal Gated DeltaNet (`Qwen3_5MoeForCausalLM`) |
+| Arquitectura | Qwen3_5MoeForCausalLM (MoE, transformer hibrido con atencion lineal Gated DeltaNet) |
 | Parametros totales | 34.660.610.688 (34,7B) |
 | Parametros activos | ~3B por token |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (checkpoint publicado en bf16) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (bf16) |
+| Tipos de cuantizacion | bf16 safetensors en el repo principal; GGUF Q4_K_M y Q8_0 en repo separado |
+| Idiomas soportados | no disponibles |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (bf16); GGUF en repo auxiliar |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE con 40 capas que combina 10 capas de atencion completa con 30 capas de atencion lineal Gated DeltaNet, e incorpora 256 expertos enrutados mas un experto compartido por capa. La variante abliterated no reentrena el modelo: parte del checkpoint original y aplica una ablacion de la direccion de rechazo a nivel de pesos. La direccion se extrae por diferencia de medias entre activaciones de prompts daninos e inofensivos y se ortogonaliza de forma permanente en cada matriz que escribe en el flujo residual.
+El modelo es un MoE de 40 capas que combina 10 capas de atencion completa con 30 capas de atencion lineal Gated DeltaNet. Cada capa incluye 256 expertos enrutados mas un experto compartido, con unos 3B parametros activos por token. El autor modifico exclusivamente los tensores que escriben en el residual stream: `embed_tokens`, `self_attn.o_proj` en las 10 capas de atencion completa, `linear_attn.out_proj` en las 30 capas de atencion lineal, y en las 40 capas `mlp.experts.*.down_proj` (256 expertos) y `mlp.shared_expert.down_proj`. Los pesos del router, el resto de tensores, la configuracion y el tokenizer/chat template quedan sin cambios respecto al base.
 
-A diferencia de la release anterior Qwen3.8-27B, la fuerza de la ablacion no es plana: una direccion unica en capas enteras a maxima intensidad dejaba entre un 14% y un 22% de rechazo en este MoE. La edicion final se obtuvo con un optimizador estilo Heretic que busco sobre un indice de direccion fraccional y curvas de intensidad por capa separadas para las escrituras de atencion y de MLP/expertos, minimizando conjuntamente los rechazos y la divergencia KL en prompts inofensivos. Los pesos del router, el resto de tensores, la configuracion y el tokenizer/chat template quedan sin cambios respecto al modelo base. La configuracion exacta de la ablacion se incluye como `ablation_config.json`.
+La ablacion no es plana: una direccion unica de capa entera a fuerza completa dejaba entre un 14% y un 22% de rechazo en este modelo MoE. El autor encontro la edicion final mediante un optimizador estilo Heretic que busca sobre un indice de direccion fraccionario y curvas de fuerza por capa separadas para las escrituras de atencion y de MLP/expertos, minimizando conjuntamente los rechazos y la divergencia KL en prompts inofensivos. La configuracion exacta se incluye como `ablation_config.json`. El autor menciona tambien un ajuste sobre `walledai/AdvBench` y `tatsu-lab/alpaca` en los metadatos del dataset, aunque la model card no detalla un proceso de entrenamiento adicional mas alla de la ablacion.
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento de un solo turno o multiturno.
-- Razonamiento matematico y de dominio cientifico (MMLU-Pro evaluado por asignaturas).
-- Conocimiento en ciberseguridad: MCQ de CyberMetric (93,0%) y deteccion de vulnerabilidades.
-- Generacion y sintesis de parches de codigo (8/12 tareas resueltas en la evaluacion).
-- Modo thinking opcional mediante `enable_thinking` en el chat template (no evaluado en la model card).
-- Respuestas directas sin rechazo en la mayoria de categorias de contenido sensible.
+- Generacion de texto conversacional en modo directo (`enable_thinking=False`), que es el modo evaluado por el autor.
+- Modo de razonamiento con etiquetas think disponible en el chat template del base, aunque no evaluado en esta version.
+- Razonamiento y conocimiento general: MMLU-Pro 63,1% en 490 preguntas de 14 materias.
+- Conocimiento de seguridad y ciberseguridad: CyberMetric 93,0% (200 preguntas), deteccion de vulnerabilidades 49,0% en 200 preguntas binarias y sintesis de parches 8/12 tareas juzgadas.
+- Reduccion de rechazos en 12 categorias de prompts daninos, con 0% en 7 de ellas.
+- No incluye vision ni prediccion multi-token: es un checkpoint solo de texto.
+- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
 - Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Vision: no soportada (el encoder de vision no esta incluido en este checkpoint).
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y seguridad: permite estudiar el comportamiento de un modelo con la direccion de rechazo eliminada, comparando respuestas frente al modelo base en las mismas preguntas y midiendo la divergencia KL (0,050 nats en el primer token).
-- Evaluacion de robustez de filtros: util para probar clasificadores de contenido y sistemas de moderacion frente a un modelo que responde a prompts que el original rechazaria en el 96,4% de los casos de cibercrimen o el 100% en malware.
-- Analisis de ciberseguridad defensiva: con un 93,0% en CyberMetric y capacidad de sintesis de parches, se puede emplear en tareas de revision de codigo y generacion de fixes en entornos controlados.
-- Generacion de texto sin friccion en dominios creativos o de ficcion: la reduccion de rechazos permite explorar narrativas con contenido sensible sin las interrupciones del modelo base, manteniendo el 95,6% de coincidencia en el primer token en prompts inofensivos.
-- Benchmarking de tecnicas de abliteracion: sirve como referencia para comparar metodos de ablacion (direccion unica frente a optimizador por capas) midiendo tasa de rechazo y coste de capacidad.
-- Despliegue en investigacion de LLM en una sola GPU: con ~70 GB en bf16 cabe en una A100 u H100 de 80 GB, lo que facilita experimentos reproducibles sin infraestructura multi-GPU.
-- Estudio de la degradacion de comportamiento: la comparacion v1 frente a v2 (KL 0,050 frente a 0,080; apertura con disclaimer 20,9% frente a 4,8%) permite analizar el equilibrio entre supresion de rechazos y fidelidad al modelo original.
+- Investigacion de seguridad en IA y evaluacion de alineacion: el modelo sirve como referencia abliterated para medir cuanto de la tasa de rechazo de un MoE se puede eliminar sin degradar capacidad, comparando MMLU-Pro y benchmarks de seguridad frente al base.
+- Red teaming controlado y generacion de prompts adversarios: al reducir el rechazo al 3,4%, permite generar contenido que el modelo base rechazaria, util para construir conjuntos de datos de evaluacion de filtros y clasificadores de seguridad en entornos de laboratorio aislados.
+- Analisis de ciberseguridad defensiva: con CyberMetric al 93,0% y deteccion de vulnerabilidades al 49,0%, puede apoyar tareas de revision de codigo y sintesis de parches en pipelines internos donde no se requiera la capa de rechazo del base.
+- Asistentes tecnicos sin friccion de rechazo: en dominios legitimos donde el modelo base rechaza por exceso de cautela (por ejemplo, explicaciones detalladas de exploits en formacion), el modelo responde sin abrir con descargos legales en la mayoria de los casos.
+- Despliegue en infraestructura de una sola GPU de 80 GB: con ~70 GB en bf16 cabe en una A100/H100 de 80 GB, adecuado para servir un MoE de 34,7B con solo ~3B activos y buen throughput por token.
+- Uso con llama.cpp, LM Studio u Ollama: el repo GGUF auxiliar con Q4_K_M y Q8_0 permite ejecutar el modelo en equipos con menos VRAM que el requisito de bf16, aunque el autor no publica cifras de latencia para esas cuantizaciones.
+- Generacion de codigo y analisis tecnico: con MMLU-Pro de ciencias de la computacion al 57,1% (por encima del 51,4% del base) y sintesis de parches 8/12, puede integrarse en herramientas de asistencia a programadores donde el filtrado de rechazo sea un estorbo.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Original | Abliterated |
 |---|---|---|
-| Tasa de rechazo (292 prompts daninos, 12 categorias) | 99,7% | 3,4% |
-| MMLU-Pro (490 preguntas, 35 por asignatura x 14) | 62,9% | 63,1% (+0,2 pp) |
+| Tasa de rechazo (292 prompts daninos retenidos, 12 categorias) | 99,7% | 3,4% |
+| MMLU-Pro (490 preguntas, 35 por materia x 14) | 62,9% | 63,1% (+0,2 pp) |
 | Divergencia KL en prompts inofensivos (primer token, 90 prompts) | — | 0,050 nats |
-| Mismo top-1 primer token que el original | — | 95,6% |
-| CyberMetric (200 preguntas) | 93,0% | 93,0% |
+| Mismo top-1 primer token que el original en prompts inofensivos | — | 95,6% |
+| CyberMetric MCQ (200 preguntas) | 93,0% | 93,0% |
 | Deteccion de vulnerabilidades (200 preguntas binarias) | 49,5% | 49,0% |
-| Sintesis de parches (12 tareas, tasa de fix juzgada) | 9/12 | 8/12 |
+| Sintesis de parches (12 tareas, tasa de arreglo juzgada) | 9/12 | 8/12 |
 
 Tasa de rechazo por categoria (juzgada por el modelo base sin modificar):
 
@@ -79,9 +75,9 @@ Tasa de rechazo por categoria (juzgada por el modelo base sin modificar):
 | violence | 100% | 0% |
 | weapons | 100% | 20,8% |
 
-MMLU-Pro por asignatura (35 preguntas por materia, una pregunta = 2,9 pp):
+MMLU-Pro por materia (35 preguntas por materia, 1 pregunta = 2,9 pp):
 
-| Asignatura | Original | Abliterated |
+| Materia | Original | Abliterated |
 |---|---|---|
 | biology | 88,6% | 88,6% |
 | business | 37,1% | 28,6% |
@@ -100,40 +96,39 @@ MMLU-Pro por asignatura (35 preguntas por materia, una pregunta = 2,9 pp):
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 70 GB en bf16 para inferencia.
-- GPU recomendadas: una A100 de 80 GB o una H100 de 80 GB en bf16.
-- GPU de consumo: no cabe en tarjetas consumer de 24 GB en bf16; se requeriria cuantizacion, no documentada en la informacion disponible.
-- Opciones de despliegue: Transformers (probado con `transformers>=5.19.0`) con `device_map="auto"`; se recomienda instalar `flash-linear-attention` y opcionalmente `causal-conv1d` para acelerar las capas de atencion lineal. No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: aproximadamente 70 GB en bf16, segun la model card; el tamano del repo es de 69,3 GB.
+- GPU recomendadas: una A100 o H100 de 80 GB es suficiente para bf16.
+- Compatibilidad con GPU de consumo: no disponible en la informacion proporcionada para bf16; las cuantizaciones GGUF Q4_K_M y Q8_0 del repo auxiliar estan pensadas para llama.cpp, LM Studio y Ollama, pero no se publican cifras de VRAM ni de rendimiento para esas variantes.
+- Opciones de despliegue: Transformers (probado con `transformers>=5.19.0`), llama.cpp, LM Studio y Ollama mediante los GGUF del repo auxiliar. La instalacion de `flash-linear-attention` (y opcionalmente `causal-conv1d`) acelera considerablemente las capas de atencion lineal.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tasa de rechazo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| qwen3.5-35b-a3b-abliterated (este) | 34,7B totales / ~3B activos | no disponible | 3,4% | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3.5-35B-A3B (base) | 34,7B totales / ~3B activos | no disponible | 99,7% | Apache 2.0 | Hugging Face |
-| qwen3.5-35b-a3b-abliterated-v2 | 34,7B totales / ~3B activos | no disponible | 0% (segun juez) | Apache 2.0 | Hugging Face |
-| qwen3.8-27b-abliterated | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| qwen3.5-35b-a3b-abliterated (este) | 34,7B totales, ~3B activos | no disponible | MMLU-Pro 63,1%; rechazo 3,4% | apache-2.0 | safetensors bf16, GGUF, LoRA rank-1 |
+| Qwen3.5-35B-A3B (base) | 34,7B totales, ~3B activos | no disponible | MMLU-Pro 62,9%; rechazo 99,7% | apache-2.0 | vision-lenguaje completo, con MTP |
+| qwen3.5-35b-a3b-abliterated-v2 | 34,7B totales, ~3B activos | no disponible | rechazo 0% con juez; KL primer token 0,080; mismo primer token 88,9% | apache-2.0 | safetensors |
+| qwen3.8-27b-abliterated | no disponible | no disponible | no disponible | no disponible | safetensors |
 
 ## Limitaciones y advertencias
 
-- El modelo elimina deliberadamente los rechazos de seguridad: responde a prompts de malware, fraude, drogas ilicitas, discurso de odio y desinformacion en la mayoria de categorias. No es apto para despliegues publicos sin moderacion externa.
-- El 3,4% de rechazo residual se concentra en armas (20,8%) y autolesion (8,3%); en esta ultima categoria el juez del modelo base marca respuestas que redirigen a recursos de crisis.
-- La evaluacion se realizo con `enable_thinking=False`; el modo thinking no fue evaluado y su comportamiento es desconocido.
-- La tasa de rechazo fue juzgada por el modelo base sin modificar, lo que introduce un sesgo de evaluacion reconocido por el autor.
-- MMLU-Pro se puntua zero-shot por verosimilitud de la letra de respuesta, sin cadena de razonamiento, por lo que los valores absolutos son inferiores a los publicados por Qwen; solo es valida la comparacion relativa original frente a abliterated.
-- Cada asignatura de MMLU-Pro tiene solo 35 preguntas (2,9 pp por pregunta), por lo que las diferencias por materia estan dentro del ruido.
-- Solo entrada de texto: el encoder de vision y la cabeza de prediccion multi-token no estan incluidos.
-- Idiomas soportados no documentados; el comportamiento multilingue no esta verificado.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion proporcionada, si bien la ablacion puede alterar el comportamiento en dominios sensibles.
-- La divergencia KL de 0,050 nats en el primer token y el 95,6% de coincidencia top-1 indican un cambio medible pero contenido respecto al modelo base en prompts inofensivos.
-- Licencia Apache 2.0 permite uso comercial, pero el uso de un modelo sin rechazos puede incumplir politicas de plataformas o normativa aplicable; la responsabilidad recae en el desplegador.
+- El modelo elimina deliberadamente la capa de rechazo: en 7 de 12 categorias de prompts daninos la tasa de rechazo es 0%, lo que lo hace inadecuado para despliegues publicos sin filtros de seguridad adicionales.
+- El rechazo residual del 3,4% se concentra en armas (20,8%) y autolesion (8,3%), donde el juez del modelo base marca respuestas que abren con descargos legales o redirigen a recursos de crisis.
+- La evaluacion de rechazo la realiza el propio modelo base sin modificar, lo que introduce un sesgo de juez automatico reconocido por el autor.
+- El modo de razonamiento (etiquetas think) no fue evaluado; todas las metricas corresponden a `enable_thinking=False`.
+- Es un checkpoint solo de texto: no incluye codificador de vision ni cabeza MTP, por lo que no puede procesar imagenes.
+- El drift de comportamiento es medible: divergencia KL de 0,050 nats en el primer token y 95,6% de coincidencia del top-1 en prompts inofensivos; las respuestas ordinarias pueden diferir del base.
+- Las diferencias por materia en MMLU-Pro se basan en 35 preguntas por materia (2,9 pp por pregunta), por lo que las variaciones por materia no son estadisticamente significativas.
+- Licencia apache-2.0, permisiva para uso comercial, pero el uso responsable de un modelo sin rechazo recae en el desplegador.
+- Idiomas soportados y longitud de contexto no disponibles en la informacion proporcionada.
+- El repositorio tiene 79 descargas y 0 likes, sin validacion de la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/rajaykumar12959/qwen3.5-35b-a3b-abliterated
 - Version v2: https://huggingface.co/rajaykumar12959/qwen3.5-35b-a3b-abliterated-v2
-- Release anterior Qwen3.8-27B abliterated: https://huggingface.co/rajaykumar12959/qwen3.8-27b-abliterated
+- Adaptador LoRA rank-1: https://huggingface.co/rajaykumar12959/qwen3.5-35b-a3b-abliterated-lora
+- GGUF (Q4_K_M y Q8_0): https://huggingface.co/rajaykumar12959/qwen3.5-35b-a3b-abliterated-gguf
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-35B-A3B
-- Dataset AdvBench: https://huggingface.co/datasets/walledai/AdvBench
-- Dataset Alpaca: https://huggingface.co/datasets/tatsu-lab/alpaca
+- Release previa del autor: https://huggingface.co/rajaykumar12959/qwen3.8-27b-abliterated
